@@ -1,6 +1,5 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
 
 /// P1-ANALYTICS: growth numbers, privacy-safe (BAC_LAUNCH_PLAN 0.4).
 /// Rules: never setUserId; never names, emails, usernames, free text or the
@@ -29,7 +28,7 @@ class Analytics {
   static const userProps = {'track', 'stream', 'year', 'ui_lang'};
 
   static FirebaseAnalytics? get _fa {
-    if (kIsWeb) return null;
+    // Web too (Firebase web app configured at build time); no app -> off.
     try {
       return Firebase.apps.isEmpty ? null : FirebaseAnalytics.instance;
     } catch (_) {

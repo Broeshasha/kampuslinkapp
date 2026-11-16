@@ -27,7 +27,7 @@ class CrashlyticsSink implements CrashSink {
 /// throws: a failure is logged and the app continues without it.
 Future<void> initFirebase() async {
   if (kIsWeb) {
-    appLog.info('firebase: skipped on web (Crashlytics is mobile only)');
+    await _initWeb();
     return;
   }
   try {
@@ -39,5 +39,38 @@ Future<void> initFirebase() async {
     appLog.info('firebase: ready, crashlytics on');
   } catch (error, stack) {
     appLog.error(error, stack, reason: 'firebase init');
+  }
+}
+
+/// Web: Analytics only (Crashlytics does not exist on web). The Firebase
+/// WEB app config comes from the build (GitHub secrets -> --dart-define).
+/// These values are public by design (they ship inside every web page);
+/// missing values -> Firebase stays off on web, the app works as before.
+const _webApiKey = String.fromEnvironment('FB_WEB_API_KEY');
+const _webAppId = String.fromEnvironment('FB_WEB_APP_ID');
+const _webProjectId = String.fromEnvironment('FB_PROJECT_ID');
+const _webMeasurementId = String.fromEnvironment('FB_WEB_MEASUREMENT_ID');
+const _webSenderId = String.fromEnvironment('FB_SENDER_ID', defaultValue: '649045631810');
+
+Future<void> _initWeb() async {
+  if (_webApiKey.isEmpty || _webAppId.isEmpty || _webProjectId.isEmpty || _webMeasurementId.isEmpty) {
+    appLog.info('firebase: web config missing - analytics off on web');
+    return;
+  }
+  try {
+    await Firebase.initializeApp(
+      options: const FirebaseOptions(
+        apiKey: _webApiKey,
+        appId: _webAppId,
+        projectId: _webProjectId,
+        messagingSenderId: _webSenderId,
+        measurementId: _webMeasurementId,
+        authDomain: '$_webProjectId.firebaseapp.com',
+        storageBucket: '$_webProjectId.firebasestorage.app',
+      ),
+    ).timeout(const Duration(seconds: 8));
+    appLog.info('firebase: web ready (analytics)');
+  } catch (error, stack) {
+    appLog.error(error, stack, reason: 'firebase web init');
   }
 }
