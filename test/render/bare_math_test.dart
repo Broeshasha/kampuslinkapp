@@ -16,7 +16,7 @@ void main() {
     );
     expect(wrapBareMath('(z₁/z₂)^2008 عدد حقيقي'), r'\((z_{1}/z_{2})^{2008}\) عدد حقيقي');
     expect(wrapBareMath('a^b = e^{b ln a}'), r'\(a^{b}\) = \(e^{b \ln a}\)');
-    expect(wrapBareMath('g(b) − g(a) = ∫_a^b f(x)dx'), r'g(b) − g(a) = \(\int _a^{b}\) f(x)dx');
+    expect(wrapBareMath('g(b) − g(a) = ∫_a^b f(x)dx'), r'g(b) − g(a) = \(\int _{a}^{b}\) f(x)dx');
   });
 
   test('left alone: delimited math, code, nothing to do, raw LaTeX with Arabic', () {
