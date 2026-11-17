@@ -19,8 +19,11 @@ final _baseCh = RegExp(
 );
 final _expCh = RegExp("[A-Za-z0-9.′']");
 final _rawCommand = RegExp(r'\\[A-Za-z]+');
-final _trigger = RegExp(r'\^|_\{');
-final _functions = RegExp(r'(?<![A-Za-z\\])(ln|log|sin|cos|tan|exp|lim)(?![A-Za-z])');
+final _trigger = RegExp(r'\^|_');
+final _subCh = RegExp('[A-Za-z0-9]');
+final _functions = RegExp(
+  r'(?<![A-Za-z\\])(?<!rm\{)(ln|log|sin|cos|tan|exp|lim)(?![A-Za-z])',
+);
 
 const _sub = {
   '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4',
@@ -80,8 +83,15 @@ int _matchBack(String t, int i, String open, String close) {
   if (t[j] == '{' || t[j] == '(') {
     e = _matchForward(t, j, t[j], t[j] == '{' ? '}' : ')');
     if (e < 0) return null;
+  } else if (t[k] == '_') {
+    // Bare index: C_f, z_A, u_C(t), v_lim (short, so snake_case words stay).
+    e = j;
+    while (e < t.length && _subCh.hasMatch(t[e])) {
+      e++;
+    }
+    if (e == j || e - j > 4) return null;
+    if (e < t.length && t[e] == '_') return null; // an id like c_2_5
   } else {
-    if (t[k] == '_') return null;
     e = j;
     if (e < t.length && '+-−'.contains(t[e])) e++;
     final s0 = e;
@@ -112,6 +122,11 @@ int _matchBack(String t, int i, String open, String close) {
     s++;
   }
   if (s == k) return null;
+  if (t[k] == '_' && j < t.length && t[j] != '{') {
+    final base = t.substring(s, k);
+    if (base.length > 3 || !RegExp('[A-Za-z]').hasMatch(base)) return null;
+    if (base.contains('_')) return null;
+  }
   if (_arabic.hasMatch(t.substring(s, e))) return null;
   return (s, e);
 }
@@ -137,6 +152,17 @@ String bareToLatex(String tok) {
         j++;
       }
       out.write('^{${bareToLatex(tok.substring(i + 1, j))}}');
+      i = j;
+      continue;
+    }
+    if (c == '_' && i + 1 < tok.length && tok[i + 1] != '{') {
+      var j = i + 1;
+      while (j < tok.length && _subCh.hasMatch(tok[j])) {
+        j++;
+      }
+      final run = tok.substring(i + 1, j);
+      // Word indices (v_lim, d_obs) upright, single letters italic.
+      out.write(run.length > 1 ? '_{\\mathrm{$run}}' : '_{$run}');
       i = j;
       continue;
     }
@@ -206,7 +232,7 @@ final _cache = <String, String>{};
 /// [text] with its bare formulas wrapped in \( \). Same string back when
 /// there is nothing to do (fast: no ^ and no _{ -> no work).
 String wrapBareMath(String text) {
-  if (!text.contains('^') && !text.contains('_{')) return text;
+  if (!text.contains('^') && !text.contains('_')) return text;
   final hit = _cache[text];
   if (hit != null) return hit;
   final out = StringBuffer();
