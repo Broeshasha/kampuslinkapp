@@ -427,5 +427,18 @@
   "weekFreezeUsed": "Un gel de semaine a gardé tes semaines d'affilée.",
   "blockAnswer": "Réponse",
   "showAnswer": "Voir la réponse",
-  "bacOtherStreamsSoon": "Les autres filières arrivent bientôt."
+  "bacOtherStreamsSoon": "Les autres filières arrivent bientôt.",
+  "examModeStep": "Question par question",
+  "examModeStepHint": "Une question par écran, chronométrée selon ses points. Le temps gagné est reporté.",
+  "examModeFull": "Sujet complet (vrai bac)",
+  "examQuestionOf": "Question {n} sur {total}",
+  "examExerciseText": "Énoncé de l'exercice",
+  "examSkip": "Passer",
+  "examNext": "Suivant",
+  "examQuestionTimeUp": "Temps écoulé pour cette question - suivante.",
+  "examTimeSaved": "+{time} gagné",
+  "examTotalLeft": "Total {time}",
+  "examSummaryTitle": "Sujet terminé",
+  "examSummaryLine": "{done} répondues · {skipped} passées · {late} hors temps",
+  "examCorrectNow": "Corriger mes réponses"
 }

@@ -16,6 +16,7 @@ import '../../ui/max_width.dart';
 import '../../ui/states.dart';
 import '../cases/report_sheet.dart';
 import 'assess_widgets.dart';
+import 'exam_step_page.dart';
 
 /// Module > Mock exams: every paper with its best score /20.
 class ExamListPage extends ConsumerWidget {
@@ -69,7 +70,7 @@ class _PaperCard extends ConsumerWidget {
     ExamPaper paper,
   ) async {
     final l10n = AppLocalizations.of(context);
-    final go = await showModalBottomSheet<bool>(
+    final go = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -92,16 +93,29 @@ class _PaperCard extends ConsumerWidget {
             const SizedBox(height: KSpace.md),
             AssessBox(color: sheet.kc.accent, child: Text(l10n.examOnPaper)),
             const SizedBox(height: KSpace.lg),
+            // Question by question (timed by points) first, full paper second.
             FilledButton.icon(
-              onPressed: () => Navigator.of(sheet).pop(true),
+              onPressed: () => Navigator.of(sheet).pop('step'),
+              icon: const Icon(Icons.view_carousel_outlined),
+              label: Text(l10n.examModeStep),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: KSpace.xs, bottom: KSpace.sm),
+              child: Text(
+                l10n.examModeStepHint,
+                style: TextStyle(color: sheet.kc.textSecondary, fontSize: 12),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(sheet).pop('full'),
               icon: const Icon(Icons.timer_outlined),
-              label: Text(l10n.examStart),
+              label: Text(l10n.examModeFull),
             ),
           ],
         ),
       ),
     );
-    if (go != true || !context.mounted) return;
+    if (go == null || !context.mounted) return;
     final now = DateTime.now();
     final attempt = ExamAttempt(
       attemptId: const Uuid().v4(),
@@ -110,16 +124,26 @@ class _PaperCard extends ConsumerWidget {
       startedAt: now,
       at: now,
     );
+    if (go == 'step') await markStepAttempt(ref, attempt.attemptId);
     await guard(() => ref.read(assessStoreProvider).saveAttempt(attempt));
     ref.invalidate(examAttemptsProvider(paper.id));
     if (!context.mounted) return;
-    await _open(context, attempt.attemptId);
+    await _open(context, ref, attempt.attemptId);
   }
 
-  Future<void> _open(BuildContext context, String attemptId) =>
+  /// A running "question by question" attempt resumes in that mode; a
+  /// finished one always opens the correction.
+  Future<void> _open(
+    BuildContext context,
+    WidgetRef ref,
+    String attemptId, {
+    bool correction = false,
+  }) =>
       Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute<void>(
-          builder: (_) => ExamPage(paperId: header.id, attemptId: attemptId),
+          builder: (_) => !correction && isStepAttempt(ref, attemptId)
+              ? ExamStepPage(paperId: header.id, attemptId: attemptId)
+              : ExamPage(paperId: header.id, attemptId: attemptId),
         ),
       );
 
@@ -188,7 +212,7 @@ class _PaperCard extends ConsumerWidget {
                 children: [
                   if (open != null)
                     FilledButton.icon(
-                      onPressed: () => _open(context, open.attemptId),
+                      onPressed: () => _open(context, ref, open.attemptId),
                       icon: const Icon(Icons.play_arrow_rounded),
                       label: Text(l10n.examResume),
                     )
@@ -200,7 +224,8 @@ class _PaperCard extends ConsumerWidget {
                     ),
                   if (done != null)
                     OutlinedButton.icon(
-                      onPressed: () => _open(context, done.attemptId),
+                      onPressed: () =>
+                          _open(context, ref, done.attemptId, correction: true),
                       icon: const Icon(Icons.fact_check_outlined),
                       label: Text(l10n.examCorrection),
                     ),
