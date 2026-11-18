@@ -91,12 +91,28 @@ class LessonViewState extends State<LessonView> {
   GlobalKey _keyFor(int index) => _keys.putIfAbsent(index, GlobalKey.new);
 
   /// Puts block [id] at the top of the screen (no-op if it does not exist).
-  void jumpToBlock(String id) {
+  void jumpToBlock(String id, [int tries = 0]) {
     if (!mounted) return;
     final index = widget.blocks.indexWhere((b) => '${b['id']}' == id);
     final target = index < 0 ? null : _keys[index]?.currentContext;
     if (target == null) return;
-    Scrollable.ensureVisible(target);
+    // Crash fix ("RenderBox was not laid out"): wait until the block and
+    // the scroll view have a size; give up quietly after a few frames.
+    final box = target.findRenderObject();
+    final laidOut = box is RenderBox && box.hasSize && _scroll.hasClients;
+    if (!laidOut) {
+      if (tries < 5) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => jumpToBlock(id, tries + 1),
+        );
+      }
+      return;
+    }
+    try {
+      Scrollable.ensureVisible(target);
+    } catch (_) {
+      return; // reading position is a comfort, never a crash
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
   }
 
