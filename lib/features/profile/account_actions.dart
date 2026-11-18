@@ -19,10 +19,12 @@ Future<void> signOutEverywhere(WidgetRef ref) async {
   final prefs = ref.read(sharedPrefsProvider);
   final outbox = ref.read(outboxRepositoryProvider);
   final outboxSync = ref.read(outboxSyncProvider);
+  // Read everything now: the page is gone once the sign-out lands.
+  final auth = ref.read(authRepositoryProvider);
   if (outboxSync != null) {
     await guard(() => outboxSync.flush().timeout(const Duration(seconds: 15)));
   }
-  await guard(ref.read(authRepositoryProvider).signOut);
+  await guard(auth.signOut);
   final pending = await guard(() => outbox.watchPendingCount().first);
   if (pending case Ok(:final value) when value == 0) {
     await guard(() => wipeLocalData(db, prefs));
@@ -34,11 +36,12 @@ Future<void> signOutEverywhere(WidgetRef ref) async {
 Future<AppFailure?> deleteAccount(WidgetRef ref) async {
   final api = ref.read(kampusApiProvider);
   if (api == null) return const OfflineFailure();
-  final result = await guard(api.deleteMyAccount);
-  if (result case Err(:final failure)) return failure;
   final db = ref.read(appDatabaseProvider);
   final prefs = ref.read(sharedPrefsProvider);
+  final auth = ref.read(authRepositoryProvider);
+  final result = await guard(api.deleteMyAccount);
+  if (result case Err(:final failure)) return failure;
   await guard(() => wipeLocalData(db, prefs));
-  await guard(ref.read(authRepositoryProvider).signOut);
+  await guard(auth.signOut);
   return null;
 }

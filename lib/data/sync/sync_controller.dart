@@ -504,11 +504,24 @@ class SyncController extends Notifier<SyncState> {
     );
     if (!wiped || !ref.mounted) return;
     feedq.FeedQueueController.resetTrace();
-    ref.invalidate(learning.serverStatsProvider);
-    ref.invalidate(walletControllerProvider);
-    ref.invalidate(catalogProvider);
-    ref.invalidate(feedq.feedModuleProvider);
-    ref.invalidate(feedq.feedQueueProvider);
+    // Next turn of the event loop + never crash (a provider that is
+    // rebuilding right now cannot be invalidated from here).
+    Future<void>.microtask(() {
+      if (!ref.mounted) return;
+      for (final invalidate in <void Function()>[
+        () => ref.invalidate(learning.serverStatsProvider),
+        () => ref.invalidate(walletControllerProvider),
+        () => ref.invalidate(catalogProvider),
+        () => ref.invalidate(feedq.feedModuleProvider),
+        () => ref.invalidate(feedq.feedQueueProvider),
+      ]) {
+        try {
+          invalidate();
+        } catch (error) {
+          appLog.warn('invalidate after account switch: $error');
+        }
+      }
+    });
   }
 
   Future<void> _syncNow({bool force = false}) async {

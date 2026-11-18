@@ -236,6 +236,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
   Future<void> _quit() async {
     final l10n = AppLocalizations.of(context);
     final navigator = Navigator.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
@@ -251,8 +252,8 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
     final a = _attempt;
     if (a != null) {
       final saved = a.copyWith(status: AttemptStatus.abandoned, at: DateTime.now());
-      await guard(() => ref.read(assessStoreProvider).saveAttempt(saved));
-      if (mounted) ref.invalidate(examAttemptsProvider(widget.paperId));
+      await guard(() => container.read(assessStoreProvider).saveAttempt(saved));
+      container.invalidate(examAttemptsProvider(widget.paperId));
     }
     navigator.pop();
   }

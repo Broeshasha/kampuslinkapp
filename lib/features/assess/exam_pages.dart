@@ -116,6 +116,7 @@ class _PaperCard extends ConsumerWidget {
       ),
     );
     if (go == null || !context.mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
     final now = DateTime.now();
     final attempt = ExamAttempt(
       attemptId: const Uuid().v4(),
@@ -125,8 +126,8 @@ class _PaperCard extends ConsumerWidget {
       at: now,
     );
     if (go == 'step') await markStepAttempt(ref, attempt.attemptId);
-    await guard(() => ref.read(assessStoreProvider).saveAttempt(attempt));
-    ref.invalidate(examAttemptsProvider(paper.id));
+    await guard(() => container.read(assessStoreProvider).saveAttempt(attempt));
+    container.invalidate(examAttemptsProvider(paper.id));
     if (!context.mounted) return;
     await _open(context, ref, attempt.attemptId);
   }
