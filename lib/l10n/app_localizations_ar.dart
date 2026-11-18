@@ -1429,4 +1429,52 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get bacOtherStreamsSoon => 'الشعب الأخرى قريبًا.';
+
+  @override
+  String get examModeStep => 'سؤالًا بسؤال';
+
+  @override
+  String get examModeStepHint =>
+      'سؤال واحد في كل شاشة، بوقت حسب نقاطه. الوقت الذي توفّره يُضاف إلى الأسئلة التالية.';
+
+  @override
+  String get examModeFull => 'الموضوع كاملًا (مثل البكالوريا)';
+
+  @override
+  String examQuestionOf(int n, int total) {
+    return 'السؤال $n من $total';
+  }
+
+  @override
+  String get examExerciseText => 'نص التمرين';
+
+  @override
+  String get examSkip => 'تخطّ';
+
+  @override
+  String get examNext => 'التالي';
+
+  @override
+  String get examQuestionTimeUp => 'انتهى وقت هذا السؤال - ننتقل إلى التالي.';
+
+  @override
+  String examTimeSaved(String time) {
+    return '+$time موفَّر';
+  }
+
+  @override
+  String examTotalLeft(String time) {
+    return 'المجموع $time';
+  }
+
+  @override
+  String get examSummaryTitle => 'انتهى الموضوع';
+
+  @override
+  String examSummaryLine(int done, int skipped, int late) {
+    return '$done مُجاب · $skipped متخطّى · $late انتهى وقته';
+  }
+
+  @override
+  String get examCorrectNow => 'صحّح إجاباتي';
 }
