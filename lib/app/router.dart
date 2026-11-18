@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/analytics/analytics.dart';
+
 import '../data/catalog/catalog.dart';
 import '../features/assess/exam_pages.dart';
 import '../features/assess/practice_pages.dart';
@@ -183,6 +185,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  // Founder analytics: one screen view per screen change (codes only).
+  void logScreen() {
+    final path = router.routerDelegate.currentConfiguration.uri.path;
+    final name = Analytics.screenFor(path);
+    if (name != null) Analytics.screen(name);
+  }
+
+  router.routerDelegate.addListener(logScreen);
   ref.onDispose(() {
     router.dispose();
     refresh.dispose();

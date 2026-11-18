@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/result.dart';
 import '../catalog/catalog.dart';
@@ -67,7 +68,10 @@ void _autoWeekFreeze(Ref ref, MissionStatus m) {
   }
   unawaited(() async {
     final r = await guard(() => api.useWeekFreeze(monday));
-    if (r is Ok) await ref.read(walletControllerProvider.notifier).refresh();
+    if (r case Ok(:final value)) {
+      if (value['used'] == true) Analytics.log('week_freeze_used');
+      await ref.read(walletControllerProvider.notifier).refresh();
+    }
   }());
 }
 

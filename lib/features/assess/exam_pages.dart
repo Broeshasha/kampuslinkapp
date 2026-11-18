@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../../core/errors/result.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
@@ -126,6 +127,7 @@ class _PaperCard extends ConsumerWidget {
       at: now,
     );
     if (go == 'step') await markStepAttempt(ref, attempt.attemptId);
+    Analytics.log('exam_start', {'mode': go, 'module': paper.moduleId});
     await guard(() => container.read(assessStoreProvider).saveAttempt(attempt));
     container.invalidate(examAttemptsProvider(paper.id));
     if (!context.mounted) return;
@@ -396,6 +398,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     if (a != null) {
       final now = _now();
       await _save(a.copyWith(status: AttemptStatus.abandoned, at: now));
+      Analytics.log('exam_quit', {'mode': 'full'});
     }
     navigator.pop();
   }

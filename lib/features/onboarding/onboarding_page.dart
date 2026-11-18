@@ -38,7 +38,15 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     Analytics.log('onboarding_start');
   }
 
-  void _go(int step) => setState(() => _step = step);
+  static const _stepNames = ['welcome', 'sign_in', 'studies', 'reminders', 'motivation', 'download'];
+
+  void _go(int step) {
+    setState(() => _step = step);
+    Analytics.log('onboarding_step', {
+      'step': step,
+      'name': step < _stepNames.length ? _stepNames[step] : 'step_$step',
+    });
+  }
 
   void _back() => _go(_step == 2 ? 0 : _step - 1);
 

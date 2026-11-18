@@ -380,6 +380,7 @@ class SyncController extends Notifier<SyncState> {
     } catch (error, stack) {
       // Never leave the sync stuck as "running": nothing would download again.
       appLog.error(error, stack, reason: 'syncNow crashed');
+      Analytics.log('sync_error', {'type': error.runtimeType.toString()});
       _runningSince = null;
       state = state.copyWith(running: false, failure: UnknownFailure(error));
     }

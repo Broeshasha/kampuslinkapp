@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/theme/app_theme.dart';
@@ -125,6 +126,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
   @override
   void initState() {
     super.initState();
+    Analytics.screen('exam_step');
     _load();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
   }
@@ -252,6 +254,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
     final a = _attempt;
     if (a != null) {
       final saved = a.copyWith(status: AttemptStatus.abandoned, at: DateTime.now());
+      Analytics.log('exam_quit', {'mode': 'step', 'question': (_s?.index ?? 0) + 1});
       await guard(() => container.read(assessStoreProvider).saveAttempt(saved));
       container.invalidate(examAttemptsProvider(widget.paperId));
     }

@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/result.dart';
@@ -18,6 +19,7 @@ import '../reminders/reminder_controller.dart';
 /// Reminders off -> token removed (the server also checks "stop").
 const _sentKey = 'push_token_sent_v1';
 StreamSubscription<String>? _refreshSub;
+var _openWired = false;
 
 /// Call from widgets: `ref.read(pushTokenSyncProvider)()`.
 final pushTokenSyncProvider = Provider<Future<void> Function()>(
@@ -47,6 +49,17 @@ Future<void> syncPushToken(Ref ref) async {
     await prefs.setString(_sentKey, mark);
   });
   if (r case Err(:final failure)) appLog.warn('push token: $failure');
+  if (!_openWired) {
+    _openWired = true;
+    FirebaseMessaging.onMessageOpenedApp.listen(
+      (m) => Analytics.log('push_open', {'kind': m.data['kind'] ?? 'push'}),
+    );
+    unawaited(
+      FirebaseMessaging.instance.getInitialMessage().then((m) {
+        if (m != null) Analytics.log('push_open', {'kind': m.data['kind'] ?? 'push'});
+      }),
+    );
+  }
   _refreshSub ??= FirebaseMessaging.instance.onTokenRefresh.listen((_) async {
     await prefs.remove(_sentKey);
     await syncPushToken(ref);
