@@ -74,7 +74,7 @@ class ProgressRepository {
       final moduleId = (await (_db.select(
         _db.lessons,
       )..where((t) => t.id.equals(lessonId))).getSingleOrNull())?.moduleId;
-      Analytics.log('lesson_complete', {if (moduleId != null) 'module': moduleId});
+      Analytics.log('lesson_complete', {'module': ?moduleId});
     },
   );
 
