@@ -26,7 +26,7 @@ const _testNotificationId = 7300;
 
 /// kl-push Worker test endpoint (SQL 66: push testers only, the server
 /// refuses everyone else). Not a secret.
-const pushTestUrl = 'https://kl-push.REPLACE_SUBDOMAIN.workers.dev/test';
+const pushTestUrl = 'https://kl-push.chidafarai06.workers.dev/test';
 StreamSubscription<String>? _refreshSub;
 var _openWired = false;
 
