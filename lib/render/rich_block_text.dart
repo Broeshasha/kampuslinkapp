@@ -18,6 +18,7 @@ class RichBlockText extends StatelessWidget {
     required this.style,
     this.highlights = const <Object?>[],
     this.shrinkMath = false,
+    this.scrollMath = false,
   });
 
   final String text;
@@ -27,6 +28,10 @@ class RichBlockText extends StatelessWidget {
   /// Narrow places (exam corrections): a formula wider than the line is
   /// scaled down instead of overflowing.
   final bool shrinkMath;
+
+  /// Narrow places (exams, practice): every inline formula can scroll
+  /// sideways instead of overflowing; never scaled down.
+  final bool scrollMath;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +85,7 @@ class RichBlockText extends StatelessWidget {
           kc: style.kc,
           rtl: style.rtl,
           shrinkMath: shrinkMath,
+          scrollMath: scrollMath,
         ),
       ),
     );

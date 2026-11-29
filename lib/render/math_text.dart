@@ -25,6 +25,7 @@ List<InlineSpan> buildMathSpans(
   required KampusColors kc,
   required bool rtl,
   bool shrinkMath = false,
+  bool scrollMath = false,
   bool compact = false,
 }) {
   String ltr(String t) => rtl ? '\u2066$t\u2069' : t;
@@ -89,7 +90,9 @@ List<InlineSpan> buildMathSpans(
           ),
         );
       case SegmentKind.math:
-        spans.add(_mathSpan(s.text, base, ltr, shrinkMath, compact));
+        spans.add(
+          _mathSpan(s.text, base, ltr, shrinkMath, compact, scrollMath),
+        );
     }
   }
   return spans;
@@ -100,8 +103,9 @@ InlineSpan _mathSpan(
   TextStyle base,
   String Function(String) ltr,
   bool shrinkMath,
-  bool compact,
-) {
+  bool compact, [
+  bool scrollMath = false,
+]) {
   final src = normalizeLatexEscapes(latex);
   if (compact) {
     if (src.length > _compactPlainAbove) {
@@ -124,7 +128,9 @@ InlineSpan _mathSpan(
       ),
     );
   }
-  if (src.length > _longInline) {
+  // Narrow places (exams, practice): any formula may scroll sideways, so a
+  // formula wider than the line never overflows (320 px phone, big text).
+  if (scrollMath || src.length > _longInline) {
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
       child: SingleChildScrollView(
