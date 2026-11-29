@@ -4,6 +4,7 @@ name = "kl-live"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+keep_vars = true   # a deploy never removes values set in the dashboard
 
 [vars]
 SB_URL = "https://fumhbixyhdflfkweabir.supabase.co"   # project URL, not a secret (the app has it too)
