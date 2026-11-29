@@ -15,6 +15,7 @@ import '../../data/learning/learning_providers.dart';
 import '../../data/providers.dart';
 import '../../data/shop/shop_providers.dart';
 import '../../data/motivation/motivation_providers.dart';
+import '../../data/push/push_registration.dart' show sendTestPush;
 import '../../data/catalog/catalog.dart' show isBacProvider;
 import '../../l10n/app_localizations.dart';
 import '../../render/reader_settings.dart';
@@ -565,6 +566,17 @@ class _SyncRow extends ConsumerWidget {
 class _AboutCard extends ConsumerWidget {
   const _AboutCard();
 
+  Future<void> _testPush(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(const SnackBar(content: Text('Test push...')));
+    final line = await sendTestPush(ref);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(line), duration: const Duration(seconds: 8)),
+      );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -616,6 +628,9 @@ class _AboutCard extends ConsumerWidget {
         ListTile(
           leading: Icon(Icons.info_outline_rounded, color: kc.textSecondary),
           title: Text(l10n.appVersion(version.isEmpty ? '-' : version)),
+          // Founder only (server list, SQL 66): long press = test push.
+          // Everybody else gets "Not sent: not_tester" and nothing happens.
+          onLongPress: () => _testPush(context, ref),
         ),
       ],
     );

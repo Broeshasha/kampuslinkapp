@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 
 import '../../core/analytics/analytics.dart';
 import '../../core/auth/auth_repository.dart';
@@ -12,12 +15,18 @@ import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/logging/logger.dart';
 import '../providers.dart';
 import '../reminders/reminder_controller.dart';
+import '../reminders/reminder_notifier.dart';
 
 /// MOT-3 PUSH: the phone gives its Firebase token to the server so the
 /// kl-push Worker can remind students whose phone killed the local
 /// reminders. Sent again only when the token or the account changes.
 /// Reminders off -> token removed (the server also checks "stop").
 const _sentKey = 'push_token_sent_v1';
+const _testNotificationId = 7300;
+
+/// kl-push Worker test endpoint (SQL 66: push testers only, the server
+/// refuses everyone else). Not a secret.
+const pushTestUrl = 'https://kl-push.REPLACE_SUBDOMAIN.workers.dev/test';
 StreamSubscription<String>? _refreshSub;
 var _openWired = false;
 
@@ -32,8 +41,17 @@ Future<void> syncPushToken(Ref ref) async {
   final api = ref.read(kampusApiProvider);
   if (uid == null || api == null || !ref.read(isOnlineProvider)) return;
   final prefs = ref.read(sharedPrefsProvider);
-  final active = ref.read(reminderControllerProvider)?.active ?? false;
+  // Phase 1 step 2: a student who never chose (no reminder state yet) but
+  // allows notifications on the phone gets a token too; only an explicit
+  // "reminders off" removes it. The server still checks "stop" / unsubscribed.
+  // Never chose + permission not (yet) known -> change nothing (no flapping
+  // while the notification plugin is still starting).
+  final saved = ref.read(reminderControllerProvider);
+  final bool? active = saved != null
+      ? saved.active
+      : (await ref.read(reminderNotifierProvider).enabled().catchError((_) => false) ? true : null);
   final r = await guard(() async {
+    if (active == null) return;
     final token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 10));
     if (token == null) return;
     if (!active) {
@@ -51,6 +69,28 @@ Future<void> syncPushToken(Ref ref) async {
   if (r case Err(:final failure)) appLog.warn('push token: $failure');
   if (!_openWired) {
     _openWired = true;
+    // Android does not show a push while the app is open: show the test
+    // push ourselves (reminder pushes are useless while studying).
+    FirebaseMessaging.onMessage.listen((m) {
+      final n = m.notification;
+      if (m.data['kind'] != 'test' || n == null) return;
+      unawaited(
+        FlutterLocalNotificationsPlugin()
+            .show(
+              _testNotificationId,
+              n.title,
+              n.body,
+              const NotificationDetails(
+                android: AndroidNotificationDetails(
+                  'study_reminders',
+                  'Study reminders',
+                  icon: reminderSmallIcon,
+                ),
+              ),
+            )
+            .catchError((Object e) => appLog.warn('test push show: $e')),
+      );
+    });
     FirebaseMessaging.onMessageOpenedApp.listen(
       (m) => Analytics.log('push_open', {'kind': m.data['kind'] ?? 'push'}),
     );
@@ -64,6 +104,35 @@ Future<void> syncPushToken(Ref ref) async {
     await prefs.remove(_sentKey);
     await syncPushToken(ref);
   });
+}
+
+/// Founder test (hidden: long press on the app version in Profile).
+/// Asks the notification permission, saves this phone's token (even with
+/// reminders off), then asks kl-push to send a test push to the testers'
+/// phones. Returns a short line for the screen; never a token.
+Future<String> sendTestPush(WidgetRef ref) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return 'Android only';
+  final api = ref.read(kampusApiProvider);
+  final jwt = ref.read(authRepositoryProvider).session?.accessToken;
+  if (api == null || jwt == null) return 'Sign in first';
+  try {
+    final allowed = await ref.read(reminderNotifierProvider).requestPermission();
+    final token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 10));
+    if (token == null) return 'No Firebase token on this phone';
+    await api.registerPushToken(token);
+    final res = await http
+        .post(Uri.parse(pushTestUrl), headers: {'authorization': 'Bearer $jwt'})
+        .timeout(const Duration(seconds: 20));
+    final body = jsonDecode(res.body);
+    final map = body is Map ? body : const {};
+    final line = map['ok'] == true
+        ? 'Sent to ${map['sent']} phone(s). It should arrive in a few seconds.'
+        : 'Not sent: ${map['error'] ?? res.statusCode} ${(map['errors'] as List?)?.join(', ') ?? ''}';
+    return allowed ? line : '$line\nNotifications are OFF for KampusLink in Android settings.';
+  } catch (error) {
+    appLog.warn('test push: $error');
+    return 'Error: ${error.runtimeType}';
+  }
 }
 
 /// Before sign-out (still signed in): this phone stops getting pushes for
