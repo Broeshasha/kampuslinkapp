@@ -136,14 +136,28 @@ async function admin(request, env, parts) {
   return json({ error: 'unknown admin action' }, 404);
 }
 
+// FREE plan: the account already uses its 5 cron triggers, so the Monday rollover cannot be a cron.
+// Instead the first request of a new Algiers week runs it (LeagueDO.rollover is idempotent per week: later
+// calls answer "skipped"). Checked at most once per 10 minutes per Worker instance.
+let lastRolloverCheck = 0;
+function weeklyRollover(env, ctx) {
+  const now = Date.now();
+  if (now - lastRolloverCheck < 600000 || !ctx) return;
+  lastRolloverCheck = now;
+  ctx.waitUntil(league(env).rollover(now)
+    .then((r) => { if (!r.skipped) console.log('rollover', JSON.stringify(r)); })
+    .catch((e) => { lastRolloverCheck = 0; console.log('rollover failed', String(e)); }));
+}
+
 export default {
   // Monday 00:00 Algiers = Sunday 23:00 UTC: settle the week, build new groups.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(league(env).rollover(Date.now() + 60000).then((r) => console.log('rollover', JSON.stringify(r))));
   },
 
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    weeklyRollover(env, ctx);
     const url = new URL(request.url);
     const parts = url.pathname.split('/').filter(Boolean); // ['live', ...]
     if (parts[0] !== 'live') return json({ error: 'not_found' }, 404);

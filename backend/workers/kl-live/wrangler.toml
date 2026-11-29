@@ -29,7 +29,7 @@ tag = "v1"
 new_sqlite_classes = ["LiveHost", "LiveShard", "LeagueDO"]   # SQLite-backed = allowed on the Free plan
 
 [triggers]
-crons = ["0 23 * * SUN"]   # Monday 00:00 Algiers: weekly divisions
+crons = []   # FREE plan: the account already has its 5 crons. Weekly rollover = first request of the week (src/index.js)
 
 # Public CDN bucket (files.kampus-link.com): only live/last.json and live/prep/* (no user ids, no hidden answers).
 [[r2_buckets]]
