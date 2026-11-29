@@ -51,8 +51,9 @@ async function rpc(env, name, body) {
     headers: { apikey: env.SB_SECRET, 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`${name} ${res.status} ${(await res.text()).slice(0, 200)}`);
-  return res.json();
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${name} ${res.status} ${text.slice(0, 200)}`);
+  return text ? JSON.parse(text) : null; // void functions answer 204 with no body
 }
 
 // Only a phone that is really gone loses its token. A 400 about the MESSAGE (wrong field) must never
@@ -131,6 +132,35 @@ async function testPush(env, userId, via) {
   return { ok: r.sent > 0, ...r };
 }
 
+// SQL 69: `select public.push_test_now();` in the Supabase SQL editor -> sent here at the next cron run,
+// result written back to kl_push_test_requests.result. Without SQL 69 this does nothing.
+async function sqlTests(env) {
+  let due;
+  try {
+    due = await rpc(env, 'push_test_due', {});
+  } catch (e) {
+    if (!String(e).includes(' 404 ')) console.error('kl-push sql test', String(e));
+    return;
+  }
+  if (!due || !Array.isArray(due.ids) || due.ids.length === 0) return;
+  let result;
+  try {
+    const list = (due.targets || []).map((x) => ({
+      tokens: x.tokens, kind: 'test', title: 'KampusLink', body: TEST_TEXT[x.lang] || TEST_TEXT.fr,
+    }));
+    if (list.every((x) => !x.tokens || x.tokens.length === 0)) {
+      result = 'not sent: no_token (this phone has no push token: reminders ON in the app, then Home button)';
+    } else {
+      const r = await sendAll(env, list);
+      result = `sent ${r.sent}, failed ${r.failed}, removed ${r.dead}${r.errors.length ? ': ' + r.errors.join(', ') : ''}`;
+    }
+  } catch (e) {
+    result = `error: ${String(e).slice(0, 200)}`;
+  }
+  console.log('kl-push sql test', result);
+  await rpc(env, 'push_test_done', { p_ids: due.ids, p_result: result }).catch((e) => console.error('kl-push sql test done', String(e)));
+}
+
 // The student's Supabase access token -> user id (Supabase Auth checks it), or null.
 async function userFromJwt(env, jwt) {
   if (!jwt || jwt.length < 20) return null;
@@ -154,6 +184,7 @@ const json = (obj, status = 200) =>
 
 export default {
   async scheduled(event, env, ctx) {
+    await sqlTests(env); // first, so a broken reminder run never hides the founder's test result
     const r = await run(env).catch((e) => {
       console.error('kl-push error', String(e));
       throw e; // the cron run shows as failed in the dashboard
