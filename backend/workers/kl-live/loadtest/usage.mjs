@@ -1,5 +1,6 @@
 // Free-plan usage of kl-live for the last 24 h (Cloudflare GraphQL Analytics API). Read only.
 // Env: CLOUDFLARE_API_TOKEN (needs "Account Analytics: Read"), CLOUDFLARE_ACCOUNT_ID.
+// Duration / storage are for ALL Durable Objects of the account (only kl-live has any).
 // Prints numbers next to the Workers FREE plan daily limits. Never fails the job (best effort).
 const TOKEN = process.env.CLOUDFLARE_API_TOKEN;
 const ACC = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -14,7 +15,7 @@ const query = `query ($acc: String!, $since: Time!, $until: Time!, $script: Stri
       sum { requests errors subrequests } }
     doReq: durableObjectsInvocationsAdaptiveGroups(limit: 10, filter: { scriptName: $script, datetime_geq: $since, datetime_leq: $until }) {
       sum { requests } }
-    doTime: durableObjectsPeriodicGroups(limit: 10, filter: { scriptName: $script, datetime_geq: $since, datetime_leq: $until }) {
+    doTime: durableObjectsPeriodicGroups(limit: 10, filter: { datetime_geq: $since, datetime_leq: $until }) {
       sum { activeTime cpuTime inboundWebsocketMsgCount outboundWebsocketMsgCount } }
     doStore: durableObjectsStorageGroups(limit: 10, filter: { date_geq: $d1, date_leq: $d2 }) {
       max { storedBytes } }

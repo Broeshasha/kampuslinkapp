@@ -1,7 +1,7 @@
 # kl-live (Live game Worker): test + deploy from the repo, and the 300-bot load test.
 # Runs ONLY on pushes to the branch feat/live-backend that touch backend/workers/kl-live (never main, never the website).
 #   - every such push: unit tests, then `wrangler deploy` of kl-live
-#   - commit message contains [loadtest]: after the deploy, 300 labelled bots play one sped-up "test-" game
+#   - commit message STARTS with LOADTEST: after the deploy, 300 labelled bots play one sped-up "test-" game
 #     (test games never write to Supabase), then the free-plan usage of the last 24 h is printed.
 # GitHub secrets used: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (already there for the website),
 #                      KL_LIVE_ADMIN_TOKEN, KL_LIVE_LOADTEST_KEY (same values as the kl-live Worker secrets).
@@ -38,14 +38,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          npx wrangler deploy 2>&1 | tee deploy.log
+          set -o pipefail
+          npx wrangler deploy --config wrangler.toml 2>&1 | tee deploy.log
           url=$(grep -o 'https://kl-live\.[a-z0-9.-]*workers\.dev' deploy.log | head -1)
+          test -n "$url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Deployed: $url"
 
   loadtest:
     needs: deploy
-    if: contains(github.event.head_commit.message, '[loadtest]')
+    if: startsWith(github.event.head_commit.message, 'LOADTEST')
     runs-on: ubuntu-latest
     defaults:
       run:
