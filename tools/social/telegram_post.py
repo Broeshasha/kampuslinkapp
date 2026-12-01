@@ -179,14 +179,15 @@ def session_payload(channel: str) -> dict:
 
 
 def send(method: str, payload: dict) -> dict:
-    token = os.environ.get('TELEGRAM_BOT_TOKEN', '')
-    if not token:
-        raise SystemExit('TELEGRAM_BOT_TOKEN is missing')
-    req = urllib.request.Request(
-        f'https://api.telegram.org/bot{token}/{method}',
-        data=json.dumps(payload, ensure_ascii=False).encode('utf-8'),
-        headers={'Content-Type': 'application/json'}, method='POST')
+    # secrets pasted with a trailing line break are common: trim them
+    token = os.environ.get('TELEGRAM_BOT_TOKEN', '').strip()
+    if not token or any(c.isspace() for c in token):
+        raise SystemExit('TELEGRAM_BOT_TOKEN is missing or has spaces inside')
     try:
+        req = urllib.request.Request(
+            f'https://api.telegram.org/bot{token}/{method}',
+            data=json.dumps(payload, ensure_ascii=False).encode('utf-8'),
+            headers={'Content-Type': 'application/json'}, method='POST')
         with urllib.request.urlopen(req, timeout=30) as r:
             body = json.loads(r.read().decode('utf-8'))
     except urllib.error.HTTPError as e:  # never print the URL (it holds the token)
@@ -196,7 +197,9 @@ def send(method: str, payload: dict) -> dict:
             desc = ''
         raise SystemExit(f'Telegram refused {method}: HTTP {e.code} {desc}') from None
     except urllib.error.URLError as e:
-        raise SystemExit(f'Telegram unreachable: {e.reason}') from None
+        raise SystemExit(f'Telegram unreachable: {type(e.reason).__name__}') from None
+    except Exception as e:  # any other error: its message could carry the URL
+        raise SystemExit(f'Telegram call failed: {type(e).__name__}') from None
     if not body.get('ok'):
         raise SystemExit(f'Telegram refused {method}: {body.get("description", "")}')
     return body['result']
@@ -215,7 +218,7 @@ def main(argv=None) -> int:
     if not args.dry_run and not (7 <= now.hour < 22):
         print(f'{now:%H:%M} Algiers: quiet hours (22:00-07:00), nothing posted.')
         return 0
-    channel = os.environ.get('TELEGRAM_CHANNEL', '@channel')
+    channel = os.environ.get('TELEGRAM_CHANNEL', '@channel').strip()
     if args.kind == 'session':
         payload, method = session_payload(channel), 'sendMessage'
     else:
