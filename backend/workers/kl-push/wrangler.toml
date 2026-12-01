@@ -7,6 +7,7 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 keep_vars = true
 workers_dev = true
+preview_urls = false   # no extra public preview links per version
 
 [triggers]
 # every 15 min: pushes; 23:10 UTC = 00:10 Algiers: the nightly streak close (SQL 77)
