@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_repository.dart';
+import '../../core/config/phase2_flags.dart';
 import '../../core/logging/logger.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_mode_controller.dart';
@@ -20,6 +21,7 @@ import '../../data/catalog/catalog.dart' show isBacProvider;
 import '../../l10n/app_localizations.dart';
 import '../../render/reader_settings.dart';
 import '../../ui/legal_links.dart';
+import '../../ui/fhemt/sounds.dart';
 import '../../ui/max_width.dart';
 import '../../ui/states.dart';
 import '../auth/google_sign_in_button.dart';
@@ -68,6 +70,8 @@ class ProfilePage extends ConsumerWidget {
       const SizedBox(height: KSpace.xl),
       _SectionTitle(l10n.settingsTitle),
       const _SettingsCard(),
+      // Phase 2 (only behind p2_new_look): game sounds on/off.
+      if (ref.watch(phase2FlagsProvider).newLook) const GameSoundsTile(),
       // Bac students have no semesters (3AS, one year).
       if (signedIn && !ref.watch(isBacProvider)) ...[
         const SizedBox(height: KSpace.md),
@@ -740,7 +744,6 @@ class _DeleteDialogState extends State<_DeleteDialog> {
   }
 }
 
-
 /// Bac: "My studies" = the stream, no universities or semesters.
 class _BacStudiesTile extends ConsumerWidget {
   const _BacStudiesTile();
@@ -756,7 +759,11 @@ class _BacStudiesTile extends ConsumerWidget {
       leading: Icon(Icons.school_outlined, color: kc.accentText),
       title: Text(l10n.myStudiesTitle),
       subtitle: Text(
-        [l10n.trackBac, stream, year].where((v) => v.isNotEmpty).join(' \u00b7 '),
+        [
+          l10n.trackBac,
+          stream,
+          year,
+        ].where((v) => v.isNotEmpty).join(' \u00b7 '),
       ),
     );
   }

@@ -119,7 +119,7 @@ void main() {
       );
       final remind = find.widgetWithText(FilledButton, 'Remind me');
       expect(tester.widget<FilledButton>(remind).onPressed, isNull);
-      for (final t in ['17:30', '20:30', '21:30']) {
+      for (final t in ['18:30', '20:30', '21:30']) {
         expect(find.text(t), findsOneWidget);
       }
       await tester.tap(find.text('After dinner'));

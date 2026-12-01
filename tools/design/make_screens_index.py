@@ -70,6 +70,7 @@ STATE = {
     'home-card': 'Home card: ready / in progress / done / loading',
     'home-card-offline': 'Home card offline ("works offline")',
     'push-texts': 'how the reminder and comeback pushes look',
+    'sound-setting': 'Settings: game sounds on / off (silent phone = silent)',
 }
 LANG = {'ar': 'Arabic (RTL)', 'fr': 'French'}
 

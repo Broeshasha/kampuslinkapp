@@ -34,6 +34,7 @@ dependencies:
   timezone: ^0.10.1
   workmanager: ^0.10.10
   firebase_messaging: ^16.7.1
+  audioplayers: ^6.8.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -49,6 +50,7 @@ flutter:
     - .env
     - assets/fonts/OFL-Cairo.txt
     - assets/fonts/OFL-Noto.txt
+    - assets/sounds/
   fonts:
     - family: Cairo
       fonts:

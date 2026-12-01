@@ -237,6 +237,7 @@ final _shots = <_Shot>[
     load: FLoad.offline,
   ),
   const _Shot('daily5', 'push-texts', 'daily5', extra: 'push'),
+  const _Shot('daily5', 'sound-setting', 'daily5', extra: 'settings'),
   const _Shot('tokens', 'colours', 'tokens'),
   _Shot('tokens', 'type', 'tokens', act: (t) => _scroll(t, 700)),
 ];

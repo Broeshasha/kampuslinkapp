@@ -20,6 +20,7 @@ import '../../../render/source_adapter.dart';
 import '../study/study_models.dart';
 import '../study/study_views.dart';
 import '../core/core_loop.dart';
+import '../sounds.dart';
 import 'core_mock.dart';
 import 'mock_data.dart';
 import 'study_mock.dart';
@@ -1171,6 +1172,15 @@ class _Daily5Section extends StatelessWidget {
       'reminder' => const Align(
         alignment: Alignment.bottomCenter,
         child: ReminderPromptView(),
+      ),
+      'settings' => Material(
+        color: fc.bg,
+        child: Padding(
+          padding: EdgeInsets.only(
+            top: MediaQuery.paddingOf(context).top + KSpace.lg,
+          ),
+          child: const Column(children: [GameSoundsTile()]),
+        ),
       ),
       'card' => ColoredBox(
         color: fc.bg,

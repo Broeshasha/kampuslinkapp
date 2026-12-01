@@ -536,11 +536,12 @@ class FhemtStrings {
   // ------------------------------------------------- Core loop (Daily 5)
   // تحدي اليوم = "today's challenge" (the Daily 5; founder's name)
   String get daily5 => _t('تحدي اليوم', 'Défi du jour', "Today's challenge");
-  // "5 real bac questions"
+  // "5 bac-level questions" (founder, 1 Dec: honest title; the questions
+  // come from our reviewed pools, not always from a real bac paper)
   String get daily5Line => _t(
-    '5 أسئلة حقيقية من البكالوريا',
-    '5 vraies questions du bac',
-    '5 real bac questions',
+    '5 أسئلة بمستوى البكالوريا',
+    '5 questions niveau bac',
+    '5 bac-level questions',
   );
   // "N/5 done"
   String daily5Progress(int n) => _t('أنجزت $n/5', '$n/5 faites', '$n/5 done');
@@ -662,11 +663,11 @@ class FhemtStrings {
   String get notNow => _t('ليس الآن', 'Pas maintenant', 'Not now');
 
   // ------------------------------------------------- Push texts (preview)
-  // "Your 5 bac questions are ready 🔥"
+  // "Your 5 bac-level questions are ready 🔥"
   String get pushDaily => _t(
-    'أسئلتك الخمسة من البكالوريا جاهزة 🔥',
-    'Tes 5 questions du bac sont prêtes 🔥',
-    'Your 5 bac questions are ready 🔥',
+    'أسئلتك الخمسة بمستوى البكالوريا جاهزة 🔥',
+    'Tes 5 questions niveau bac sont prêtes 🔥',
+    'Your 5 bac-level questions are ready 🔥',
   );
   // "You asked us to remind you: today's challenge is waiting"
   String get pushDailyLine => _t(
@@ -685,5 +686,13 @@ class FhemtStrings {
     'سؤال من البكالوريا ينتظرك. 30 ثانية؟',
     'Une question du bac pour toi. 30 secondes ?',
     'A bac question for you. 30 seconds?',
+  );
+
+  // "Game sounds" / "Silent when your phone is on silent"
+  String get gameSounds => _t('أصوات اللعب', 'Sons du jeu', 'Game sounds');
+  String get gameSoundsHint => _t(
+    'صامتة عندما يكون هاتفك على الوضع الصامت',
+    'Muets quand ton téléphone est en silencieux',
+    'Silent when your phone is on silent',
   );
 }

@@ -10,6 +10,7 @@ import '../models.dart';
 import '../skeleton.dart';
 import '../streak.dart';
 import '../tokens.dart';
+import '../core/core_loop.dart';
 import 'spotlight.dart';
 
 /// The new Home: top bar + shelves from home.json (DESIGN_SPEC 6.1).
@@ -27,7 +28,14 @@ class FhemtHomeView extends StatelessWidget {
     this.controller,
     this.newStudent = false,
     this.actedOn = const {},
+    this.daily5 = Daily5State.ready,
+    this.daily5Done = 0,
   });
+
+  /// «تحدي اليوم» card: the core of the app, always right under the
+  /// spotlight (founder, 1 Dec).
+  final Daily5State daily5;
+  final int daily5Done;
 
   /// New student: the spotlight shows only first match + join channels.
   final bool newStudent;
@@ -107,6 +115,21 @@ class FhemtHomeView extends StatelessWidget {
         ),
       );
     }
+    slivers.add(
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(top: KSpace.sm),
+          child: Daily5Card(
+            state: load == FLoad.loading && feed == null
+                ? Daily5State.loading
+                : daily5,
+            done: daily5Done,
+            streak: streak,
+            offline: load == FLoad.offline,
+          ),
+        ),
+      ),
+    );
     if (load == FLoad.loading && feed == null) {
       slivers.add(
         const SliverToBoxAdapter(

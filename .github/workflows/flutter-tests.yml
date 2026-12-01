@@ -1,0 +1,39 @@
+name: Flutter tests
+
+# Runs the whole test suite + analyzer on GitHub (so the founder's laptop is
+# not blocked). Never deploys anything. The screenshot run (test_screens) stays
+# on the laptop because its PNGs live in docs/claude (not in git).
+on:
+  push:
+    branches: ['feat/**', 'fix/**', 'release/**']
+  workflow_dispatch:
+
+concurrency:
+  group: flutter-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.0
+          cache: true
+
+      # .env is a declared asset; tests need the file, not real keys.
+      - run: |
+          echo "SUPABASE_URL=https://example.invalid" > .env
+          echo "SUPABASE_ANON_KEY=test" >> .env
+
+      - run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Tests
+        run: flutter test --reporter expanded

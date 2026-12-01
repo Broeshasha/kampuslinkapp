@@ -8,6 +8,7 @@ import '../../../core/theme/tokens.dart';
 import '../../confetti.dart';
 import '../fhemt_strings.dart';
 import '../look.dart';
+import '../sounds.dart';
 import '../skeleton.dart';
 import '../streak.dart';
 import '../tokens.dart';
@@ -38,20 +39,28 @@ class GameQuestion {
 
 enum GameMode { firstMatch, daily5 }
 
-/// Game feel: haptics + a short system sound. Real sound files come with
-/// the audio package in the wiring step (sounds off when the phone is
-/// silent).
+/// Game feel: haptics + our own short sounds (lib/ui/fhemt/sounds.dart:
+/// silent on a silent phone or when turned off in Settings).
 abstract final class GameFeedback {
   static void right() {
     HapticFeedback.lightImpact();
-    SystemSound.play(SystemSoundType.click);
+    GameSounds.right();
   }
 
   static void wrong() {
     HapticFeedback.heavyImpact();
+    GameSounds.wrong();
   }
 
-  static void combo() => HapticFeedback.mediumImpact();
+  static void combo() {
+    HapticFeedback.mediumImpact();
+    GameSounds.combo();
+  }
+
+  static void win() {
+    HapticFeedback.mediumImpact();
+    GameSounds.win();
+  }
 }
 
 /// The quiz game used by the first match (vs a LABELLED bot at the
@@ -681,6 +690,7 @@ class MatchResultView extends StatelessWidget {
           ),
         ),
         if (won) const Positioned.fill(child: ConfettiBurst()),
+        if (won) const _PlayOnce(),
       ],
     );
   }
@@ -718,6 +728,7 @@ class _Daily5DoneViewState extends State<Daily5DoneView>
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
+    GameFeedback.win();
     if (FhemtLook.of(context).animate) {
       _c.forward();
     } else {
@@ -873,7 +884,7 @@ class _ReminderPromptViewState extends State<ReminderPromptView> {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
     final slots = [
-      ('after_school', s.slotAfterSchool, '17:30', Icons.backpack_outlined),
+      ('after_school', s.slotAfterSchool, '18:30', Icons.backpack_outlined),
       (
         'after_dinner',
         s.slotAfterDinner,
@@ -1338,4 +1349,23 @@ class PushPreview extends StatelessWidget {
 List<bool> botAnswersFor(int questions, double level, int seed) {
   final r = math.Random(seed);
   return [for (var i = 0; i < questions; i++) r.nextDouble() < level];
+}
+
+/// Plays the win sound once when shown.
+class _PlayOnce extends StatefulWidget {
+  const _PlayOnce();
+
+  @override
+  State<_PlayOnce> createState() => _PlayOnceState();
+}
+
+class _PlayOnceState extends State<_PlayOnce> {
+  @override
+  void initState() {
+    super.initState();
+    GameFeedback.win();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

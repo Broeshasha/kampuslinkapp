@@ -94,7 +94,7 @@ CORE = {'daily5', 'daily5Line', 'daily5Progress', 'daily5Done', 'worksWithoutNet
         'streakTick', 'youWon', 'soClose', 'playAgain', 'scoreLine', 'outOf5',
         'daysToMilestone', 'surpriseFreeze', 'streakSafe', 'backHome',
         'remindTomorrow', 'whenStudy', 'slotAfterSchool', 'slotAfterDinner',
-        'slotLate', 'permissionNext', 'notNow'}
+        'slotLate', 'permissionNext', 'notNow', 'gameSounds', 'gameSoundsHint'}
 PUSH = {'pushDaily', 'pushDailyLine', 'pushComebackPct', 'pushComebackPlain'}
 
 

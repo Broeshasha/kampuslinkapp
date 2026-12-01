@@ -1,3 +1,6 @@
+import 'dart:convert' show utf8;
+
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,7 +10,8 @@ import '../auth/auth_controller.dart';
 /// Phase 2 switches from app_config (DESIGN_SPEC 12). All OFF unless the
 /// server says so. Each key can be:
 ///   true            -> on for everyone
-///   ["<user id>"]   -> on only for these accounts (the founder first)
+///   ["sha256:<hex>"] -> on only for these accounts (fingerprint of the
+///                      user id; the founder first)
 ///   false / missing -> off
 /// Debug builds can force them from the design gallery.
 class Phase2Flags {
@@ -33,12 +37,19 @@ class Phase2Flags {
   final bool newLook, homeV2, channels, streakV2, liteDefault;
 }
 
-/// true, or a list that contains [userId].
+/// true, or a list that contains [userId] or its fingerprint
+/// "sha256:<hex of the lowercase id>". app_config goes to EVERY phone, so
+/// the server stores fingerprints, never raw user ids.
 bool flagOn(Object? value, String? userId) {
   if (value == true) return true;
-  if (value is List && userId != null) return value.contains(userId);
-  return false;
+  if (value is! List || userId == null) return false;
+  final id = userId.toLowerCase();
+  return value.contains(id) || value.contains(fingerprint(id));
 }
+
+/// "sha256:<hex>" of the lowercase user id (what app_config stores).
+String fingerprint(String userId) =>
+    'sha256:${sha256.convert(utf8.encode(userId.toLowerCase()))}';
 
 /// Debug-only override (null = follow the server).
 final phase2DebugOverrideProvider =

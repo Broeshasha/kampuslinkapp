@@ -32,4 +32,17 @@ void main() {
     expect(flagOn('true', founder), isFalse);
     expect(flagOn(founder, founder), isFalse);
   });
+
+  test('a fingerprint list switches on only that account', () {
+    // sha256 of the test id above, computed outside Dart (Python hashlib),
+    // so the app and the SQL agree on the fingerprint.
+    const hash =
+        'sha256:bafde89c041e1756082b933aaf16cad8e65dec48de748479352f657e89dd6da5';
+    expect(fingerprint(founder), hash);
+    expect(flagOn([hash], founder), isTrue);
+    expect(flagOn([hash], student), isFalse);
+    expect(flagOn([fingerprint(founder)], founder), isTrue);
+    expect(flagOn([fingerprint(founder)], founder.toUpperCase()), isTrue);
+    expect(flagOn([fingerprint(founder)], student), isFalse);
+  });
 }
