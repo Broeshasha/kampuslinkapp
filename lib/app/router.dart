@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +29,7 @@ import '../features/profile/math_audit_page.dart';
 import '../features/profile/saved_cards_page.dart';
 import '../features/profile/states_demo_page.dart';
 import '../features/profile/study_profile_page.dart';
+import '../ui/fhemt/gallery/design_gallery_page.dart';
 import 'app_shell.dart';
 import 'splash_page.dart';
 
@@ -62,6 +64,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/doctor', builder: (_, _) => const DownloadDoctorPage()),
       GoRoute(path: '/review', builder: (_, _) => const ReviewSessionPage()),
       GoRoute(path: '/shop', builder: (_, _) => const ShopPage()),
+      // Phase 2 design gallery: reachable only from a debug-build button.
+      if (kDebugMode)
+        GoRoute(
+          path: '/design',
+          builder: (context, _) =>
+              DesignGalleryPage(onClose: () => context.go('/profile')),
+        ),
       GoRoute(
         path: '/preview/:moduleId',
         builder: (_, state) =>

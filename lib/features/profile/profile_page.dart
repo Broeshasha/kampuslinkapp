@@ -88,6 +88,10 @@ class ProfilePage extends ConsumerWidget {
       if (kDebugMode) ...[
         const SizedBox(height: KSpace.lg),
         TextButton(
+          onPressed: () => context.go('/design'),
+          child: const Text('Design gallery, Phase 2 (debug)'),
+        ),
+        TextButton(
           onPressed: () => context.go('/profile/states'),
           child: const Text('UI states (debug)'),
         ),

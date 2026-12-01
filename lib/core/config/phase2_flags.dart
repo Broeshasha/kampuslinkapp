@@ -1,0 +1,65 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/catalog/catalog.dart';
+import '../auth/auth_controller.dart';
+
+/// Phase 2 switches from app_config (DESIGN_SPEC 12). All OFF unless the
+/// server says so. Each key can be:
+///   true            -> on for everyone
+///   ["<user id>"]   -> on only for these accounts (the founder first)
+///   false / missing -> off
+/// Debug builds can force them from the design gallery.
+class Phase2Flags {
+  const Phase2Flags({
+    this.newLook = false,
+    this.homeV2 = false,
+    this.channels = false,
+    this.streakV2 = false,
+    this.liteDefault = false,
+  });
+
+  factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
+    bool on(String key) => flagOn(c?[key], userId);
+    return Phase2Flags(
+      newLook: on('p2_new_look'),
+      homeV2: on('p2_home_v2'),
+      channels: on('p2_channels'),
+      streakV2: on('p2_streak_v2'),
+      liteDefault: on('p2_lite_default'),
+    );
+  }
+
+  final bool newLook, homeV2, channels, streakV2, liteDefault;
+}
+
+/// true, or a list that contains [userId].
+bool flagOn(Object? value, String? userId) {
+  if (value == true) return true;
+  if (value is List && userId != null) return value.contains(userId);
+  return false;
+}
+
+/// Debug-only override (null = follow the server).
+final phase2DebugOverrideProvider =
+    NotifierProvider<Phase2DebugOverride, Phase2Flags?>(
+      Phase2DebugOverride.new,
+    );
+
+class Phase2DebugOverride extends Notifier<Phase2Flags?> {
+  @override
+  Phase2Flags? build() => null;
+
+  void set(Phase2Flags? flags) {
+    if (kDebugMode) state = flags;
+  }
+}
+
+final phase2FlagsProvider = Provider<Phase2Flags>((ref) {
+  final forced = kDebugMode ? ref.watch(phase2DebugOverrideProvider) : null;
+  if (forced != null) return forced;
+  return Phase2Flags.fromConfig(
+    ref.watch(catalogValueProvider)?.config,
+    ref.watch(authControllerProvider).userId,
+  );
+});
