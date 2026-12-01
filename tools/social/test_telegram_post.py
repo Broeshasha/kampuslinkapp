@@ -58,8 +58,7 @@ class TelegramTest(unittest.TestCase):
             t.poll_payload('se', item, '@test')
 
     def test_channel_forms(self):
-        for raw in ('@fhemt', 'fhemt', ' fhemt
-', 't.me/fhemt', 'https://t.me/fhemt/'):
+        for raw in ('@fhemt', 'fhemt', ' fhemt' + chr(10), 't.me/fhemt', 'https://t.me/fhemt/'):
             self.assertEqual(t.normalize_channel(raw), '@fhemt', raw)
         self.assertEqual(t.normalize_channel('-1001234567890'), '-1001234567890')
 
