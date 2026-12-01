@@ -14,7 +14,9 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Windows: the golden pictures in test/ were made on Windows; Linux draws
+    # fonts slightly differently and would fail them.
+    runs-on: windows-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +28,8 @@ jobs:
           cache: true
 
       # .env is a declared asset; tests need the file, not real keys.
-      - run: |
+      - shell: bash
+        run: |
           echo "SUPABASE_URL=https://example.invalid" > .env
           echo "SUPABASE_ANON_KEY=test" >> .env
 
