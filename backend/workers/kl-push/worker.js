@@ -1,4 +1,5 @@
-// KampusLink kl-push: server-side reminders (MOT-3) + founder test push (Phase 1 step 2). Cloudflare Worker, free plan.
+// KampusLink kl-push: server-side reminders (MOT-3) + founder test push (Phase 1 step 2) + nightly streak close
+// (SQL 77). Cloudflare Worker, free plan.
 // Every 15 min (Cron Trigger, wrangler.toml): asks Supabase push_batch() who needs a push, sends them through
 // Firebase Cloud Messaging (HTTP v1), removes phones that are gone (push_dead_tokens).
 // Test push (SQL 66, testers only):
@@ -75,7 +76,9 @@ export function fcmMessage(token, m) {
     message: {
       token,
       notification: { title: m.title, body: m.body },
-      data: { kind: String(m.kind || 'comeback') },
+      // SQL 85: a comeback push may carry a bac question for the app to open (ids only, never text).
+      data: m.question_id != null ? { kind: String(m.kind || 'comeback'), question_id: String(m.question_id) }
+                                  : { kind: String(m.kind || 'comeback') },
       android: {
         priority: 'high',
         ttl: m.kind === 'test' ? '600s' : '21600s',
@@ -182,8 +185,22 @@ function sameText(a, b) {
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
 
+// SQL 77: the nightly streak close (00:10 Algiers = 23:10 UTC, Algeria has no summer time). One call a night;
+// while the new streak rule is off it answers {"skipped": ...} and changes nothing.
+export const CLOSE_CRON = '10 23 * * *';
+
+async function closeDay(env) {
+  const r = await rpc(env, 'streak_close_day', {});
+  console.log('kl-push streak close', JSON.stringify(r));
+  return r;
+}
+
 export default {
   async scheduled(event, env, ctx) {
+    if (event && event.cron === CLOSE_CRON) {
+      await closeDay(env); // a failure throws: the run shows as failed in the dashboard
+      return;
+    }
     await sqlTests(env); // first, so a broken reminder run never hides the founder's test result
     const r = await run(env).catch((e) => {
       console.error('kl-push error', String(e));

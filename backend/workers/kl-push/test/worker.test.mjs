@@ -36,3 +36,10 @@ test('test push: short life, own tag; reminder unchanged', () => {
   assert.equal(r.android.notification.channel_id, 'study_reminders');
   assert.equal(r.data.kind, 'comeback');
 });
+
+test('comeback push with a question: the id travels as data (text), nothing else', () => {
+  const m = fcmMessage('tok', { kind: 'comeback', title: 'Fhemt', body: '7 of 10', question_id: 1234 }).message;
+  assert.deepEqual(m.data, { kind: 'comeback', question_id: '1234' });
+  const n = fcmMessage('tok', { kind: 'comeback', title: 'Fhemt', body: 'b', question_id: null }).message;
+  assert.deepEqual(n.data, { kind: 'comeback' });
+});

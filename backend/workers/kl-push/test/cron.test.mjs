@@ -48,3 +48,25 @@ test('Firebase refuses: result says why, token kept', async () => {
   assert.equal(JSON.parse(done.body).p_result, 'sent 0, failed 1, removed 0: 403 PERMISSION_DENIED');
   assert.equal(calls.some((c) => c.url.endsWith('/push_dead_tokens')), false);
 });
+
+test('nightly cron: only the streak close runs, no push', async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push(String(url));
+    if (String(url).endsWith('/rpc/streak_close_day')) return new Response(JSON.stringify({ skipped: 'streak_rule is not qualify' }), { status: 200 });
+    throw new Error('unexpected ' + url);
+  };
+  await worker.scheduled({ cron: '10 23 * * *' }, env, {});
+  assert.deepEqual(calls, ['https://sb.test/rest/v1/rpc/streak_close_day']);
+});
+
+test('nightly cron: a server error makes the run fail', async () => {
+  globalThis.fetch = async () => new Response('boom', { status: 500 });
+  await assert.rejects(() => worker.scheduled({ cron: '10 23 * * *' }, env, {}), /streak_close_day 500/);
+});
+
+test('15-min cron never calls the streak close', async () => {
+  const calls = fakeFetch(200, '{"name":"m"}');
+  await worker.scheduled({ cron: '*/15 * * * *' }, env, {});
+  assert.equal(calls.some((c) => c.url.endsWith('/streak_close_day')), false);
+});
