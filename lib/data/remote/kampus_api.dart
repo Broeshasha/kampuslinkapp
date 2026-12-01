@@ -65,11 +65,13 @@ class KampusApi {
   );
 
   /// File 50 (BAC-1): bac onboarding. Returns get_me().
-  /// Errors: invalid_stream, invalid_year, not_offered, invalid_wilaya.
+  /// Errors: invalid_stream, invalid_year, not_offered, invalid_wilaya,
+  /// invalid_username, username_taken, username_not_allowed (SQL 89).
+  /// SQL 89: [wilaya] null = not asked (1.5.0 onboarding; the old one stays).
   Future<Map<String, dynamic>> setBacProfile({
     required String stream,
     required String year,
-    required int wilaya,
+    required int? wilaya,
     required String language,
     String? username,
   }) async => _map(
@@ -86,6 +88,23 @@ class KampusApi {
         )
         .timeout(_timeout),
   );
+
+  /// SQL 89: 3 free, allowed usernames ("swift_comet42").
+  Future<List<String>> suggestUsernames() async {
+    final r = await _client.rpc('suggest_usernames').timeout(_timeout);
+    return [for (final x in (r as List? ?? const [])) '$x'];
+  }
+
+  /// SQL 89: {ok} or {ok: false, reason: format | taken | not_allowed}.
+  Future<Map<String, dynamic>> checkUsername(String name) async => _map(
+    await _client
+        .rpc('check_username', params: {'p_name': name})
+        .timeout(_timeout),
+  );
+
+  /// SQL 87: {done: false} or {done: true, stream, score, bot_score, day}.
+  Future<Map<String, dynamic>> getFirstMatch() async =>
+      _map(await _client.rpc('get_first_match').timeout(_timeout));
 
   /// File 46: me + wallet + catalog in ONE call when the app opens. The
   /// catalog is null when [catalogHash] is still the server's.

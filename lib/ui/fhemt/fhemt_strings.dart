@@ -578,6 +578,29 @@ class FhemtStrings {
   );
   // "Another one" (reroll)
   String get anotherOne => _t('اسم آخر', 'Un autre', 'Another one');
+  // "This name is taken"
+  String get usernameTaken =>
+      _t('هذا الاسم مستعمل', 'Ce nom est déjà pris', 'This name is taken');
+  // "This name is not allowed"
+  String get usernameNotAllowed => _t(
+    'هذا الاسم غير مسموح به',
+    "Ce nom n'est pas autorisé",
+    'This name is not allowed',
+  );
+  // "3 to 20 characters: a-z, 0-9, _ or ."
+  String get usernameFormat => _t(
+    'من 3 إلى 20 حرفًا: a-z أو 0-9 أو _ أو .',
+    'De 3 à 20 caractères : a-z, 0-9, _ ou .',
+    '3 to 20 characters: a-z, 0-9, _ or .',
+  );
+  // "Soon" (a stream that is not open yet)
+  String get soon => _t('قريبًا', 'Bientôt', 'Soon');
+  // "Something went wrong. Try again."
+  String get tryAgainError => _t(
+    'حدث خطأ. حاول مرة أخرى.',
+    'Un problème est survenu. Réessaie.',
+    'Something went wrong. Try again.',
+  );
   // "Your first match"
   String get firstMatch =>
       _t('مباراتك الأولى', 'Ton premier match', 'Your first match');

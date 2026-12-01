@@ -172,6 +172,8 @@ class PickerTest(unittest.TestCase):
         quiz = [q for d in days.values() for q in d['questions'] if str(q['id']).startswith('q')]
         for q in quiz:
             self.assertIsInstance(q.get('question_id'), int)
+            # the shown right answer maps back to the source's correct_index (0 in the fake CDN)
+            self.assertEqual(q['option_order'][q['correct']], 0)
 
 
 if __name__ == '__main__':

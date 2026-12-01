@@ -25,6 +25,12 @@ class Analytics {
     'push_open',
     // Founder dashboard (18 Nov): funnel, features, quality. Codes/numbers only.
     'onboarding_step',
+    // 1.5.0 onboarding (no ids, no names)
+    'username_set',
+    'username_reroll',
+    'first_match_started',
+    'first_match_finished',
+    'first_match_skipped',
     'mission_done',
     'week_goal_reached',
     'week_freeze_used',

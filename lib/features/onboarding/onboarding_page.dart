@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
 import '../../core/auth/auth_repository.dart';
+import '../../core/config/phase2_flags.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/app_localizations.dart';
@@ -14,6 +15,7 @@ import '../profile/language_picker.dart';
 import '../reminders/reminder_step.dart';
 import '../motivation/motivation_step.dart';
 import 'download_step.dart';
+import 'fhemt_onboarding.dart';
 import 'onboarding_status.dart';
 import 'step_layout.dart';
 import 'studies_step.dart';
@@ -30,6 +32,9 @@ class OnboardingPage extends ConsumerStatefulWidget {
 
 class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   late int _step;
+
+  /// 1.5.0 flow: the student picked University -> the existing studies form.
+  bool _university = false;
 
   @override
   void initState() {
@@ -63,6 +68,13 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       if (next && _step < 2) _go(2);
     });
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    // 1.5.0 (app_config p2_onboarding): stream -> username -> first match.
+    if (_step >= 2 && !_university && ref.watch(phase2FlagsProvider).onboarding) {
+      return FhemtOnboardingFlow(
+        onFinish: _finish,
+        onUniversity: () => setState(() => _university = true),
+      );
+    }
     final Widget body = switch (_step) {
       0 => _WelcomeStep(
         onNext: () => _go(ref.read(isSignedInProvider) ? 2 : 1),

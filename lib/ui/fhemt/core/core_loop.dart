@@ -24,9 +24,18 @@ class GameQuestion {
     this.lessonTitle,
     this.year,
     this.subject = FSubject.general,
+    this.questionId,
+    this.optionOrder,
+    this.lessonId,
   });
 
   final String question;
+
+  /// Source question id (quiz items only) and the shown -> source option
+  /// order: the app sends a normal "answer" op with the source's index.
+  final int? questionId;
+  final List<int>? optionOrder;
+  final int? lessonId;
   final List<String> options;
   final int correct;
   final String solution;
@@ -65,6 +74,9 @@ List<GameQuestion> daily5FromJson(Map<String, dynamic> doc, String lang) {
             ? '${title[lang] ?? title['ar'] ?? ''}'
             : null,
         year: q['bac_year'] is int ? q['bac_year'] as int : null,
+        questionId: q['question_id'] is int ? q['question_id'] as int : null,
+        optionOrder: _optionOrder(q['option_order'], options.length),
+        lessonId: q['lesson_id'] is int ? q['lesson_id'] as int : null,
         subject: switch (q['subject']) {
           'svt' => FSubject.svt,
           'math' || 'maths' => FSubject.maths,
@@ -76,6 +88,14 @@ List<GameQuestion> daily5FromJson(Map<String, dynamic> doc, String lang) {
     );
   }
   return out;
+}
+
+List<int>? _optionOrder(Object? v, int n) {
+  if (v is! List || v.length != n || !v.every((x) => x is int)) return null;
+  final order = [for (final x in v) x as int];
+  return {...order}.length == n && order.every((x) => x >= 0 && x < n)
+      ? order
+      : null;
 }
 
 enum GameMode { firstMatch, daily5 }
@@ -119,6 +139,7 @@ class QuizGameView extends StatefulWidget {
     this.showFeedbackNow = false,
     this.autoAdvance = true,
     this.onFinished,
+    this.onAnswers,
   });
 
   final GameMode mode;
@@ -136,6 +157,10 @@ class QuizGameView extends StatefulWidget {
   final bool showFeedbackNow;
   final bool autoAdvance;
   final ValueChanged<int>? onFinished;
+
+  /// At the end, before [onFinished]: the shown option picked per question
+  /// (-1 = time up) and the bot's score.
+  final void Function(List<int> answers, int botScore)? onAnswers;
 
   @override
   State<QuizGameView> createState() => _QuizGameViewState();
@@ -205,6 +230,7 @@ class _QuizGameViewState extends State<QuizGameView> {
   void _next() {
     if (!mounted) return;
     if (_index + 1 >= widget.questions.length) {
+      widget.onAnswers?.call(List.unmodifiable(_answers), _botScore);
       widget.onFinished?.call(_score);
       return;
     }
@@ -674,9 +700,16 @@ class _SolutionPanel extends StatelessWidget {
 
 /// End of the first match: win with confetti, or "So close! Play again?".
 class MatchResultView extends StatelessWidget {
-  const MatchResultView({super.key, required this.you, required this.bot});
+  const MatchResultView({
+    super.key,
+    required this.you,
+    required this.bot,
+    this.onContinue,
+    this.onPlayAgain,
+  });
 
   final int you, bot;
+  final VoidCallback? onContinue, onPlayAgain;
 
   @override
   Widget build(BuildContext context) {
@@ -719,12 +752,15 @@ class MatchResultView extends StatelessWidget {
                   ),
                   const Spacer(),
                   FilledButton(
-                    onPressed: () {},
+                    onPressed: won ? onContinue : (onPlayAgain ?? onContinue),
                     child: Text(won ? s.continueLabel : s.playAgain),
                   ),
                   const SizedBox(height: KSpace.sm),
                   if (!won)
-                    TextButton(onPressed: () {}, child: Text(s.continueLabel)),
+                    TextButton(
+                      onPressed: onContinue,
+                      child: Text(s.continueLabel),
+                    ),
                 ],
               ),
             ),
@@ -1136,9 +1172,20 @@ class Daily5Card extends StatelessWidget {
 /// Onboarding screen A: «أنا أحضّر...» one tap (LOOK only; the 1.5.0
 /// logic stays with its own session).
 class StreamPickView extends StatelessWidget {
-  const StreamPickView({super.key, this.onPick});
+  const StreamPickView({
+    super.key,
+    this.onPick,
+    this.onLanguage,
+    this.soon = const {},
+  });
 
   final ValueChanged<String>? onPick;
+
+  /// 'ar' / 'fr' / 'en' from the small switch (null = look only).
+  final ValueChanged<String>? onLanguage;
+
+  /// Stream ids shown but not open yet ("Soon"), e.g. {'m'}.
+  final Set<String> soon;
 
   @override
   Widget build(BuildContext context) {
@@ -1147,11 +1194,11 @@ class StreamPickView extends StatelessWidget {
     Widget option(String id, String label, IconData icon, Color c) => Padding(
       padding: const EdgeInsets.only(bottom: KSpace.md),
       child: Material(
-        color: fc.tint(c, 0.16),
+        color: fc.tint(c, soon.contains(id) ? 0.06 : 0.16),
         borderRadius: BorderRadius.circular(KRadius.card),
         child: InkWell(
           borderRadius: BorderRadius.circular(KRadius.card),
-          onTap: () => onPick?.call(id),
+          onTap: soon.contains(id) ? null : () => onPick?.call(id),
           child: Padding(
             padding: const EdgeInsets.all(KSpace.lg),
             child: Row(
@@ -1169,10 +1216,18 @@ class StreamPickView extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
-                    style: FType.headline.copyWith(color: fc.text),
+                    style: FType.headline.copyWith(
+                      color: soon.contains(id) ? fc.textSoft : fc.text,
+                    ),
                   ),
                 ),
-                const Icon(Icons.arrow_forward_rounded),
+                if (soon.contains(id))
+                  Text(
+                    s.soon,
+                    style: FType.caption.copyWith(color: fc.textSoft),
+                  )
+                else
+                  const Icon(Icons.arrow_forward_rounded),
               ],
             ),
           ),
@@ -1197,7 +1252,7 @@ class StreamPickView extends StatelessWidget {
                   ],
                   selected: {s.lang},
                   showSelectedIcon: false,
-                  onSelectionChanged: (_) {},
+                  onSelectionChanged: (v) => onLanguage?.call(v.first),
                 ),
               ),
               const Spacer(),
@@ -1236,24 +1291,101 @@ class StreamPickView extends StatelessWidget {
   }
 }
 
-/// Onboarding screen B: username with 3 suggestions + reroll (LOOK only).
+/// Why a username was refused (server reasons of check_username /
+/// set_bac_profile).
+enum UsernameProblem { format, taken, notAllowed, failed }
+
+/// The server's rule (set_bac_profile): 3-20 of a-z 0-9 _ .
+final usernamePattern = RegExp(r'^[a-z0-9_.]{3,20}$');
+
+/// Onboarding screen B: username with 3 suggestions + reroll. Without
+/// callbacks it is the gallery look.
 class UsernameView extends StatefulWidget {
-  const UsernameView({super.key, required this.suggestions});
+  const UsernameView({
+    super.key,
+    required this.suggestions,
+    this.onReroll,
+    this.onSubmit,
+  });
 
   final List<String> suggestions;
+
+  /// 3 new free names from the server.
+  final Future<List<String>> Function()? onReroll;
+
+  /// Saves the name; returns null when done, else why not.
+  final Future<UsernameProblem?> Function(String name)? onSubmit;
 
   @override
   State<UsernameView> createState() => _UsernameViewState();
 }
 
 class _UsernameViewState extends State<UsernameView> {
-  late final _ctrl = TextEditingController(text: widget.suggestions.first);
+  late List<String> _names = widget.suggestions;
+  late final _ctrl = TextEditingController(
+    text: widget.suggestions.isEmpty ? '' : widget.suggestions.first,
+  );
+  UsernameProblem? _problem;
+  bool _busy = false;
 
   @override
   void dispose() {
     _ctrl.dispose();
     super.dispose();
   }
+
+  Future<void> _reroll() async {
+    final f = widget.onReroll;
+    if (f == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final names = await f();
+      if (mounted && names.isNotEmpty) {
+        setState(() {
+          _names = names;
+          _ctrl.text = names.first;
+          _problem = null;
+        });
+      }
+    } catch (_) {
+      // keep the names on screen; the student can type one
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    final f = widget.onSubmit;
+    if (f == null || _busy) return;
+    final name = _ctrl.text.trim().toLowerCase();
+    if (!usernamePattern.hasMatch(name)) {
+      setState(() => _problem = UsernameProblem.format);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    UsernameProblem? p;
+    try {
+      p = await f(name);
+    } catch (_) {
+      p = UsernameProblem.failed;
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _problem = p;
+      });
+    }
+  }
+
+  String _problemText(FhemtStrings s) => switch (_problem!) {
+    UsernameProblem.format => s.usernameFormat,
+    UsernameProblem.taken => s.usernameTaken,
+    UsernameProblem.notAllowed => s.usernameNotAllowed,
+    UsernameProblem.failed => s.tryAgainError,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -1274,11 +1406,23 @@ class _UsernameViewState extends State<UsernameView> {
                 textDirection: TextDirection.ltr,
                 child: TextField(
                   controller: _ctrl,
+                  enabled: !_busy,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  maxLength: 20,
+                  // no autocorrect, latin keyboard
+                  keyboardType: TextInputType.visiblePassword,
+                  onChanged: (_) {
+                    if (_problem != null) setState(() => _problem = null);
+                  },
+                  onSubmitted: (_) => _submit(),
                   style: FType.headline.copyWith(color: fc.text),
                   decoration: InputDecoration(
                     filled: true,
+                    counterText: '',
                     fillColor: fc.surfaceSunken,
                     prefixText: '@',
+                    errorText: _problem == null ? null : _problemText(s),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(KRadius.button),
                       borderSide: BorderSide.none,
@@ -1296,20 +1440,33 @@ class _UsernameViewState extends State<UsernameView> {
                 spacing: KSpace.sm,
                 runSpacing: KSpace.sm,
                 children: [
-                  for (final u in widget.suggestions)
+                  for (final u in _names)
                     ActionChip(
                       label: Text('@$u', textDirection: TextDirection.ltr),
-                      onPressed: () => setState(() => _ctrl.text = u),
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                              _ctrl.text = u;
+                              _problem = null;
+                            }),
                     ),
                   ActionChip(
                     avatar: const Icon(Icons.casino_outlined, size: 18),
                     label: Text(s.anotherOne),
-                    onPressed: () {},
+                    onPressed: _busy ? null : _reroll,
                   ),
                 ],
               ),
               const Spacer(),
-              FilledButton(onPressed: () {}, child: Text(s.start)),
+              FilledButton(
+                onPressed: _busy ? null : _submit,
+                child: _busy
+                    ? const SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      )
+                    : Text(s.start),
+              ),
             ],
           ),
         ),

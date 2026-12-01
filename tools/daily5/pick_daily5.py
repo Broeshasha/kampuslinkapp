@@ -240,6 +240,9 @@ def shuffle_options(item: dict, rnd: random.Random) -> None:
         if len(opts) == n:
             item[lang]['options'] = [opts[i] for i in order]
     item['correct'] = order.index(item['correct'])
+    # shown option i = the source's option option_order[i]: the app maps the student's choice back for the
+    # normal "answer" op (the server checks the source's correct_index)
+    item['option_order'] = order
 
 
 # ----------------------------------------------------------------- picking

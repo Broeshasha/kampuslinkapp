@@ -21,6 +21,7 @@ class Phase2Flags {
     this.channels = false,
     this.streakV2 = false,
     this.liteDefault = false,
+    this.onboarding = false,
   });
 
   factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
@@ -31,10 +32,15 @@ class Phase2Flags {
       channels: on('p2_channels'),
       streakV2: on('p2_streak_v2'),
       liteDefault: on('p2_lite_default'),
+      onboarding: on('p2_onboarding'),
     );
   }
 
   final bool newLook, homeV2, channels, streakV2, liteDefault;
+
+  /// 1.5.0 onboarding: stream -> username -> first match (no wilaya, no
+  /// reminder / motivation / download steps).
+  final bool onboarding;
 }
 
 /// true, or a list that contains [userId] or its fingerprint

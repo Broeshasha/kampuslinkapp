@@ -1,0 +1,248 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/analytics/analytics.dart';
+import '../../core/errors/app_failure.dart';
+import '../../core/errors/result.dart';
+import '../../core/l10n/locale_controller.dart';
+import '../../data/catalog/catalog.dart';
+import '../../data/core_loop/core_loop_repository.dart';
+import '../../data/profile/offers.dart';
+import '../../data/profile/study_level.dart';
+import '../../data/providers.dart';
+import '../../ui/fhemt/core/core_loop.dart';
+import '../../ui/fhemt/look.dart';
+import '../../ui/fhemt/theme.dart';
+import 'onboarding_status.dart';
+
+/// 1.5.0 onboarding (PLAN_1.5.0 §1, behind app_config p2_onboarding):
+/// "I'm preparing..." (stream) -> username -> first match (5 questions vs the
+/// labelled bot) -> result -> Home. No wilaya, no reminder / motivation /
+/// download steps (reminders are asked after the first «تحدي اليوم»).
+/// University -> [onUniversity] (the existing studies form).
+class FhemtOnboardingFlow extends ConsumerStatefulWidget {
+  const FhemtOnboardingFlow({
+    super.key,
+    required this.onFinish,
+    required this.onUniversity,
+  });
+
+  final Future<void> Function() onFinish;
+  final VoidCallback onUniversity;
+
+  @override
+  ConsumerState<FhemtOnboardingFlow> createState() => _FlowState();
+}
+
+enum _Step { stream, username, loading, match, result }
+
+class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
+  _Step _step = _Step.stream;
+  String _stream = 'se';
+  late Future<List<String>> _names;
+  List<GameQuestion> _questions = const [];
+  List<bool> _bot = const [];
+  int _you = 0, _botScore = 0, _round = 0;
+  bool _recorded = false;
+  final _clock = Stopwatch();
+
+  @override
+  void initState() {
+    super.initState();
+    _names = _suggest();
+    Analytics.log('onboarding_step', {'step': 0, 'name': 'p2_stream'});
+  }
+
+  Future<List<String>> _suggest() async {
+    final api = ref.read(kampusApiProvider);
+    if (api == null) return const [];
+    try {
+      return await api.suggestUsernames();
+    } catch (_) {
+      return const []; // the student can still type a name
+    }
+  }
+
+  OnboardingOffers? get _offers {
+    final m = ref.read(onboardingOptionsProvider).value;
+    return m == null ? null : OnboardingOffers.fromMap(m);
+  }
+
+  Set<String> _soonStreams() {
+    final offers = _offers;
+    if (offers == null) return const {'m'};
+    final open = {
+      for (final s in offers.bacStreams)
+        if (s.active) s.code,
+    };
+    return {
+      for (final id in const ['se', 'm'])
+        if (!open.contains(id)) id,
+    };
+  }
+
+  void _go(_Step s) {
+    setState(() => _step = s);
+    Analytics.log('onboarding_step', {'step': s.index, 'name': 'p2_${s.name}'});
+  }
+
+  Future<UsernameProblem?> _save(String name) async {
+    final api = ref.read(kampusApiProvider);
+    if (api == null) return UsernameProblem.failed;
+    final year = _offers?.bacYears.firstOrNull?.year ?? '3AS';
+    final lang = Localizations.localeOf(context).languageCode;
+    // the page may change while we wait: use the app-wide container
+    final container = ProviderScope.containerOf(context, listen: false);
+    final r = await guard(
+      () => api.setBacProfile(
+        stream: _stream,
+        year: year,
+        wilaya: null,
+        language: lang,
+        username: name,
+      ),
+    );
+    switch (r) {
+      case Ok():
+        await container.read(studyLevelProvider.notifier).save(year, null);
+        container.invalidate(catalogProvider);
+        container.invalidate(meProvider);
+        Analytics.log('username_set');
+        if (mounted) unawaited(_startMatch());
+        return null;
+      case Err(:final failure):
+        if (failure is ValidationFailure) {
+          return switch (failure.code) {
+            'username_taken' => UsernameProblem.taken,
+            'username_not_allowed' => UsernameProblem.notAllowed,
+            'invalid_username' => UsernameProblem.format,
+            _ => UsernameProblem.failed,
+          };
+        }
+        return UsernameProblem.failed;
+    }
+  }
+
+  Future<void> _startMatch() async {
+    _go(_Step.loading);
+    final lang = Localizations.localeOf(context).languageCode;
+    final qs = await ref
+        .read(coreLoopRepositoryProvider)
+        .loadFirstMatch(_stream, lang);
+    if (!mounted) return;
+    if (qs == null || qs.isEmpty) {
+      // nothing reachable: never a dead end, Home it is
+      Analytics.log('first_match_skipped');
+      await widget.onFinish();
+      return;
+    }
+    _questions = qs.take(5).toList();
+    _newRound();
+    Analytics.log('first_match_started');
+    _go(_Step.match);
+  }
+
+  void _newRound() {
+    _round++;
+    // the bot's answers are fixed BEFORE the game from its level (beginner)
+    _bot = botAnswersFor(_questions.length, 0.5, _questions.length * 31 + _round);
+    _clock
+      ..reset()
+      ..start();
+  }
+
+  Future<void> _matchDone(List<int> answers, int botScore) async {
+    _clock.stop();
+    final repo = ref.read(coreLoopRepositoryProvider);
+    final you = [
+      for (var i = 0; i < answers.length && i < _questions.length; i++)
+        if (answers[i] == _questions[i].correct) 1,
+    ].length;
+    setState(() {
+      _you = you;
+      _botScore = botScore;
+    });
+    await repo.recordAnswers(_questions, answers);
+    if (!_recorded) {
+      _recorded = true; // one first match per student (the server keeps one)
+      await repo.recordFirstMatch(
+        stream: _stream,
+        score: you,
+        botScore: botScore,
+        seconds: _clock.elapsed.inSeconds,
+      );
+    }
+    Analytics.log('first_match_finished', {'score': you, 'won': you > botScore ? 1 : 0});
+    if (mounted) _go(_Step.result);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(onboardingOptionsProvider); // open streams (Bac M shows "Soon" until offered)
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final Widget body = switch (_step) {
+      _Step.stream => StreamPickView(
+        soon: _soonStreams(),
+        onLanguage: (code) =>
+            ref.read(localeControllerProvider.notifier).setLanguage(code),
+        onPick: (id) {
+          if (id == 'uni') {
+            widget.onUniversity();
+            return;
+          }
+          _stream = id;
+          _go(_Step.username);
+        },
+      ),
+      _Step.username => FutureBuilder<List<String>>(
+        future: _names,
+        builder: (context, snap) => snap.connectionState != ConnectionState.done
+            ? const Center(child: CircularProgressIndicator())
+            : UsernameView(
+                suggestions: snap.data ?? const [],
+                onReroll: () {
+                  Analytics.log('username_reroll');
+                  return _suggest();
+                },
+                onSubmit: _save,
+              ),
+      ),
+      _Step.loading => const Center(child: CircularProgressIndicator()),
+      _Step.match => QuizGameView(
+        key: ValueKey(_round),
+        mode: GameMode.firstMatch,
+        questions: _questions,
+        botAnswers: _bot,
+        onAnswers: _matchDone,
+      ),
+      _Step.result => MatchResultView(
+        you: _you,
+        bot: _botScore,
+        onContinue: widget.onFinish,
+        onPlayAgain: () {
+          _newRound();
+          _go(_Step.match);
+        },
+      ),
+    };
+    return Theme(
+      data: dark ? FhemtTheme.dark() : FhemtTheme.light(),
+      child: FhemtLook(
+        child: PopScope(
+          canPop: _step == _Step.stream,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _step == _Step.username) _go(_Step.stream);
+          },
+          child: Scaffold(
+            body: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: KeyedSubtree(key: ValueKey(_step), child: body),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
