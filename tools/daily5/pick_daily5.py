@@ -61,6 +61,16 @@ class Fetcher:
         self.base = base
         self.cache: dict[str, object] = {}
 
+    def prefetch(self, paths) -> None:
+        """Fetches many files in parallel (the CDN is far from GitHub and
+        from Algeria; one by one takes minutes)."""
+        from concurrent.futures import ThreadPoolExecutor
+        todo = [p for p in dict.fromkeys(paths) if p and p not in self.cache]
+        if not todo or self.local:
+            return
+        with ThreadPoolExecutor(max_workers=12) as ex:
+            list(ex.map(lambda p: self.json(p, optional=True), todo))
+
     def json(self, path: str, optional: bool = False):
         if path in self.cache:
             return self.cache[path]
@@ -255,6 +265,11 @@ class Picker:
         self.log: list[str] = []
         self.bad: set[str] = set()  # failed a check once: never tried again
         seen: set[str] = set()
+        fetch.prefetch(m['cdn_path'] for m in modules)
+        mans = [fetch.json(m['cdn_path']) for m in modules]
+        fetch.prefetch([d['path'] for man in mans for d in man.get('duels') or []]
+                       + [l['path'] for man in mans for l in man.get('lessons') or []]
+                       + [(man.get('extras') or {}).get('path') for man in mans])
         for m in modules:
             man = fetch.json(m['cdn_path'])
             self.manifests[m['module_id']] = man

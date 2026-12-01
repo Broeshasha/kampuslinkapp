@@ -1,0 +1,55 @@
+name: Telegram daily posts
+
+# Public Fhemt Telegram channel (bot = admin with "Post messages" only).
+#   12:00 UTC = 13:00 Algiers: «سؤال اليوم» quiz poll
+#   19:00 UTC = 20:00 Algiers: «حصة المراجعة الآن» message + Play Store link
+# GitHub cron is UTC and may run some minutes late. Nothing is ever posted
+# 22:00-07:00 Algiers (the script checks). A failing run posts nothing and is
+# red here. Scheduled runs only start once this file is on the default branch.
+# Test by hand: Actions > "Telegram daily posts" > Run workflow (choose poll
+# or session), or push to the branch "telegram-test" (posts a poll).
+on:
+  schedule:
+    - cron: '0 12 * * *'
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: 'What to post'
+        type: choice
+        options: [poll, session]
+        default: poll
+  push:
+    branches: ['telegram-test']
+
+concurrency:
+  group: telegram-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Choose what to post
+        id: kind
+        shell: bash
+        run: |
+          kind="poll"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then kind="${{ inputs.kind }}"; fi
+          if [ "${{ github.event.schedule }}" = "0 19 * * *" ]; then kind="session"; fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+
+      - name: Post
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL: ${{ secrets.TELEGRAM_CHANNEL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: python tools/social/telegram_post.py --kind "${{ steps.kind.outputs.kind }}"

@@ -209,6 +209,16 @@ TAIL = f"""
 | ثنائي القطب RC، ثابت الزمن، النظام الدائم، ناقل أومي، شحن المكثفة | RC circuit, time constant, steady state, resistor, charging the capacitor | Fusha (3AS physics) | sample posts | {S['phys']}. Moroccan books say «موصل أومي», «التتبع الزمني»: not used. | yes |
 | زمن نصف التفاعل، المتفاعل المحد، تقدم التفاعل، المتابعة الزمنية لتحول كيميائي | half-reaction time, limiting reactant, advancement, following a reaction over time | Fusha (3AS chemistry) | sample posts | same | yes |
 
+## B2. Telegram channel texts (tools/social/telegram_post.py)
+
+| Arabic | English meaning | Fusha or Darija | Where | Source | Needs native check |
+|---|---|---|---|---|---|
+| سؤال اليوم | question of the day | Fusha | daily quiz poll, 13:00 Algiers | plain Fusha (same as the app) | yes |
+| حصة المراجعة الآن · 5 أسئلة جديدة في التطبيق | revision session now · 5 new questions in the app | Fusha | 20:00 Algiers message + Play Store link | founder's text (brief 1 Dec); «حصة» = class session ({S['hissa']}) | yes |
+| علوم الطبيعة والحياة / الرياضيات / العلوم الفيزيائية | natural and life sciences / mathematics / physical sciences | Fusha | subject tag on the poll | official subject names (section B) | yes |
+| علوم تجريبية / رياضيات | experimental sciences / mathematics (stream) | Fusha | stream tag on the poll | {S['shoba']} | yes |
+| بكالوريا 2023 | bac 2023 | Fusha | tag, only when the question has a real source exam year | {S['bac']} | yes |
+
 ## C. Darija phrases checked (used or not)
 
 | Arabic | English meaning | Fusha or Darija | Where in the app | Source | Needs native check |

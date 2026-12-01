@@ -44,3 +44,7 @@ jobs:
       - name: Daily 5 picker tests
         shell: bash
         run: python -m unittest discover -s tools/daily5 -p "test_*.py"
+
+      - name: Telegram post tests
+        shell: bash
+        run: python -m unittest discover -s tools/social -p "test_*.py"
