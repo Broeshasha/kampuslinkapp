@@ -47,7 +47,7 @@ class CoreLoopRepository {
     }
   }
 
-  /// The first match of [stream] ('se', 'm'): v1/starter/<stream>.json, else
+  /// The first match of [stream] ('se', 'm'): `v1/starter/<stream>.json`, else
   /// today's «تحدي اليوم» file. null = nothing reachable (the student goes
   /// straight to Home; never a dead end).
   Future<List<GameQuestion>?> loadFirstMatch(String stream, String lang) async =>
