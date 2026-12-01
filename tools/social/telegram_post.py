@@ -5,6 +5,12 @@
                   answer set, short solution as the explanation)
   --kind session  20:00 Algiers: «حصة المراجعة الآن · 5 أسئلة جديدة في التطبيق»
                   + the Play Store link
+  --kind solution 21:30 Algiers: the day's full reviewed solution (unchanged),
+                  as a REPLY to that day's 13:00 poll, + «أسئلة أخرى مثل هذا
+                  في التطبيق 👇» + the Play Store link
+
+The poll run writes --state-dir/poll-<day>.json ({day, item, message_id}); the
+workflow keeps it in the Actions cache for the 21:30 run. Max 3 posts a day.
 
 Questions come from the same reviewed duel pools as the Daily 5 (CDN
 manifests, via daily5_sources() on Supabase), with the same checks. One
@@ -42,6 +48,7 @@ import pick_daily5 as d5  # noqa: E402  (same pools, resolve + checks)
 
 PLAY_URL = 'https://play.google.com/store/apps/details?id=com.kampuslink.kampuslink'
 MAX_Q, MAX_OPT, MAX_EXPL = 300, 100, 200
+MAX_SOLUTION = 900  # the 21:30 reply stays readable on a phone
 KINDS = ('concept', 'short_calc', 'recall')
 
 # Arabic texts (meaning in English; logged in docs/claude/ARABIC_GLOSSARY.md).
@@ -54,6 +61,8 @@ SUBJECT_AR = {  # official Algerian subject names
 }
 STREAM_AR = {'se': 'علوم تجريبية', 'm': 'رياضيات'}  # experimental sciences / mathematics streams
 BAC_AR = 'بكالوريا {year}'  # "bac <year>"
+SOLUTION_LATER = 'الحل الكامل على الساعة 21:30'  # "full solution at 21:30"
+MORE_IN_APP = 'أسئلة أخرى مثل هذا في التطبيق 👇'  # "more questions like this in the app 👇"
 
 
 def algiers_now() -> dt.datetime:
@@ -126,7 +135,9 @@ def eligible(picker: d5.Picker) -> list[dict]:
                 continue
             if not (3 <= len(opts) <= 4) or len({o for o in opts}) != len(opts):
                 continue
-            if len(expl) > MAX_EXPL or any(len(o) > MAX_OPT for o in opts):
+            # the full solution goes out at 21:30 as it is (no rewriting); a
+            # long one only changes the poll's pop-up to "full solution at 21:30"
+            if len(expl) > MAX_SOLUTION or any(len(o) > MAX_OPT for o in opts):
                 continue
             # an explanation must explain: not just a reference like "E2-D15"
             if len(expl) < 12 or re.search(r'\b[A-Z]\d+-[A-Z]?\d+\b', expl):
@@ -166,8 +177,18 @@ def poll_payload(stream: str, item: dict, channel: str) -> dict:
         'options': [{'text': o} for o in item['options']],
         'type': 'quiz',
         'correct_option_id': item['correct'],
-        'explanation': item['explanation'],
+        'explanation': item['explanation'] if len(item['explanation']) <= MAX_EXPL else SOLUTION_LATER,
         'is_anonymous': True,
+    }
+
+
+def solution_payload(item: dict, channel: str, poll_message_id: int) -> dict:
+    """The reviewed solution, unchanged, as a reply to the day's poll."""
+    return {
+        'chat_id': channel,
+        'text': f'{item["explanation"]}\n\n{MORE_IN_APP}\n{PLAY_URL}',
+        'reply_parameters': {'message_id': poll_message_id, 'allow_sending_without_reply': False},
+        'disable_web_page_preview': True,
     }
 
 
@@ -217,7 +238,9 @@ def send(method: str, payload: dict) -> dict:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument('--kind', choices=['poll', 'session'], required=True)
+    ap.add_argument('--kind', choices=['poll', 'session', 'solution'], required=True)
+    ap.add_argument('--state-dir', default='tg_state', help='poll-<day>.json is written / read here')
+    ap.add_argument('--reply-to', type=int, help='solution: the poll message id (else from the state file)')
     ap.add_argument('--dry-run', action='store_true', help='build and print, send nothing')
     ap.add_argument('--sources-json')
     ap.add_argument('--local-cdn')
@@ -229,10 +252,13 @@ def main(argv=None) -> int:
         print(f'{now:%H:%M} Algiers: quiet hours (22:00-07:00), nothing posted.')
         return 0
     channel = normalize_channel(os.environ.get('TELEGRAM_CHANNEL', '@channel'))
+    day = dt.date.fromisoformat(args.day) if args.day else now.date()
+    state = Path(args.state_dir) / f'poll-{day.isoformat()}.json'
+    if args.kind == 'solution' and args.reply_to is None and not state.exists():
+        raise SystemExit(f'no poll state for {day}: nothing posted')
     if args.kind == 'session':
         payload, method = session_payload(channel), 'sendMessage'
     else:
-        day = dt.date.fromisoformat(args.day) if args.day else now.date()
         fetch = d5.Fetcher(args.local_cdn)
         sources = d5.load_sources(args)
         streams = {}
@@ -243,7 +269,18 @@ def main(argv=None) -> int:
         if not streams:
             raise SystemExit('no stream has enough checked questions: nothing posted')
         stream, item = pick_for(day, streams)
-        payload, method = poll_payload(stream, item, channel), 'sendPoll'
+        if args.kind == 'poll':
+            payload, method = poll_payload(stream, item, channel), 'sendPoll'
+        else:
+            reply_to = args.reply_to
+            if reply_to is None:
+                if not state.exists():
+                    raise SystemExit(f'no poll state for {day}: nothing posted')
+                saved = json.loads(state.read_text(encoding='utf-8'))
+                if saved.get('item') != item['id']:
+                    raise SystemExit('the saved poll is another question: nothing posted')
+                reply_to = int(saved['message_id'])
+            payload, method = solution_payload(item, channel, reply_to), 'sendMessage'
         print(f'{day} {stream}: {item["id"]} ({item["subject"]}); pool sizes '
               f'{ {s: len(v) for s, v in streams.items()} }')
     if args.dry_run:
@@ -251,6 +288,10 @@ def main(argv=None) -> int:
         return 0
     result = send(method, payload)
     print(f'posted {method}: message {result.get("message_id")}')
+    if args.kind == 'poll':
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps({'day': day.isoformat(), 'item': item['id'],
+                                     'message_id': result.get('message_id')}), encoding='utf-8')
     return 0
 
 

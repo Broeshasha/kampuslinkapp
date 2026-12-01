@@ -62,6 +62,27 @@ class TelegramTest(unittest.TestCase):
             self.assertEqual(t.normalize_channel(raw), '@fhemt', raw)
         self.assertEqual(t.normalize_channel('-1001234567890'), '-1001234567890')
 
+    def test_solution_reply(self):
+        stream, item = t.pick_for(dt.date(2026, 12, 1), {'se': _items(60)})
+        p = t.solution_payload(item, '@test', 10)
+        self.assertTrue(p['text'].startswith(item['explanation']))  # unchanged
+        self.assertIn('أسئلة أخرى مثل هذا في التطبيق', p['text'])
+        self.assertIn('com.kampuslink.kampuslink', p['text'])
+        self.assertEqual(p['reply_parameters']['message_id'], 10)
+        self.assertFalse(p['reply_parameters']['allow_sending_without_reply'])
+
+    def test_long_solution_points_to_2130(self):
+        item = dict(_items(1)[0], explanation='ش' * 350)
+        p = t.poll_payload('se', item, '@test')
+        self.assertEqual(p['explanation'], t.SOLUTION_LATER)
+
+    def test_solution_needs_the_saved_poll(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit):  # no state file, no --reply-to
+                t.main(['--kind', 'solution', '--dry-run', '--day', '2026-12-01', '--state-dir', d,
+                        '--sources-json', 'missing.json'])
+
     def test_session_message(self):
         p = t.session_payload('@test')
         self.assertIn('حصة المراجعة الآن', p['text'])

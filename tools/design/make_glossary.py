@@ -218,6 +218,8 @@ TAIL = f"""
 | علوم الطبيعة والحياة / الرياضيات / العلوم الفيزيائية | natural and life sciences / mathematics / physical sciences | Fusha | subject tag on the poll | official subject names (section B) | yes |
 | علوم تجريبية / رياضيات | experimental sciences / mathematics (stream) | Fusha | stream tag on the poll | {S['shoba']} | yes |
 | بكالوريا 2023 | bac 2023 | Fusha | tag, only when the question has a real source exam year | {S['bac']} | yes |
+| أسئلة أخرى مثل هذا في التطبيق 👇 | more questions like this in the app 👇 | Fusha | end of the 21:30 solution reply | founder's text (1 Dec) | yes |
+| الحل الكامل على الساعة 21:30 | full solution at 21:30 | Fusha | poll pop-up when the solution is longer than 200 characters | «على الساعة» = Algerian press style ({S['saa']}) | yes |
 
 ## C. Darija phrases checked (used or not)
 

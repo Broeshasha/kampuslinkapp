@@ -1,24 +1,32 @@
 name: Telegram daily posts
 
 # Public Fhemt Telegram channel (bot = admin with "Post messages" only).
-#   12:00 UTC = 13:00 Algiers: «سؤال اليوم» quiz poll
+# Max 3 posts a day, nothing after 22:00 Algiers (the script checks):
+#   12:00 UTC = 13:00 Algiers: «سؤال اليوم» quiz poll (its message id is kept
+#               in the Actions cache for the evening)
 #   19:00 UTC = 20:00 Algiers: «حصة المراجعة الآن» message + Play Store link
-# GitHub cron is UTC and may run some minutes late. Nothing is ever posted
-# 22:00-07:00 Algiers (the script checks). A failing run posts nothing and is
-# red here. Scheduled runs only start once this file is on the default branch.
-# Test by hand: Actions > "Telegram daily posts" > Run workflow (choose poll
-# or session), or push to the branch "telegram-test" (posts a poll).
+#   20:30 UTC = 21:30 Algiers: the full reviewed solution as a REPLY to the poll
+# GitHub cron is UTC and may run some minutes late. A failing run posts nothing
+# and is red here. Scheduled runs only start from the default branch.
+# Test by hand: Actions > "Telegram daily posts" > Run workflow (poll, session
+# or solution; for a solution without a saved poll, give the poll message id),
+# or push to the branch "telegram-test" (posts a poll).
 on:
   schedule:
     - cron: '0 12 * * *'
     - cron: '0 19 * * *'
+    - cron: '30 20 * * *'
   workflow_dispatch:
     inputs:
       kind:
         description: 'What to post'
         type: choice
-        options: [poll, session]
+        options: [poll, session, solution]
         default: poll
+      reply_to:
+        description: 'solution only: the poll message id (empty = the one saved today)'
+        required: false
+        default: ''
   push:
     branches: ['telegram-test']
 
@@ -44,7 +52,16 @@ jobs:
           kind="poll"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then kind="${{ inputs.kind }}"; fi
           if [ "${{ github.event.schedule }}" = "0 19 * * *" ]; then kind="session"; fi
+          if [ "${{ github.event.schedule }}" = "30 20 * * *" ]; then kind="solution"; fi
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "day=$(date -u -d '+1 hour' +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the poll message id
+        if: steps.kind.outputs.kind == 'solution'
+        uses: actions/cache/restore@v4
+        with:
+          path: tg_state
+          key: tg-poll-${{ steps.kind.outputs.day }}
 
       - name: Post
         env:
@@ -52,4 +69,17 @@ jobs:
           TELEGRAM_CHANNEL: ${{ secrets.TELEGRAM_CHANNEL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: python tools/social/telegram_post.py --kind "${{ steps.kind.outputs.kind }}"
+          REPLY_TO: ${{ inputs.reply_to }}
+        shell: bash
+        run: |
+          extra=()
+          if [ -n "${REPLY_TO:-}" ]; then extra=(--reply-to "$REPLY_TO"); fi
+          python tools/social/telegram_post.py --kind "${{ steps.kind.outputs.kind }}" \
+            --day "${{ steps.kind.outputs.day }}" --state-dir tg_state "${extra[@]}"
+
+      - name: Keep the poll message id for 21:30
+        if: steps.kind.outputs.kind == 'poll' && hashFiles('tg_state/*.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: tg_state
+          key: tg-poll-${{ steps.kind.outputs.day }}
