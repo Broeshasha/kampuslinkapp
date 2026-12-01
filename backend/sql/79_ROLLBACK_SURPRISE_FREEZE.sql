@@ -83,8 +83,8 @@ end $$;
 commit;
 
 select bool_and(case p.proname
-         when '_apply_daily5_done' then md5(p.prosrc) = '2cc82c4bcab43bce7bce8c16b7700498'
-         when '_earn_freeze'       then md5(p.prosrc) = '6264d13bb1ba0bab9d1371a25cecb675'
-         when 'get_streak'         then md5(p.prosrc) = '36369a18112cbb440212af295e8b4d56' end) as three_functions_back_to_77
+         when '_apply_daily5_done' then md5(replace(p.prosrc, chr(13), '')) = '2cc82c4bcab43bce7bce8c16b7700498'
+         when '_earn_freeze'       then md5(replace(p.prosrc, chr(13), '')) = '6264d13bb1ba0bab9d1371a25cecb675'
+         when 'get_streak'         then md5(replace(p.prosrc, chr(13), '')) = '36369a18112cbb440212af295e8b4d56' end) as three_functions_back_to_77
   from pg_proc p
  where p.pronamespace = 'public'::regnamespace and p.proname in ('_apply_daily5_done', '_earn_freeze', 'get_streak');

@@ -12,17 +12,17 @@ begin;
 do $g$
 declare h text;
 begin
-  select md5(p.prosrc) into h from pg_proc p
+  select md5(replace(p.prosrc, chr(13), '')) into h from pg_proc p   -- line ends: the SQL editor may store CRLF
    where p.proname = '_apply_daily5_done' and p.pronamespace = 'public'::regnamespace;
   if h is distinct from '2cc82c4bcab43bce7bce8c16b7700498' and h is distinct from '6358652c89dfb61e4abb67672cedbe98' then
     raise exception '79 STOPPED: _apply_daily5_done is not the expected version (md5 %). Nothing changed. Send this line to Claude.', h;
   end if;
-  select md5(p.prosrc) into h from pg_proc p
+  select md5(replace(p.prosrc, chr(13), '')) into h from pg_proc p   -- line ends: the SQL editor may store CRLF
    where p.proname = '_earn_freeze' and p.pronamespace = 'public'::regnamespace;
   if h is distinct from '6264d13bb1ba0bab9d1371a25cecb675' and h is distinct from '350fbbb5eee2f779463e346e850d8ca2' then
     raise exception '79 STOPPED: _earn_freeze is not the expected version (md5 %). Nothing changed. Send this line to Claude.', h;
   end if;
-  select md5(p.prosrc) into h from pg_proc p
+  select md5(replace(p.prosrc, chr(13), '')) into h from pg_proc p   -- line ends: the SQL editor may store CRLF
    where p.proname = 'get_streak' and p.pronamespace = 'public'::regnamespace;
   if h is distinct from '36369a18112cbb440212af295e8b4d56' and h is distinct from '52dd70245e564a1407dc827be60f1da3' then
     raise exception '79 STOPPED: get_streak is not the expected version (md5 %). Nothing changed. Send this line to Claude.', h;

@@ -66,7 +66,7 @@ nb = patch(b, "    'next_milestone', v_next,\n",
            "                     and r.day >= date_trunc('week', today::timestamp)::date and r.day <= today),\n")
 F['get_streak'] = (h, b, nb)
 
-guard = "do $g$\ndeclare h text;\nbegin\n" + "\n".join(f"""  select md5(p.prosrc) into h from pg_proc p
+guard = "do $g$\ndeclare h text;\nbegin\n" + "\n".join(f"""  select md5(replace(p.prosrc, chr(13), '')) into h from pg_proc p   -- line ends: the SQL editor may store CRLF
    where p.proname = '{n}' and p.pronamespace = 'public'::regnamespace;
   if h is distinct from '{md5(b)}' and h is distinct from '{md5(nb)}' then
     raise exception '79 STOPPED: {n} is not the expected version (md5 %). Nothing changed. Send this line to Claude.', h;
@@ -107,9 +107,9 @@ begin;
 commit;
 
 select bool_and(case p.proname
-         when '_apply_daily5_done' then md5(p.prosrc) = '{md5(F['_apply_daily5_done'][1])}'
-         when '_earn_freeze'       then md5(p.prosrc) = '{md5(F['_earn_freeze'][1])}'
-         when 'get_streak'         then md5(p.prosrc) = '{md5(F['get_streak'][1])}' end) as three_functions_back_to_77
+         when '_apply_daily5_done' then md5(replace(p.prosrc, chr(13), '')) = '{md5(F['_apply_daily5_done'][1])}'
+         when '_earn_freeze'       then md5(replace(p.prosrc, chr(13), '')) = '{md5(F['_earn_freeze'][1])}'
+         when 'get_streak'         then md5(replace(p.prosrc, chr(13), '')) = '{md5(F['get_streak'][1])}' end) as three_functions_back_to_77
   from pg_proc p
  where p.pronamespace = 'public'::regnamespace and p.proname in ('_apply_daily5_done', '_earn_freeze', 'get_streak');
 """
