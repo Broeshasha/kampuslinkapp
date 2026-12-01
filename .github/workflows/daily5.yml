@@ -1,0 +1,65 @@
+name: Daily 5 picker
+
+# Every Sunday (and by hand): writes /v1/daily5/<stream>/<day>.json for the
+# next 60 days to R2 (files.kampus-link.com) from the reviewed duel pools.
+# A day already published is never rewritten. The run summary is the weekly
+# report (files written + swaps). Needs: SQL 73 (daily5_sources) on Supabase.
+on:
+  schedule:
+    - cron: '0 3 * * 0' # Sunday 03:00 UTC = 04:00 Algiers
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only pick and report, upload nothing'
+        type: boolean
+        default: false
+
+concurrency:
+  group: daily5
+  cancel-in-progress: false
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Picker tests
+        run: python -m unittest discover -s tools/daily5 -p "test_*.py"
+
+      - name: Pick the next 60 days
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: python tools/daily5/pick_daily5.py --out _daily5_out
+
+      - name: Weekly report
+        if: always()
+        run: cat _daily5_out/report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload new days, then the index (R2)
+        if: ${{ !inputs.dry_run }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in _daily5_out/v1/daily5/*/2*.json; do
+            key="${f#_daily5_out/}"
+            npx --yes wrangler@4 r2 object put "kampuslink-uploads/$key" --remote \
+              --file "$f" --content-type "application/json; charset=utf-8" \
+              --cache-control "public, max-age=31536000, immutable"
+          done
+          # the index last: if a day upload failed, the next run picks it again
+          for f in _daily5_out/v1/daily5/*/index.json; do
+            key="${f#_daily5_out/}"
+            npx --yes wrangler@4 r2 object put "kampuslink-uploads/$key" --remote \
+              --file "$f" --content-type "application/json; charset=utf-8" \
+              --cache-control "public, max-age=300"
+          done
