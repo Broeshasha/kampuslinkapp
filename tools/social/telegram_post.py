@@ -175,6 +175,16 @@ def session_payload(channel: str) -> dict:
     return {'chat_id': channel, 'text': f'{SESSION}\n{PLAY_URL}', 'disable_web_page_preview': False}
 
 
+def normalize_channel(raw: str) -> str:
+    """Accepts '@fhemt', 'fhemt', 't.me/fhemt', 'https://t.me/fhemt' or a
+    numeric id ('-100...') and returns what the Bot API expects."""
+    c = raw.strip().rstrip('/')
+    c = re.sub(r'^(https?://)?(www\.)?(t|telegram)\.me/', '', c)
+    if re.fullmatch(r'-?\d+', c):
+        return c
+    return c if c.startswith('@') else '@' + c
+
+
 # ---------------------------------------------------------------- send
 
 
@@ -218,7 +228,7 @@ def main(argv=None) -> int:
     if not args.dry_run and not (7 <= now.hour < 22):
         print(f'{now:%H:%M} Algiers: quiet hours (22:00-07:00), nothing posted.')
         return 0
-    channel = os.environ.get('TELEGRAM_CHANNEL', '@channel').strip()
+    channel = normalize_channel(os.environ.get('TELEGRAM_CHANNEL', '@channel'))
     if args.kind == 'session':
         payload, method = session_payload(channel), 'sendMessage'
     else:

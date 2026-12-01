@@ -57,6 +57,12 @@ class TelegramTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             t.poll_payload('se', item, '@test')
 
+    def test_channel_forms(self):
+        for raw in ('@fhemt', 'fhemt', ' fhemt
+', 't.me/fhemt', 'https://t.me/fhemt/'):
+            self.assertEqual(t.normalize_channel(raw), '@fhemt', raw)
+        self.assertEqual(t.normalize_channel('-1001234567890'), '-1001234567890')
+
     def test_session_message(self):
         p = t.session_payload('@test')
         self.assertIn('حصة المراجعة الآن', p['text'])
