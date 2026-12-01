@@ -1,0 +1,1341 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/theme/tokens.dart';
+import '../../confetti.dart';
+import '../fhemt_strings.dart';
+import '../look.dart';
+import '../skeleton.dart';
+import '../streak.dart';
+import '../tokens.dart';
+
+/// One question of the first match or the Daily 5 (real bac questions from
+/// the reviewed banks).
+class GameQuestion {
+  const GameQuestion({
+    required this.question,
+    required this.options,
+    required this.correct,
+    this.solution = '',
+    this.lessonTitle,
+    this.year,
+    this.subject = FSubject.general,
+  });
+
+  final String question;
+  final List<String> options;
+  final int correct;
+  final String solution;
+
+  /// The exact lesson to review after a wrong answer.
+  final String? lessonTitle;
+  final int? year;
+  final FSubject subject;
+}
+
+enum GameMode { firstMatch, daily5 }
+
+/// Game feel: haptics + a short system sound. Real sound files come with
+/// the audio package in the wiring step (sounds off when the phone is
+/// silent).
+abstract final class GameFeedback {
+  static void right() {
+    HapticFeedback.lightImpact();
+    SystemSound.play(SystemSoundType.click);
+  }
+
+  static void wrong() {
+    HapticFeedback.heavyImpact();
+  }
+
+  static void combo() => HapticFeedback.mediumImpact();
+}
+
+/// The quiz game used by the first match (vs a LABELLED bot at the
+/// student's level, never rigged: its answers are fixed before the game)
+/// and by «تحدي اليوم» (solution after every question).
+class QuizGameView extends StatefulWidget {
+  const QuizGameView({
+    super.key,
+    required this.mode,
+    required this.questions,
+    this.botAnswers = const [],
+    this.secondsPerQuestion = 30,
+    this.startIndex = 0,
+    this.initialAnswers = const [],
+    this.showFeedbackNow = false,
+    this.autoAdvance = true,
+    this.onFinished,
+  });
+
+  final GameMode mode;
+  final List<GameQuestion> questions;
+
+  /// The bot's right/wrong per question, decided BEFORE the game from its
+  /// level (fair matching, no reaction to the student's answers).
+  final List<bool> botAnswers;
+  final int secondsPerQuestion;
+
+  /// Gallery / screenshots: start mid-game with these answers (-1 = time
+  /// up) and the feedback of the last one shown.
+  final int startIndex;
+  final List<int> initialAnswers;
+  final bool showFeedbackNow;
+  final bool autoAdvance;
+  final ValueChanged<int>? onFinished;
+
+  @override
+  State<QuizGameView> createState() => _QuizGameViewState();
+}
+
+class _QuizGameViewState extends State<QuizGameView> {
+  late int _index = widget.startIndex;
+  late final List<int> _answers = [...widget.initialAnswers];
+  late bool _feedback = widget.showFeedbackNow;
+  late int _left = widget.secondsPerQuestion;
+  Timer? _timer;
+  Timer? _advance;
+
+  bool get _match => widget.mode == GameMode.firstMatch;
+  GameQuestion get _q => widget.questions[_index];
+  int get _score => [
+    for (var i = 0; i < _answers.length; i++)
+      if (_answers[i] == widget.questions[i].correct) 1,
+  ].length;
+  int get _botScore => [
+    for (var i = 0; i < _answers.length && i < widget.botAnswers.length; i++)
+      if (widget.botAnswers[i]) 1,
+  ].length;
+  int get _combo {
+    var n = 0;
+    for (var i = _answers.length - 1; i >= 0; i--) {
+      if (_answers[i] != widget.questions[i].correct) break;
+      n++;
+    }
+    return n;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_feedback) _startTimer();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _left = widget.secondsPerQuestion;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_left <= 1) {
+        _answer(-1);
+      } else {
+        setState(() => _left--);
+      }
+    });
+  }
+
+  void _answer(int i) {
+    if (_feedback) return;
+    _timer?.cancel();
+    final right = i == _q.correct;
+    right ? GameFeedback.right() : GameFeedback.wrong();
+    setState(() {
+      _answers.add(i);
+      _feedback = true;
+    });
+    if (right && _combo >= 3) GameFeedback.combo();
+    if (_match && widget.autoAdvance) {
+      _advance = Timer(const Duration(milliseconds: 1100), _next);
+    }
+  }
+
+  void _next() {
+    if (!mounted) return;
+    if (_index + 1 >= widget.questions.length) {
+      widget.onFinished?.call(_score);
+      return;
+    }
+    setState(() {
+      _index++;
+      _feedback = false;
+    });
+    _startTimer();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _advance?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    final look = FhemtLook.of(context);
+    final a = _q.subject == FSubject.general ? fc.brand : _q.subject.color;
+    final top = MediaQuery.paddingOf(context).top;
+    final picked = _feedback && _answers.length > _index
+        ? _answers[_index]
+        : null;
+    final right = picked == _q.correct;
+    return AccentWash(
+      accent: a,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(height: top + KSpace.xs),
+          // Top: close, progress, timer.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: () {},
+                  icon: const Icon(Icons.close_rounded),
+                ),
+                Expanded(
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < widget.questions.length; i++)
+                        Expanded(
+                          child: Container(
+                            height: 6,
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(3),
+                              color: i < _answers.length
+                                  ? (_answers[i] == widget.questions[i].correct
+                                        ? fc.success
+                                        : fc.danger)
+                                  : i == _index
+                                  ? fc.text
+                                  : fc.surfaceSunken,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: KSpace.sm),
+                _TimerRing(
+                  left: _left,
+                  total: widget.secondsPerQuestion,
+                  done: _feedback,
+                ),
+                const SizedBox(width: KSpace.sm),
+              ],
+            ),
+          ),
+          if (_match)
+            _ScoreBar(
+              you: _score,
+              bot: _botScore,
+              total: widget.questions.length,
+            ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                KSpace.lg,
+                KSpace.md,
+                KSpace.lg,
+                KSpace.lg,
+              ),
+              children: [
+                AnimatedSwitcher(
+                  duration: look.d(FMotion.normal),
+                  child: _combo >= 3 && _feedback && right
+                      ? Center(
+                          key: ValueKey(_combo),
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: KSpace.sm),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: fc.tint(fc.xp, 0.3),
+                              borderRadius: BorderRadius.circular(FRadius.pill),
+                            ),
+                            child: Text(
+                              s.combo(_combo),
+                              style: FType.label.copyWith(
+                                color: fc.readable(fc.xp),
+                              ),
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                Row(
+                  children: [
+                    Text(
+                      '${_index + 1}/${widget.questions.length}',
+                      style: FType.number(13, color: fc.textSoft),
+                    ),
+                    const Spacer(),
+                    if (_q.year != null)
+                      Text(
+                        s.bacYear(_q.year!),
+                        style: FType.caption.copyWith(color: fc.textSoft),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: KSpace.sm),
+                Text(
+                  _q.question,
+                  style: FType.headline.copyWith(color: fc.text),
+                ),
+                const SizedBox(height: KSpace.lg),
+                for (var i = 0; i < _q.options.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: KSpace.sm),
+                    child: _Option(
+                      label: _q.options[i],
+                      letter: String.fromCharCode(0x41 + i),
+                      state: !_feedback
+                          ? _OptState.open
+                          : i == _q.correct
+                          ? _OptState.right
+                          : i == picked
+                          ? _OptState.wrong
+                          : _OptState.dim,
+                      onTap: () => _answer(i),
+                    ),
+                  ),
+                if (_feedback && !_match)
+                  _SolutionPanel(
+                    right: right,
+                    timeUp: picked == -1,
+                    solution: _q.solution,
+                    lessonTitle: _q.lessonTitle,
+                  ),
+                if (_feedback && _match)
+                  Center(
+                    child: Text(
+                      picked == -1
+                          ? s.timeUp
+                          : right
+                          ? s.rightBang
+                          : s.notThisOne,
+                      style: FType.headline.copyWith(
+                        color: right ? fc.success : fc.warning,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (_feedback && (!_match || !widget.autoAdvance))
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                KSpace.lg,
+                0,
+                KSpace.lg,
+                KSpace.lg + MediaQuery.paddingOf(context).bottom,
+              ),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: a,
+                  foregroundColor: FhemtColors.onColor(a),
+                ),
+                onPressed: _next,
+                child: Text(
+                  _index + 1 >= widget.questions.length ? s.finish : s.next,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TimerRing extends StatelessWidget {
+  const _TimerRing({
+    required this.left,
+    required this.total,
+    required this.done,
+  });
+  final int left, total;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final low = left <= 5 && !done;
+    return Semantics(
+      label: '${FhemtStrings.of(context).timeLeft} $left',
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CircularProgressIndicator(
+              value: done ? 1 : left / total,
+              strokeWidth: 3.5,
+              backgroundColor: fc.surfaceSunken,
+              color: low ? fc.danger : fc.text,
+            ),
+            Text(
+              '$left',
+              style: FType.number(14, color: low ? fc.danger : fc.text),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Live score vs the labelled bot.
+class _ScoreBar extends StatelessWidget {
+  const _ScoreBar({required this.you, required this.bot, required this.total});
+  final int you, bot, total;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    final look = FhemtLook.of(context);
+    Widget side(String name, int n, Color c, {Widget? label}) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: FType.label.copyWith(color: fc.text),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text('$n', style: FType.number(16, color: fc.text)),
+            ],
+          ),
+          ?label,
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(FRadius.pill),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: n / total),
+              duration: look.d(FMotion.slow),
+              builder: (context, v, _) => LinearProgressIndicator(
+                value: v,
+                minHeight: 8,
+                backgroundColor: fc.surfaceSunken,
+                color: c,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          side(s.you, you, fc.brand),
+          const SizedBox(width: KSpace.lg),
+          side(
+            s.botLabel,
+            bot,
+            fc.bot,
+            label: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: BotLabel(text: s.botBeginner),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _OptState { open, right, wrong, dim }
+
+class _Option extends StatelessWidget {
+  const _Option({
+    required this.label,
+    required this.letter,
+    required this.state,
+    required this.onTap,
+  });
+
+  final String label, letter;
+  final _OptState state;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final look = FhemtLook.of(context);
+    final c = switch (state) {
+      _OptState.right => fc.success,
+      _OptState.wrong => fc.danger,
+      _ => fc.hairline,
+    };
+    return AnimatedOpacity(
+      duration: look.d(FMotion.fast),
+      opacity: state == _OptState.dim ? 0.5 : 1,
+      child: Material(
+        color: state == _OptState.right
+            ? fc.tint(fc.success, 0.18)
+            : state == _OptState.wrong
+            ? fc.tint(fc.danger, 0.16)
+            : fc.surface,
+        borderRadius: BorderRadius.circular(KRadius.button),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(KRadius.button),
+          onTap: state == _OptState.open ? onTap : null,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 58),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.md,
+              vertical: KSpace.sm,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(KRadius.button),
+              border: Border.all(
+                color: c,
+                width: state == _OptState.open ? 1 : 2,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: fc.surfaceSunken,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    letter,
+                    style: FType.label.copyWith(color: fc.textSoft),
+                  ),
+                ),
+                const SizedBox(width: KSpace.md),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: FType.bodyStrong.copyWith(color: fc.text),
+                  ),
+                ),
+                if (state == _OptState.right)
+                  Icon(Icons.check_circle_rounded, color: fc.success),
+                if (state == _OptState.wrong)
+                  Icon(Icons.cancel_rounded, color: fc.danger),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// After each Daily 5 question: right -> solution + streak tick; wrong ->
+/// solution + "review this lesson" (the exact lesson).
+class _SolutionPanel extends StatelessWidget {
+  const _SolutionPanel({
+    required this.right,
+    required this.timeUp,
+    required this.solution,
+    this.lessonTitle,
+  });
+
+  final bool right, timeUp;
+  final String solution;
+  final String? lessonTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    final c = right ? fc.success : fc.warning;
+    return Container(
+      margin: const EdgeInsets.only(top: KSpace.sm),
+      padding: const EdgeInsets.all(KSpace.md),
+      decoration: BoxDecoration(
+        color: fc.tint(c, 0.12),
+        borderRadius: BorderRadius.circular(KRadius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                right ? Icons.check_circle_rounded : Icons.lightbulb_rounded,
+                color: c,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  timeUp
+                      ? s.timeUp
+                      : right
+                      ? s.rightBang
+                      : s.notThisOne,
+                  style: FType.headline.copyWith(color: fc.text),
+                ),
+              ),
+              if (right)
+                Text(
+                  s.streakTick,
+                  style: FType.label.copyWith(color: fc.readable(fc.flame)),
+                ),
+            ],
+          ),
+          const SizedBox(height: KSpace.sm),
+          Text(s.solution, style: FType.label.copyWith(color: fc.textSoft)),
+          Text(solution, style: FType.body.copyWith(color: fc.text)),
+          if (!right && lessonTitle != null) ...[
+            const SizedBox(height: KSpace.sm),
+            OutlinedButton.icon(
+              onPressed: () {},
+              icon: const Icon(Icons.menu_book_rounded),
+              label: Text(
+                '${s.reviewLesson}: $lessonTitle',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------ results
+
+/// End of the first match: win with confetti, or "So close! Play again?".
+class MatchResultView extends StatelessWidget {
+  const MatchResultView({super.key, required this.you, required this.bot});
+
+  final int you, bot;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    final won = you > bot;
+    return Stack(
+      children: [
+        AccentWash(
+          accent: won ? fc.xp : fc.brand,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(KSpace.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Spacer(),
+                  Icon(
+                    won
+                        ? Icons.emoji_events_rounded
+                        : Icons.sports_score_rounded,
+                    size: 96,
+                    color: won ? fc.xp : fc.brandText,
+                  ),
+                  const SizedBox(height: KSpace.md),
+                  Text(
+                    won ? s.youWon : s.soClose,
+                    textAlign: TextAlign.center,
+                    style: FType.display.copyWith(color: fc.text),
+                  ),
+                  const SizedBox(height: KSpace.sm),
+                  Text(
+                    s.scoreLine(you, bot),
+                    textAlign: TextAlign.center,
+                    style: FType.number(22, color: fc.text),
+                  ),
+                  const SizedBox(height: KSpace.xs),
+                  Center(
+                    child: BotLabel(text: '${s.botLabel} · ${s.botBeginner}'),
+                  ),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: () {},
+                    child: Text(won ? s.continueLabel : s.playAgain),
+                  ),
+                  const SizedBox(height: KSpace.sm),
+                  if (!won)
+                    TextButton(onPressed: () {}, child: Text(s.continueLabel)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (won) const Positioned.fill(child: ConfettiBurst()),
+      ],
+    );
+  }
+}
+
+/// End of «تحدي اليوم»: flame +1, XP, progress to the next milestone,
+/// optional surprise (bonus freeze or badge - never money).
+class Daily5DoneView extends StatefulWidget {
+  const Daily5DoneView({
+    super.key,
+    required this.score,
+    required this.streakBefore,
+    this.xp = 50,
+    this.surprise = false,
+    this.reminderSet = false,
+  });
+
+  final int score, streakBefore, xp;
+  final bool surprise, reminderSet;
+
+  @override
+  State<Daily5DoneView> createState() => _Daily5DoneViewState();
+}
+
+class _Daily5DoneViewState extends State<Daily5DoneView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (FhemtLook.of(context).animate) {
+      _c.forward();
+    } else {
+      _c.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    final now = widget.streakBefore + 1;
+    final colour = flameColor(fc, bestMilestoneFor(now));
+    final next = nextMilestoneFor(now);
+    final prev = bestMilestoneFor(now);
+    return AccentWash(
+      accent: colour,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(KSpace.xl),
+          children: [
+            AnimatedBuilder(
+              animation: _c,
+              builder: (context, _) {
+                final t = Curves.elasticOut.transform(_c.value.clamp(0, 1));
+                return Column(
+                  children: [
+                    Transform.scale(
+                      scale: 0.7 + 0.3 * t,
+                      child: Icon(
+                        Icons.local_fire_department_rounded,
+                        size: 110,
+                        color: colour,
+                      ),
+                    ),
+                    Text(
+                      fNum(_c.value < 0.5 ? widget.streakBefore : now),
+                      style: FType.number(56, color: fc.text),
+                    ),
+                  ],
+                );
+              },
+            ),
+            Text(
+              s.daysInRow(now),
+              textAlign: TextAlign.center,
+              style: FType.title.copyWith(color: fc.text),
+            ),
+            const SizedBox(height: KSpace.xs),
+            Text(
+              '${s.todayDone} · ${s.outOf5(widget.score)}',
+              textAlign: TextAlign.center,
+              style: FType.small.copyWith(color: fc.textSoft),
+            ),
+            const SizedBox(height: KSpace.lg),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: fc.tint(fc.xp, 0.25),
+                    borderRadius: BorderRadius.circular(FRadius.pill),
+                  ),
+                  child: Text(
+                    '+${widget.xp} XP',
+                    style: FType.number(15, color: fc.readable(fc.xp)),
+                  ),
+                ),
+              ],
+            ),
+            if (next != null) ...[
+              const SizedBox(height: KSpace.lg),
+              Text(
+                s.daysToMilestone(next - now, next),
+                style: FType.label.copyWith(color: fc.text),
+              ),
+              const SizedBox(height: KSpace.xs),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(FRadius.pill),
+                child: LinearProgressIndicator(
+                  value: (now - prev) / (next - prev),
+                  minHeight: 10,
+                  backgroundColor: fc.surfaceSunken,
+                  color: colour,
+                ),
+              ),
+            ],
+            if (widget.surprise) ...[
+              const SizedBox(height: KSpace.lg),
+              Container(
+                padding: const EdgeInsets.all(KSpace.md),
+                decoration: BoxDecoration(
+                  color: fc.tint(fc.ice, 0.18),
+                  borderRadius: BorderRadius.circular(KRadius.card),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.card_giftcard_rounded, color: fc.ice),
+                    const SizedBox(width: KSpace.sm),
+                    Expanded(
+                      child: Text(
+                        s.surpriseFreeze,
+                        style: FType.bodyStrong.copyWith(color: fc.text),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: KSpace.xl),
+            if (!widget.reminderSet)
+              FilledButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: Text(s.remindTomorrow),
+              ),
+            const SizedBox(height: KSpace.sm),
+            OutlinedButton(onPressed: () {}, child: Text(s.backHome)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// After the first Daily 5: "Remind you tomorrow? When do you study?".
+/// Never after 22:00; the phone's permission dialog comes after a choice.
+class ReminderPromptView extends StatefulWidget {
+  const ReminderPromptView({super.key, this.onChoose});
+
+  /// 'after_school' / 'after_dinner' / 'late_evening', or null = not now.
+  final ValueChanged<String?>? onChoose;
+
+  @override
+  State<ReminderPromptView> createState() => _ReminderPromptViewState();
+}
+
+class _ReminderPromptViewState extends State<ReminderPromptView> {
+  String? _slot;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    final slots = [
+      ('after_school', s.slotAfterSchool, '17:30', Icons.backpack_outlined),
+      (
+        'after_dinner',
+        s.slotAfterDinner,
+        '20:30',
+        Icons.dinner_dining_outlined,
+      ),
+      ('late_evening', s.slotLate, '21:30', Icons.nightlight_outlined),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(KSpace.xl),
+      decoration: BoxDecoration(
+        color: fc.surfaceRaised,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(KRadius.sheet),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Icon(Icons.notifications_active_rounded, size: 40, color: fc.flame),
+          const SizedBox(height: KSpace.sm),
+          Text(
+            s.remindTomorrow,
+            textAlign: TextAlign.center,
+            style: FType.title.copyWith(color: fc.text),
+          ),
+          Text(
+            s.whenStudy,
+            textAlign: TextAlign.center,
+            style: FType.body.copyWith(color: fc.textSoft),
+          ),
+          const SizedBox(height: KSpace.lg),
+          for (final (id, label, time, icon) in slots)
+            Padding(
+              padding: const EdgeInsets.only(bottom: KSpace.sm),
+              child: Material(
+                color: _slot == id ? fc.tint(fc.brand, 0.25) : fc.surface,
+                borderRadius: BorderRadius.circular(KRadius.button),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(KRadius.button),
+                  onTap: () => setState(() => _slot = id),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 56),
+                    padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(KRadius.button),
+                      border: Border.all(
+                        color: _slot == id ? fc.brand : fc.hairline,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(icon, color: fc.text),
+                        const SizedBox(width: KSpace.md),
+                        Expanded(
+                          child: Text(
+                            label,
+                            style: FType.bodyStrong.copyWith(color: fc.text),
+                          ),
+                        ),
+                        Text(time, style: FType.number(14, color: fc.textSoft)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: KSpace.xs),
+          Text(
+            s.permissionNext,
+            textAlign: TextAlign.center,
+            style: FType.caption.copyWith(color: fc.textSoft),
+          ),
+          const SizedBox(height: KSpace.md),
+          FilledButton(
+            onPressed: _slot == null
+                ? null
+                : () => widget.onChoose?.call(_slot),
+            child: Text(s.remindMe),
+          ),
+          TextButton(
+            onPressed: () => widget.onChoose?.call(null),
+            child: Text(s.notNow),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Home card for «تحدي اليوم»: ready / in progress / done / loading.
+enum Daily5State { ready, inProgress, done, loading }
+
+class Daily5Card extends StatelessWidget {
+  const Daily5Card({
+    super.key,
+    required this.state,
+    this.done = 0,
+    this.streak = 0,
+    this.offline = false,
+  });
+
+  final Daily5State state;
+  final int done, streak;
+  final bool offline;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    if (state == Daily5State.loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: KSpace.lg),
+        child: SkeletonShimmer(
+          child: SkeletonBlock(height: 150, radius: KRadius.card),
+        ),
+      );
+    }
+    final finished = state == Daily5State.done;
+    final c = finished ? fc.success : fc.flame;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+      padding: const EdgeInsets.all(KSpace.lg),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(KRadius.card),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [fc.tint(c, 0.45), fc.tint(c, 0.12)],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.bolt_rounded, color: fc.readable(c)),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  s.daily5,
+                  style: FType.title.copyWith(color: fc.text),
+                ),
+              ),
+              StreakFlame(
+                streak: streak,
+                todayDone: finished,
+                todayProgress: done / 5,
+              ),
+            ],
+          ),
+          Text(
+            finished ? s.daily5Done : s.daily5Line,
+            style: FType.body.copyWith(color: fc.text),
+          ),
+          const SizedBox(height: KSpace.sm),
+          Row(
+            children: [
+              for (var i = 0; i < 5; i++)
+                Expanded(
+                  child: Container(
+                    height: 8,
+                    margin: const EdgeInsetsDirectional.only(end: 4),
+                    decoration: BoxDecoration(
+                      color: i < (finished ? 5 : done) ? c : fc.surfaceSunken,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: KSpace.md),
+          if (!finished)
+            Row(
+              children: [
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c,
+                    foregroundColor: FhemtColors.onColor(c),
+                  ),
+                  onPressed: () {},
+                  child: Text(
+                    state == Daily5State.inProgress ? s.continueLabel : s.start,
+                  ),
+                ),
+                const SizedBox(width: KSpace.md),
+                Flexible(
+                  child: Text(
+                    state == Daily5State.inProgress
+                        ? s.daily5Progress(done)
+                        : offline
+                        ? s.worksWithoutNet
+                        : '',
+                    style: FType.caption.copyWith(color: fc.textSoft),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------ onboarding look
+
+/// Onboarding screen A: «أنا أحضّر...» one tap (LOOK only; the 1.5.0
+/// logic stays with its own session).
+class StreamPickView extends StatelessWidget {
+  const StreamPickView({super.key, this.onPick});
+
+  final ValueChanged<String>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    Widget option(String id, String label, IconData icon, Color c) => Padding(
+      padding: const EdgeInsets.only(bottom: KSpace.md),
+      child: Material(
+        color: fc.tint(c, 0.16),
+        borderRadius: BorderRadius.circular(KRadius.card),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(KRadius.card),
+          onTap: () => onPick?.call(id),
+          child: Padding(
+            padding: const EdgeInsets.all(KSpace.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: c,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: FhemtColors.onColor(c)),
+                ),
+                const SizedBox(width: KSpace.md),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: FType.headline.copyWith(color: fc.text),
+                  ),
+                ),
+                const Icon(Icons.arrow_forward_rounded),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return ColoredBox(
+      color: fc.bg,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(KSpace.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'ar', label: Text('ع')),
+                    ButtonSegment(value: 'fr', label: Text('Fr')),
+                    ButtonSegment(value: 'en', label: Text('En')),
+                  ],
+                  selected: {s.lang},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (_) {},
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'فهمت',
+                textAlign: TextAlign.center,
+                style: FType.display.copyWith(color: fc.text, fontSize: 40),
+              ),
+              const SizedBox(height: KSpace.xl),
+              Text(s.iPrepare, style: FType.title.copyWith(color: fc.text)),
+              const SizedBox(height: KSpace.lg),
+              option(
+                'se',
+                s.streamSE,
+                Icons.science_rounded,
+                FSubject.svt.color,
+              ),
+              option(
+                'm',
+                s.streamM,
+                Icons.functions_rounded,
+                FSubject.maths.color,
+              ),
+              option(
+                'uni',
+                s.streamUni,
+                Icons.account_balance_rounded,
+                fc.brand,
+              ),
+              const Spacer(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Onboarding screen B: username with 3 suggestions + reroll (LOOK only).
+class UsernameView extends StatefulWidget {
+  const UsernameView({super.key, required this.suggestions});
+
+  final List<String> suggestions;
+
+  @override
+  State<UsernameView> createState() => _UsernameViewState();
+}
+
+class _UsernameViewState extends State<UsernameView> {
+  late final _ctrl = TextEditingController(text: widget.suggestions.first);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    return ColoredBox(
+      color: fc.bg,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(KSpace.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: KSpace.xl),
+              Text(s.pickUsername, style: FType.title.copyWith(color: fc.text)),
+              const SizedBox(height: KSpace.lg),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: TextField(
+                  controller: _ctrl,
+                  style: FType.headline.copyWith(color: fc.text),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: fc.surfaceSunken,
+                    prefixText: '@',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(KRadius.button),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: KSpace.xs),
+              Text(
+                s.usernameHint,
+                style: FType.small.copyWith(color: fc.textSoft),
+              ),
+              const SizedBox(height: KSpace.lg),
+              Wrap(
+                spacing: KSpace.sm,
+                runSpacing: KSpace.sm,
+                children: [
+                  for (final u in widget.suggestions)
+                    ActionChip(
+                      label: Text('@$u', textDirection: TextDirection.ltr),
+                      onPressed: () => setState(() => _ctrl.text = u),
+                    ),
+                  ActionChip(
+                    avatar: const Icon(Icons.casino_outlined, size: 18),
+                    label: Text(s.anotherOne),
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+              const Spacer(),
+              FilledButton(onPressed: () {}, child: Text(s.start)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How a push looks on the lock screen (preview only; real texts come from
+/// kl_notification_templates).
+class PushPreview extends StatelessWidget {
+  const PushPreview({
+    super.key,
+    required this.title,
+    required this.body,
+    this.time = '20:30',
+  });
+
+  final String title, body, time;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: KSpace.lg, vertical: 6),
+      padding: const EdgeInsets.all(KSpace.md),
+      decoration: BoxDecoration(
+        color: fc.surfaceRaised,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: fc.brand,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              'ف',
+              style: FType.headline.copyWith(color: Colors.white, height: 1),
+            ),
+          ),
+          const SizedBox(width: KSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Fhemt',
+                      style: FType.caption.copyWith(color: fc.textSoft),
+                    ),
+                    const Spacer(),
+                    Text(
+                      time,
+                      style: FType.caption.copyWith(color: fc.textSoft),
+                    ),
+                  ],
+                ),
+                Text(title, style: FType.bodyStrong.copyWith(color: fc.text)),
+                Text(body, style: FType.small.copyWith(color: fc.textSoft)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The bot's answers for a match: [level] 0..1 chance of a right answer,
+/// fixed by [seed] before the game (never reacts to the student).
+List<bool> botAnswersFor(int questions, double level, int seed) {
+  final r = math.Random(seed);
+  return [for (var i = 0; i < questions; i++) r.nextDouble() < level];
+}

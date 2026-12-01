@@ -61,10 +61,14 @@ class HomeFeed {
     required this.shelves,
     this.generatedAt,
     this.theme = 'default',
+    this.spotlight = const [],
   });
 
   final int version;
   final List<HomeShelf> shelves;
+
+  /// Raw "spotlight" slides (parsed by SpotSlide.fromJson).
+  final List<Map<String, dynamic>> spotlight;
   final DateTime? generatedAt;
   final String theme;
 
@@ -74,6 +78,7 @@ class HomeFeed {
     version: j['v'] is int ? j['v'] as int : 1,
     generatedAt: parseTime(j['generated_at']),
     theme: j['theme'] is String ? j['theme'] as String : 'default',
+    spotlight: asMaps(j['spotlight']),
     shelves: [
       for (final s in asMaps(j['shelves']))
         if (s['type'] is String && knownShelfTypes.contains(s['type']))

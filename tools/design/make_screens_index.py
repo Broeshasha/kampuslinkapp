@@ -14,6 +14,14 @@ SCREEN = {
     'join': '"Join your stream\'s channels" (end of onboarding)',
     'streak': 'Streak look (flame, freezes, sheet, celebration)',
     'tokens': 'Design tokens (colours, subject colours, type)',
+    'subjects': 'Study tab: my subjects',
+    'subject': 'Study tab: one subject (units, rings, gold = mastered, downloads)',
+    'unit': 'Study tab: one unit (download with size, lessons)',
+    'lesson': 'Lesson reader restyled (real renderer + check questions)',
+    'exam': 'Mock exams (start, question by question, answer sheet, summary)',
+    'onboarding': 'Onboarding LOOK (stream, username) - logic stays with 1.5.0',
+    'match': 'First match vs the labelled Fhemt bot (beginner)',
+    'daily5': '«تحدي اليوم» Daily 5 (game, solutions, rewards, reminder, Home card, push texts)',
 }
 STATE = {
     'states': 'every Live signal state: none, 25 min, 5 min, live, night',
@@ -34,7 +42,34 @@ STATE = {
     'sheet': 'streak sheet (tap the flame)',
     'celebration': 'milestone celebration (7 days)',
     'colours': 'colour tokens',
+    'spotlight-new-student': 'spotlight for a brand-new student (first match + join channels)',
+    'reduce-motion': 'reduce motion on (no auto-advance, no zoom, still dots)',
+    'downloading': 'unit downloading (40%)',
+    'not-downloaded-mobile-data': 'unit not downloaded, phone on mobile data (size shown first)',
+    'downloaded': 'unit downloaded (works offline)',
+    'lessons': 'lessons list of the unit',
+    'top': 'top of the lesson (chapter colour)',
+    'check-question': 'a quick check question between blocks',
+    'check-answered': 'check question after answering (instant feedback)',
+    'start': 'choose subject 1 / 2 and the mode',
+    'question': 'question-by-question mode (timer, points)',
+    'answer-on-paper': '«أجب على ورقة الإجابة» with the self-check list',
+    'summary': 'end of the exam, before the correction',
     'type': 'type scale and buttons',
+    'stream': '«أنا أحضّر...» pick the stream',
+    'username': 'username: 3 suggestions + another one + hint',
+    'answered': 'right answer, live score bar vs the bot moved',
+    'won': 'win screen with confetti',
+    'so-close': '"So close! Play again?"',
+    'right': 'right answer: solution + "+1 day for your streak"',
+    'wrong': 'wrong answer: solution + "Review this lesson"',
+    'combo': '3 in a row ⚡ combo',
+    'done': 'Daily 5 finished: flame +1, XP, progress to the next milestone',
+    'done-surprise': 'finished with a surprise bonus freeze',
+    'reminder-prompt': '"Remind you tomorrow? When do you study?"',
+    'home-card': 'Home card: ready / in progress / done / loading',
+    'home-card-offline': 'Home card offline ("works offline")',
+    'push-texts': 'how the reminder and comeback pushes look',
 }
 LANG = {'ar': 'Arabic (RTL)', 'fr': 'French'}
 
@@ -55,7 +90,7 @@ out = ['# Screens - Fhemt Phase 2 (made from mock data)', '',
        'counts). Arabic texts: NEEDS NATIVE CHECK (see ../ARABIC_GLOSSARY.md).',
        'Emoji come from the Windows emoji font in these pictures; phones use',
        'their own.', '']
-order = ['home', 'nav', 'channels', 'feed', 'join', 'streak', 'tokens']
+order = ['onboarding', 'match', 'daily5', 'home', 'nav', 'channels', 'feed', 'join', 'streak', 'subjects', 'subject', 'unit', 'lesson', 'exam', 'tokens']
 for screen in order + [s for s in by_screen if s not in order]:
     if screen not in by_screen:
         continue

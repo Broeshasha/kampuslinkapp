@@ -10,6 +10,7 @@ import '../models.dart';
 import '../skeleton.dart';
 import '../streak.dart';
 import '../tokens.dart';
+import 'spotlight.dart';
 
 /// The new Home: top bar + shelves from home.json (DESIGN_SPEC 6.1).
 class FhemtHomeView extends StatelessWidget {
@@ -24,7 +25,15 @@ class FhemtHomeView extends StatelessWidget {
     this.streakDone = false,
     this.onStreakTap,
     this.controller,
+    this.newStudent = false,
+    this.actedOn = const {},
   });
+
+  /// New student: the spotlight shows only first match + join channels.
+  final bool newStudent;
+
+  /// Spotlight slides already acted on (they disappear).
+  final Set<String> actedOn;
 
   final HomeFeed? feed;
   final DateTime now;
@@ -70,6 +79,29 @@ class FhemtHomeView extends StatelessWidget {
                       text: s.couldntRefresh,
                       onRetry: () {},
                     ),
+            ),
+          ),
+        ),
+      );
+    }
+    final spots = orderSpotlight(
+      [
+        for (final j in feed?.spotlight ?? const <Map<String, dynamic>>[])
+          ?SpotSlide.fromJson(j),
+      ],
+      now,
+      actedOn: actedOn,
+      newStudent: newStudent,
+    );
+    if (spots.isNotEmpty) {
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: KSpace.xs, bottom: KSpace.sm),
+            child: SpotlightCarousel(
+              slides: spots,
+              now: now,
+              offline: load == FLoad.offline,
             ),
           ),
         ),

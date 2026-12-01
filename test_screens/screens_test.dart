@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/ui/fhemt/channels/channel_screens.dart';
 import 'package:kampuslink/ui/fhemt/channels/post_cards.dart';
 import 'package:kampuslink/ui/fhemt/gallery/design_gallery_page.dart';
+import 'package:kampuslink/ui/fhemt/study/study_views.dart';
 
 Future<void> _font(String family, List<String> assets) async {
   final loader = FontLoader(family);
@@ -59,7 +60,10 @@ class _Shot {
     this.extra = '',
     this.act,
     this.settle = const Duration(milliseconds: 600),
+    this.reduceMotion = false,
   });
+
+  final bool reduceMotion;
 
   final String screen, state, section;
   final FLoad load;
@@ -156,6 +160,83 @@ final _shots = <_Shot>[
     extra: 'celebrate',
     settle: Duration(milliseconds: 1600),
   ),
+  const _Shot('home', 'spotlight-new-student', 'home', extra: 'new'),
+  const _Shot('home', 'reduce-motion', 'home', reduceMotion: true),
+  const _Shot('subjects', 'ready', 'subjects'),
+  _Shot('subjects', 'ready-2', 'subjects', act: (t) => _scroll(t, 500)),
+  const _Shot('subjects', 'loading', 'subjects', load: FLoad.loading),
+  const _Shot('subjects', 'offline', 'subjects', load: FLoad.offline),
+  const _Shot('subjects', 'error', 'subjects', load: FLoad.error),
+  const _Shot('subject', 'ready', 'subject'),
+  const _Shot('subject', 'loading', 'subject', load: FLoad.loading),
+  const _Shot('subject', 'offline', 'subject', load: FLoad.offline),
+  const _Shot('unit', 'downloading', 'unit'),
+  const _Shot('unit', 'not-downloaded-mobile-data', 'unit', extra: 'mobile'),
+  const _Shot('unit', 'downloaded', 'unit', extra: 'done'),
+  _Shot('unit', 'lessons', 'unit', extra: 'done', act: (t) => _scroll(t, 400)),
+  const _Shot('lesson', 'top', 'lesson'),
+  _Shot('lesson', 'check-question', 'lesson', act: (t) => _scroll(t, 700)),
+  _Shot(
+    'lesson',
+    'check-answered',
+    'lesson',
+    act: (t) async {
+      final card = find.byType(CheckQuestionCard).first;
+      await t.scrollUntilVisible(
+        card,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.tap(
+        find.descendant(of: card, matching: find.byType(InkWell)).first,
+      );
+      await t.pump(const Duration(milliseconds: 400));
+    },
+  ),
+  const _Shot('exam', 'start', 'exam'),
+  const _Shot('exam', 'question', 'exam', extra: 'question'),
+  const _Shot('exam', 'answer-on-paper', 'exam', extra: 'paper'),
+  const _Shot('exam', 'summary', 'exam', extra: 'summary'),
+  const _Shot('onboarding', 'stream', 'onboarding'),
+  const _Shot('onboarding', 'username', 'onboarding', extra: 'username'),
+  const _Shot('match', 'question', 'match'),
+  const _Shot('match', 'answered', 'match', extra: 'answered'),
+  const _Shot(
+    'match',
+    'won',
+    'match',
+    extra: 'won',
+    settle: Duration(milliseconds: 300),
+  ),
+  const _Shot('match', 'so-close', 'match', extra: 'lost'),
+  const _Shot('daily5', 'question', 'daily5'),
+  const _Shot('daily5', 'right', 'daily5', extra: 'right'),
+  const _Shot('daily5', 'wrong', 'daily5', extra: 'wrong'),
+  const _Shot('daily5', 'combo', 'daily5', extra: 'combo'),
+  const _Shot(
+    'daily5',
+    'done',
+    'daily5',
+    extra: 'done',
+    settle: Duration(milliseconds: 1200),
+  ),
+  const _Shot(
+    'daily5',
+    'done-surprise',
+    'daily5',
+    extra: 'done-surprise',
+    settle: Duration(milliseconds: 1200),
+  ),
+  const _Shot('daily5', 'reminder-prompt', 'daily5', extra: 'reminder'),
+  const _Shot('daily5', 'home-card', 'daily5', extra: 'card'),
+  const _Shot(
+    'daily5',
+    'home-card-offline',
+    'daily5',
+    extra: 'card',
+    load: FLoad.offline,
+  ),
+  const _Shot('daily5', 'push-texts', 'daily5', extra: 'push'),
   const _Shot('tokens', 'colours', 'tokens'),
   _Shot('tokens', 'type', 'tokens', act: (t) => _scroll(t, 700)),
 ];
@@ -179,6 +260,7 @@ void main() {
               load: s.load,
               extra: s.extra,
               chrome: false,
+              reduceMotion: s.reduceMotion,
             ),
           ),
         );

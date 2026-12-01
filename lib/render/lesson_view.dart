@@ -28,6 +28,7 @@ class LessonView extends StatefulWidget {
     this.header,
     this.footer,
     this.onBlockLongPress,
+    this.afterBlock,
   });
 
   final List<Map<String, dynamic>> blocks;
@@ -40,6 +41,10 @@ class LessonView extends StatefulWidget {
 
   /// Long-press on a block (e.g. "report a mistake" in this block).
   final ValueChanged<String>? onBlockLongPress;
+
+  /// Optional widget shown after block [index] (Phase 2 check questions
+  /// inside the lesson). null = nothing, as before.
+  final Widget? Function(BuildContext context, int index)? afterBlock;
 
   @override
   State<LessonView> createState() => LessonViewState();
@@ -174,7 +179,7 @@ class LessonViewState extends State<LessonView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (header != null) MaxWidth(child: header),
-                  for (var i = 0; i < widget.blocks.length; i++)
+                  for (var i = 0; i < widget.blocks.length; i++) ...[
                     KeyedSubtree(
                       key: _keyFor(i),
                       child: MaxWidth(
@@ -197,6 +202,14 @@ class LessonViewState extends State<LessonView> {
                         ),
                       ),
                     ),
+                    if (widget.afterBlock?.call(context, i) case final extra?)
+                      MaxWidth(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: KSpace.md),
+                          child: extra,
+                        ),
+                      ),
+                  ],
                   if (footer != null) MaxWidth(child: footer),
                 ],
               ),

@@ -206,7 +206,7 @@ void main() {
         _wrap(PollPostCard(data: data, accent: FSubject.physics.color)),
       );
       expect(find.textContaining('%'), findsNothing);
-      expect(find.text('Answer to see the class'), findsOneWidget);
+      expect(find.text("Answer to see students' answers"), findsOneWidget);
       await tester.tap(find.text('B'));
       await tester.pumpAndSettle();
       expect(find.text('60%'), findsOneWidget); // 6 of 10 (own answer counted)
@@ -227,7 +227,7 @@ void main() {
       await tester.tap(find.text('A'));
       await tester.pumpAndSettle();
       expect(find.textContaining('%'), findsNothing);
-      expect(find.text('Class results after 5 answers'), findsOneWidget);
+      expect(find.text("Students' answers after 5 answers"), findsOneWidget);
     });
 
     testWidgets('join screen: nothing pre-ticked, Skip visible', (

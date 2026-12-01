@@ -28,23 +28,44 @@ S = {
     'sae': 'https://3rabica.org/لهجة_جزائرية ("صعبة: صعيبة") + https://www.ennaharonline.com/الرياضيات-صعيب-والأسئلة-من-الفصول-ال/',
     'shoba': 'dzexams.pro bac papers (header "شعبة العلوم التجريبية"; search result only) + https://eddirasa.com/tag/مواضيع-بكالوريا-2026-علوم-تجريبية/',
     'phys': 'dzexams.pro 3AS physics/chemistry PDFs 29900 and 29802 + eddirasa summaries (search results only)',
+    'paperA': 'https://dzexams.pro/ar/bac/fr_le_2023.pdf (official bac paper with the ministry/ONEC header: "الموضوع الأول", "التمرين الأول: (04 نقاط)", "المدة: 03 سا و 30 د")',
+    'unitD': 'https://www.dzexams.pro/data/29900/29900.pdf (3AS physics series: "الوحدة الاولى : المتابعة الزمنية لتحول كيميائي", "التمارين")',
+    'aonec': 'https://www.a-onec.com/2023/01/bac-exams.html ("مواضيع وحلول بكالوريا 2023", "معاينة وتحميل الملف")',
+    'sheetF': 'https://www.dzexams.pro/data/4487/4487.pdf (trial bac SVT 2016: "بعد نقله على ورقة الإجابة")',
+    'corrI': 'https://www.dzphysique.com/wp-content/uploads/2025/10/exo_01_majala_unit01.pdf ("تصحيح مقترح للتمرين رقم 01")',
+    'dars': 'https://eddirasa.com/tag/ملخصات-دروس-السنة-الثالثة-ثانوي/ ("ملخصات دروس"; search result only)',
     'dialect': 'https://3rabica.org/لهجة_جزائرية (mirror of the Arabic Wikipedia article on Algerian Arabic)',
 }
 NOTE = {
     'paused': ('Fusha', 'bac'), 'homeMocks': ('Fusha', 'mock'),
-    'resultsAfter5': ('Fusha', 'qism'), 'answerToSee': ('Fusha', 'qism'),
+
     'sessionStarts': ('Fusha', 'hissa'), 'sessionLive': ('Fusha', 'hissa'),
     'notifySession': ('Fusha', 'hissa'), 'sessionAt': ('Fusha', 'saa'),
     'joinWhy': ('Fusha', 'saa'), 'firstPostAt': ('Fusha', 'saa'),
     'roomStudied': ('Fusha', 'sa'), 'bacClass': ('Fusha', 'bac'),
     'bacYear': ('Fusha', 'bac'), 'bacDaysLeftLabel': ('Fusha', 'bac'),
-    'joinTitle': ('Fusha', 'shoba'), 'presetHard': ('Darija', 'sae'),
+    'joinTitle': ('Fusha', 'shoba'), 'streamSE': ('Fusha', 'shoba'), 'presetHard': ('Darija', 'sae'),
+    'unitN': ('Fusha', 'unitD'), 'unitsMastered': ('Fusha', 'unitD'),
+    'practice': ('Fusha', 'unitD'), 'bacPapers': ('Fusha', 'aonec'),
+    'downloadUnit': ('Fusha', 'aonec'), 'downloaded': ('Fusha', 'aonec'),
+    'downloading': ('Fusha', 'aonec'), 'downloadFailed': ('Fusha', 'aonec'),
+    'subjectN': ('Fusha', 'paperA'), 'exerciseN': ('Fusha', 'paperA'),
+    'duration': ('Fusha', 'paperA'), 'points': ('Fusha', 'paperA'),
+    'modeFullPaper': ('Fusha', 'paperA'), 'answerOnPaper': ('Fusha', 'sheetF'),
+    'seeCorrection': ('Fusha', 'corrI'), 'lessonN': ('Fusha', 'dars'),
+    'lessonsDone': ('Fusha', 'dars'),
 }
 SPECIAL = {
     'fhemtha': ('Fusha / Darija', 'NOT CONFIRMED online as Algerian Darija. فهمتَها؟ is also correct Fusha ("did you understand it?"). Name of the card in the plan.'),
     'presetExplainAgain': ('Fusha', 'The Darija «عاودلي الشرح» was NOT CONFIRMED online, so this Fusha is used.'),
+    'daily5': ('Fusha', 'FOUNDER NAME (brief 1 Dec): «تحدي اليوم». Plain Fusha; «تحدي» is used by Algerian education press (Echorouk «تحدي القراءة»).'),
+    'iPrepare': ('Fusha', 'From the approved plan (PLAN_1.5.0 screen A).'),
+    'usernameHint': ('Fusha', 'From the approved plan (PLAN_1.5.0 screen B).'),
+    'mastered': ('Fusha', 'NOT CONFIRMED online: «متقنة» / «أتقنت» are plain Fusha. Algerian assessment says «مكتسب» (acquired), which sounds technical to students. Reviewer: choose.'),
     'stillLost': ('Fusha', 'The Darija «مافهمتش» was not found online as a word, so this Fusha is used.'),
-    'homeMine': ('Fusha', 'The plan says «ديالي», which reads Moroccan (Wiktionary: ديال = Moroccan; Algerian = تاعي / نتاعي, 3rabica.org/لهجة_جزائرية). FOUNDER CHOICE: اختياراتي (Fusha) or تاعي (Darija).'),
+    'homeMine': ('Fusha', 'FOUNDER DECISION 1 Dec: اختياراتي. The plan word «ديالي» reads Moroccan (Wiktionary: ديال = Moroccan).'),
+    'resultsAfter5': ('Fusha', 'FOUNDER DECISION 1 Dec: «إجابات التلاميذ» (all Fhemt students), not «نتائج القسم» (the real class).'),
+    'answerToSee': ('Fusha', 'FOUNDER DECISION 1 Dec: «إجابات التلاميذ», not «القسم».'),
     'homeOpenQuiz': ('Fusha', '«اختبار» is avoided on purpose: in Algeria it means a term exam (awras.com calendar "اختبارات الفصل الأول").'),
 }
 STREAK = {'daysInRow', 'todayProgress', 'todayDone', 'freezes', 'freezeUsed',
@@ -55,7 +76,39 @@ STATES = {'offlineHomeFrom', 'couldntRefresh', 'retry', 'needsInternet',
           'emptyHome', 'offlineCached', 'willJoinOnline', 'emptyChannels'}
 
 
+STUDY = {'mySubjects', 'unitN', 'lessonsDone', 'lessonN', 'minutes', 'mastered',
+         'unitsMastered', 'practice', 'bacPapers', 'downloadUnit', 'downloaded',
+         'downloading', 'downloadFailed', 'onMobileData', 'worksOffline',
+         'offlineStudy', 'emptySubjects', 'readiness', 'quickQuestion', 'correct',
+         'rightAnswerIs', 'tapToZoom', 'continueLesson'}
+EXAM = {'modeOneByOne', 'modeFullPaper', 'modeOneByOneHint', 'modeFullPaperHint',
+        'duration', 'subjectN', 'exerciseN', 'points', 'timeLeft', 'answerOnPaper',
+        'selfCheck', 'next', 'finish', 'summary', 'answered', 'timeUsed',
+        'seeCorrection', 'paperChecked'}
+
+
+CORE = {'daily5', 'daily5Line', 'daily5Progress', 'daily5Done', 'worksWithoutNet',
+        'iPrepare', 'streamSE', 'streamM', 'streamUni', 'pickUsername',
+        'usernameHint', 'anotherOne', 'firstMatch', 'botBeginner', 'you', 'combo',
+        'rightBang', 'notThisOne', 'timeUp', 'solution', 'reviewLesson',
+        'streakTick', 'youWon', 'soClose', 'playAgain', 'scoreLine', 'outOf5',
+        'daysToMilestone', 'surpriseFreeze', 'streakSafe', 'backHome',
+        'remindTomorrow', 'whenStudy', 'slotAfterSchool', 'slotAfterDinner',
+        'slotLate', 'permissionNext', 'notNow'}
+PUSH = {'pushDaily', 'pushDailyLine', 'pushComebackPct', 'pushComebackPlain'}
+
+
 def where(n):
+    if n in CORE:
+        return 'Core loop (onboarding look, first match, «تحدي اليوم», rewards, reminder)'
+    if n in PUSH:
+        return 'Push texts (preview; real ones in kl_notification_templates)'
+    if n in STUDY:
+        return 'Study tab (subjects, unit, lesson reader)'
+    if n in EXAM:
+        return 'Mock exams'
+    if n.startswith('spot') or n in ('startsIn', 'open', 'watch', 'revise', 'slideOf'):
+        return 'Home spotlight carousel'
     if n.startswith('tab') or n in ('liveNow', 'liveIn', 'nightBattle'):
         return 'Nav bar'
     if n in STREAK:
@@ -123,10 +176,17 @@ TAIL = f"""
 | اللغة الفرنسية / اللغة الإنجليزية / اللغة الأمازيغية | French / English / Tamazight | Fusha | subjects (later) | same (short forms الفرنسية، الإنجليزية، الأمازيغية) | yes |
 | الفلسفة / التاريخ والجغرافيا / العلوم الإسلامية | philosophy / history-geography / Islamic sciences | Fusha | subjects (later) | same | yes |
 | السنة الثالثة ثانوي | 3rd year of secondary school (3AS) | Fusha | channel names | {S['cal']} | yes |
+| الوحدة | unit (textbook chapter) | Fusha | Study tab | {S['unitD']}. SVT groups units into «المجال التعلمي»; maths word not confirmed (teachers say «باب» or the topic name). | yes |
+| الموضوع الأول / الموضوع الثاني | subject 1 / subject 2 (the candidate picks one) | Fusha | mock exams | {S['paperA']} | yes |
+| ورقة الإجابة | the answer sheet | Fusha | mock exams («أجب على ورقة الإجابة» replaces the plan's «أجب على الورقة») | {S['sheetF']} | yes |
+| الإجابة النموذجية / التصحيح النموذجي وسلم التنقيط | official model answer / model correction and marking scheme | Fusha | correction screen (later) | https://dzexams.pro/ar/bac/islam_all_2020.pdf + https://www.ennaharonline.com/إعداد-وتصحيح-امتحان-البكالوريا-وزير-ا/ | yes |
+| تحميل | download | Fusha | downloads | {S['aonec']}. «تنزيل» (Middle East) not used. | yes |
+| ملخص | summary | Fusha | cards (later) | https://eddirasa.com/tag/ملخصات-البكالوريا/ (search result only) | yes |
+| تحدَّ صديقًا | challenge a friend | Fusha | "Challenge a friend" (later) | https://www.echoroukonline.com/ («تحدي القراءة» competition; search result only) | yes |
 | فرض | in-class test | Fusha | later (challenge calendar) | eddirasa.com "رزنامة الفروض" (search result only) | yes |
 | اختبار / اختبارات الفصل الأول | term exam / term-1 exams | Fusha | Home banner | {S['cal']} | yes |
 | البكالوريا التجريبية | mock bac (bac blanc) | Fusha | Home mocks shelf | {S['mock']} | yes |
-| القسم | the class (group of students) | Fusha | poll results | {S['qism']} | yes |
+| القسم | the class (group of students) | Fusha | NOT used for poll results (results come from all students: «إجابات التلاميذ») | {S['qism']} | yes |
 | حصة | class session / period | Fusha | 20:00 study session | {S['hissa']} | yes |
 | معامل | subject coefficient | Fusha | readiness bars (later) | https://shbabbek.com/show/285994 (do NOT copy its numbers: they do not add up) | yes |
 | على الساعة 20:00 | at 20:00 | Fusha (Algerian press style) | session times | {S['saa']} | yes |

@@ -14,7 +14,15 @@ import '../skeleton.dart';
 import '../streak.dart';
 import '../theme.dart';
 import '../tokens.dart';
+import '../../../render/demo_lesson.dart';
+import '../../../render/lesson_view.dart';
+import '../../../render/source_adapter.dart';
+import '../study/study_models.dart';
+import '../study/study_views.dart';
+import '../core/core_loop.dart';
+import 'core_mock.dart';
 import 'mock_data.dart';
+import 'study_mock.dart';
 
 /// Settings of the gallery (also from the URL in the web entry).
 class GalleryOptions {
@@ -87,6 +95,14 @@ const gallerySections = [
   'feed',
   'join',
   'streak',
+  'subjects',
+  'subject',
+  'unit',
+  'lesson',
+  'exam',
+  'onboarding',
+  'match',
+  'daily5',
 ];
 
 /// Debug-only design gallery (DESIGN_SPEC 4): every Phase 2 component with
@@ -173,7 +189,15 @@ class _GalleryHome extends StatelessWidget {
       'channels' => _ChannelsSection(now: now, load: o.load, extra: o.extra),
       'feed' => _FeedSection(now: now, load: o.load, extra: o.extra),
       'join' => _JoinSection(offline: o.load == FLoad.offline),
-      _ => _StreakSection(extra: o.extra),
+      'streak' => _StreakSection(extra: o.extra),
+      'subjects' => _SubjectsSection(load: o.load),
+      'subject' => _SubjectSection(load: o.load),
+      'unit' => _UnitSection(extra: o.extra),
+      'lesson' => const _LessonSection(),
+      'exam' => _ExamSection(extra: o.extra),
+      'onboarding' => _OnboardingSection(extra: o.extra),
+      'match' => _MatchSection(extra: o.extra),
+      _ => _Daily5Section(extra: o.extra, offline: o.load == FLoad.offline),
     };
     if (!o.chrome) return Scaffold(body: body);
     final fc = context.fc;
@@ -633,6 +657,7 @@ class _HomeSectionState extends State<_HomeSection> {
             load: widget.load,
             savedAt: widget.now.subtract(const Duration(hours: 5, minutes: 50)),
             streak: 6,
+            newStudent: widget.extra == 'new',
             streakToday: 0.6,
             onStreakTap: () => showModalBottomSheet<void>(
               context: context,
@@ -878,5 +903,319 @@ class _StreakSectionState extends State<_StreakSection> {
           ),
       ],
     );
+  }
+}
+
+// ------------------------------------------------------------ Study tab
+
+class _SubjectsSection extends StatelessWidget {
+  const _SubjectsSection({required this.load});
+  final FLoad load;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = FhemtStrings.of(context);
+    final subjects = mockSubjects(s.lang);
+    return StudySubjectsView(
+      subjects: subjects,
+      load: load,
+      continueTitle: subjects.first.units[1].title,
+    );
+  }
+}
+
+class _SubjectSection extends StatelessWidget {
+  const _SubjectSection({required this.load});
+  final FLoad load;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = FhemtStrings.of(context);
+    return StudySubjectView(subject: mockSubjects(s.lang).first, load: load);
+  }
+}
+
+/// extra: '' = unit downloading; 'mobile' = not downloaded, on mobile data;
+/// 'done' = downloaded.
+class _UnitSection extends StatelessWidget {
+  const _UnitSection({required this.extra});
+  final String extra;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = FhemtStrings.of(context);
+    final phys = mockSubjects(s.lang).first;
+    final unit = switch (extra) {
+      'mobile' => phys.units[2],
+      'done' => phys.units[0],
+      _ => phys.units[1],
+    };
+    return StudyUnitView(
+      subject: phys.subject,
+      unit: unit,
+      lessons: mockLessons(s.lang),
+      onMobileData: extra == 'mobile',
+    );
+  }
+}
+
+/// The real lesson renderer (demo lesson) inside the restyled reader:
+/// chapter colour wash, header with progress, check questions every 3
+/// blocks.
+class _LessonSection extends StatelessWidget {
+  const _LessonSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = FhemtStrings.of(context);
+    final blocks = blocksFromSourceChapter(demoChapter, s.lang);
+    final checks = mockChecks(s.lang);
+    final place = checkPlacement(blocks.length, checks.length);
+    final accent = chapterAccent(FSubject.chemistry, 0);
+    final top = MediaQuery.paddingOf(context).top;
+    return AccentWash(
+      accent: accent,
+      child: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.only(top: top),
+            child: LessonHeader(
+              accent: accent,
+              unitLabel: s.unitN(1),
+              title: s.lang == 'ar'
+                  ? 'الأكسجين والأكاسيد'
+                  : s.lang == 'fr'
+                  ? "L'oxygène et les oxydes"
+                  : 'Oxygen and oxides',
+              progress: 0.35,
+            ),
+          ),
+          Expanded(
+            child: LessonView(
+              blocks: blocks,
+              language: s.lang,
+              afterBlock: (context, i) => place[i] == null
+                  ? null
+                  : CheckQuestionCard(
+                      question: checks[place[i]!],
+                      accent: accent,
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// extra: '' = start; 'question'; 'paper' (answer on paper); 'summary'.
+class _ExamSection extends StatelessWidget {
+  const _ExamSection({required this.extra});
+  final String extra;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = FhemtStrings.of(context);
+    final a = FSubject.physics.color;
+    String t(String ar, String fr, String en) => s.lang == 'ar'
+        ? ar
+        : s.lang == 'fr'
+        ? fr
+        : en;
+    return switch (extra) {
+      'question' => ExamQuestionView(
+        accent: a,
+        exercise: 1,
+        points: 4,
+        index: 2,
+        total: 6,
+        timeLeft: '07:40',
+        question: t(
+          'نشحن مكثفة سعتها \u2066C = 100 µF\u2069 عبر ناقل أومي مقاومته \u2066R = 1 kΩ\u2069. قيمة ثابت الزمن هي:',
+          'On charge un condensateur C = 100 µF à travers R = 1 kΩ. La constante de temps vaut :',
+          'A capacitor C = 100 µF charges through R = 1 kΩ. The time constant is:',
+        ),
+        options: const ['0.01 s', '0.1 s', '1 s', '10 s'],
+      ),
+      'paper' => ExamQuestionView(
+        accent: a,
+        exercise: 1,
+        points: 3,
+        index: 4,
+        total: 6,
+        timeLeft: '12:05',
+        question: t(
+          'ارسم شكل المنحنى \u2066uC(t)\u2069 أثناء الشحن، وعيّن عليه ثابت الزمن τ.',
+          'Trace l’allure de uC(t) pendant la charge et indique τ.',
+          'Sketch uC(t) during charging and mark τ on it.',
+        ),
+        selfCheck: [
+          t(
+            'رسمت المحورين ووحدتيهما',
+            "J'ai tracé les axes et leurs unités",
+            'I drew both axes with units',
+          ),
+          t(
+            'المنحنى يبدأ من 0 ويقترب من E',
+            'La courbe part de 0 et tend vers E',
+            'The curve starts at 0 and approaches E',
+          ),
+          t(
+            'عيّنت τ عند 63% من E',
+            "J'ai placé τ à 63 % de E",
+            'I marked τ at 63% of E',
+          ),
+        ],
+      ),
+      'summary' => ExamSummaryView(
+        accent: a,
+        answered: 5,
+        total: 6,
+        paperChecked: 2,
+        paperTotal: 3,
+        timeUsed: '41:20',
+      ),
+      _ => ExamStartView(
+        title: t(
+          'بكالوريا 2023 · العلوم الفيزيائية',
+          'Bac 2023 · Sciences physiques',
+          'Bac 2023 · Physical sciences',
+        ),
+        durationLabel: t('03 سا و 30 د', '3 h 30', '3 h 30'),
+        accent: a,
+      ),
+    };
+  }
+}
+
+// ------------------------------------------------------------ core loop
+
+/// extra: '' = «أنا أحضّر...»; 'username'.
+class _OnboardingSection extends StatelessWidget {
+  const _OnboardingSection({required this.extra});
+  final String extra;
+
+  @override
+  Widget build(BuildContext context) => extra == 'username'
+      ? const UsernameView(suggestions: ['najm_427', 'qalam_88', 'sahar_2027'])
+      : const StreamPickView();
+}
+
+/// extra: '' = question; 'answered' (right, score bar moved); 'won';
+/// 'lost'.
+class _MatchSection extends StatelessWidget {
+  const _MatchSection({required this.extra});
+  final String extra;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = FhemtStrings.of(context);
+    final qs = mockFirstMatch(s.lang);
+    final bot = botAnswersFor(qs.length, 0.55, 7);
+    return switch (extra) {
+      'won' => const MatchResultView(you: 4, bot: 3),
+      'lost' => const MatchResultView(you: 2, bot: 3),
+      'answered' => QuizGameView(
+        mode: GameMode.firstMatch,
+        questions: qs,
+        botAnswers: bot,
+        startIndex: 2,
+        initialAnswers: const [0, 0, 0],
+        showFeedbackNow: true,
+        autoAdvance: false,
+      ),
+      _ => QuizGameView(
+        mode: GameMode.firstMatch,
+        questions: qs,
+        botAnswers: bot,
+        startIndex: 1,
+        initialAnswers: const [0],
+        autoAdvance: false,
+      ),
+    };
+  }
+}
+
+/// extra: '' = question; 'right'; 'wrong'; 'combo'; 'done';
+/// 'done-surprise'; 'reminder'; 'card'; 'push'.
+class _Daily5Section extends StatelessWidget {
+  const _Daily5Section({required this.extra, required this.offline});
+  final String extra;
+  final bool offline;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = FhemtStrings.of(context);
+    final fc = context.fc;
+    final qs = mockDaily5(s.lang);
+    QuizGameView game(int index, List<int> answers, bool feedback) =>
+        QuizGameView(
+          mode: GameMode.daily5,
+          questions: qs,
+          startIndex: index,
+          initialAnswers: answers,
+          showFeedbackNow: feedback,
+          autoAdvance: false,
+        );
+    return switch (extra) {
+      'right' => game(0, const [1], true),
+      'wrong' => game(1, const [1, 1], true),
+      'combo' => game(2, const [1, 0, 0], true),
+      'done' => const Daily5DoneView(score: 4, streakBefore: 5),
+      'done-surprise' => const Daily5DoneView(
+        score: 5,
+        streakBefore: 2,
+        surprise: true,
+        reminderSet: true,
+      ),
+      'reminder' => const Align(
+        alignment: Alignment.bottomCenter,
+        child: ReminderPromptView(),
+      ),
+      'card' => ColoredBox(
+        color: fc.bg,
+        child: ListView(
+          padding: EdgeInsets.only(
+            top: MediaQuery.paddingOf(context).top + KSpace.lg,
+          ),
+          children: [
+            Daily5Card(state: Daily5State.ready, streak: 5, offline: offline),
+            const SizedBox(height: KSpace.md),
+            const Daily5Card(state: Daily5State.inProgress, done: 2, streak: 5),
+            const SizedBox(height: KSpace.md),
+            const Daily5Card(state: Daily5State.done, done: 5, streak: 6),
+            const SizedBox(height: KSpace.md),
+            const Daily5Card(state: Daily5State.loading),
+          ],
+        ),
+      ),
+      'push' => ColoredBox(
+        color: fc.bg,
+        child: ListView(
+          padding: EdgeInsets.only(
+            top: MediaQuery.paddingOf(context).top + KSpace.lg,
+          ),
+          children: [
+            PushPreview(title: s.pushDaily, body: s.pushDailyLine),
+            PushPreview(
+              title: s.homeQotd,
+              body: s.pushComebackPct(7),
+              time: '18:10',
+            ),
+            PushPreview(
+              title: s.homeQotd,
+              body: s.pushComebackPlain,
+              time: '17:45',
+            ),
+            PushPreview(
+              title: s.streakSheetTitle,
+              body: s.streakSafe,
+              time: '08:05',
+            ),
+          ],
+        ),
+      ),
+      _ => game(0, const [], false),
+    };
   }
 }

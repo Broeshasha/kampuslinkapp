@@ -6,6 +6,7 @@
 // and «جماعة الفجر» ("dawn group") come from the founder's plan.
 
 import '../models.dart';
+import 'study_mock.dart';
 
 String _iso(DateTime t) => t.toIso8601String();
 
@@ -18,6 +19,7 @@ Map<String, dynamic> mockHomeJson(DateTime now) {
     'generated_at': _iso(now),
     'ttl_s': 900,
     'theme': 'default',
+    'spotlight': mockSpotlight(now),
     'shelves': [
       {
         'id': 'banner',

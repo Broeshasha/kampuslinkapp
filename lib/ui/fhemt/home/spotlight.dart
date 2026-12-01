@@ -1,0 +1,583 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/tokens.dart';
+import '../fhemt_strings.dart';
+import '../look.dart';
+import '../models.dart';
+import '../streak.dart';
+import '../tokens.dart';
+
+/// Slide types home.json may send in "spotlight" (others are skipped).
+enum SpotType {
+  live,
+  challenge,
+  bacCountdown,
+  newContent,
+  room,
+  personal,
+  welcomeBack,
+  calendar,
+  videoSeries,
+  firstMatch,
+  joinChannels,
+}
+
+SpotType? parseSpotType(Object? v) => switch (v) {
+  'live' => SpotType.live,
+  'challenge' => SpotType.challenge,
+  'bac_countdown' => SpotType.bacCountdown,
+  'new_content' => SpotType.newContent,
+  'room' => SpotType.room,
+  'personal' => SpotType.personal,
+  'welcome_back' => SpotType.welcomeBack,
+  'calendar' => SpotType.calendar,
+  'video_series' => SpotType.videoSeries,
+  'first_match' => SpotType.firstMatch,
+  'join_channels' => SpotType.joinChannels,
+  _ => null,
+};
+
+/// A count is shown only from this real number up (no "2 studying").
+const spotMinCount = 10;
+
+/// One spotlight slide. Text is drawn by the app from [titleKey] / [params]
+/// (never baked into the image), so ar / fr / en switch at once.
+class SpotSlide {
+  const SpotSlide({
+    required this.id,
+    required this.type,
+    required this.params,
+    this.subject = FSubject.general,
+    this.image,
+    this.action,
+    this.startsAt,
+    this.endsAt,
+    this.priority = 0,
+  });
+
+  final String id;
+  final SpotType type;
+  final Map<String, dynamic> params;
+  final FSubject subject;
+
+  /// WebP on the CDN (~40 KB), cached; null = drawn background only.
+  final String? image;
+
+  /// Deep link of the one action button.
+  final String? action;
+  final DateTime? startsAt, endsAt;
+  final int priority;
+
+  static SpotSlide? fromJson(Map<String, dynamic> j) {
+    final type = parseSpotType(j['type']);
+    if (type == null) return null;
+    return SpotSlide(
+      id: '${j['id'] ?? j['type']}',
+      type: type,
+      params: asMap(j['params']),
+      subject: FSubject.parse(j['subject']),
+      image: j['image'] is String ? j['image'] as String : null,
+      action: j['action'] is String ? j['action'] as String : null,
+      startsAt: parseTime(j['starts_at']),
+      endsAt: parseTime(j['ends_at']),
+      priority: j['priority'] is int ? j['priority'] as int : 0,
+    );
+  }
+}
+
+/// The spotlight rules (DESIGN_SPEC 6.1b): only slides in their time
+/// window, none already acted on; a real game within 60 min goes first;
+/// then by priority; max 1 personal; max 5. A brand-new student sees the
+/// first match + join channels.
+List<SpotSlide> orderSpotlight(
+  List<SpotSlide> slides,
+  DateTime now, {
+  Set<String> actedOn = const {},
+  bool newStudent = false,
+}) {
+  if (newStudent) {
+    return [
+      for (final s in slides)
+        if (s.type == SpotType.firstMatch || s.type == SpotType.joinChannels)
+          if (!actedOn.contains(s.id)) s,
+    ];
+  }
+  bool live(SpotSlide s) =>
+      s.type == SpotType.live &&
+      s.startsAt != null &&
+      s.startsAt!.difference(now).inMinutes <= 60 &&
+      (s.endsAt == null || now.isBefore(s.endsAt!));
+  final ok = [
+    for (final s in slides)
+      if (!actedOn.contains(s.id) &&
+          s.type != SpotType.firstMatch &&
+          s.type != SpotType.joinChannels &&
+          (s.startsAt == null ||
+              s.type == SpotType.live ||
+              !now.isBefore(s.startsAt!)) &&
+          (s.endsAt == null || now.isBefore(s.endsAt!)))
+        s,
+  ];
+  ok.sort((a, b) {
+    final la = live(a) ? 1 : 0, lb = live(b) ? 1 : 0;
+    if (la != lb) return lb - la;
+    return b.priority - a.priority;
+  });
+  final out = <SpotSlide>[];
+  var personal = 0;
+  for (final s in ok) {
+    if (s.type == SpotType.personal && personal++ >= 1) continue;
+    out.add(s);
+    if (out.length == 5) break;
+  }
+  return out;
+}
+
+/// Play-Store-style carousel at the top of Home: ~200 high, next slide
+/// peeking, auto-advance every 5 s (paused on touch, off with reduce
+/// motion), dots, one action per slide.
+class SpotlightCarousel extends StatefulWidget {
+  const SpotlightCarousel({
+    super.key,
+    required this.slides,
+    required this.now,
+    this.offline = false,
+    this.onAction,
+  });
+
+  final List<SpotSlide> slides;
+  final DateTime now;
+
+  /// Offline: slides from the saved home.json + cached images; live and
+  /// room buttons say "needs internet".
+  final bool offline;
+  final ValueChanged<SpotSlide>? onAction;
+
+  static const double height = 200;
+
+  @override
+  State<SpotlightCarousel> createState() => _SpotlightCarouselState();
+}
+
+class _SpotlightCarouselState extends State<SpotlightCarousel> {
+  final _page = PageController(viewportFraction: 0.9);
+  Timer? _timer;
+  int _index = 0;
+  bool _touching = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _restart();
+  }
+
+  void _restart() {
+    _timer?.cancel();
+    if (!FhemtLook.of(context).animate || widget.slides.length < 2) return;
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _tick());
+  }
+
+  void _tick() {
+    if (!mounted || _touching || !_page.hasClients) return;
+    // Scrolled away (collapsed): do not move what nobody sees.
+    final pos = Scrollable.maybeOf(context)?.position.pixels ?? 0;
+    if (pos > SpotlightCarousel.height) return;
+    final next = (_index + 1) % widget.slides.length;
+    _page.animateToPage(
+      next,
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _page.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    final slides = widget.slides;
+    if (slides.isEmpty) return const SizedBox.shrink();
+    final h =
+        SpotlightCarousel.height *
+        MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.25);
+    return Column(
+      children: [
+        Listener(
+          onPointerDown: (_) => _touching = true,
+          onPointerUp: (_) => _touching = false,
+          onPointerCancel: (_) => _touching = false,
+          child: SizedBox(
+            height: h,
+            child: PageView.builder(
+              controller: _page,
+              itemCount: slides.length,
+              padEnds: false,
+              onPageChanged: (i) => setState(() => _index = i),
+              itemBuilder: (context, i) => Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: i == 0 ? KSpace.lg : KSpace.xs,
+                  end: KSpace.xs,
+                ),
+                child: Semantics(
+                  label: s.slideOf(i + 1, slides.length),
+                  child: _SlideCard(
+                    slide: slides[i],
+                    now: widget.now,
+                    offline: widget.offline,
+                    active: i == _index,
+                    onAction: () => widget.onAction?.call(slides[i]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (slides.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: KSpace.sm),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < slides.length; i++)
+                  AnimatedContainer(
+                    duration: FhemtLook.of(context).d(FMotion.normal),
+                    width: i == _index ? 18 : 6,
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: i == _index ? fc.text : fc.textFaint,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _SlideCard extends StatelessWidget {
+  const _SlideCard({
+    required this.slide,
+    required this.now,
+    required this.offline,
+    required this.active,
+    required this.onAction,
+  });
+
+  final SpotSlide slide;
+  final DateTime now;
+  final bool offline, active;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    final p = slide.params;
+    final colour = switch (slide.type) {
+      SpotType.live when p['night'] == true => fc.night,
+      SpotType.live => fc.live,
+      SpotType.bacCountdown || SpotType.calendar => fc.brand,
+      SpotType.challenge => fc.flame,
+      SpotType.personal => flameColor(fc, 7),
+      SpotType.firstMatch || SpotType.joinChannels => fc.brand,
+      _ => slide.subject == FSubject.general ? fc.brand : slide.subject.color,
+    };
+    final title = pickText(p['title'], s.lang);
+    final count = realCount(p['count']);
+    final shownCount = count != null && count >= spotMinCount ? count : null;
+    final (kicker, headline, line, button) = switch (slide.type) {
+      SpotType.live => (
+        slide.startsAt == null
+            ? s.liveNow
+            : s.spotLiveAt(fTime(slide.startsAt!)),
+        title,
+        shownCount == null ? '' : s.registered(shownCount),
+        slide.startsAt != null && now.isBefore(slide.startsAt!)
+            ? s.remindMe
+            : s.joinNow,
+      ),
+      SpotType.challenge => (
+        s.spotChallenge,
+        title,
+        pickText(p['line'], s.lang),
+        s.imIn,
+      ),
+      SpotType.bacCountdown => (
+        s.bacClass,
+        '${fNum(realCount(p['days']) ?? 0)} ${s.bacDaysLeftLabel}',
+        pickText(p['line'], s.lang),
+        s.start,
+      ),
+      SpotType.newContent => (
+        s.spotNew,
+        title,
+        pickText(p['line'], s.lang),
+        s.open,
+      ),
+      SpotType.room => (
+        s.spotRoom,
+        title,
+        shownCount == null ? '' : s.studyingNow(shownCount),
+        s.joinNow,
+      ),
+      SpotType.personal when p['kind'] == 'streak' => (
+        s.streakSheetTitle,
+        s.daysInRow(realCount(p['days']) ?? 0),
+        s.celebrateLine,
+        s.share,
+      ),
+      SpotType.personal => (
+        s.spotFriendChallenge,
+        title,
+        pickText(p['line'], s.lang),
+        s.play,
+      ),
+      SpotType.welcomeBack => (
+        s.spotWelcomeBack,
+        s.spotWelcomeBackLine,
+        '',
+        s.start,
+      ),
+      SpotType.calendar => (
+        s.homeSchedule,
+        title,
+        pickText(p['line'], s.lang),
+        s.revise,
+      ),
+      SpotType.videoSeries => (
+        s.spotVideoSeries,
+        title,
+        pickText(p['line'], s.lang),
+        s.watch,
+      ),
+      SpotType.firstMatch => (
+        s.spotNew,
+        s.spotFirstMatch,
+        s.spotFirstMatchLine,
+        s.start,
+      ),
+      SpotType.joinChannels => (s.myChannels, s.joinTitle, s.joinWhy, s.join),
+    };
+    final mmss = _countdown(slide, now);
+    final needsNet =
+        offline && (slide.type == SpotType.live || slide.type == SpotType.room);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(KRadius.card),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _SlideArt(colour: colour, icon: _icon(slide), zoom: active),
+          // Scrim so the app-drawn text always reads on the image.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.centerEnd,
+                end: AlignmentDirectional.centerStart,
+                colors: [
+                  Colors.black.withValues(alpha: 0.05),
+                  Colors.black.withValues(alpha: 0.62),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(KSpace.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (slide.type == SpotType.live) ...[
+                      _PulseDot(color: fc.live),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        kicker,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: FType.label.copyWith(color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  headline,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: FType.headline.copyWith(color: Colors.white),
+                ),
+                if (line.isNotEmpty)
+                  Text(
+                    line,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: FType.small.copyWith(
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
+                  ),
+                const Spacer(),
+                Row(
+                  children: [
+                    Flexible(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF0B0D12),
+                          minimumSize: const Size(48, 40),
+                        ),
+                        onPressed: needsNet ? null : onAction,
+                        child: Text(
+                          needsNet ? s.needsInternet : button,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: KSpace.md),
+                    if (mmss != null)
+                      Flexible(
+                        child: Text(
+                          s.startsIn(mmss),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: FType.number(14, color: Colors.white),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String? _countdown(SpotSlide s, DateTime now) {
+    if (s.type != SpotType.live || s.startsAt == null) return null;
+    final d = s.startsAt!.difference(now);
+    if (d.isNegative || d.inMinutes >= 60) return null;
+    final m = d.inMinutes.toString().padLeft(2, '0');
+    final sec = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$sec';
+  }
+
+  static IconData _icon(SpotSlide s) => switch (s.type) {
+    SpotType.live => Icons.sensors_rounded,
+    SpotType.challenge => Icons.emoji_events_rounded,
+    SpotType.bacCountdown => Icons.hourglass_bottom_rounded,
+    SpotType.newContent => Icons.auto_awesome_rounded,
+    SpotType.room => Icons.groups_rounded,
+    SpotType.personal => Icons.local_fire_department_rounded,
+    SpotType.welcomeBack => Icons.waving_hand_rounded,
+    SpotType.calendar => Icons.event_rounded,
+    SpotType.videoSeries => Icons.smart_display_rounded,
+    SpotType.firstMatch => Icons.sports_esports_rounded,
+    SpotType.joinChannels => Icons.forum_rounded,
+  };
+}
+
+/// Slide background: the CDN WebP when present (cached; not in the
+/// gallery), else a drawn gradient with a big icon. Slow zoom on the
+/// active slide unless reduce motion.
+class _SlideArt extends StatelessWidget {
+  const _SlideArt({
+    required this.colour,
+    required this.icon,
+    required this.zoom,
+  });
+
+  final Color colour;
+  final IconData icon;
+  final bool zoom;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = FhemtLook.of(context);
+    final art = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [
+            colour,
+            HSLColor.fromColor(colour).withLightness(0.22).toColor(),
+          ],
+        ),
+      ),
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(end: KSpace.lg),
+          child: Icon(
+            icon,
+            size: 110,
+            color: Colors.white.withValues(alpha: 0.22),
+          ),
+        ),
+      ),
+    );
+    if (!look.animate || !zoom) return art;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 1, end: 1.06),
+      duration: const Duration(seconds: 6),
+      builder: (context, v, child) => Transform.scale(scale: v, child: child),
+      child: art,
+    );
+  }
+}
+
+class _PulseDot extends StatefulWidget {
+  const _PulseDot({required this.color});
+  final Color color;
+
+  @override
+  State<_PulseDot> createState() => _PulseDotState();
+}
+
+class _PulseDotState extends State<_PulseDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: FMotion.pulse,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (FhemtLook.of(context).animate) {
+      _c.repeat(reverse: true);
+    } else {
+      _c.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: Tween(begin: 1.0, end: 0.35).animate(_c),
+    child: Container(
+      width: 9,
+      height: 9,
+      decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
+    ),
+  );
+}

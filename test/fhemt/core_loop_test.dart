@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kampuslink/ui/fhemt/core/core_loop.dart';
+import 'package:kampuslink/ui/fhemt/gallery/core_mock.dart';
+import 'package:kampuslink/ui/fhemt/look.dart';
+import 'package:kampuslink/ui/fhemt/theme.dart';
+
+Widget _wrap(Widget child, {bool reduceMotion = true}) => MaterialApp(
+  theme: FhemtTheme.dark(),
+  locale: const Locale('en'),
+  supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
+  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+  home: FhemtLook(
+    forceReduceMotion: reduceMotion,
+    child: Scaffold(body: child),
+  ),
+);
+
+void main() {
+  test('the bot is decided before the game (same seed = same answers)', () {
+    final a = botAnswersFor(5, 0.55, 7);
+    expect(botAnswersFor(5, 0.55, 7), a);
+    expect(a.length, 5);
+  });
+
+  testWidgets('first match shows the labelled bot', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        QuizGameView(
+          mode: GameMode.firstMatch,
+          questions: mockFirstMatch('en'),
+          botAnswers: botAnswersFor(5, 0.55, 7),
+          autoAdvance: false,
+        ),
+      ),
+    );
+    expect(find.text('Fhemt bot'), findsOneWidget);
+    expect(find.text('beginner'), findsOneWidget);
+  });
+
+  testWidgets('Daily 5 wrong answer -> solution + review this lesson', (
+    tester,
+  ) async {
+    final qs = mockDaily5('en');
+    await tester.pumpWidget(
+      _wrap(
+        QuizGameView(mode: GameMode.daily5, questions: qs, autoAdvance: false),
+      ),
+    );
+    await tester.tap(find.text(qs[0].options[0]));
+    await tester.pump();
+    expect(find.text('Solution'), findsOneWidget);
+    expect(find.textContaining('Review this lesson'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+  });
+
+  testWidgets('Daily 5 right answer -> solution + streak tick', (tester) async {
+    final qs = mockDaily5('en');
+    await tester.pumpWidget(
+      _wrap(
+        QuizGameView(mode: GameMode.daily5, questions: qs, autoAdvance: false),
+      ),
+    );
+    await tester.tap(find.text(qs[0].options[qs[0].correct]));
+    await tester.pump();
+    expect(find.text('+1 day for your streak'), findsOneWidget);
+    expect(find.textContaining('Review this lesson'), findsNothing);
+  });
+
+  testWidgets('combo after 3 right answers', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        QuizGameView(
+          mode: GameMode.daily5,
+          questions: mockDaily5('en'),
+          startIndex: 2,
+          initialAnswers: const [1, 0, 0],
+          showFeedbackNow: true,
+          autoAdvance: false,
+        ),
+      ),
+    );
+    expect(find.text('3 in a row ⚡'), findsOneWidget);
+  });
+
+  testWidgets('time up counts as a wrong answer', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        QuizGameView(
+          mode: GameMode.daily5,
+          questions: mockDaily5('en'),
+          secondsPerQuestion: 3,
+          autoAdvance: false,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text("Time's up"), findsOneWidget);
+  });
+
+  testWidgets('done screen: flame +1 at once with reduce motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(const Daily5DoneView(score: 4, streakBefore: 5)),
+    );
+    await tester.pump();
+    expect(find.text('6'), findsOneWidget);
+    expect(find.text('+50 XP'), findsOneWidget);
+  });
+
+  testWidgets(
+    'reminder: button off until a time is chosen; never after 22:00',
+    (tester) async {
+      String? chosen = 'unset';
+      await tester.pumpWidget(
+        _wrap(ReminderPromptView(onChoose: (v) => chosen = v)),
+      );
+      final remind = find.widgetWithText(FilledButton, 'Remind me');
+      expect(tester.widget<FilledButton>(remind).onPressed, isNull);
+      for (final t in ['17:30', '20:30', '21:30']) {
+        expect(find.text(t), findsOneWidget);
+      }
+      await tester.tap(find.text('After dinner'));
+      await tester.pump();
+      await tester.tap(remind);
+      expect(chosen, 'after_dinner');
+      await tester.tap(find.text('Not now'));
+      expect(chosen, isNull);
+    },
+  );
+}

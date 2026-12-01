@@ -111,7 +111,7 @@ class FhemtStrings {
   String get continueLabel => _t('واصل', 'Continuer', 'Continue');
 
   // ---------------------------------------------------------------- Home
-  // اختياراتي = "my choices" (the plan's «ديالي» is not used: see glossary)
+  // اختياراتي = "my choices" (founder decision 1 Dec; «ديالي» not used)
   String get homeMine => _t('اختياراتي', 'Mes choix', 'Mine');
   String get homeLive => _t('مباشر الليلة', 'Live ce soir', 'Live tonight');
   String get homeSchedule =>
@@ -202,16 +202,18 @@ class FhemtStrings {
   // "Answers: N"
   String answersCount(int n) =>
       _t('عدد الإجابات: $n', '$n réponses', '$n answers');
-  // "Class results after 5 answers" (القسم = the class)
+  // "Students' answers are shown after 5 answers" (the % come from all
+  // Fhemt students, not the real class: founder decision 1 Dec)
   String get resultsAfter5 => _t(
-    'نتائج القسم بعد 5 إجابات',
-    'Résultats de la classe après 5 réponses',
-    'Class results after 5 answers',
+    'تظهر إجابات التلاميذ بعد 5 إجابات',
+    'Réponses des élèves après 5 réponses',
+    "Students' answers after 5 answers",
   );
+  // "Answer to see the students' answers"
   String get answerToSee => _t(
-    'أجب لترى نتائج القسم',
-    'Réponds pour voir la classe',
-    'Answer to see the class',
+    'أجب لترى إجابات التلاميذ',
+    'Réponds pour voir les réponses des élèves',
+    "Answer to see students' answers",
   );
   String bacYear(int y) => _t('بكالوريا $y', 'Bac $y', 'Bac $y');
   String get mistakeOfDay =>
@@ -328,5 +330,360 @@ class FhemtStrings {
     'لم تنضم إلى أي قناة بعد',
     "Tu n'as rejoint aucune chaîne",
     'No channels joined yet',
+  );
+
+  // ----------------------------------------------------------- Study tab
+  // موادي = "my subjects"
+  String get mySubjects => _t('موادي', 'Mes matières', 'My subjects');
+  // الوحدة = "the unit" (a textbook chapter in Algerian 3AS books)
+  String unitN(int n) => _t('الوحدة $n', 'Chapitre $n', 'Chapter $n');
+  // "N/M lessons"
+  String lessonsDone(int done, int total) =>
+      _t('الدروس: $done/$total', '$done/$total leçons', '$done/$total lessons');
+  // "Lesson N"
+  String lessonN(int n) => _t('الدرس $n', 'Leçon $n', 'Lesson $n');
+  // "N min"
+  String minutes(int n) => _t('$n د', '$n min', '$n min');
+  // متقنة = "mastered" (80%+ on the unit's questions)
+  String get mastered => _t('متقنة', 'Maîtrisé', 'Mastered');
+  // "Mastered units: N/M"
+  String unitsMastered(int done, int total) => _t(
+    'وحدات متقنة: $done/$total',
+    'Chapitres maîtrisés : $done/$total',
+    'Chapters mastered: $done/$total',
+  );
+  // تمارين = "exercises" (practice)
+  String get practice => _t('تمارين', 'Exercices', 'Practice');
+  // مواضيع البكالوريا = "bac exam papers"
+  String get bacPapers =>
+      _t('مواضيع البكالوريا', 'Sujets du bac', 'Bac papers');
+  // "Download the unit (1.2 MB)"
+  String downloadUnit(String size) => _t(
+    'تحميل الوحدة ($size)',
+    'Télécharger ($size)',
+    'Download chapter ($size)',
+  );
+  // محمّلة = "downloaded"
+  String get downloaded => _t('محمّلة', 'Téléchargé', 'Downloaded');
+  // "Downloading… 40%"
+  String downloading(int pct) =>
+      _t('جارٍ التحميل $pct%', 'Téléchargement $pct %', 'Downloading $pct%');
+  // "Download failed"
+  String get downloadFailed =>
+      _t('تعذّر التحميل', 'Échec du téléchargement', 'Download failed');
+  // "You are on mobile data"
+  String get onMobileData => _t(
+    'أنت على بيانات الهاتف',
+    'Tu es en données mobiles',
+    'You are on mobile data',
+  );
+  // "Downloaded lessons work without internet"
+  String get worksOffline => _t(
+    'الدروس المحمّلة تعمل دون إنترنت',
+    'Les leçons téléchargées marchent sans internet',
+    'Downloaded lessons work offline',
+  );
+  // "No connection · downloaded lessons only"
+  String get offlineStudy => _t(
+    'دون اتصال · الدروس المحمّلة فقط',
+    'Hors ligne · leçons téléchargées seulement',
+    'Offline · downloaded lessons only',
+  );
+  // "No subjects yet"
+  String get emptySubjects =>
+      _t('لا توجد مواد بعد', 'Pas encore de matières', 'No subjects yet');
+  // "Your readiness"
+  String get readiness => _t('جاهزيتك', 'Ta préparation', 'Your readiness');
+  // سؤال سريع = "quick question" (check question inside the lesson)
+  String get quickQuestion =>
+      _t('سؤال سريع', 'Question rapide', 'Quick question');
+  // "Correct answer"
+  String get correct => _t('إجابة صحيحة', 'Bonne réponse', 'Correct');
+  // "The right answer: …"
+  String get rightAnswerIs =>
+      _t('الإجابة الصحيحة:', 'La bonne réponse :', 'The right answer:');
+  // "Tap to zoom"
+  String get tapToZoom =>
+      _t('اضغط للتكبير', 'Touche pour zoomer', 'Tap to zoom');
+  // "Continue the lesson"
+  String get continueLesson =>
+      _t('واصل الدرس', 'Continuer la leçon', 'Continue the lesson');
+
+  // ----------------------------------------------------- Home spotlight
+  // "Live at 20:00"
+  String spotLiveAt(String time) =>
+      _t('مباشر على الساعة $time', 'En direct à $time', 'Live at $time');
+  // "Starts in 12:04" (live countdown)
+  String startsIn(String mmss) =>
+      _t('يبدأ بعد $mmss', 'Commence dans $mmss', 'Starts in $mmss');
+  // "New challenge"
+  String get spotChallenge => _t('تحدٍّ جديد', 'Nouveau défi', 'New challenge');
+  // "New in the app"
+  String get spotNew => _t('جديد', 'Nouveau', 'New');
+  // "Revision room open"
+  String get spotRoom => _t(
+    'غرفة المراجعة مفتوحة',
+    'Salle de révision ouverte',
+    'Revision room open',
+  );
+  // "A friend challenged you"
+  String get spotFriendChallenge =>
+      _t('صديق تحدّاك', 'Un ami t’a défié', 'A friend challenged you');
+  // "Welcome back"
+  String get spotWelcomeBack =>
+      _t('مرحبًا بعودتك', 'Content de te revoir', 'Welcome back');
+  // "A 5-minute review to restart"
+  String get spotWelcomeBackLine => _t(
+    'مراجعة 5 دقائق للانطلاق من جديد',
+    'Une révision de 5 minutes pour repartir',
+    'A 5-minute review to restart',
+  );
+  // "New video series"
+  String get spotVideoSeries =>
+      _t('سلسلة فيديو جديدة', 'Nouvelle série vidéo', 'New video series');
+  // "Start your first match"
+  String get spotFirstMatch => _t(
+    'ابدأ مباراتك الأولى',
+    'Lance ton premier match',
+    'Start your first match',
+  );
+  // "5 questions in your stream"
+  String get spotFirstMatchLine => _t(
+    '5 أسئلة في شعبتك',
+    '5 questions de ta filière',
+    '5 questions in your stream',
+  );
+  // "Open" / "Watch"
+  String get open => _t('افتح', 'Ouvrir', 'Open');
+  String get watch => _t('شاهد', 'Regarder', 'Watch');
+  // "Revise" (calendar slide)
+  String get revise => _t('راجع', 'Réviser', 'Revise');
+  // "Slide N of M"
+  String slideOf(int n, int m) =>
+      _t('الشريحة $n من $m', 'Diapo $n sur $m', 'Slide $n of $m');
+
+  // ---------------------------------------------------------- Mock exams
+  // "Question by question"
+  String get modeOneByOne =>
+      _t('سؤالًا بسؤال', 'Question par question', 'Question by question');
+  // الموضوع كاملًا = "the whole paper"
+  String get modeFullPaper =>
+      _t('الموضوع كاملًا', 'Sujet complet', 'Full paper');
+  // "Timed by points: saved time carries over"
+  String get modeOneByOneHint => _t(
+    'وقت لكل سؤال حسب نقاطه، والوقت الموفَّر يُضاف للتالي',
+    'Temps par question selon les points ; le temps gagné est reporté',
+    'Timed by points; saved time carries over',
+  );
+  // "Like the real exam day"
+  String get modeFullPaperHint =>
+      _t('مثل يوم الامتحان', "Comme le jour de l'examen", 'Like exam day');
+  // المدة = "duration"
+  String duration(String d) => _t('المدة: $d', 'Durée : $d', 'Duration: $d');
+  // "Subject 1" / "Subject 2" (the candidate chooses one of two)
+  String subjectN(int n) => n == 1
+      ? _t('الموضوع الأول', 'Sujet 1', 'Subject 1')
+      : _t('الموضوع الثاني', 'Sujet 2', 'Subject 2');
+  // التمرين = "the exercise"
+  String exerciseN(int n) => _t('التمرين $n', 'Exercice $n', 'Exercise $n');
+  // "N points" (official bac papers write «04 نقاط»)
+  String points(num n) => _t(arPoints(n), '$n pts', '$n pts');
+
+  /// Arabic "N points": 1 نقطة واحدة, 2 نقطتان, 3-10 نقاط, 11+ نقطة;
+  /// halves stay as digits + نقطة.
+  static String arPoints(num n) {
+    if (n is! int && n != n.roundToDouble()) return '$n نقطة';
+    final i = n.round();
+    final two = i.toString().padLeft(2, '0');
+    return switch (i) {
+      1 => 'نقطة واحدة',
+      2 => 'نقطتان',
+      >= 3 && <= 10 => '$two نقاط',
+      _ => '$i نقطة',
+    };
+  }
+
+  // "Time left"
+  String get timeLeft => _t('الوقت المتبقي', 'Temps restant', 'Time left');
+  // أجب على ورقة الإجابة = "answer on the answer sheet" (drawing / long
+  // answers). Official papers say «ورقة الإجابة»; the plan's «أجب على
+  // الورقة» was not found on Algerian papers.
+  String get answerOnPaper =>
+      _t('أجب على ورقة الإجابة', 'Réponds sur ta feuille', 'Answer on paper');
+  // تحقق بنفسك = "check yourself"
+  String get selfCheck =>
+      _t('تحقق بنفسك', 'Vérifie toi-même', 'Check yourself');
+  String get next => _t('التالي', 'Suivant', 'Next');
+  // "Finish"
+  String get finish => _t('إنهاء', 'Terminer', 'Finish');
+  // "Summary"
+  String get summary => _t('الملخص', 'Résumé', 'Summary');
+  // "Answered: N/M"
+  String answered(int a, int b) =>
+      _t('أجبت: $a/$b', 'Répondu : $a/$b', 'Answered: $a/$b');
+  // "Time used"
+  String timeUsed(String t) =>
+      _t('الوقت المستعمل: $t', 'Temps utilisé : $t', 'Time used: $t');
+  // التصحيح = "the correction"
+  String get seeCorrection =>
+      _t('شاهد التصحيح', 'Voir la correction', 'See the correction');
+  // "Self-checked on paper: N/M"
+  String paperChecked(int a, int b) => _t(
+    'تحققت على الورقة: $a/$b',
+    'Vérifié sur papier : $a/$b',
+    'Checked on paper: $a/$b',
+  );
+  // ------------------------------------------------- Core loop (Daily 5)
+  // تحدي اليوم = "today's challenge" (the Daily 5; founder's name)
+  String get daily5 => _t('تحدي اليوم', 'Défi du jour', "Today's challenge");
+  // "5 real bac questions"
+  String get daily5Line => _t(
+    '5 أسئلة حقيقية من البكالوريا',
+    '5 vraies questions du bac',
+    '5 real bac questions',
+  );
+  // "N/5 done"
+  String daily5Progress(int n) => _t('أنجزت $n/5', '$n/5 faites', '$n/5 done');
+  // "Done for today ✅ New questions tomorrow"
+  String get daily5Done => _t(
+    'أنجزته اليوم ✅ أسئلة جديدة غدًا',
+    "Fait aujourd'hui ✅ Nouvelles questions demain",
+    'Done today ✅ New questions tomorrow',
+  );
+  // "Works without internet"
+  String get worksWithoutNet =>
+      _t('يعمل دون إنترنت', 'Marche sans internet', 'Works offline');
+  // أنا أحضّر... = "I am preparing..." (onboarding, from the plan)
+  String get iPrepare =>
+      _t('أنا أحضّر...', 'Je prépare...', "I'm preparing...");
+  // "Bac · Experimental sciences" / "Bac · Mathematics" / "University"
+  String get streamSE => _t(
+    'بكالوريا · علوم تجريبية',
+    'Bac · Sciences expérimentales',
+    'Bac · Experimental sciences',
+  );
+  String get streamM =>
+      _t('بكالوريا · رياضيات', 'Bac · Mathématiques', 'Bac · Mathematics');
+  String get streamUni => _t('الجامعة', 'Université', 'University');
+  // "Choose a username"
+  String get pickUsername =>
+      _t('اختر اسم مستخدم', "Choisis un nom d'utilisateur", 'Pick a username');
+  // "Don't use your full real name" (from the plan)
+  String get usernameHint => _t(
+    'لا تستعمل اسمك الحقيقي الكامل',
+    "N'utilise pas ton vrai nom complet",
+    "Don't use your full real name",
+  );
+  // "Another one" (reroll)
+  String get anotherOne => _t('اسم آخر', 'Un autre', 'Another one');
+  // "Your first match"
+  String get firstMatch =>
+      _t('مباراتك الأولى', 'Ton premier match', 'Your first match');
+  // "Fhemt bot · beginner"
+  String get botBeginner => _t('مبتدئ', 'débutant', 'beginner');
+  // "You"
+  String get you => _t('أنت', 'Toi', 'You');
+  // "N correct answers in a row ⚡"
+  String combo(int n) => _t(
+    '$n إجابات صحيحة متتالية ⚡',
+    '$n bonnes réponses de suite ⚡',
+    '$n in a row ⚡',
+  );
+  // "Correct!"
+  String get rightBang => _t('صحيح!', 'Juste !', 'Correct!');
+  // "Not this one"
+  String get notThisOne => _t('ليست هذه', 'Pas celle-ci', 'Not this one');
+  // "Time is up"
+  String get timeUp => _t('انتهى الوقت', 'Temps écoulé', "Time's up");
+  // الحل = "the solution"
+  String get solution => _t('الحل', 'La solution', 'Solution');
+  // "Review this lesson"
+  String get reviewLesson =>
+      _t('راجع هذا الدرس', 'Revoir cette leçon', 'Review this lesson');
+  // "+1 day for your streak"
+  String get streakTick =>
+      _t('+1 يوم لسلسلتك', '+1 jour pour ta série', '+1 day for your streak');
+  // "You won!"
+  String get youWon => _t('فزت!', 'Tu as gagné !', 'You won!');
+  // "So close! Play again?"
+  String get soClose => _t(
+    'اقتربت كثيرًا! العب مرة أخرى؟',
+    'Si près ! On rejoue ?',
+    'So close! Play again?',
+  );
+  // "Play again"
+  String get playAgain => _t('العب مرة أخرى', 'Rejouer', 'Play again');
+  // "Score: 4 - 3"
+  String scoreLine(int a, int b) =>
+      _t('النتيجة: $a - $b', 'Score : $a - $b', 'Score: $a - $b');
+  // "N/5 correct"
+  String outOf5(int n) => _t('$n/5 صحيحة', '$n/5 justes', '$n/5 correct');
+  // "N days left to 7 🔥" (next milestone)
+  String daysToMilestone(int left, int m) => _t(
+    'بقي ${arDays(left)} لتبلغ $m 🔥',
+    'Encore $left j pour atteindre $m 🔥',
+    '$left more to reach $m 🔥',
+  );
+  // "Surprise! A bonus freeze ❄️"
+  String get surpriseFreeze => _t(
+    'مفاجأة! تجميد إضافي ❄️',
+    'Surprise ! Un gel bonus ❄️',
+    'Surprise! A bonus freeze ❄️',
+  );
+  // "Your streak is safe ❄️"
+  String get streakSafe =>
+      _t('سلسلتك محفوظة ❄️', 'Ta série est sauve ❄️', 'Your streak is safe ❄️');
+  // "Back to Home"
+  String get backHome =>
+      _t('العودة إلى الرئيسية', "Retour à l'accueil", 'Back to Home');
+  // "Remind you tomorrow?"
+  String get remindTomorrow =>
+      _t('نذكّرك غدًا؟', 'On te le rappelle demain ?', 'Remind you tomorrow?');
+  // "When do you usually study?"
+  String get whenStudy => _t(
+    'متى تدرس عادةً؟',
+    "Quand étudies-tu d'habitude ?",
+    'When do you usually study?',
+  );
+  // "After school" / "After dinner" / "Late evening" (never after 22:00)
+  String get slotAfterSchool =>
+      _t('بعد المدرسة', "Après l'école", 'After school');
+  String get slotAfterDinner =>
+      _t('بعد العشاء', 'Après le dîner', 'After dinner');
+  String get slotLate =>
+      _t('في آخر السهرة', 'En fin de soirée', 'Late evening');
+  // "Your phone will ask to allow notifications"
+  String get permissionNext => _t(
+    'سيطلب هاتفك السماح بالإشعارات',
+    'Ton téléphone va demander d’autoriser les notifications',
+    'Your phone will ask to allow notifications',
+  );
+  // "Not now"
+  String get notNow => _t('ليس الآن', 'Pas maintenant', 'Not now');
+
+  // ------------------------------------------------- Push texts (preview)
+  // "Your 5 bac questions are ready 🔥"
+  String get pushDaily => _t(
+    'أسئلتك الخمسة من البكالوريا جاهزة 🔥',
+    'Tes 5 questions du bac sont prêtes 🔥',
+    'Your 5 bac questions are ready 🔥',
+  );
+  // "You asked us to remind you: today's challenge is waiting"
+  String get pushDailyLine => _t(
+    'طلبت أن نذكّرك: تحدي اليوم في انتظارك',
+    "Tu as demandé un rappel : le défi du jour t'attend",
+    "You asked for a reminder: today's challenge is waiting",
+  );
+  // "N of 10 students got this question wrong. Do you know the answer?"
+  String pushComebackPct(int n) => _t(
+    '$n من 10 تلاميذ أخطأوا في هذا السؤال. هل تعرف الإجابة؟',
+    '$n élèves sur 10 se sont trompés. Tu connais la réponse ?',
+    '$n of 10 students got this wrong. Do you know the answer?',
+  );
+  // "A bac question for you. 30 seconds?"
+  String get pushComebackPlain => _t(
+    'سؤال من البكالوريا ينتظرك. 30 ثانية؟',
+    'Une question du bac pour toi. 30 secondes ?',
+    'A bac question for you. 30 seconds?',
   );
 }
