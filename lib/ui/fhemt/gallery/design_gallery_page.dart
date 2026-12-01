@@ -1113,8 +1113,12 @@ class _OnboardingSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => extra == 'username'
-      ? const UsernameView(suggestions: ['najm_427', 'qalam_88', 'sahar_2027'])
-      : const StreamPickView();
+      // names in the server's style (suggest_usernames, SQL 89): never a person's name
+      ? const UsernameView(
+          suggestions: ['swift_comet42', 'calm_prism07', 'bold_atom11'],
+        )
+      // Bac M: "Soon" until its stream is offered
+      : const StreamPickView(soon: {'m'});
 }
 
 /// extra: '' = question; 'answered' (right, score bar moved); 'won';
