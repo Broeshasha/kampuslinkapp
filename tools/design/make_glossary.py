@@ -95,12 +95,27 @@ CORE = {'daily5', 'daily5Line', 'daily5Progress', 'daily5Done', 'worksWithoutNet
         'daysToMilestone', 'surpriseFreeze', 'streakSafe', 'backHome',
         'remindTomorrow', 'whenStudy', 'slotAfterSchool', 'slotAfterDinner',
         'slotLate', 'permissionNext', 'notNow', 'gameSounds', 'gameSoundsHint'}
+REELS = {'didYouKnow', 'tapToFlip', 'swipeUp', 'flashCard', 'summaryCard',
+         'onDataSize', 'playVideo', 'savedOnPhone', 'predictNext', 'readInstead',
+         'keyFrames', 'afterVideoQuiz', 'offlineSaved', 'weakSpot', 'captions'}
+ME = {'avatar', 'chooseAvatar', 'saveProgress', 'saveProgressLine', 'saveStreakLine',
+      'linkGoogle', 'thisWeek', 'minutesStat', 'answersStat', 'bestCombo',
+      'bacJourney', 'goldUnits', 'badges', 'nextBadges', 'league', 'leagueGold',
+      'leagueRank', 'friends', 'addFriendHow', 'myCode', 'scanQr', 'shareLink',
+      'friendStreak', 'myGroup', 'members', 'othersSee', 'settings', 'language',
+      'notifications', 'reminderTime', 'autoplay', 'wifiOnly', 'dataSaver',
+      'dataMeter', 'downloadAll', 'showEverything', 'reportBlock', 'deleteAccount',
+      'guest', 'notifDaily', 'notifStreak', 'notifLive', 'notifChannels'}
 PUSH = {'pushDaily', 'pushDailyLine', 'pushComebackPct', 'pushComebackPlain'}
 
 
 def where(n):
     if n in CORE:
         return 'Core loop (onboarding look, first match, «تحدي اليوم», rewards, reminder)'
+    if n in ME:
+        return 'Me tab'
+    if n in REELS:
+        return 'Reels tab'
     if n in PUSH:
         return 'Push texts (preview; real ones in kl_notification_templates)'
     if n in STUDY:

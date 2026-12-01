@@ -22,7 +22,12 @@ import '../study/study_views.dart';
 import '../core/core_loop.dart';
 import '../sounds.dart';
 import 'core_mock.dart';
+import '../reels/reels_models.dart';
+import '../reels/reels_view.dart';
+import '../me/me_view.dart';
+import 'me_mock.dart';
 import 'mock_data.dart';
+import 'reels_mock.dart';
 import 'study_mock.dart';
 
 /// Settings of the gallery (also from the URL in the web entry).
@@ -104,6 +109,8 @@ const gallerySections = [
   'onboarding',
   'match',
   'daily5',
+  'reels',
+  'me',
 ];
 
 /// Debug-only design gallery (DESIGN_SPEC 4): every Phase 2 component with
@@ -198,7 +205,15 @@ class _GalleryHome extends StatelessWidget {
       'exam' => _ExamSection(extra: o.extra),
       'onboarding' => _OnboardingSection(extra: o.extra),
       'match' => _MatchSection(extra: o.extra),
-      _ => _Daily5Section(extra: o.extra, offline: o.load == FLoad.offline),
+      'daily5' => _Daily5Section(
+        extra: o.extra,
+        offline: o.load == FLoad.offline,
+      ),
+      'reels' => _ReelsSection(
+        extra: o.extra,
+        offline: o.load == FLoad.offline,
+      ),
+      _ => _MeSection(extra: o.extra, offline: o.load == FLoad.offline),
     };
     if (!o.chrome) return Scaffold(body: body);
     final fc = context.fc;
@@ -1227,5 +1242,99 @@ class _Daily5Section extends StatelessWidget {
       ),
       _ => game(0, const [], false),
     };
+  }
+}
+
+// ------------------------------------------------------------ Reels
+
+/// extra: '' = feed with 0 videos; 'videos' (playing, sound on);
+/// 'silent' (playing, full captions); 'mobile' (cover + play + size);
+/// 'predict'; 'stalled' (read it instead); 'flash-back'; 'carousel';
+/// 'fact'; 'video-quiz'. load=offline -> cached items only.
+class _ReelsSection extends StatelessWidget {
+  const _ReelsSection({required this.extra, required this.offline});
+  final String extra;
+  final bool offline;
+
+  @override
+  Widget build(BuildContext context) {
+    final withVideos =
+        extra.isNotEmpty && !['flash-back', 'carousel', 'fact'].contains(extra);
+    var base = mockReelBase();
+    if (extra == 'flash-back') {
+      base = [
+        for (final i in base)
+          i.kind == ReelKind.flash
+              ? ReelItem(
+                  id: i.id,
+                  kind: i.kind,
+                  subject: i.subject,
+                  data: {...i.data, 'show_back': true},
+                  weakSpot: i.weakSpot,
+                )
+              : i,
+      ];
+    }
+    final feed = buildReelFeed(
+      base: base,
+      videos: withVideos ? mockReelVideos() : const [],
+      offline: offline,
+    );
+    int indexOf(bool Function(ReelItem) test) =>
+        math.max(0, feed.indexWhere(test));
+    final page = switch (extra) {
+      'flash-back' => indexOf((i) => i.kind == ReelKind.flash),
+      'carousel' => indexOf((i) => i.kind == ReelKind.carousel),
+      'fact' => indexOf((i) => i.kind == ReelKind.fact),
+      'video-quiz' => indexOf((i) => i.data['after_video'] == true),
+      // A video NOT saved on the phone: the rule shows cover + play + size.
+      'mobile' => indexOf((i) => i.id == 'v2'),
+      _ => 0,
+    };
+    return ReelsView(
+      items: feed,
+      initialPage: page,
+      net: offline
+          ? Net.offline
+          : extra == 'mobile'
+          ? Net.mobile
+          : Net.wifi,
+      silent: extra == 'silent',
+      videoLook: switch (extra) {
+        'predict' => VideoLook.predict,
+        'stalled' => VideoLook.stalled,
+        _ => VideoLook.auto,
+      },
+    );
+  }
+}
+
+// ------------------------------------------------------------ Me
+
+/// extra: 'guest-new' (default), 'guest-day3', 'saved-day10', 'avatar'.
+class _MeSection extends StatelessWidget {
+  const _MeSection({required this.extra, required this.offline});
+  final String extra;
+  final bool offline;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = FhemtStrings.of(context);
+    if (extra == 'avatar') {
+      return Align(
+        alignment: Alignment.bottomCenter,
+        child: Material(
+          color: context.fc.surfaceRaised,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(KRadius.sheet),
+          ),
+          child: const AvatarPicker(selected: 5),
+        ),
+      );
+    }
+    return MeView(
+      data: mockMe(s.lang, extra.isEmpty ? 'guest-new' : extra),
+      offline: offline,
+    );
   }
 }

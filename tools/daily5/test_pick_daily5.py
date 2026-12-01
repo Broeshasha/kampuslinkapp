@@ -1,0 +1,151 @@
+"""Tests for the Daily 5 picker on a small made-up CDN (no network).
+
+  python -m unittest discover -s tools/daily5 -p "test_*.py"
+"""
+import datetime as dt
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+import pick_daily5 as p
+
+KIND_OF = {0: 'recall', 1: 'short_calc', 2: 'concept', 3: 'boss'}
+
+
+def _make_cdn(root: Path, n_per_kind=60) -> dict:
+    """One module per subject; each with lessons holding quiz questions and
+    a duel pool listing them."""
+    mods = []
+    for mid, subj, coef in ((9001, 'svt', 6), (9002, 'math', 5), (9003, 'phys', 5)):
+        questions, entries = [], []
+        qid = mid * 1000
+        for k in range(4):
+            for i in range(n_per_kind):
+                qid += 1
+                bad = (i == 0 and k == 0)  # one broken item per module
+                questions.append({
+                    'id': qid, 'figure': None, 'option_figures': None, 'correct_index': 0,
+                    'i18n': {
+                        'ar': {'prompt': f'سؤال {qid}', 'options': ['أ', 'ب', 'ج'] if not bad else ['أ', 'أ', 'ج'],
+                               'explanation': f'حل {qid}'},
+                        'en': {'prompt': f'Q {qid}', 'options': ['a', 'b', 'c'], 'explanation': f'S {qid}'},
+                    },
+                })
+                entries.append({
+                    'id': f'q:{qid}', 'src': 'quiz', 'lesson_id': mid, 'question_id': qid,
+                    'kind': KIND_OF[k], 'level': 3 if k == 3 else 2, 'correct': 0, 'duel_ok': True,
+                    'chapter_ref': f'chapter_0{1 + i % 3}', **({'bac': 2023} if i % 10 == 1 else {}),
+                })
+        lesson_path = f'v1/b/lesson{mid}.json'
+        pool_path = f'v1/b/pool{mid}.json'
+        man_path = f'v1/m/{mid}/1-0123456789abcdef/manifest.json'
+        for path, data in (
+            (lesson_path, {'questions': questions, 'cards': []}),
+            (pool_path, {'schema': 1, 'entries': entries}),
+            (man_path, {'lessons': [{'id': mid, 'path': lesson_path, 'titles': {'ar': 'درس', 'en': 'Lesson'}}],
+                        'extras': {'path': 'v1/b/none.json'},
+                        'duels': [{'chapter_ref': f'chapter_0{c}', 'path': pool_path} for c in (1, 2, 3)]}),
+        ):
+            f = root / path
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+        mods.append({'module_id': mid, 'subject': subj, 'coef': coef, 'cdn_path': man_path})
+    return {'streams': {'se': mods}}
+
+
+class PickerTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.cdn = self.tmp / 'cdn'
+        src = _make_cdn(self.cdn)
+        # duplicate pool entries per chapter: dedupe like real pools (one per id)
+        self.sources = self.tmp / 'sources.json'
+        self.sources.write_text(json.dumps(src), encoding='utf-8')
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_picker(self, out, start='2026-12-14', days=60):
+        p.main(['--sources-json', str(self.sources), '--local-cdn', str(self.cdn),
+                '--out', str(out), '--start', start, '--days', str(days)])
+        d = out / 'v1/daily5/se'
+        return {f.stem: json.loads(f.read_text(encoding='utf-8')) for f in sorted(d.glob('2*.json'))}
+
+    def test_mix_and_weekend_boss(self):
+        days = self.run_picker(self.tmp / 'o1')
+        self.assertEqual(len(days), 60)
+        for key, doc in days.items():
+            kinds = [q['kind'] for q in doc['questions']]
+            self.assertEqual(len(kinds), 5, key)
+            self.assertEqual(kinds.count('recall'), 2, key)
+            self.assertEqual(kinds.count('short_calc'), 2, key)
+            weekend = dt.date.fromisoformat(key).weekday() in (4, 5)
+            self.assertEqual(kinds[-1], 'boss' if weekend else 'concept', key)
+
+    def test_no_repeat_within_42_days(self):
+        days = self.run_picker(self.tmp / 'o2')
+        last = {}
+        for key in sorted(days):
+            day = dt.date.fromisoformat(key)
+            for q in days[key]['questions']:
+                if q['id'] in last:
+                    self.assertGreater((day - last[q['id']]).days, 42, q['id'])
+                last[q['id']] = day
+
+    def test_max_two_per_subject_and_answers_valid(self):
+        for doc in self.run_picker(self.tmp / 'o3').values():
+            subj = [q['subject'] for q in doc['questions']]
+            self.assertLessEqual(max(subj.count(s) for s in set(subj)), 2)
+            for q in doc['questions']:
+                self.assertTrue(0 <= q['correct'] < len(q['ar']['options']))
+                self.assertEqual(len(q['ar']['options']), len(q['en']['options']))
+
+    def test_deterministic_and_published_days_kept(self):
+        a = self.run_picker(self.tmp / 'o4')
+        b = self.run_picker(self.tmp / 'o5')
+        self.assertEqual({k: v['questions'] for k, v in a.items()},
+                         {k: v['questions'] for k, v in b.items()})
+        # second run into the same folder a week later: old days untouched
+        before = (self.tmp / 'o4/v1/daily5/se/2026-12-20.json').read_text(encoding='utf-8')
+        self.run_picker(self.tmp / 'o4', start='2026-12-21', days=60)
+        after = (self.tmp / 'o4/v1/daily5/se/2026-12-20.json').read_text(encoding='utf-8')
+        self.assertEqual(before, after)
+        self.assertTrue((self.tmp / 'o4/v1/daily5/se/2027-02-18.json').exists())
+
+    def test_broken_items_are_swapped_and_logged(self):
+        days = self.run_picker(self.tmp / 'o6')
+        used = {q['id'] for d in days.values() for q in d['questions']}
+        for mid in (9001, 9002, 9003):
+            self.assertNotIn(f'q:{mid * 1000 + 1}', used)  # duplicate options
+        report = (self.tmp / 'o6/report.md').read_text(encoding='utf-8')
+        self.assertIn('options_invalid', report)
+
+    def test_bac_year_only_when_real(self):
+        for doc in self.run_picker(self.tmp / 'o7').values():
+            for q in doc['questions']:
+                if 'bac_year' in q:
+                    self.assertEqual(q['bac_year'], 2023)
+
+    def test_checks(self):
+        ok = {'ar': {'prompt': 'س', 'options': ['أ', 'ب'], 'solution': 'ح'}, 'correct': 1}
+        self.assertIsNone(p.check(ok))
+        self.assertEqual(p.check(dict(ok, correct=5)), 'correct_missing')
+        self.assertEqual(p.check({**ok, 'ar': {**ok['ar'], 'solution': ''}}), 'solution_missing')
+        self.assertEqual(p.check({**ok, 'ar': {**ok['ar'], 'prompt': 'x' * 400}}), 'too_long')
+        self.assertEqual(p.check({**ok, 'ar': {**ok['ar'], 'prompt': r'\(a+b'}}), 'math_unbalanced')
+        cleaned = p.clean({'ar': {'prompt': 'فهـــم​', 'options': ['أ‌'], 'solution': 'ح'}})
+        self.assertEqual(cleaned['ar']['prompt'], 'فهم')
+
+    def test_card_answer_is_first_line(self):
+        self.assertEqual(p.card_answer('8\nN = A - Z'), '8')
+
+    def test_progression_by_month(self):
+        self.assertEqual(p.allowed_chapter(dt.date(2026, 9, 10), 9), 1)
+        self.assertEqual(p.allowed_chapter(dt.date(2027, 5, 10), 9), 9)
+        self.assertEqual(p.allowed_chapter(dt.date(2026, 12, 15), 9), 4)
+
+
+if __name__ == '__main__':
+    unittest.main()

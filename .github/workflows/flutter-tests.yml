@@ -40,3 +40,7 @@ jobs:
 
       - name: Tests
         run: flutter test --reporter expanded
+
+      - name: Daily 5 picker tests
+        shell: bash
+        run: python -m unittest discover -s tools/daily5 -p "test_*.py"

@@ -371,9 +371,10 @@ class FhemtStrings {
   // "Download failed"
   String get downloadFailed =>
       _t('تعذّر التحميل', 'Échec du téléchargement', 'Download failed');
-  // "You are on mobile data"
+  // "You are on mobile internet" (Algerian operators: «إنترنت»,
+  // «الهاتف النقال»; never «بيانات الجوال»)
   String get onMobileData => _t(
-    'أنت على بيانات الهاتف',
+    'أنت على إنترنت الهاتف النقال',
     'Tu es en données mobiles',
     'You are on mobile data',
   );
@@ -695,4 +696,194 @@ class FhemtStrings {
     'Muets quand ton téléphone est en silencieux',
     'Silent when your phone is on silent',
   );
+
+  // --------------------------------------------------------------- Reels
+  // هل تعلم؟ = "did you know?"
+  String get didYouKnow => _t('هل تعلم؟', 'Le savais-tu ?', 'Did you know?');
+  // "Tap to flip"
+  String get tapToFlip =>
+      _t('اضغط لقلب البطاقة', 'Touche pour retourner', 'Tap to flip');
+  // "Swipe up for the next one"
+  String get swipeUp =>
+      _t('اسحب للأعلى للتالي', 'Glisse vers le haut', 'Swipe up for the next');
+  // "Flash card" / "Summary"
+  String get flashCard => _t('بطاقة مراجعة', 'Carte de révision', 'Flash card');
+  String get summaryCard => _t('ملخص', 'Résumé', 'Summary');
+  // "On mobile internet · 2.1 MB"
+  String onDataSize(String size) => _t(
+    'على إنترنت الهاتف · $size',
+    'Données mobiles · $size',
+    'Mobile data · $size',
+  );
+  // "Play"
+  String get playVideo => _t('شغّل', 'Lire', 'Play');
+  // "Saved on your phone"
+  String get savedOnPhone => _t(
+    'محفوظ على هاتفك',
+    'Enregistré sur ton téléphone',
+    'Saved on your phone',
+  );
+  // "Stop and think: what happens next?"
+  String get predictNext => _t(
+    'توقّف وفكّر: ماذا سيحدث بعد ذلك؟',
+    'Stop ! Que va-t-il se passer ?',
+    'Stop and think: what happens next?',
+  );
+  // "Video not working? Read the text instead" («متوقف» could mean
+  // paused on purpose, so it is not used)
+  String get readInstead => _t(
+    'الفيديو لا يعمل؟ اقرأ النص بدلًا منه',
+    'La vidéo bloque ? Lis-la plutôt',
+    'Video not working? Read it instead',
+  );
+  // "Key moments"
+  String get keyFrames => _t('أهم اللقطات', 'Moments clés', 'Key moments');
+  // "Question about the video"
+  String get afterVideoQuiz => _t(
+    'سؤال حول الفيديو',
+    'Question sur la vidéo',
+    'Question about the video',
+  );
+  // "Offline · saved items"
+  String get offlineSaved => _t(
+    'دون اتصال · العناصر المحفوظة',
+    'Hors ligne · éléments enregistrés',
+    'Offline · saved items',
+  );
+  // "Your weak spot"
+  String get weakSpot =>
+      _t('نقطة تحتاج مراجعة', 'Point à revoir', 'Your weak spot');
+  // النص المكتوب = "the written text" (captions; «ترجمة» would mean a
+  // translation)
+  String get captions => _t('النص المكتوب', 'Sous-titres', 'Captions');
+
+  // ------------------------------------------------------------- Me tab
+  // الصورة الرمزية = "the avatar" (illustrated; no photo upload)
+  String get avatar => _t('الصورة الرمزية', 'Avatar', 'Avatar');
+  String get chooseAvatar =>
+      _t('اختر صورتك الرمزية', 'Choisis ton avatar', 'Choose your avatar');
+  // احفظ تقدّمك = "save your progress"
+  String get saveProgress =>
+      _t('احفظ تقدّمك', 'Garde ta progression', 'Save your progress');
+  // "Link a Google account to keep your progress on any phone."
+  String get saveProgressLine => _t(
+    'اربط حساب Google لتحتفظ بتقدّمك على أي هاتف.',
+    'Relie un compte Google pour garder ta progression sur tout téléphone.',
+    'Link a Google account to keep your progress on any phone.',
+  );
+  // "Keep your N-day streak on any phone." (calm, no fear)
+  String saveStreakLine(int n) => _t(
+    'احتفظ بسلسلة ${arDays(n)} على أي هاتف.',
+    'Garde ta série de $n jours sur tout téléphone.',
+    'Keep your $n-day streak on any phone.',
+  );
+  String get linkGoogle =>
+      _t('ربط حساب Google', 'Relier Google', 'Link Google');
+  // "This week"
+  String get thisWeek => _t('هذا الأسبوع', 'Cette semaine', 'This week');
+  // "N min" / "N answers"
+  String minutesStat(int n) => _t('$n دقيقة', '$n min', '$n min');
+  String answersStat(int n) => _t('$n إجابة', '$n réponses', '$n answers');
+  // أطول سلسلة إجابات صحيحة = "longest run of right answers" (best combo)
+  String bestCombo(int n) => _t(
+    'أطول سلسلة إجابات صحيحة: $n',
+    'Meilleur combo : $n',
+    'Best combo: $n',
+  );
+  // طريقي إلى البكالوريا = "my road to the bac" («مسار» avoided: Egypt's
+  // bac tracks)
+  String get bacJourney => _t(
+    'طريقي إلى البكالوريا',
+    'Mon chemin vers le bac',
+    'My road to the bac',
+  );
+  // "Gold chapters: N/M"
+  String goldUnits(int a, int b) => _t(
+    'وحدات ذهبية: $a/$b',
+    'Chapitres en or : $a/$b',
+    'Gold chapters: $a/$b',
+  );
+  // الأوسمة = "badges" (one = وسام)
+  String get badges => _t('الأوسمة', 'Badges', 'Badges');
+  // "Next: how to earn it"
+  String get nextBadges =>
+      _t('الأوسمة القادمة', 'Prochains badges', 'Next badges');
+  // الرابطة = "the league" («الدوري» is not used in Algeria)
+  String get league => _t('الرابطة', 'Ligue', 'League');
+  // "Gold league"
+  String get leagueGold => _t('الرابطة الذهبية', 'Ligue or', 'Gold league');
+  // "Rank N of 30 this week"
+  String leagueRank(int n, int of) => _t(
+    'المرتبة $n من $of هذا الأسبوع',
+    '$n e sur $of cette semaine',
+    'Rank $n of $of this week',
+  );
+  // "Friends"
+  String get friends => _t('الأصدقاء', 'Amis', 'Friends');
+  // "Add by link, code or QR (max 5)"
+  String get addFriendHow => _t(
+    'أضف صديقًا برابط أو رمز أو رمز QR (5 كحد أقصى)',
+    'Ajoute par lien, code ou QR (5 max)',
+    'Add by link, code or QR (max 5)',
+  );
+  String get myCode => _t('رمزي', 'Mon code', 'My code');
+  String get scanQr => _t('مسح رمز QR', 'Scanner un QR', 'Scan QR');
+  String get shareLink => _t('مشاركة الرابط', 'Partager le lien', 'Share link');
+  // "Friend streak: N days"
+  String friendStreak(int n) => _t(
+    'سلسلة مشتركة: ${arDays(n)}',
+    'Série commune : $n j',
+    'Friend streak: $n days',
+  );
+  // "My group"
+  String get myGroup => _t('مجموعتي', 'Mon groupe', 'My group');
+  // "Members: N/8"
+  String members(int n, int max) =>
+      _t('الأعضاء: $n/$max', 'Membres : $n/$max', 'Members: $n/$max');
+  // "Others see: your username, avatar and badges only"
+  String get othersSee => _t(
+    'يرى الآخرون: اسم المستخدم والصورة الرمزية والأوسمة فقط',
+    'Les autres voient : pseudo, avatar et badges seulement',
+    'Others see: your username, avatar and badges only',
+  );
+  // Settings rows
+  String get settings => _t('الإعدادات', 'Réglages', 'Settings');
+  String get language => _t('اللغة', 'Langue', 'Language');
+  String get notifications => _t('الإشعارات', 'Notifications', 'Notifications');
+  // "Reminder time"
+  String get reminderTime =>
+      _t('وقت التذكير', 'Heure du rappel', 'Reminder time');
+  // التشغيل التلقائي = "autoplay"
+  String get autoplay => _t('التشغيل التلقائي', 'Lecture auto', 'Autoplay');
+  // "Wi-Fi only" (Wi-Fi kept in Latin letters, as Algerian operators do)
+  String get wifiOnly => _t('Wi-Fi فقط', 'Wi-Fi seulement', 'Wi-Fi only');
+  // توفير البيانات = "data saver" (the Android label)
+  String get dataSaver =>
+      _t('توفير البيانات', 'Économie de données', 'Data saver');
+  // "Data used: N MB today, M MB this month"
+  String dataMeter(int today, int month) => _t(
+    'الاستهلاك: $today MB اليوم، $month MB هذا الشهر',
+    'Données : $today Mo aujourd’hui, $month Mo ce mois',
+    'Data: $today MB today, $month MB this month',
+  );
+  // "Download everything"
+  String get downloadAll =>
+      _t('تحميل الكل', 'Tout télécharger', 'Download everything');
+  // اعرض الكل = "show all" (open every feature now)
+  String get showEverything =>
+      _t('اعرض الكل', 'Tout afficher', 'Show me everything');
+  // "Report and block"
+  String get reportBlock =>
+      _t('الإبلاغ والحظر', 'Signaler et bloquer', 'Report and block');
+  // "Delete account"
+  String get deleteAccount =>
+      _t('حذف الحساب', 'Supprimer le compte', 'Delete account');
+  // "Guest" label
+  String get guest => _t('ضيف', 'Invité', 'Guest');
+  // Notification kinds
+  String get notifDaily =>
+      _t('تحدي اليوم', 'Défi du jour', "Today's challenge");
+  String get notifStreak => _t('السلسلة', 'Série', 'Streak');
+  String get notifLive => _t('المباشر', 'Direct', 'Live');
+  String get notifChannels => _t('القنوات', 'Chaînes', 'Channels');
 }

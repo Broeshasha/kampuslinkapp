@@ -130,4 +130,57 @@ void main() {
       expect(chosen, isNull);
     },
   );
+
+  test('daily5 file -> questions; broken ones dropped; year only if real', () {
+    final doc = {
+      'schema': 1,
+      'questions': [
+        {
+          'id': 'q:1',
+          'subject': 'phys',
+          'correct': 1,
+          'bac_year': 2023,
+          'ar': {
+            'prompt': 'س',
+            'options': ['أ', 'ب'],
+            'solution': 'ح',
+          },
+          'en': {
+            'prompt': 'Q',
+            'options': ['a', 'b'],
+            'solution': 'S',
+          },
+          'lesson_title': {'ar': 'درس', 'en': 'Lesson'},
+        },
+        {
+          'id': 'q:2',
+          'subject': 'svt',
+          'correct': 7,
+          'ar': {
+            'prompt': 'س',
+            'options': ['أ', 'ب'],
+            'solution': 'ح',
+          },
+        },
+        {
+          'id': 'q:3',
+          'subject': 'math',
+          'correct': 0,
+          'ar': {
+            'prompt': 'س',
+            'options': ['أ', 'ب'],
+            'solution': 'ح',
+          },
+        },
+      ],
+    };
+    final en = daily5FromJson(doc, 'en');
+    expect(en.length, 2);
+    expect(en.first.question, 'Q');
+    expect(en.first.year, 2023);
+    expect(en.first.lessonTitle, 'Lesson');
+    expect(en.last.year, isNull);
+    // French: bac content stays Arabic
+    expect(daily5FromJson(doc, 'fr').first.question, 'س');
+  });
 }

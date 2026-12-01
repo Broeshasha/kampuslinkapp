@@ -38,7 +38,7 @@ class Phase2Flags {
 }
 
 /// true, or a list that contains [userId] or its fingerprint
-/// "sha256:<hex of the lowercase id>". app_config goes to EVERY phone, so
+/// `sha256:<hex of the lowercase id>`. app_config goes to EVERY phone, so
 /// the server stores fingerprints, never raw user ids.
 bool flagOn(Object? value, String? userId) {
   if (value == true) return true;
@@ -47,7 +47,7 @@ bool flagOn(Object? value, String? userId) {
   return value.contains(id) || value.contains(fingerprint(id));
 }
 
-/// "sha256:<hex>" of the lowercase user id (what app_config stores).
+/// `sha256:<hex>` of the lowercase user id (what app_config stores).
 String fingerprint(String userId) =>
     'sha256:${sha256.convert(utf8.encode(userId.toLowerCase()))}';
 

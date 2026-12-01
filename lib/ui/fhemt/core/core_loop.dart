@@ -37,6 +37,47 @@ class GameQuestion {
   final FSubject subject;
 }
 
+/// One day of «تحدي اليوم» from `/v1/daily5/<stream>/<day>.json` (written by
+/// tools/daily5/pick_daily5.py). Text is ar + en; other UI languages show
+/// the Arabic (bac content stays Arabic by default). "Bac `year`" only when
+/// the file has a real bac_year.
+List<GameQuestion> daily5FromJson(Map<String, dynamic> doc, String lang) {
+  final out = <GameQuestion>[];
+  for (final q in (doc['questions'] as List? ?? const [])) {
+    if (q is! Map) continue;
+    final t = (q[lang] ?? q['ar']) as Map? ?? const {};
+    final options = [for (final o in (t['options'] as List? ?? const [])) '$o'];
+    final correct = q['correct'];
+    if (options.length < 2 ||
+        correct is! int ||
+        correct < 0 ||
+        correct >= options.length) {
+      continue; // never show a broken question
+    }
+    final title = q['lesson_title'];
+    out.add(
+      GameQuestion(
+        question: '${t['prompt'] ?? ''}',
+        options: options,
+        correct: correct,
+        solution: '${t['solution'] ?? ''}',
+        lessonTitle: title is Map
+            ? '${title[lang] ?? title['ar'] ?? ''}'
+            : null,
+        year: q['bac_year'] is int ? q['bac_year'] as int : null,
+        subject: switch (q['subject']) {
+          'svt' => FSubject.svt,
+          'math' || 'maths' => FSubject.maths,
+          'phys' || 'physics' => FSubject.physics,
+          'chem' || 'chemistry' => FSubject.chemistry,
+          _ => FSubject.general,
+        },
+      ),
+    );
+  }
+  return out;
+}
+
 enum GameMode { firstMatch, daily5 }
 
 /// Game feel: haptics + our own short sounds (lib/ui/fhemt/sounds.dart:
