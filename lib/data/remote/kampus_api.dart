@@ -106,6 +106,14 @@ class KampusApi {
   Future<Map<String, dynamic>> getFirstMatch() async =>
       _map(await _client.rpc('get_first_match').timeout(_timeout));
 
+  /// SQL 81: 'after_school' / 'after_dinner' / 'late_evening', or null =
+  /// "not now" (the server remembers it and does not ask again soon).
+  Future<void> setReminderSlot(String? slot) async {
+    await _client
+        .rpc('set_reminder_slot', params: {'p_slot': slot})
+        .timeout(_timeout);
+  }
+
   /// File 46: me + wallet + catalog in ONE call when the app opens. The
   /// catalog is null when [catalogHash] is still the server's.
   Future<Map<String, dynamic>> appOpen(String? catalogHash) async => _map(
@@ -155,7 +163,10 @@ class KampusApi {
 
   Future<void> registerPushToken(String token) async {
     await _client
-        .rpc('register_push_token', params: {'p_token': token, 'p_platform': 'android'})
+        .rpc(
+          'register_push_token',
+          params: {'p_token': token, 'p_platform': 'android'},
+        )
         .timeout(_timeout);
   }
 

@@ -1117,8 +1117,9 @@ class _OnboardingSection extends StatelessWidget {
       ? const UsernameView(
           suggestions: ['swift_comet42', 'calm_prism07', 'bold_atom11'],
         )
-      // Bac M: "Soon" until its stream is offered
-      : const StreamPickView(soon: {'m'});
+      // Bac M open (SQL 91); the real flow still shows "Soon" for a stream
+      // the server does not offer
+      : const StreamPickView();
 }
 
 /// extra: '' = question; 'answered' (right, score bar moved); 'won';

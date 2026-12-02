@@ -12,6 +12,8 @@ import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/profile/offers.dart';
 import '../../data/profile/study_level.dart';
 import '../../data/providers.dart';
+import '../../data/reminders/reminder_controller.dart';
+import '../../data/reminders/reminder_state.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/look.dart';
 import '../../ui/fhemt/theme.dart';
@@ -19,8 +21,8 @@ import 'onboarding_status.dart';
 
 /// 1.5.0 onboarding (PLAN_1.5.0 §1, behind app_config p2_onboarding):
 /// "I'm preparing..." (stream) -> username -> first match (5 questions vs the
-/// labelled bot) -> result -> Home. No wilaya, no reminder / motivation /
-/// download steps (reminders are asked after the first «تحدي اليوم»).
+/// labelled bot) -> result -> "remind you tomorrow?" (slot, then the phone's
+/// permission) -> Home. No wilaya, no motivation / download steps.
 /// University -> [onUniversity] (the existing studies form).
 class FhemtOnboardingFlow extends ConsumerStatefulWidget {
   const FhemtOnboardingFlow({
@@ -36,7 +38,7 @@ class FhemtOnboardingFlow extends ConsumerStatefulWidget {
   ConsumerState<FhemtOnboardingFlow> createState() => _FlowState();
 }
 
-enum _Step { stream, username, loading, match, result }
+enum _Step { stream, username, loading, match, result, reminder }
 
 class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   _Step _step = _Step.stream;
@@ -52,6 +54,13 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   void initState() {
     super.initState();
     _names = _suggest();
+    // a few KB: the first match still works if the network drops later
+    unawaited(
+      ref.read(coreLoopRepositoryProvider).prefetchFirstMatch(const [
+        'se',
+        'm',
+      ]),
+    );
     Analytics.log('onboarding_step', {'step': 0, 'name': 'p2_stream'});
   }
 
@@ -136,7 +145,11 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   void _newRound() {
     _round++;
     // the bot's answers are fixed BEFORE the game from its level (beginner)
-    _bot = botAnswersFor(_questions.length, 0.5, _questions.length * 31 + _round);
+    _bot = botAnswersFor(
+      _questions.length,
+      0.5,
+      _questions.length * 31 + _round,
+    );
     _clock
       ..reset()
       ..start();
@@ -163,13 +176,43 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
         seconds: _clock.elapsed.inSeconds,
       );
     }
-    Analytics.log('first_match_finished', {'score': you, 'won': you > botScore ? 1 : 0});
+    Analytics.log('first_match_finished', {
+      'score': you,
+      'won': you > botScore ? 1 : 0,
+    });
     if (mounted) _go(_Step.result);
+  }
+
+  /// After the result: ask for a reminder once (skipped when reminders are
+  /// already on, e.g. a re-install that restored them).
+  Future<void> _afterResult() async {
+    if (ref.read(reminderControllerProvider)?.enabled ?? false) {
+      await widget.onFinish();
+      return;
+    }
+    _go(_Step.reminder);
+  }
+
+  Future<void> _reminderChosen(String? slot) async {
+    final api = ref.read(kampusApiProvider);
+    // best effort: the slot is also kept by set_reminder_settings below
+    if (api != null) unawaited(guard(() => api.setReminderSlot(slot)));
+    Analytics.log('reminder_prompt', {'slot': slot ?? 'not_now'});
+    final time = slot == null ? null : reminderSlotTimes[slot];
+    if (time != null) {
+      final reminders = ref.read(reminderControllerProvider.notifier);
+      await reminders.updateSettings(enabled: true, time: time, days: everyDay);
+      await reminders
+          .requestPermission(); // Android 13+ dialog, after the choice
+    }
+    await widget.onFinish();
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(onboardingOptionsProvider); // open streams (Bac M shows "Soon" until offered)
+    ref.watch(
+      onboardingOptionsProvider,
+    ); // open streams (Bac M shows "Soon" until offered)
     final dark = Theme.of(context).brightness == Brightness.dark;
     final Widget body = switch (_step) {
       _Step.stream => StreamPickView(
@@ -209,11 +252,17 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
       _Step.result => MatchResultView(
         you: _you,
         bot: _botScore,
-        onContinue: widget.onFinish,
+        onContinue: _afterResult,
         onPlayAgain: () {
           _newRound();
           _go(_Step.match);
         },
+      ),
+      _Step.reminder => Align(
+        alignment: Alignment.bottomCenter,
+        child: SingleChildScrollView(
+          child: ReminderPromptView(onChoose: _reminderChosen),
+        ),
       ),
     };
     return Theme(

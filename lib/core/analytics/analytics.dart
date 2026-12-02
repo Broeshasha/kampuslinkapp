@@ -31,6 +31,7 @@ class Analytics {
     'first_match_started',
     'first_match_finished',
     'first_match_skipped',
+    'reminder_prompt',
     'mission_done',
     'week_goal_reached',
     'week_freeze_used',

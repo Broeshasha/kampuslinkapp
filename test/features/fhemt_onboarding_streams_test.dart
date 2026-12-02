@@ -13,7 +13,10 @@ void main() {
 
   test('server codes SE/M open the matching tiles', () {
     expect(soonStreams([_s('SE', active: true), _s('M')]), {'m'});
-    expect(soonStreams([_s('SE', active: true), _s('M', active: true)]), isEmpty);
+    expect(
+      soonStreams([_s('SE', active: true), _s('M', active: true)]),
+      isEmpty,
+    );
   });
 
   test('offline (no options): only SE is pickable', () {

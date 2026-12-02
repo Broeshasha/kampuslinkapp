@@ -363,25 +363,31 @@ class _QuizGameViewState extends State<QuizGameView> {
                   ],
                 ),
                 const SizedBox(height: KSpace.sm),
-                Text(
-                  _q.question,
-                  style: FType.headline.copyWith(color: fc.text),
+                Directionality(
+                  textDirection: contentDirection(_q.question),
+                  child: Text(
+                    _q.question,
+                    style: FType.headline.copyWith(color: fc.text),
+                  ),
                 ),
                 const SizedBox(height: KSpace.lg),
                 for (var i = 0; i < _q.options.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: KSpace.sm),
-                    child: _Option(
-                      label: _q.options[i],
-                      letter: String.fromCharCode(0x41 + i),
-                      state: !_feedback
-                          ? _OptState.open
-                          : i == _q.correct
-                          ? _OptState.right
-                          : i == picked
-                          ? _OptState.wrong
-                          : _OptState.dim,
-                      onTap: () => _answer(i),
+                    child: Directionality(
+                      textDirection: contentDirection(_q.question),
+                      child: _Option(
+                        label: _q.options[i],
+                        letter: String.fromCharCode(0x41 + i),
+                        state: !_feedback
+                            ? _OptState.open
+                            : i == _q.correct
+                            ? _OptState.right
+                            : i == picked
+                            ? _OptState.wrong
+                            : _OptState.dim,
+                        onTap: () => _answer(i),
+                      ),
                     ),
                   ),
                 if (_feedback && !_match)
@@ -941,6 +947,20 @@ class _Daily5DoneViewState extends State<Daily5DoneView>
   }
 }
 
+final _arabicLetter = RegExp(r'[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]');
+
+/// Content direction (not the UI's): an Arabic question stays right-to-left
+/// in a French or English app («الرامزة المضادة لـ ARNt» keeps its order).
+TextDirection contentDirection(String text) =>
+    _arabicLetter.hasMatch(text) ? TextDirection.rtl : TextDirection.ltr;
+
+/// The reminder slots and their times (app_config reminder_slots, SQL 81).
+const reminderSlotTimes = {
+  'after_school': '18:30',
+  'after_dinner': '20:30',
+  'late_evening': '21:30',
+};
+
 /// After the first Daily 5: "Remind you tomorrow? When do you study?".
 /// Never after 22:00; the phone's permission dialog comes after a choice.
 class ReminderPromptView extends StatefulWidget {
@@ -961,14 +981,24 @@ class _ReminderPromptViewState extends State<ReminderPromptView> {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
     final slots = [
-      ('after_school', s.slotAfterSchool, '18:30', Icons.backpack_outlined),
+      (
+        'after_school',
+        s.slotAfterSchool,
+        reminderSlotTimes['after_school']!,
+        Icons.backpack_outlined,
+      ),
       (
         'after_dinner',
         s.slotAfterDinner,
-        '20:30',
+        reminderSlotTimes['after_dinner']!,
         Icons.dinner_dining_outlined,
       ),
-      ('late_evening', s.slotLate, '21:30', Icons.nightlight_outlined),
+      (
+        'late_evening',
+        s.slotLate,
+        reminderSlotTimes['late_evening']!,
+        Icons.nightlight_outlined,
+      ),
     ];
     return Container(
       padding: const EdgeInsets.all(KSpace.xl),
