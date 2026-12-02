@@ -52,7 +52,7 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
             _clock.start();
             Analytics.log('daily5_started');
           }
-          return qs == null ? null : qs.take(5).toList();
+          return qs?.take(5).toList();
         });
   }
 
