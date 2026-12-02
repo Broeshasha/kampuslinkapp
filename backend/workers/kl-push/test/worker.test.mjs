@@ -43,3 +43,11 @@ test('comeback push with a question: the id travels as data (text), nothing else
   const n = fcmMessage('tok', { kind: 'comeback', title: 'Fhemt', body: 'b', question_id: null }).message;
   assert.deepEqual(n.data, { kind: 'comeback' });
 });
+
+test('SQL 105: a channel push carries its channel and its own tag', () => {
+  const m = fcmMessage('tok', { kind: 'channel', title: 'Fhemt', body: 'b', channel: 'se-physics' }).message;
+  assert.deepEqual(m.data, { kind: 'channel', channel: 'se-physics' });
+  assert.equal(m.android.notification.tag, 'kl_ch_se-physics');
+  const d = fcmMessage('tok', { kind: 'daily5', title: 'Fhemt', body: 'b' }).message;
+  assert.equal(d.android.notification.tag, 'kl_study');
+});

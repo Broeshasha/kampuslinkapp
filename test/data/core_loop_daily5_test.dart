@@ -145,6 +145,8 @@ void main() {
     expect(pushTarget({'kind': 'streak_save'}), '/daily5');
     expect(pushTarget({'kind': 'comeback', 'question_id': '9'}), '/question/9');
     expect(pushTarget({'kind': 'comeback'}), isNull);
+    expect(pushTarget({'kind': 'channel', 'channel': 'se-physics'}), '/channels/se-physics');
+    expect(pushTarget({'kind': 'channel', 'channel': '../x'}), isNull);
     expect(pushTarget({}), isNull);
   });
 }

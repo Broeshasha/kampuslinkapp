@@ -131,7 +131,9 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
               onSpotAction: (slide) {
                 final a = slide.action;
                 // only the app's own screens; anything else is ignored
-                if (a != null && const ['/daily5'].contains(a)) context.push(a);
+                if (a != null && const ['/daily5', '/channels'].contains(a)) {
+                  context.push(a);
+                }
               },
               now: DateTime.now(),
               onChannels: ref.watch(phase2FlagsProvider).channels

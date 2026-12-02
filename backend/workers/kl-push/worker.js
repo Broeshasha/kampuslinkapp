@@ -77,12 +77,18 @@ export function fcmMessage(token, m) {
       token,
       notification: { title: m.title, body: m.body },
       // SQL 85: a comeback push may carry a bac question for the app to open (ids only, never text).
-      data: m.question_id != null ? { kind: String(m.kind || 'comeback'), question_id: String(m.question_id) }
-                                  : { kind: String(m.kind || 'comeback') },
+      // SQL 105: a channel push carries its channel id (the app opens that channel).
+      data: {
+        kind: String(m.kind || 'comeback'),
+        ...(m.question_id != null ? { question_id: String(m.question_id) } : {}),
+        ...(m.channel ? { channel: String(m.channel) } : {}),
+      },
       android: {
         priority: 'high',
         ttl: m.kind === 'test' ? '600s' : '21600s',
-        notification: { channel_id: 'study_reminders', icon: 'ic_stat_kampuslink', tag: m.kind === 'test' ? 'kl_test' : 'kl_study' },
+        // one notification per channel; never replaces the study reminder
+        notification: { channel_id: 'study_reminders', icon: 'ic_stat_kampuslink',
+          tag: m.kind === 'test' ? 'kl_test' : m.kind === 'channel' ? `kl_ch_${m.channel}` : 'kl_study' },
       },
     },
   };

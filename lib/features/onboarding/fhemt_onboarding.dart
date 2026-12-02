@@ -15,6 +15,12 @@ import '../../data/providers.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/look.dart';
 import '../../ui/fhemt/theme.dart';
+import '../../core/config/phase2_flags.dart';
+import '../../data/channels/channels_repository.dart';
+import '../../ui/fhemt/channels/channel_screens.dart' show JoinChannelsView;
+import '../../ui/fhemt/models.dart' show FhemtChannel;
+import '../../ui/fhemt/tokens.dart' show FSubject;
+import '../channels/channels_pages.dart' show channelsFor;
 import '../reminders/reminder_slot_prompt.dart';
 import 'onboarding_status.dart';
 
@@ -37,7 +43,7 @@ class FhemtOnboardingFlow extends ConsumerStatefulWidget {
   ConsumerState<FhemtOnboardingFlow> createState() => _FlowState();
 }
 
-enum _Step { stream, username, loading, match, result, reminder }
+enum _Step { stream, username, loading, match, result, reminder, channels }
 
 class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   _Step _step = _Step.stream;
@@ -186,7 +192,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   /// already on, e.g. a re-install that restored them).
   Future<void> _afterResult() async {
     if (remindersOn(ref)) {
-      await widget.onFinish();
+      await _channelsOrFinish();
       return;
     }
     _go(_Step.reminder);
@@ -194,6 +200,37 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
 
   Future<void> _reminderChosen(String? slot) async {
     await applyReminderSlot(ref, slot);
+    await _channelsOrFinish();
+  }
+
+  List<FhemtChannel> _channelList = const [];
+
+  /// Channels on (p2_channels): «انضم لقنوات شعبتك», nothing pre-ticked, Skip.
+  /// Joining never turns their pushes on.
+  Future<void> _channelsOrFinish() async {
+    if (ref.read(phase2FlagsProvider).channels) {
+      final index = await ref.read(channelsRepositoryProvider).index();
+      if (!mounted) return;
+      final lang = Localizations.localeOf(context).languageCode;
+      final list = [
+        for (final c in channelsFor(index ?? const [], const {}, _stream, lang))
+          if (c.subject != FSubject.general) c,
+      ];
+      if (list.isNotEmpty) {
+        setState(() => _channelList = list);
+        _go(_Step.channels);
+        return;
+      }
+    }
+    await widget.onFinish();
+  }
+
+  Future<void> _channelsChosen(Set<String> ids) async {
+    final mine = ref.read(myChannelsProvider.notifier);
+    for (final id in ids) {
+      Analytics.log('channel_join');
+      await mine.join(id);
+    }
     await widget.onFinish();
   }
 
@@ -252,6 +289,10 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
         child: SingleChildScrollView(
           child: ReminderPromptView(onChoose: _reminderChosen),
         ),
+      ),
+      _Step.channels => JoinChannelsView(
+        channels: _channelList,
+        onDone: _channelsChosen,
       ),
     };
     return Theme(
