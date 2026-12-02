@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kampuslink/core/auth/auth_controller.dart';
 import 'package:kampuslink/core/auth/auth_repository.dart';
 import 'package:kampuslink/core/auth/guest_auth.dart';
 import 'package:kampuslink/core/connectivity/connectivity.dart';
