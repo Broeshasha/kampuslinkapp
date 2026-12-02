@@ -59,7 +59,9 @@ jobs:
           # the first match files (not immutable: a later run may improve them)
           for f in _daily5_out/v1/starter/*.json; do
             key="${f#_daily5_out/}"
-            npx --yes wrangler@4 r2 object put "kampuslink-uploads/$key" --remote               --file "$f" --content-type "application/json; charset=utf-8"               --cache-control "public, max-age=3600"
+            npx --yes wrangler@4 r2 object put "kampuslink-uploads/$key" --remote \
+              --file "$f" --content-type "application/json; charset=utf-8" \
+              --cache-control "public, max-age=3600"
           done
           # the index last: if a day upload failed, the next run picks it again
           for f in _daily5_out/v1/daily5/*/index.json; do
