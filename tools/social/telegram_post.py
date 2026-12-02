@@ -188,10 +188,13 @@ def eligible_cards(picker: d5.Picker) -> list[dict]:
             q = d5.resolve(e, picker.manifests[e['module_id']], picker.fetch)
             if not q or d5.check(d5.clean(q)):
                 continue
+            raw = q['ar']['prompt'] + q['ar']['solution']
+            if '\\(' in raw or '\\[' in raw:
+                continue  # a card that needs formulas: skipped (plain text only)
             front = plain_math(q['ar']['prompt'])
             back = plain_lines(q['ar']['solution'])
             if not front or not back:
-                continue  # formulas that would read badly: skipped
+                continue
             if len(front) < 8 or len(front) > MAX_CARD_FRONT or len(back) > MAX_CARD_BACK:
                 continue
             if re.search(r'\b[A-Z]\d+-[A-Z]?\d+\b', front + back):
