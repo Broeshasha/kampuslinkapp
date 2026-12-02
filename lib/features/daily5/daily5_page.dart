@@ -30,7 +30,6 @@ const surpriseShownKey = 'daily5_surprise_shown_week';
 class _Daily5PageState extends ConsumerState<Daily5Page> {
   Future<List<GameQuestion>?>? _load;
   final _clock = Stopwatch();
-  int _streakBefore = 0;
   bool _surprise = false;
   bool _finishing = false;
 
@@ -40,7 +39,6 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
   void initState() {
     super.initState();
     ref.read(daily5ProgressProvider.notifier).checkDay();
-    _streakBefore = ref.read(streakProvider).value?.current ?? 0;
   }
 
   @override
@@ -103,9 +101,19 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     return '${monday.year}-${monday.month}-${monday.day}';
   }
 
+  /// The flame goes from "before today" to today's number: if the server
+  /// already counted today, that is current - 1 -> current; offline (not
+  /// synced yet) current -> current + 1, which the day will give.
+  int _streakBefore() {
+    final info = ref.watch(streakProvider).value;
+    if (info == null) return 0;
+    final before = info.todayDone ? info.current - 1 : info.current;
+    return before < 0 ? 0 : before;
+  }
+
   Widget _done(int score) => Daily5DoneView(
     score: score,
-    streakBefore: _streakBefore,
+    streakBefore: _streakBefore(),
     surprise: _surprise,
     reminderSet: remindersOn(ref),
     onHome: () => Navigator.of(context).maybePop(),

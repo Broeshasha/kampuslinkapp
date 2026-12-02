@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/tokens.dart';
+import '../../../render/math_text.dart';
 import '../../confetti.dart';
 import '../fhemt_strings.dart';
 import '../look.dart';
@@ -371,8 +372,10 @@ class _QuizGameViewState extends State<QuizGameView> {
                 const SizedBox(height: KSpace.sm),
                 Directionality(
                   textDirection: contentDirection(_q.question),
-                  child: Text(
+                  // bac content has maths: \( \) drawn, never raw LaTeX
+                  child: MathText(
                     _q.question,
+                    shrinkMath: true,
                     style: FType.headline.copyWith(color: fc.text),
                   ),
                 ),
@@ -616,8 +619,9 @@ class _Option extends StatelessWidget {
                 ),
                 const SizedBox(width: KSpace.md),
                 Expanded(
-                  child: Text(
+                  child: MathText(
                     label,
+                    shrinkMath: true,
                     style: FType.bodyStrong.copyWith(color: fc.text),
                   ),
                 ),
@@ -689,7 +693,14 @@ class _SolutionPanel extends StatelessWidget {
           ),
           const SizedBox(height: KSpace.sm),
           Text(s.solution, style: FType.label.copyWith(color: fc.textSoft)),
-          Text(solution, style: FType.body.copyWith(color: fc.text)),
+          Directionality(
+            textDirection: contentDirection(solution),
+            child: MathText(
+              solution,
+              shrinkMath: true,
+              style: FType.body.copyWith(color: fc.text),
+            ),
+          ),
           if (!right && lessonTitle != null) ...[
             const SizedBox(height: KSpace.sm),
             OutlinedButton.icon(

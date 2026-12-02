@@ -12,9 +12,14 @@ class FhemtFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final theme = dark ? FhemtTheme.dark() : FhemtTheme.light();
+    // sheets / dialogs get their text style from the route above: set it
     return Theme(
-      data: dark ? FhemtTheme.dark() : FhemtTheme.light(),
-      child: FhemtLook(child: child),
+      data: theme,
+      child: DefaultTextStyle.merge(
+        style: theme.textTheme.bodyMedium,
+        child: FhemtLook(child: child),
+      ),
     );
   }
 }

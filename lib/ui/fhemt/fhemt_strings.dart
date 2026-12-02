@@ -59,7 +59,11 @@ class FhemtStrings {
   // -------------------------------------------------------------- Streak
   // "N days in a row"
   String daysInRow(int n) =>
-      _t('${arDays(n)} متتالية', '$n jours de suite', '$n days in a row');
+      _t(
+        '${arDays(n)} متتالية',
+        n == 1 ? '1 jour de suite' : '$n jours de suite',
+        n == 1 ? '1 day in a row' : '$n days in a row',
+      );
   // "Today: 3/5 answers"
   String todayProgress(int done, int goal) => _t(
     'اليوم: $done/$goal إجابات',
