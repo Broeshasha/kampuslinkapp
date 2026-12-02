@@ -1,0 +1,212 @@
+// kl-home: the student's home.json (launch job 4).
+//
+// GET /v1/home?lang=ar   Authorization: Bearer <the student's Supabase login token>
+//
+// - The login token is checked here with Supabase's public key (ES256, JWKS): no secret needed. A token in the
+//   older format (HS256) is checked by Supabase itself during the one call below (it is just not cached).
+// - Supabase stays light: ONE call per student (rpc get_home_state, SQL 101), then the answer is cached here for
+//   15 minutes per student (Cloudflare cache, per data centre).
+// - What the founder edits without an app update: v1/home/config.json in R2 (the files.kampus-link.com bucket):
+//   extra spotlight slides and shelves, each optionally limited to streams and a time window.
+// - Honest by design: counts only when real and >= 10 (smaller ones are removed, never shown as 0), no countdown
+//   in days while the bac date is not confirmed, a new student sees only the first match (+ join channels when
+//   channels are on). The app applies the same spotlight rules again (orderSpotlight).
+// No cron (the 5 crons are used): nothing scheduled here.
+
+export const CACHE_SECONDS = 900;
+export const COUNT_FIELDS = ['players_registered', 'studying_now', 'count', 'seats_free', 'size', 'unread'];
+const LANGS = ['ar', 'fr', 'en'];
+
+const json = (body, status = 200, extra = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store', ...extra },
+  });
+
+// ------------------------------------------------------------------ login token
+
+const b64urlBytes = (s) => {
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+};
+const b64urlJson = (s) => JSON.parse(new TextDecoder().decode(b64urlBytes(s)));
+
+export function decodeJwt(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3) return null;
+  try {
+    return { header: b64urlJson(parts[0]), payload: b64urlJson(parts[1]), parts };
+  } catch {
+    return null;
+  }
+}
+
+let jwksCache = { at: 0, keys: [] };
+
+async function jwks(env, fetchImpl) {
+  if (Date.now() - jwksCache.at < 3600_000 && jwksCache.keys.length) return jwksCache.keys;
+  const r = await fetchImpl(`${env.SB_URL}/auth/v1/.well-known/jwks.json`);
+  if (!r.ok) return jwksCache.keys;
+  const d = await r.json();
+  jwksCache = { at: Date.now(), keys: Array.isArray(d.keys) ? d.keys : [] };
+  return jwksCache.keys;
+}
+
+/// The student id when the token is a valid ES256 Supabase token, else null (=> not cached, Supabase decides).
+export async function verifiedUser(token, env, now = Date.now(), fetchImpl = fetch, keys = null) {
+  const t = decodeJwt(token);
+  if (!t || t.header.alg !== 'ES256') return null;
+  const p = t.payload;
+  if (!p.sub || p.role !== 'authenticated' || !(p.exp * 1000 > now)) return null;
+  const list = keys || (await jwks(env, fetchImpl));
+  const jwk = list.find((k) => k.kid === t.header.kid) || (t.header.kid ? null : list[0]);
+  if (!jwk) return null;
+  try {
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      key,
+      b64urlBytes(t.parts[2]),
+      new TextEncoder().encode(`${t.parts[0]}.${t.parts[1]}`),
+    );
+    return ok ? String(p.sub) : null;
+  } catch {
+    return null;
+  }
+}
+
+// ------------------------------------------------------------------ home.json
+
+const inWindow = (item, now) =>
+  (!item.ends_at || now < Date.parse(item.ends_at)) &&
+  (!item.starts_at || item.type === 'live' || now >= Date.parse(item.starts_at));
+
+const forStream = (item, stream) =>
+  !Array.isArray(item.streams) || item.streams.length === 0 || item.streams.includes(stream || 'other');
+
+/// Counts below 10 (or not numbers) are removed: the app draws nothing instead of a small or fake number.
+export function realCounts(obj) {
+  if (Array.isArray(obj)) return obj.map(realCounts);
+  if (!obj || typeof obj !== 'object') return obj;
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (COUNT_FIELDS.includes(k)) {
+      if (Number.isInteger(v) && v >= 10) out[k] = v;
+    } else {
+      out[k] = realCounts(v);
+    }
+  }
+  return out;
+}
+
+const clean = ({ streams, ...rest }) => realCounts(rest);
+
+/// Pure: state (get_home_state) + config (R2) -> home.json. Tested in test/home.test.mjs.
+export function buildHome(state, config, now = Date.now()) {
+  const cfg = config && typeof config === 'object' ? config : {};
+  const stream = state?.stream ?? null;
+  const spotlight = [];
+  const shelves = [];
+  const firstMatchDone = !!state?.first_match_done;
+
+  if (!firstMatchDone && stream) {
+    spotlight.push({ id: 'first_match', type: 'first_match', priority: 100, action: '/daily5' });
+  }
+  if (state?.new_student && cfg.channels_enabled) {
+    spotlight.push({ id: 'join_channels', type: 'join_channels', priority: 90 });
+  }
+
+  const bac = state?.bac || {};
+  if (bac.confirmed && Number.isInteger(bac.days_left) && stream) {
+    spotlight.push({
+      id: 'bac_countdown', type: 'bac_countdown', priority: 40, action: '/daily5',
+      params: { days: bac.days_left },
+    });
+    shelves.push({ id: 'banner', type: 'banner', data: { kind: 'countdown', days_left: bac.days_left } });
+  }
+
+  const streak = state?.streak || {};
+  if (Number.isInteger(streak.current) && streak.current >= 3) {
+    spotlight.push({
+      id: `streak_${streak.current}`, type: 'personal', priority: 60,
+      params: { kind: 'streak', days: streak.current },
+    });
+  }
+
+  for (const s of Array.isArray(cfg.spotlight) ? cfg.spotlight : []) {
+    if (s && s.id && s.type && forStream(s, stream) && inWindow(s, now)) spotlight.push(clean(s));
+  }
+  for (const s of Array.isArray(cfg.shelves) ? cfg.shelves : []) {
+    if (s && s.type && forStream(s, stream) && inWindow(s, now)) shelves.push(clean(s));
+  }
+
+  return {
+    v: 1,
+    generated_at: new Date(now).toISOString(),
+    ttl_s: CACHE_SECONDS,
+    theme: typeof cfg.theme === 'string' ? cfg.theme : 'default',
+    new_student: !!state?.new_student,
+    spotlight: spotlight.slice(0, 8),
+    shelves,
+  };
+}
+
+// ------------------------------------------------------------------ config (R2), state (Supabase)
+
+let configCache = { at: 0, value: {} };
+
+async function readConfig(env) {
+  if (Date.now() - configCache.at < 300_000) return configCache.value;
+  let value = {};
+  try {
+    const obj = await env.FILES.get('v1/home/config.json');
+    if (obj) value = JSON.parse(await obj.text());
+  } catch {
+    value = configCache.value; // a broken file never breaks Home
+  }
+  configCache = { at: Date.now(), value };
+  return value;
+}
+
+async function homeState(token, env, fetchImpl) {
+  const r = await fetchImpl(`${env.SB_URL}/rest/v1/rpc/get_home_state`, {
+    method: 'POST',
+    headers: { apikey: env.SB_ANON, authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  if (r.status === 401 || r.status === 403) return { error: 'signed_out' };
+  if (!r.ok) return { error: 'server' };
+  return { state: await r.json() };
+}
+
+export async function handle(request, env, ctx, deps = {}) {
+  const fetchImpl = deps.fetch || fetch;
+  const cache = deps.cache || caches.default;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.pathname !== '/v1/home') return json({ error: 'not_found' }, 404);
+  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!token) return json({ error: 'signed_out' }, 401);
+  const lang = LANGS.includes(url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'ar';
+
+  const uid = await verifiedUser(token, env, Date.now(), fetchImpl, deps.keys || null);
+  const key = uid ? new Request(`https://kl-home.cache/v1/home/${uid}/${lang}`) : null;
+  if (key) {
+    const hit = await cache.match(key);
+    if (hit) return json(await hit.json(), 200, { 'x-cache': 'hit' });
+  }
+  const r = await homeState(token, env, fetchImpl);
+  if (r.error === 'signed_out') return json({ error: 'signed_out' }, 401);
+  if (r.error) return json({ error: 'try_later' }, 503);
+  const body = buildHome(r.state, await (deps.readConfig || readConfig)(env));
+  if (key) {
+    const put = cache.put(key, new Response(JSON.stringify(body), {
+      headers: { 'content-type': 'application/json', 'cache-control': `max-age=${CACHE_SECONDS}` },
+    }));
+    if (ctx?.waitUntil) ctx.waitUntil(put); else await put;
+  }
+  return json(body, 200, { 'x-cache': 'miss' });
+}
+
+export default {
+  fetch: (request, env, ctx) => handle(request, env, ctx),
+};

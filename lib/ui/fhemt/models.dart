@@ -62,7 +62,12 @@ class HomeFeed {
     this.generatedAt,
     this.theme = 'default',
     this.spotlight = const [],
+    this.newStudent = false,
   });
+
+  /// The Worker says this student has done nothing yet (spotlight = first
+  /// match only).
+  final bool newStudent;
 
   final int version;
   final List<HomeShelf> shelves;
@@ -79,6 +84,7 @@ class HomeFeed {
     generatedAt: parseTime(j['generated_at']),
     theme: j['theme'] is String ? j['theme'] as String : 'default',
     spotlight: asMaps(j['spotlight']),
+    newStudent: j['new_student'] == true,
     shelves: [
       for (final s in asMaps(j['shelves']))
         if (s['type'] is String && knownShelfTypes.contains(s['type']))

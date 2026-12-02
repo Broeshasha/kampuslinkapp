@@ -32,7 +32,15 @@ class FhemtHomeView extends StatelessWidget {
     this.daily5Done = 0,
     this.onDaily5,
     this.showDaily5 = true,
+    this.onSpotAction,
+    this.onRetry,
   });
+
+  /// A spotlight slide's button (its deep link).
+  final ValueChanged<SpotSlide>? onSpotAction;
+
+  /// "Couldn't refresh" chip.
+  final VoidCallback? onRetry;
 
   final VoidCallback? onDaily5;
 
@@ -92,7 +100,7 @@ class FhemtHomeView extends StatelessWidget {
                   : StateNote(
                       kind: StateNoteKind.error,
                       text: s.couldntRefresh,
-                      onRetry: () {},
+                      onRetry: onRetry ?? () {},
                     ),
             ),
           ),
@@ -117,6 +125,7 @@ class FhemtHomeView extends StatelessWidget {
               slides: spots,
               now: now,
               offline: load == FLoad.offline,
+              onAction: onSpotAction,
             ),
           ),
         ),

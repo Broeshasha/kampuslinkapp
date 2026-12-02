@@ -8,6 +8,8 @@ import '../../core/analytics/analytics.dart';
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
+import '../../data/home/home_repository.dart';
+import '../../ui/fhemt/channels/channel_screens.dart' show FLoad;
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/home/home_view.dart';
@@ -21,10 +23,11 @@ List<String> weekLabelsMonFirst(String lang) => switch (lang) {
   _ => const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
 };
 
-/// The new Home (switch p2_home_v2) on real data: streak flame + sheet from
-/// get_streak, «تحدي اليوم» card from today's file and this phone's progress.
-/// Spotlight and shelves come with home.json (job 4): until then they are
-/// simply not shown (no sample content).
+/// The new Home (switch p2_home_v2) on real data: spotlight + shelves from
+/// the kl-home Worker (home.json, last copy kept offline), streak flame +
+/// sheet from get_streak, «تحدي اليوم» card from today's file and this
+/// phone's progress. Nothing sample: what the server does not send is not
+/// shown.
 class FhemtHomePage extends ConsumerStatefulWidget {
   const FhemtHomePage({super.key});
 
@@ -100,6 +103,8 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
   @override
   Widget build(BuildContext context) {
     final info = ref.watch(streakProvider).value;
+    final home = ref.watch(homeProvider).value;
+    final lang = FhemtStrings.of(context).lang;
     final progress = ref.watch(daily5ProgressProvider);
     final isBac = ref.watch(bacStreamProvider) != null;
     _maybeCelebrate(info);
@@ -112,9 +117,21 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
       child: Scaffold(
         body: SafeArea(
           child: RefreshIndicator(
-            onRefresh: () => ref.read(streakProvider.notifier).refresh(),
+            onRefresh: () => Future.wait([
+              ref.read(streakProvider.notifier).refresh(),
+              ref.read(homeProvider.notifier).refresh(lang: lang),
+            ]),
             child: FhemtHomeView(
-              feed: null,
+              feed: home?.feed,
+              load: home?.load ?? FLoad.loading,
+              savedAt: home?.savedAt,
+              newStudent: home?.feed?.newStudent ?? false,
+              onRetry: () => ref.read(homeProvider.notifier).refresh(lang: lang),
+              onSpotAction: (slide) {
+                final a = slide.action;
+                // only the app's own screens; anything else is ignored
+                if (a != null && const ['/daily5'].contains(a)) context.push(a);
+              },
               now: DateTime.now(),
               streak: info?.current ?? 0,
               streakToday: info?.todayProgress ?? 0,
