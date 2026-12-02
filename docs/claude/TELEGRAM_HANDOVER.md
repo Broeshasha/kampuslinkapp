@@ -138,6 +138,16 @@ by-hand runs still once a day, a failed send recording nothing, and the link day
 - Glossary: «بطاقة اليوم» = "Card of the day". Lines no longer used: «حصة المراجعة الآن · 5 أسئلة جديدة في التطبيق».
 - Dry run: https://github.com/Broeshasha/kampuslinkapp/actions/runs/46954957901 (green; 18 tests OK).
 
+## 7. 3 Dec: merged to main + subject guard
+
+- Main had moved (a736c6d: the Daily 5 pools now include shared `mix_only` subjects such as philosophy and
+  history-geography). The channel would have posted them with no subject label, including a Francophonie card.
+- Fix: `eligible()` and `eligible_cards()` keep only subjects in `SUBJECT_AR` (maths, physics, SVT); test added
+  (19 OK). Main = 0f62184. Dry run from main is green:
+  https://github.com/Broeshasha/kampuslinkapp/actions/runs/46992037806
+- If a new science subject key is added to the pools, add its official Arabic name to `SUBJECT_AR`, or it
+  never reaches the channel.
+
 ## Summary for ENGINEER_STATE.md
 
 > 2 Dec: Telegram fixed (main a119200, see docs/claude/TELEGRAM_HANDOVER.md). Cause: GitHub cron fired the 1 Dec
