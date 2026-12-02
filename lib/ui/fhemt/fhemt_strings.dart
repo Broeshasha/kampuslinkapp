@@ -823,7 +823,7 @@ class FhemtStrings {
   // "Saved: your progress is now linked to Google."
   String get progressSaved => _t(
     'تم الحفظ: تقدّمك مرتبط الآن بحساب Google.',
-    'C'est fait : ta progression est reliée à Google.',
+    "C'est fait : ta progression est reliée à Google.",
     'Saved: your progress is now linked to Google.',
   );
   // "This Google account already has a Fhemt account. Your progress stays on
@@ -839,7 +839,7 @@ class FhemtStrings {
   // "If you sign out, this progress can't be brought back. Save it with Google first."
   String get guestSignOutBody => _t(
     'إذا سجّلت الخروج، لا يمكن استرجاع هذا التقدّم. احفظه مع Google أولًا.',
-    'Si tu te déconnectes, cette progression ne pourra pas être récupérée. Garde-la avec Google d'abord.',
+    "Si tu te déconnectes, cette progression ne pourra pas être récupérée. Garde-la avec Google d'abord.",
     "If you sign out, this progress can't be brought back. Save it with Google first.",
   );
   // "Save with Google"
