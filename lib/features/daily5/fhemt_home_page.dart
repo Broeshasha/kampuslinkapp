@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
 import '../../core/config/phase2_flags.dart';
+import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
+import '../../data/channels/channels_repository.dart' show myChannelsProvider;
+import '../channels/channels_suggest.dart';
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
@@ -38,6 +41,9 @@ class FhemtHomePage extends ConsumerStatefulWidget {
 
 class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
   bool _celebrating = false;
+
+  /// Decided once per screen (the rule counts days, not rebuilds).
+  bool? _suggestChannels;
 
   @override
   void initState() {
@@ -101,6 +107,16 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     });
   }
 
+  Widget? _channelsCard() {
+    if (!ref.watch(phase2FlagsProvider).channels) return null;
+    final joinedAny = ref.watch(myChannelsProvider).isNotEmpty;
+    _suggestChannels ??= ChannelsSuggestRule(
+      ref.read(sharedPrefsProvider),
+    ).showToday(joinedAny: joinedAny);
+    if (joinedAny || !_suggestChannels!) return null;
+    return ChannelsSuggestCard(onOpen: () => context.push('/channels'));
+  }
+
   @override
   Widget build(BuildContext context) {
     final info = ref.watch(streakProvider).value;
@@ -139,6 +155,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
               onChannels: ref.watch(phase2FlagsProvider).channels
                   ? () => context.push('/channels')
                   : null,
+              afterDaily5: _channelsCard(),
               streak: info?.current ?? 0,
               streakToday: info?.todayProgress ?? 0,
               streakDone: info?.todayDone ?? false,

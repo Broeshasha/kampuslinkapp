@@ -35,9 +35,13 @@ class FhemtHomeView extends StatelessWidget {
     this.onSpotAction,
     this.onRetry,
     this.onChannels,
+    this.afterDaily5,
   });
 
   final VoidCallback? onChannels;
+
+  /// A quiet card under «تحدي اليوم» (e.g. "Channels for you"), or null.
+  final Widget? afterDaily5;
 
   /// A spotlight slide's button (its deep link).
   final ValueChanged<SpotSlide>? onSpotAction;
@@ -152,6 +156,9 @@ class FhemtHomeView extends StatelessWidget {
         ),
       ),
     );
+    }
+    if (afterDaily5 != null) {
+      slivers.add(SliverToBoxAdapter(child: afterDaily5));
     }
     if (load == FLoad.loading && feed == null) {
       slivers.add(

@@ -297,9 +297,10 @@ class FhemtStrings {
   );
   // "A question every day and a revision session at 20:00"
   String get joinWhy => _t(
-    'سؤال كل يوم وحصة مراجعة على الساعة 20:00',
-    'Une question par jour et une séance à 20:00',
-    'A question a day and a study session at 20:00',
+    // "A question a day and a card every evening" (what the channels really post)
+    'سؤال كل يوم وبطاقة كل مساء',
+    'Une question par jour et une carte chaque soir',
+    'A question a day and a card every evening',
   );
   String get joinAll => _t('انضم إلى الكل', 'Tout rejoindre', 'Join all');
   // تخطَّ = "skip"
