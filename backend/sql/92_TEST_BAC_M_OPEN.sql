@@ -28,7 +28,9 @@ begin
   v_ok := v_ok + 1;
 
   -- T3: the Daily 5 picker sees the 4 M modules with the confirmed coefficients
-  r := public.daily5_sources() -> 'streams' -> 'm';
+  -- (file 99 adds shared subjects marked mix_only: only the 4 M modules are counted here)
+  r := (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements(public.daily5_sources() -> 'streams' -> 'm') x
+         where not coalesce((x ->> 'mix_only')::boolean, false));
   if jsonb_array_length(r) <> 4
      or (select (x ->> 'coef')::numeric from jsonb_array_elements(r) x where (x ->> 'module_id')::int = 3014) <> 7
      or (select (x ->> 'coef')::numeric from jsonb_array_elements(r) x where (x ->> 'module_id')::int = 3012) <> 6

@@ -83,6 +83,10 @@ List<GameQuestion> daily5FromJson(Map<String, dynamic> doc, String lang) {
           'math' || 'maths' => FSubject.maths,
           'phys' || 'physics' => FSubject.physics,
           'chem' || 'chemistry' => FSubject.chemistry,
+          // SQL 99: shared subjects in the M Daily 5
+          'hg' => FSubject.historyGeo,
+          'philo' => FSubject.philosophy,
+          'eng' => FSubject.english,
           _ => FSubject.general,
         },
       ),
