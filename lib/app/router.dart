@@ -34,6 +34,7 @@ import '../core/config/phase2_flags.dart';
 import '../data/push/push_registration.dart' show pendingPushRoute;
 import '../features/daily5/daily5_page.dart';
 import '../features/daily5/fhemt_home_page.dart';
+import '../features/daily5/question_page.dart';
 import 'app_shell.dart';
 import 'splash_page.dart';
 
@@ -87,6 +88,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // «تحدي اليوم» (Home card, push taps)
       GoRoute(path: '/daily5', builder: (_, _) => const Daily5Page()),
+      GoRoute(
+        path: '/question/:id',
+        builder: (_, state) => QuestionPage(
+          questionId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+        ),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(navigationShell: shell),
         branches: [

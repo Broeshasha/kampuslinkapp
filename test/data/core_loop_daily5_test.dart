@@ -140,10 +140,11 @@ void main() {
     c.dispose();
   });
 
-  test('push taps: Daily 5 and streak pushes open «تحدي اليوم»', () {
+  test('push taps: Daily 5 / streak -> «تحدي اليوم», comeback -> its question', () {
     expect(pushTarget({'kind': 'daily5'}), '/daily5');
     expect(pushTarget({'kind': 'streak_save'}), '/daily5');
-    expect(pushTarget({'kind': 'comeback', 'question_id': '9'}), isNull);
+    expect(pushTarget({'kind': 'comeback', 'question_id': '9'}), '/question/9');
+    expect(pushTarget({'kind': 'comeback'}), isNull);
     expect(pushTarget({}), isNull);
   });
 }

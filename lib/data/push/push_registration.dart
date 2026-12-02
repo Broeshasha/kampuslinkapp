@@ -112,12 +112,18 @@ Future<void> syncPushToken(Ref ref) async {
 }
 
 /// Where a tapped push opens the app (SQL 83/85 send `kind`). null = the
-/// app just opens (Home). Comeback pushes carry a question_id: they open Home
-/// for now (a single-question view comes later).
-String? pushTarget(Map<String, dynamic> data) => switch (data['kind']) {
-  'daily5' || 'streak_save' => '/daily5',
-  _ => null,
-};
+/// app just opens (Home). A comeback push with a question_id opens that one
+/// question (Home if its lesson is not on the phone).
+String? pushTarget(Map<String, dynamic> data) {
+  switch (data['kind']) {
+    case 'daily5' || 'streak_save':
+      return '/daily5';
+    case 'comeback':
+      final id = int.tryParse('${data['question_id'] ?? ''}');
+      return id == null || id <= 0 ? null : '/question/$id';
+  }
+  return null;
+}
 
 /// Set by a push tap; the router opens it (also on a cold start).
 final pendingPushRoute = ValueNotifier<String?>(null);

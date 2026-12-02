@@ -131,6 +131,25 @@ class QuizRepository {
     return out;
   }
 
+  /// One question by its server id (comeback push), if its lesson is on
+  /// this phone; null otherwise (the app then just opens Home).
+  Future<({int lessonId, QuizQuestion question})?> questionById(
+    int questionId,
+    String wanted,
+  ) async {
+    final row = await (_db.select(
+      _db.questions,
+    )..where((t) => t.id.equals(questionId))).getSingleOrNull();
+    if (row == null) return null;
+    final all = await questions(row.lessonId, wanted);
+    for (final q in all) {
+      if (q.id == questionId && q.options.length >= 2) {
+        return (lessonId: row.lessonId, question: q);
+      }
+    }
+    return null;
+  }
+
   /// question id -> chosen option, for the quiz in progress.
   Future<Map<int, int>> savedAnswers(int lessonId) async {
     final row = await (_db.select(

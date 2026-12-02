@@ -39,6 +39,13 @@ void main() {
     expect(ops.where((o) => o.kind == 'answer').length, 2);
   });
 
+  test('comeback push: a question by its server id, if on the phone', () async {
+    final found = await quiz.questionById(3002, 'en');
+    expect(found?.lessonId, 21);
+    expect(found?.question.id, 3002);
+    expect(await quiz.questionById(999999, 'en'), isNull);
+  });
+
   test('a wrong answer brings the lesson cards back into the feed', () async {
     final qs = await quiz.questions(21, 'fr');
     await quiz.answer(21, qs[0], 2);
