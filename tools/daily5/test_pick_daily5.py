@@ -146,6 +146,35 @@ class PickerTest(unittest.TestCase):
         self.assertEqual(p.allowed_chapter(dt.date(2027, 5, 10), 9), 9)
         self.assertEqual(p.allowed_chapter(dt.date(2026, 12, 15), 9), 4)
 
+    def test_starter_file(self):
+        out = self.tmp / 'o_starter'
+        self.run_picker(out, days=3)
+        doc = json.loads((out / 'v1/starter/se.json').read_text(encoding='utf-8'))
+        qs = doc['questions']
+        self.assertEqual(doc['kind'], 'first_match')
+        self.assertEqual(len(qs), 5)
+        self.assertEqual(len({q['id'] for q in qs}), 5)
+        # one per subject first, easy kinds only, answers valid
+        subjects = [q['subject'] for q in qs]
+        self.assertEqual(len(set(subjects[:len(set(subjects))])), len(set(subjects)))
+        for q in qs:
+            self.assertIn(q['kind'], ('recall', 'concept'))
+            self.assertLessEqual(q.get('level', 2), 2)
+            self.assertTrue(0 <= q['correct'] < len(q['ar']['options']))
+        # same picks on a second run (fixed seed)
+        out2 = self.tmp / 'o_starter2'
+        self.run_picker(out2, days=3)
+        doc2 = json.loads((out2 / 'v1/starter/se.json').read_text(encoding='utf-8'))
+        self.assertEqual([q['id'] for q in qs], [q['id'] for q in doc2['questions']])
+
+    def test_quiz_items_carry_question_id(self):
+        days = self.run_picker(self.tmp / 'o_qid', days=10)
+        quiz = [q for d in days.values() for q in d['questions'] if str(q['id']).startswith('q')]
+        for q in quiz:
+            self.assertIsInstance(q.get('question_id'), int)
+            # the shown right answer maps back to the source's correct_index (0 in the fake CDN)
+            self.assertEqual(q['option_order'][q['correct']], 0)
+
 
 if __name__ == '__main__':
     unittest.main()

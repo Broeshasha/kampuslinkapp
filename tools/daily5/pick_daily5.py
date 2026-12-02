@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Daily 5 picker: writes /v1/daily5/<stream>/<YYYY-MM-DD>.json for the next
-60 days from the reviewed duel pools in each module's CDN manifest.
+60 days from the reviewed duel pools in each module's CDN manifest, and the
+first match file /v1/starter/<stream>.json (5 easy questions, PLAN_1.5.0).
 
 Run weekly by GitHub Actions (.github/workflows/daily5.yml) and by hand:
 
@@ -239,6 +240,9 @@ def shuffle_options(item: dict, rnd: random.Random) -> None:
         if len(opts) == n:
             item[lang]['options'] = [opts[i] for i in order]
     item['correct'] = order.index(item['correct'])
+    # shown option i = the source's option option_order[i]: the app maps the student's choice back for the
+    # normal "answer" op (the server checks the source's correct_index)
+    item['option_order'] = order
 
 
 # ----------------------------------------------------------------- picking
@@ -339,6 +343,8 @@ class Picker:
             'en': q['en'],
             'lesson_id': q.get('lesson_id'),
         }
+        if e.get('src') == 'quiz' and isinstance(e.get('question_id'), int):
+            item['question_id'] = e['question_id']  # the app sends a normal "answer" op for it
         if q.get('lesson_title'):
             item['lesson_title'] = q['lesson_title']
         if isinstance(e.get('bac'), int):  # only a real source exam year
@@ -365,6 +371,37 @@ class Picker:
                 items.append(item)
                 taken.add(item['id'])
                 self.last_used[item['id']] = day.isoformat()
+        return items
+
+
+    def starter(self) -> list[dict]:
+        """The first match of a new student (PLAN_1.5.0): 5 easy questions, one per subject first (highest bac
+        coefficient first), recall or concept, level 1-2, chapter 1 when tagged. Fixed seed per stream."""
+        rnd = random.Random(int(hashlib.sha256(f'starter:{self.stream}'.encode()).hexdigest()[:16], 16))
+        subjects = sorted(self.pool, key=lambda s: (-self.coef.get(s, 1), s))
+        order = subjects + subjects  # a second round if the stream has fewer than 5 subjects
+        items, taken = [], set()
+        for subj in order:
+            if len(items) == 5:
+                break
+            cands = [e for e in self.pool.get(subj, [])
+                     if e['kind'] in ('recall', 'concept') and (e.get('level') or 2) <= 2
+                     and e['id'] not in taken and e['id'] not in self.bad]
+            cands.sort(key=lambda e: (chapter_no(e.get('chapter_ref')) or 1, e['id']))
+            first = [e for e in cands if (chapter_no(e.get('chapter_ref')) or 1) == 1] or cands
+            rnd.shuffle(first)
+            for e in first:
+                q = resolve(e, self.manifests[e['module_id']], self.fetch)
+                why = check(clean(q)) if q else 'not_found'
+                if why:
+                    self.log.append(f'{self.stream} starter swap {e["id"]} ({subj}): {why}')
+                    self.bad.add(e['id'])
+                    continue
+                item = self._item(e, q)
+                shuffle_options(item, rnd)
+                items.append(item)
+                taken.add(e['id'])
+                break
         return items
 
 
@@ -424,11 +461,23 @@ def main(argv=None) -> int:
         local_idx.parent.mkdir(parents=True, exist_ok=True)
         local_idx.write_text(json.dumps(index, ensure_ascii=False, sort_keys=True), encoding='utf-8')
         written_total += len(written)
+        starter = picker.starter()  # the first match file (rewritten each run; same seed = same picks)
+        if starter:
+            sp = out / f'v1/starter/{stream}.json'
+            sp.parent.mkdir(parents=True, exist_ok=True)
+            sp.write_text(json.dumps({'schema': SCHEMA, 'stream': stream, 'kind': 'first_match',
+                                      'generated_at': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
+                                      'questions': starter}, ensure_ascii=False, separators=(',', ':'), sort_keys=True),
+                          encoding='utf-8')
+            starter_line = (f'- first match file v1/starter/{stream}.json: {len(starter)} questions '
+                            f'({", ".join(q["subject"] for q in starter)})')
+        else:
+            starter_line = f'- first match file: NOT written (no easy question found)'
         report += [f'## Stream {stream}', '',
                    f'- pool (checked entries per subject): {sizes}',
                    f'- files written: {len(written)}' + (f' ({written[0]} .. {written[-1]})' if written else ''),
                    f'- days already published (kept): {len(kept)}',
-                   f'- swaps / problems: {len(picker.log)}', '']
+                   f'- swaps / problems: {len(picker.log)}', starter_line, '']
         report += [f'  - {line}' for line in picker.log[:200]] + ['']
     (out / 'report.md').parent.mkdir(parents=True, exist_ok=True)
     (out / 'report.md').write_text('\n'.join(report), encoding='utf-8')
