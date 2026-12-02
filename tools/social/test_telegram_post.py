@@ -62,31 +62,120 @@ class TelegramTest(unittest.TestCase):
             self.assertEqual(t.normalize_channel(raw), '@fhemt', raw)
         self.assertEqual(t.normalize_channel('-1001234567890'), '-1001234567890')
 
-    def test_solution_reply(self):
-        stream, item = t.pick_for(dt.date(2026, 12, 1), {'se': _items(60)})
-        p = t.solution_payload(item, '@test', 10)
-        self.assertTrue(p['text'].startswith(item['explanation']))  # unchanged
-        self.assertIn('أسئلة أخرى مثل هذا في التطبيق', p['text'])
-        self.assertIn('com.kampuslink.kampuslink', p['text'])
+    WED, SUN, MON = dt.date(2026, 12, 2), dt.date(2026, 12, 6), dt.date(2026, 12, 7)
+
+    def test_solution_reply_and_link_only_on_sunday(self):
+        p = t.solution_payload('شرح قصير هنا', '@test', 10, self.MON)
+        self.assertEqual(p['text'], 'شرح قصير هنا')  # unchanged, no link on Monday
         self.assertEqual(p['reply_parameters']['message_id'], 10)
         self.assertFalse(p['reply_parameters']['allow_sending_without_reply'])
+        sun = t.solution_payload('شرح قصير هنا', '@test', 10, self.SUN)['text']
+        self.assertTrue(sun.startswith('شرح قصير هنا\n\n'))
+        self.assertIn('com.kampuslink.kampuslink', sun)
+
+    def test_session_link_only_on_wednesday(self):
+        self.assertNotIn('play.google', t.session_payload('@test', self.MON)['text'])
+        self.assertNotIn('play.google', t.session_payload('@test', self.SUN)['text'])
+        wed = t.session_payload('@test', self.WED)
+        self.assertIn('حصة المراجعة الآن', wed['text'])
+        self.assertIn('com.kampuslink.kampuslink', wed['text'])
+
+    def test_link_lines_rotate(self):
+        lines = set()
+        for w in range(5):
+            for d in (self.WED, self.SUN):
+                lines.add(t.link_line(d + dt.timedelta(weeks=w), 'session' if d == self.WED else 'solution'))
+        self.assertEqual(len(lines), len(t.LINK_LINES))
+        links_per_week = sum(t.link_line(self.MON + dt.timedelta(days=k), kind) is not None
+                             for k in range(7) for kind in ('poll', 'session', 'solution'))
+        self.assertEqual(links_per_week, 2)
+
+    def test_due_slot_windows(self):
+        hm = lambda h, m: h * 60 + m  # noqa: E731
+        self.assertIsNone(t.due_slot(hm(12, 59), {}))
+        self.assertEqual(t.due_slot(hm(13, 0), {}), 'poll')
+        self.assertEqual(t.due_slot(hm(17, 59), {}), 'poll')  # late cron: catch-up
+        self.assertIsNone(t.due_slot(hm(13, 30), {'poll': {}}))  # never twice
+        self.assertIsNone(t.due_slot(hm(18, 0), {}))  # poll window passed: skipped
+        self.assertEqual(t.due_slot(hm(20, 0), {}), 'session')
+        self.assertEqual(t.due_slot(hm(21, 29), {}), 'session')
+        self.assertEqual(t.due_slot(hm(21, 30), {'session': {}}), 'solution')
+        self.assertIsNone(t.due_slot(hm(22, 0), {}))  # nothing after 22:00
+        self.assertIsNone(t.due_slot(hm(6, 0), {}))
+
 
     def test_long_solution_points_to_2130(self):
         item = dict(_items(1)[0], explanation='ش' * 350)
         p = t.poll_payload('se', item, '@test')
         self.assertEqual(p['explanation'], t.SOLUTION_LATER)
 
-    def test_solution_needs_the_saved_poll(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
-            with self.assertRaises(SystemExit):  # no state file, no --reply-to
-                t.main(['--kind', 'solution', '--dry-run', '--day', '2026-12-01', '--state-dir', d,
-                        '--sources-json', 'missing.json'])
 
-    def test_session_message(self):
-        p = t.session_payload('@test')
-        self.assertIn('حصة المراجعة الآن', p['text'])
-        self.assertIn('com.kampuslink.kampuslink', p['text'])
+class AutoRunTest(unittest.TestCase):
+    """main() in auto mode, with send() and the question picker faked."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.sent = []
+        self.msg = 100
+        self._send, self._build = t.send, t.build_poll
+
+        def fake_send(method, payload):
+            self.msg += 1
+            self.sent.append((method, payload))
+            return {'message_id': self.msg}
+
+        def fake_build(args, day, channel):
+            item = dict(_items(1)[0], explanation='الحل الكامل هنا')
+            return t.poll_payload('se', item, channel), item
+        t.send, t.build_poll = fake_send, fake_build
+
+    def tearDown(self):
+        t.send, t.build_poll = self._send, self._build
+        self.tmp.cleanup()
+
+    def run_at(self, when, *extra):
+        return t.main(['--now', when, '--state-dir', self.tmp.name, *extra])
+
+    def test_a_full_day_with_late_and_repeated_runs(self):
+        for when in ('2026-12-07T09:02', '2026-12-07T13:47', '2026-12-07T14:02', '2026-12-07T17:47',
+                     '2026-12-07T20:17', '2026-12-07T20:32', '2026-12-07T21:47', '2026-12-07T21:59',
+                     '2026-12-07T22:05'):
+            self.assertEqual(self.run_at(when), 0, when)
+        self.assertEqual([m for m, _ in self.sent], ['sendPoll', 'sendMessage', 'sendMessage'])
+        sol = self.sent[2][1]
+        self.assertEqual(sol['reply_parameters']['message_id'], 101)  # reply to the poll
+        self.assertEqual(sol['text'], 'الحل الكامل هنا')  # Monday: no link
+        self.assertNotIn('play.google', self.sent[1][1]['text'])
+
+    def test_missed_poll_alarm_once_and_no_solution(self):
+        self.assertEqual(self.run_at('2026-12-07T18:02'), 1)  # red once (email)
+        self.assertEqual(self.run_at('2026-12-07T18:17'), 0)  # then quiet
+        self.assertEqual(self.run_at('2026-12-07T20:02'), 0)  # session still goes out
+        self.assertEqual(self.run_at('2026-12-07T21:32'), 0)  # solution skipped
+        self.assertEqual([m for m, _ in self.sent], ['sendMessage'])
+
+    def test_dry_run_sends_and_saves_nothing(self):
+        import os
+        self.assertEqual(self.run_at('2026-12-07T13:05', '--dry-run'), 0)
+        self.assertEqual(self.sent, [])
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, 'sent.json')))
+
+    def test_by_hand_still_once_a_day(self):
+        self.assertEqual(self.run_at('2026-12-07T10:00', '--kind', 'session'), 0)
+        with self.assertRaises(SystemExit):
+            self.run_at('2026-12-07T20:05', '--kind', 'session')
+        self.assertEqual(self.run_at('2026-12-07T20:05'), 1)  # auto: already sent (red only for the missing poll)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_failed_send_records_nothing(self):
+        def boom(method, payload):
+            raise SystemExit('Telegram refused')
+        t.send = boom
+        with self.assertRaises(SystemExit):
+            self.run_at('2026-12-07T13:02')
+        t.send = lambda m, p: {'message_id': 7}
+        self.assertEqual(self.run_at('2026-12-07T13:17'), 0)  # next run catches up
 
 
 if __name__ == '__main__':

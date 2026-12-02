@@ -1,34 +1,36 @@
 name: Telegram daily posts
 
 # Public Fhemt Telegram channel (bot = admin with "Post messages" only).
-# Max 3 posts a day, nothing after 22:00 Algiers (the script checks):
-#   12:00 UTC = 13:00 Algiers: «سؤال اليوم» quiz poll (its message id is kept
-#               in the Actions cache for the evening)
-#   19:00 UTC = 20:00 Algiers: «حصة المراجعة الآن» message + Play Store link
-#   20:30 UTC = 21:30 Algiers: the full reviewed solution as a REPLY to the poll
-# GitHub cron is UTC and may run some minutes late. A failing run posts nothing
-# and is red here. Scheduled runs only start from the default branch.
-# Test by hand: Actions > "Telegram daily posts" > Run workflow (poll, session
-# or solution; for a solution without a saved poll, give the poll message id),
-# or push to the branch "telegram-test" (posts a poll).
+# GitHub cron is often late and sometimes skips runs, so this runs every 15
+# minutes from 06:02 to 21:47 Algiers (05:02-20:47 UTC; Algeria = UTC+1, no
+# summer time) and the script sends only what is DUE now and NOT YET SENT today:
+#   13:00-17:59  «سؤال اليوم» quiz poll
+#   20:00-21:29  «حصة المراجعة الآن» session message
+#   21:30-21:59  the full reviewed solution as a REPLY to today's poll
+# A passed window is skipped; nothing after 22:00; never the same slot twice.
+# Play Store link only on Sunday's solution and Wednesday's session.
+# "Sent today" lives in sent.json on the branch "telegram-state" (committed by
+# each run that sends; NOT main, so the website is never touched).
+# Health: from 18:00, if today's poll was not sent, ONE run goes red with the
+# reason in its summary (GitHub emails the failure). Any error = nothing
+# broken is posted and the run is red.
+# By hand: Actions > "Telegram daily posts" > Run workflow:
+#   dry-run (default) = shows what is due + the 3 posts of today, sends nothing
+#   auto = a real catch-up run; poll / session / solution = that post now
+#   (07:00-22:00, still never twice a day).
 on:
   schedule:
-    - cron: '0 12 * * *'
-    - cron: '0 19 * * *'
-    - cron: '30 20 * * *'
+    - cron: '2,17,32,47 5-20 * * *'
   workflow_dispatch:
     inputs:
-      kind:
-        description: 'What to post'
+      mode:
+        description: 'dry-run sends nothing; auto sends what is due now'
         type: choice
-        options: [poll, session, solution]
-        default: poll
-      reply_to:
-        description: 'solution only: the poll message id (empty = the one saved today)'
-        required: false
-        default: ''
-  push:
-    branches: ['telegram-test']
+        options: [dry-run, auto, poll, session, solution]
+        default: dry-run
+
+permissions:
+  contents: write  # only to commit sent.json to the telegram-state branch
 
 concurrency:
   group: telegram-post
@@ -37,49 +39,50 @@ concurrency:
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    env:
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'auto' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Get the "sent today" state
+        uses: actions/checkout@v4
+        with:
+          ref: telegram-state
+          path: tg_state
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Choose what to post
-        id: kind
-        shell: bash
-        run: |
-          kind="poll"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then kind="${{ inputs.kind }}"; fi
-          if [ "${{ github.event.schedule }}" = "0 19 * * *" ]; then kind="session"; fi
-          if [ "${{ github.event.schedule }}" = "30 20 * * *" ]; then kind="solution"; fi
-          echo "kind=$kind" >> "$GITHUB_OUTPUT"
-          echo "day=$(date -u -d '+1 hour' +%F)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore the poll message id
-        if: steps.kind.outputs.kind == 'solution'
-        uses: actions/cache/restore@v4
-        with:
-          path: tg_state
-          key: tg-poll-${{ steps.kind.outputs.day }}
-
-      - name: Post
+      - name: Post what is due
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL: ${{ secrets.TELEGRAM_CHANNEL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          REPLY_TO: ${{ inputs.reply_to }}
         shell: bash
         run: |
-          extra=()
-          if [ -n "${REPLY_TO:-}" ]; then extra=(--reply-to "$REPLY_TO"); fi
-          python tools/social/telegram_post.py --kind "${{ steps.kind.outputs.kind }}" \
-            --day "${{ steps.kind.outputs.day }}" --state-dir tg_state "${extra[@]}"
+          args=(--state-dir tg_state)
+          case "$MODE" in
+            dry-run) args+=(--dry-run) ;;
+            auto) ;;
+            *) args+=(--kind "$MODE") ;;
+          esac
+          python tools/social/telegram_post.py "${args[@]}"
 
-      - name: Keep the poll message id for 21:30
-        if: steps.kind.outputs.kind == 'poll' && hashFiles('tg_state/*.json') != ''
-        uses: actions/cache/save@v4
-        with:
-          path: tg_state
-          key: tg-poll-${{ steps.kind.outputs.day }}
+      - name: Save the "sent today" state
+        # always: a post that went out is recorded even if a later check failed
+        if: always() && env.MODE != 'dry-run'
+        shell: bash
+        run: |
+          cd tg_state
+          [ -f sent.json ] || { echo "no state file"; exit 0; }
+          git add sent.json
+          if git diff --cached --quiet; then echo "state unchanged"; exit 0; fi
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "sent $(date -u -d '+1 hour' '+%F %H:%M') Algiers"
+          for i in 1 2 3; do git push -q origin HEAD:telegram-state && exit 0; sleep 5; done
+          echo "::error::could not save sent.json: the next run might send the same post again"
+          exit 1
