@@ -1,3 +1,7 @@
 {
- "days": {}
+ "days": {
+  "2026-12-02": {
+   "health_alarm": "known: old workflow missed the 13:00 poll"
+  }
+ }
 }
