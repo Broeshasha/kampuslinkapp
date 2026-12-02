@@ -70,18 +70,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
     return m == null ? null : OnboardingOffers.fromMap(m);
   }
 
-  Set<String> _soonStreams() {
-    final offers = _offers;
-    if (offers == null) return const {'m'};
-    final open = {
-      for (final s in offers.bacStreams)
-        if (s.active) s.code,
-    };
-    return {
-      for (final id in const ['se', 'm'])
-        if (!open.contains(id)) id,
-    };
-  }
+  Set<String> _soonStreams() => soonStreams(_offers?.bacStreams);
 
   void _go(_Step s) {
     setState(() => _step = s);
@@ -97,7 +86,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
     final container = ProviderScope.containerOf(context, listen: false);
     final r = await guard(
       () => api.setBacProfile(
-        stream: _stream,
+        stream: serverStreamCode(_stream),
         year: year,
         wilaya: null,
         language: lang,
@@ -245,4 +234,22 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
       ),
     );
   }
+}
+
+/// The new onboarding's stream ids ('se', 'm': CDN paths, kl_first_match) ->
+/// the server's kl_bac_streams codes ('SE', 'M') for set_bac_profile.
+String serverStreamCode(String id) => id.toUpperCase();
+
+/// Streams shown as "Soon": the ones the server does not offer yet. Options
+/// not loaded (offline) -> only SE is pickable.
+Set<String> soonStreams(List<BacStream>? streams) {
+  if (streams == null) return const {'m'};
+  final open = {
+    for (final s in streams)
+      if (s.active) s.code.toLowerCase(),
+  };
+  return {
+    for (final id in const ['se', 'm'])
+      if (!open.contains(id)) id,
+  };
 }

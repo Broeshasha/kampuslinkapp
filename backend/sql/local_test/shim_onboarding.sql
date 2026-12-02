@@ -7,7 +7,7 @@ alter table public.profiles add column if not exists username text, add column i
   add column if not exists onboarding_version int, add column if not exists year_confirmed_for text;
 update public.profiles set username = 'taken_name' where id = '00000000-0000-0000-0000-000000000002';
 create table public.kl_bac_streams (code text primary key, speciality_id int not null);
-insert into public.kl_bac_streams values ('se', 74);
+insert into public.kl_bac_streams values ('SE', 74); -- live codes are upper case
 create table public.kl_study_levels (year_system text, year text);
 insert into public.kl_study_levels values ('bac', '3AS');
 create table public.kl_waitlist (user_id uuid primary key);
