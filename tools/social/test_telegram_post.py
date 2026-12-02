@@ -94,6 +94,14 @@ class TelegramTest(unittest.TestCase):
                 self.assertGreater((day - seen[item['id']]).days, 42)
             seen[item['id']] = day
 
+    def test_only_science_subjects(self):
+        class P:  # shared subjects (philosophy, history-geography...) never reach the channel
+            pool = {'philo': [{'id': 'x', 'src': 'card', 'card_id': 1, 'kind': 'recall'}],
+                    'hg': [{'id': 'y', 'src': 'quiz', 'kind': 'concept'}]}
+            manifests, fetch = {}, None
+        self.assertEqual(t.eligible_cards(P()), [])
+        self.assertEqual(t.eligible(P()), [])
+
     def test_plain_lines(self):
         self.assertEqual(t.plain_lines('سطر 1\n\\(x^{2}\\)'), 'سطر 1\nx²')
         self.assertIsNone(t.plain_lines('\\(\\int_0^1 f\\)'))

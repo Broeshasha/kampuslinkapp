@@ -138,6 +138,8 @@ def eligible(picker: d5.Picker) -> list[dict]:
     """Checked items that fit Telegram's limits, sorted by id."""
     out = []
     for subj, entries in picker.pool.items():
+        if subj not in SUBJECT_AR:  # only maths, physics, SVT (not the shared mix_only subjects)
+            continue
         for e in sorted(entries, key=lambda x: x['id']):
             # public channel: only stand-alone lesson quiz questions. Card
             # recalls borrow other cards' answers as wrong options, and set
@@ -181,6 +183,8 @@ def eligible_cards(picker: d5.Picker) -> list[dict]:
     """Reviewed flashcards that read well as plain text, sorted by id."""
     out, seen = [], set()
     for subj, entries in picker.pool.items():
+        if subj not in SUBJECT_AR:  # only maths, physics, SVT (not the shared mix_only subjects)
+            continue
         for e in sorted(entries, key=lambda x: x['id']):
             if e.get('src') != 'card' or e.get('card_id') in seen:
                 continue
