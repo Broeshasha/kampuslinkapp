@@ -9,7 +9,6 @@
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -132,6 +131,8 @@ void main() {
       t.view.physicalSize = const Size(360 * 2, 780 * 2);
       t.view.devicePixelRatio = 2;
       addTearDown(t.view.reset);
+      // test_screens/ is not test/: the analyzer does not see a test here
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final api = _Api();
