@@ -30,7 +30,14 @@ class FhemtHomeView extends StatelessWidget {
     this.actedOn = const {},
     this.daily5 = Daily5State.ready,
     this.daily5Done = 0,
+    this.onDaily5,
+    this.showDaily5 = true,
   });
+
+  final VoidCallback? onDaily5;
+
+  /// false for students without a bac stream (no «تحدي اليوم» file).
+  final bool showDaily5;
 
   /// «تحدي اليوم» card: the core of the app, always right under the
   /// spotlight (founder, 1 Dec).
@@ -115,7 +122,8 @@ class FhemtHomeView extends StatelessWidget {
         ),
       );
     }
-    slivers.add(
+    if (showDaily5) {
+      slivers.add(
       SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.only(top: KSpace.sm),
@@ -126,10 +134,12 @@ class FhemtHomeView extends StatelessWidget {
             done: daily5Done,
             streak: streak,
             offline: load == FLoad.offline,
+            onStart: onDaily5,
           ),
         ),
       ),
     );
+    }
     if (load == FLoad.loading && feed == null) {
       slivers.add(
         const SliverToBoxAdapter(

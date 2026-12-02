@@ -545,6 +545,12 @@ class FhemtStrings {
     '5 bac-level questions',
   );
   // "N/5 done"
+  // "Today's challenge needs the internet once (then it works offline)."
+  String get daily5Offline => _t(
+    'تحدي اليوم يحتاج الإنترنت مرة واحدة، ثم يعمل دون اتصال.',
+    "Le défi du jour a besoin d'internet une fois, puis il marche hors ligne.",
+    "Today's challenge needs the internet once, then it works offline.",
+  );
   String daily5Progress(int n) => _t('أنجزت $n/5', '$n/5 faites', '$n/5 done');
   // "Done for today ✅ New questions tomorrow"
   String get daily5Done => _t(

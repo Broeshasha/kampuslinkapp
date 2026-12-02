@@ -12,11 +12,10 @@ import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/profile/offers.dart';
 import '../../data/profile/study_level.dart';
 import '../../data/providers.dart';
-import '../../data/reminders/reminder_controller.dart';
-import '../../data/reminders/reminder_state.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/look.dart';
 import '../../ui/fhemt/theme.dart';
+import '../reminders/reminder_slot_prompt.dart';
 import 'onboarding_status.dart';
 
 /// 1.5.0 onboarding (PLAN_1.5.0 §1, behind app_config p2_onboarding):
@@ -186,7 +185,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   /// After the result: ask for a reminder once (skipped when reminders are
   /// already on, e.g. a re-install that restored them).
   Future<void> _afterResult() async {
-    if (ref.read(reminderControllerProvider)?.enabled ?? false) {
+    if (remindersOn(ref)) {
       await widget.onFinish();
       return;
     }
@@ -194,17 +193,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   }
 
   Future<void> _reminderChosen(String? slot) async {
-    final api = ref.read(kampusApiProvider);
-    // best effort: the slot is also kept by set_reminder_settings below
-    if (api != null) unawaited(guard(() => api.setReminderSlot(slot)));
-    Analytics.log('reminder_prompt', {'slot': slot ?? 'not_now'});
-    final time = slot == null ? null : reminderSlotTimes[slot];
-    if (time != null) {
-      final reminders = ref.read(reminderControllerProvider.notifier);
-      await reminders.updateSettings(enabled: true, time: time, days: everyDay);
-      await reminders
-          .requestPermission(); // Android 13+ dialog, after the choice
-    }
+    await applyReminderSlot(ref, slot);
     await widget.onFinish();
   }
 

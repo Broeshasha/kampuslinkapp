@@ -140,6 +140,7 @@ class QuizGameView extends StatefulWidget {
     this.autoAdvance = true,
     this.onFinished,
     this.onAnswers,
+    this.onAnswer,
   });
 
   final GameMode mode;
@@ -161,6 +162,10 @@ class QuizGameView extends StatefulWidget {
   /// At the end, before [onFinished]: the shown option picked per question
   /// (-1 = time up) and the bot's score.
   final void Function(List<int> answers, int botScore)? onAnswers;
+
+  /// Every answer as it is given (question index, shown option; -1 = time
+  /// up): «تحدي اليوم» saves it so a closed app resumes at the same place.
+  final void Function(int index, int choice)? onAnswer;
 
   @override
   State<QuizGameView> createState() => _QuizGameViewState();
@@ -221,6 +226,7 @@ class _QuizGameViewState extends State<QuizGameView> {
       _answers.add(i);
       _feedback = true;
     });
+    widget.onAnswer?.call(_index, i);
     if (right && _combo >= 3) GameFeedback.combo();
     if (_match && widget.autoAdvance) {
       _advance = Timer(const Duration(milliseconds: 1100), _next);
@@ -789,10 +795,13 @@ class Daily5DoneView extends StatefulWidget {
     this.xp = 50,
     this.surprise = false,
     this.reminderSet = false,
+    this.onHome,
+    this.onReminder,
   });
 
   final int score, streakBefore, xp;
   final bool surprise, reminderSet;
+  final VoidCallback? onHome, onReminder;
 
   @override
   State<Daily5DoneView> createState() => _Daily5DoneViewState();
@@ -934,12 +943,15 @@ class _Daily5DoneViewState extends State<Daily5DoneView>
             const SizedBox(height: KSpace.xl),
             if (!widget.reminderSet)
               FilledButton.icon(
-                onPressed: () {},
+                onPressed: widget.onReminder ?? () {},
                 icon: const Icon(Icons.notifications_active_outlined),
                 label: Text(s.remindTomorrow),
               ),
             const SizedBox(height: KSpace.sm),
-            OutlinedButton(onPressed: () {}, child: Text(s.backHome)),
+            OutlinedButton(
+              onPressed: widget.onHome ?? () {},
+              child: Text(s.backHome),
+            ),
           ],
         ),
       ),
@@ -1093,11 +1105,13 @@ class Daily5Card extends StatelessWidget {
     this.done = 0,
     this.streak = 0,
     this.offline = false,
+    this.onStart,
   });
 
   final Daily5State state;
   final int done, streak;
   final bool offline;
+  final VoidCallback? onStart;
 
   @override
   Widget build(BuildContext context) {
@@ -1173,7 +1187,7 @@ class Daily5Card extends StatelessWidget {
                     backgroundColor: c,
                     foregroundColor: FhemtColors.onColor(c),
                   ),
-                  onPressed: () {},
+                  onPressed: onStart ?? () {},
                   child: Text(
                     state == Daily5State.inProgress ? s.continueLabel : s.start,
                   ),

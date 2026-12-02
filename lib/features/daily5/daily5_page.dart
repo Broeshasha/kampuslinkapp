@@ -1,0 +1,185 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/analytics/analytics.dart';
+import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
+import '../../data/core_loop/core_loop_repository.dart';
+import '../../data/core_loop/daily5_progress.dart';
+import '../../data/core_loop/streak_info.dart';
+import '../../data/sync/sync_controller.dart';
+import '../../ui/fhemt/core/core_loop.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
+import '../reminders/reminder_slot_prompt.dart';
+import 'fhemt_frame.dart';
+
+/// «تحدي اليوم»: 5 questions, same for everyone in the stream today.
+/// Answers are saved one by one (a closed app resumes at the same place);
+/// the end sends normal answer ops + daily5_done (offline: queued).
+class Daily5Page extends ConsumerStatefulWidget {
+  const Daily5Page({super.key});
+
+  @override
+  ConsumerState<Daily5Page> createState() => _Daily5PageState();
+}
+
+/// Surprise freeze shown once per week on this phone.
+const surpriseShownKey = 'daily5_surprise_shown_week';
+
+class _Daily5PageState extends ConsumerState<Daily5Page> {
+  Future<List<GameQuestion>?>? _load;
+  final _clock = Stopwatch();
+  int _streakBefore = 0;
+  bool _surprise = false;
+  bool _finishing = false;
+
+  String get _stream => ref.read(bacStreamProvider) ?? 'se';
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(daily5ProgressProvider.notifier).checkDay();
+    _streakBefore = ref.read(streakProvider).value?.current ?? 0;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _load ??= ref
+        .read(coreLoopRepositoryProvider)
+        .loadDaily5(_stream, Localizations.localeOf(context).languageCode)
+        .then((qs) {
+          if (qs != null && !ref.read(daily5ProgressProvider).done) {
+            _clock.start();
+            Analytics.log('daily5_started');
+          }
+          return qs == null ? null : qs.take(5).toList();
+        });
+  }
+
+  Future<void> _finish(List<GameQuestion> qs, List<int> answers) async {
+    if (_finishing) return;
+    _finishing = true;
+    _clock.stop();
+    final repo = ref.read(coreLoopRepositoryProvider);
+    final score = [
+      for (var i = 0; i < answers.length && i < qs.length; i++)
+        if (answers[i] == qs[i].correct) 1,
+    ].length;
+    await repo.recordAnswers(qs, answers);
+    await repo.recordDaily5Done(
+      stream: _stream,
+      score: score,
+      seconds: _clock.elapsed.inSeconds,
+    );
+    await ref.read(daily5ProgressProvider.notifier).finish(score);
+    Analytics.log('daily5_finished', {'score': score});
+    // send now when online; the streak (flame, surprise freeze) follows
+    unawaited(_syncThenStreak());
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _syncThenStreak() async {
+    try {
+      await ref
+          .read(syncControllerProvider.notifier)
+          .syncNow(force: true)
+          .timeout(const Duration(seconds: 20));
+    } catch (_) {}
+    await ref.read(streakProvider.notifier).refresh();
+    final info = ref.read(streakProvider).value;
+    if (info == null || !info.surpriseWeek || !mounted) return;
+    final prefs = ref.read(sharedPrefsProvider);
+    final week = _weekKey();
+    if (prefs.getString(surpriseShownKey) == week) return;
+    await prefs.setString(surpriseShownKey, week);
+    if (mounted) setState(() => _surprise = true);
+  }
+
+  String _weekKey() {
+    final d = DateTime.now().toUtc().add(const Duration(hours: 1));
+    final monday = d.subtract(Duration(days: d.weekday - 1));
+    return '${monday.year}-${monday.month}-${monday.day}';
+  }
+
+  Widget _done(int score) => Daily5DoneView(
+    score: score,
+    streakBefore: _streakBefore,
+    surprise: _surprise,
+    reminderSet: remindersOn(ref),
+    onHome: () => Navigator.of(context).maybePop(),
+    onReminder: () async {
+      await askReminderSlot(context, ref);
+      if (mounted) setState(() {});
+    },
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = FhemtStrings.of(context);
+    final progress = ref.watch(daily5ProgressProvider);
+    return FhemtFrame(
+      child: Scaffold(
+        body: SafeArea(
+          child: FutureBuilder<List<GameQuestion>?>(
+            future: _load,
+            builder: (context, snap) {
+              if (progress.done) return _done(progress.score);
+              if (snap.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final qs = snap.data;
+              if (qs == null || qs.isEmpty) {
+                return _Unavailable(text: s.daily5Offline);
+              }
+              final given = progress.answers;
+              if (given.length >= qs.length) {
+                // closed after the last answer: finish now
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => _finish(qs, given),
+                );
+                return const Center(child: CircularProgressIndicator());
+              }
+              return QuizGameView(
+                mode: GameMode.daily5,
+                questions: qs,
+                autoAdvance: false,
+                startIndex: given.length,
+                initialAnswers: given,
+                onAnswer: (i, c) =>
+                    ref.read(daily5ProgressProvider.notifier).answer(i, c),
+                onAnswers: (answers, _) => _finish(qs, answers),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Unavailable extends StatelessWidget {
+  const _Unavailable({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.wifi_off_rounded, size: 48),
+          const SizedBox(height: 12),
+          Text(text, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: Text(FhemtStrings.of(context).backHome),
+          ),
+        ],
+      ),
+    ),
+  );
+}

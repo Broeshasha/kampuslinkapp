@@ -34,6 +34,10 @@ class Analytics {
     'reminder_prompt',
     // guest mode (no ids)
     'guest_created',
+    // core loop (numbers only)
+    'daily5_started',
+    'daily5_finished',
+    'milestone_celebrated',
     'guest_linked',
     'guest_link_taken',
     'guest_signout_warned',

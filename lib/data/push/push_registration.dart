@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform, ValueNotifier;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -91,12 +92,16 @@ Future<void> syncPushToken(Ref ref) async {
             .catchError((Object e) => appLog.warn('test push show: $e')),
       );
     });
-    FirebaseMessaging.onMessageOpenedApp.listen(
-      (m) => Analytics.log('push_open', {'kind': m.data['kind'] ?? 'push'}),
-    );
+    void opened(RemoteMessage m) {
+      Analytics.log('push_open', {'kind': m.data['kind'] ?? 'push'});
+      final target = pushTarget(m.data);
+      if (target != null) pendingPushRoute.value = target;
+    }
+
+    FirebaseMessaging.onMessageOpenedApp.listen(opened);
     unawaited(
       FirebaseMessaging.instance.getInitialMessage().then((m) {
-        if (m != null) Analytics.log('push_open', {'kind': m.data['kind'] ?? 'push'});
+        if (m != null) opened(m);
       }),
     );
   }
@@ -105,6 +110,17 @@ Future<void> syncPushToken(Ref ref) async {
     await syncPushToken(ref);
   });
 }
+
+/// Where a tapped push opens the app (SQL 83/85 send `kind`). null = the
+/// app just opens (Home). Comeback pushes carry a question_id: they open Home
+/// for now (a single-question view comes later).
+String? pushTarget(Map<String, dynamic> data) => switch (data['kind']) {
+  'daily5' || 'streak_save' => '/daily5',
+  _ => null,
+};
+
+/// Set by a push tap; the router opens it (also on a cold start).
+final pendingPushRoute = ValueNotifier<String?>(null);
 
 /// Founder test (hidden: long press on the app version in Profile).
 /// Asks the notification permission, saves this phone's token (even with

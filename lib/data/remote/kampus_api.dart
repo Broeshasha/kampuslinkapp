@@ -106,6 +106,17 @@ class KampusApi {
   Future<Map<String, dynamic>> getFirstMatch() async =>
       _map(await _client.rpc('get_first_match').timeout(_timeout));
 
+  /// SQL 77/79/97: the streak sheet (current, today, freezes, week...).
+  Future<Map<String, dynamic>> getStreak() async =>
+      _map(await _client.rpc('get_streak').timeout(_timeout));
+
+  /// SQL 77: marks a milestone as celebrated (once, on every phone).
+  Future<bool> celebrateMilestone(int milestone) async =>
+      await _client
+          .rpc('celebrate_milestone', params: {'p_milestone': milestone})
+          .timeout(_timeout) ==
+      true;
+
   /// SQL 81: 'after_school' / 'after_dinner' / 'late_evening', or null =
   /// "not now" (the server remembers it and does not ask again soon).
   Future<void> setReminderSlot(String? slot) async {

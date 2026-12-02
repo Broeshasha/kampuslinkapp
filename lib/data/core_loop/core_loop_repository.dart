@@ -105,6 +105,40 @@ class CoreLoopRepository {
       await _questions('v1/starter/$stream.json', lang) ??
       await _questions('v1/daily5/$stream/${algiersDay()}.json', lang);
 
+  /// Today's «تحدي اليوم» of [stream]; works offline once fetched (the
+  /// week ahead is kept by [prefetchDaily5Ahead]).
+  Future<List<GameQuestion>?> loadDaily5(String stream, String lang) =>
+      _questions('v1/daily5/$stream/${algiersDay()}.json', lang);
+
+  /// The next 7 days (a few KB each) so tomorrow's set is ready offline.
+  /// A day not published yet is simply skipped.
+  Future<void> prefetchDaily5Ahead(String stream, {int days = 7}) async {
+    final base = _now().toUtc().add(const Duration(hours: 1));
+    for (var i = 0; i < days; i++) {
+      final d = base.add(Duration(days: i));
+      final day =
+          '${d.year.toString().padLeft(4, '0')}-'
+          '${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';
+      final path = 'v1/daily5/$stream/$day.json';
+      if (cache?.read(path) != null) continue;
+      await _file(path);
+    }
+  }
+
+  /// SQL 75/79: one per day; the server gives +50 XP and the streak day on
+  /// the first finish, and the surprise freeze on the 3rd of a week.
+  Future<void> recordDaily5Done({
+    required String stream,
+    required int score,
+    required int seconds,
+  }) => outbox.enqueue('daily5_done', {
+    'stream': stream,
+    'score': score.clamp(0, 5),
+    'seconds': seconds.clamp(0, 3600),
+    'at': _now().toUtc().toIso8601String(),
+  });
+
   /// One normal "answer" op per quiz question the student answered (the
   /// source's option index: options were shuffled in the file). Cards and
   /// sets have no server question: nothing to send for them.

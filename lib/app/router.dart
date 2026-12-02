@@ -30,6 +30,10 @@ import '../features/profile/saved_cards_page.dart';
 import '../features/profile/states_demo_page.dart';
 import '../features/profile/study_profile_page.dart';
 import '../ui/fhemt/gallery/design_gallery_page.dart';
+import '../core/config/phase2_flags.dart';
+import '../data/push/push_registration.dart' show pendingPushRoute;
+import '../features/daily5/daily5_page.dart';
+import '../features/daily5/fhemt_home_page.dart';
 import 'app_shell.dart';
 import 'splash_page.dart';
 
@@ -81,12 +85,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) =>
             CasePage(setId: state.pathParameters['setId'] ?? ''),
       ),
+      // «تحدي اليوم» (Home card, push taps)
+      GoRoute(path: '/daily5', builder: (_, _) => const Daily5Page()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(navigationShell: shell),
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/home', builder: (_, _) => const HomePage()),
+              GoRoute(
+                path: '/home',
+                // p2_home_v2 (founder-only until launch): the new Home
+                builder: (_, _) => Consumer(
+                  builder: (_, ref, _) => ref.watch(phase2FlagsProvider).homeV2
+                      ? const FhemtHomePage()
+                      : const HomePage(),
+                ),
+              ),
             ],
           ),
           StatefulShellBranch(
@@ -202,7 +216,18 @@ final routerProvider = Provider<GoRouter>((ref) {
   }
 
   router.routerDelegate.addListener(logScreen);
+  // a tapped push (also a cold start: the value may already be there)
+  void openPush() {
+    final target = pendingPushRoute.value;
+    if (target == null) return;
+    pendingPushRoute.value = null;
+    Future.microtask(() => router.push(target));
+  }
+
+  pendingPushRoute.addListener(openPush);
+  openPush();
   ref.onDispose(() {
+    pendingPushRoute.removeListener(openPush);
     router.dispose();
     refresh.dispose();
   });
