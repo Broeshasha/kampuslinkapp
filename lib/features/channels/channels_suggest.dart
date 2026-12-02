@@ -3,7 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
-import '../../ui/fhemt/look.dart';
 import '../../ui/fhemt/tokens.dart';
 
 /// "Channels for you" in context: suggested, never automatic. Shown on at
