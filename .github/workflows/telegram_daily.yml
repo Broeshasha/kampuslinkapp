@@ -5,18 +5,18 @@ name: Telegram daily posts
 # minutes from 06:02 to 21:47 Algiers (05:02-20:47 UTC; Algeria = UTC+1, no
 # summer time) and the script sends only what is DUE now and NOT YET SENT today:
 #   13:00-17:59  «سؤال اليوم» quiz poll
-#   20:00-21:29  «حصة المراجعة الآن» session message
+#   20:00-21:29  «بطاقة اليوم» card of the day (one reviewed flashcard, no link)
 #   21:30-21:59  the full reviewed solution as a REPLY to today's poll
 # A passed window is skipped; nothing after 22:00; never the same slot twice.
-# Play Store link only on Sunday's solution and Wednesday's session.
+# Every post is useful on its own. Play Store link ONLY on Sunday's solution.
 # "Sent today" lives in sent.json on the branch "telegram-state" (committed by
 # each run that sends; NOT main, so the website is never touched).
 # Health: from 18:00, if today's poll was not sent, ONE run goes red with the
 # reason in its summary (GitHub emails the failure). Any error = nothing
 # broken is posted and the run is red.
 # By hand: Actions > "Telegram daily posts" > Run workflow:
-#   dry-run (default) = shows what is due + the 3 posts of today, sends nothing
-#   auto = a real catch-up run; poll / session / solution = that post now
+#   dry-run (default) = shows what is due + the posts of today and the next 3 days, sends nothing
+#   auto = a real catch-up run; poll / card / solution = that post now
 #   (07:00-22:00, still never twice a day).
 on:
   schedule:
@@ -26,7 +26,7 @@ on:
       mode:
         description: 'dry-run sends nothing; auto sends what is due now'
         type: choice
-        options: [dry-run, auto, poll, session, solution]
+        options: [dry-run, auto, poll, card, solution]
         default: dry-run
 
 permissions:
@@ -65,7 +65,7 @@ jobs:
         run: |
           args=(--state-dir tg_state)
           case "$MODE" in
-            dry-run) args+=(--dry-run) ;;
+            dry-run) args+=(--dry-run --preview-days 4) ;;
             auto) ;;
             *) args+=(--kind "$MODE") ;;
           esac

@@ -73,22 +73,38 @@ class TelegramTest(unittest.TestCase):
         self.assertTrue(sun.startswith('شرح قصير هنا\n\n'))
         self.assertIn('com.kampuslink.kampuslink', sun)
 
-    def test_session_link_only_on_wednesday(self):
-        self.assertNotIn('play.google', t.session_payload('@test', self.MON)['text'])
-        self.assertNotIn('play.google', t.session_payload('@test', self.SUN)['text'])
-        wed = t.session_payload('@test', self.WED)
-        self.assertIn('حصة المراجعة الآن', wed['text'])
-        self.assertIn('com.kampuslink.kampuslink', wed['text'])
+    def test_card_of_the_day_has_no_link(self):
+        card = {'id': 'c:1', 'subject': 'svt', 'front': 'ما هو الإنزيم؟', 'back': 'وسيط حيوي بروتيني\nيسرّع التفاعل'}
+        for d in (self.MON, self.WED, self.SUN):
+            p = t.card_payload('se', card, '@test')
+            self.assertTrue(p['text'].startswith('بطاقة اليوم · علوم الطبيعة والحياة · علوم تجريبية'))
+            self.assertIn('ما هو الإنزيم؟', p['text'])
+            self.assertIn('وسيط حيوي بروتيني\nيسرّع التفاعل', p['text'])
+            self.assertNotIn('http', p['text'])
 
-    def test_link_lines_rotate(self):
-        lines = set()
-        for w in range(5):
-            for d in (self.WED, self.SUN):
-                lines.add(t.link_line(d + dt.timedelta(weeks=w), 'session' if d == self.WED else 'solution'))
+    def test_card_pick_no_repeat_and_alternates(self):
+        cards = {'se': [{'id': f'se:{i}', 'subject': 'svt', 'front': 'f', 'back': 'b'} for i in range(60)],
+                 'm': [{'id': f'm:{i}', 'subject': 'math', 'front': 'f', 'back': 'b'} for i in range(60)]}
+        seen = {}
+        for k in range(90):
+            day = self.MON + dt.timedelta(days=k)
+            stream, item = t.pick_for(day, cards, salt='telegram-card')
+            self.assertEqual(stream, t.pick_for(day, {'se': _items(60), 'm': _items(60)})[0])  # same as the poll
+            if item['id'] in seen:
+                self.assertGreater((day - seen[item['id']]).days, 42)
+            seen[item['id']] = day
+
+    def test_plain_lines(self):
+        self.assertEqual(t.plain_lines('سطر 1\n\\(x^{2}\\)'), 'سطر 1\nx²')
+        self.assertIsNone(t.plain_lines('\\(\\int_0^1 f\\)'))
+
+    def test_link_only_on_sunday_solution_and_rotates(self):
+        lines = {t.link_line(self.SUN + dt.timedelta(weeks=w), 'solution') for w in range(5)}
         self.assertEqual(len(lines), len(t.LINK_LINES))
         links_per_week = sum(t.link_line(self.MON + dt.timedelta(days=k), kind) is not None
-                             for k in range(7) for kind in ('poll', 'session', 'solution'))
-        self.assertEqual(links_per_week, 2)
+                             for k in range(7) for kind in ('poll', 'card', 'solution'))
+        self.assertEqual(links_per_week, 1)
+        self.assertIsNone(t.link_line(self.WED, 'card'))
 
     def test_due_slot_windows(self):
         hm = lambda h, m: h * 60 + m  # noqa: E731
@@ -97,9 +113,9 @@ class TelegramTest(unittest.TestCase):
         self.assertEqual(t.due_slot(hm(17, 59), {}), 'poll')  # late cron: catch-up
         self.assertIsNone(t.due_slot(hm(13, 30), {'poll': {}}))  # never twice
         self.assertIsNone(t.due_slot(hm(18, 0), {}))  # poll window passed: skipped
-        self.assertEqual(t.due_slot(hm(20, 0), {}), 'session')
-        self.assertEqual(t.due_slot(hm(21, 29), {}), 'session')
-        self.assertEqual(t.due_slot(hm(21, 30), {'session': {}}), 'solution')
+        self.assertEqual(t.due_slot(hm(20, 0), {}), 'card')
+        self.assertEqual(t.due_slot(hm(21, 29), {}), 'card')
+        self.assertEqual(t.due_slot(hm(21, 30), {'card': {}}), 'solution')
         self.assertIsNone(t.due_slot(hm(22, 0), {}))  # nothing after 22:00
         self.assertIsNone(t.due_slot(hm(6, 0), {}))
 
@@ -118,7 +134,7 @@ class AutoRunTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.sent = []
         self.msg = 100
-        self._send, self._build = t.send, t.build_poll
+        self._saved = t.send, t.build_poll, t.build_card
 
         def fake_send(method, payload):
             self.msg += 1
@@ -128,10 +144,14 @@ class AutoRunTest(unittest.TestCase):
         def fake_build(args, day, channel):
             item = dict(_items(1)[0], explanation='الحل الكامل هنا')
             return t.poll_payload('se', item, channel), item
-        t.send, t.build_poll = fake_send, fake_build
+
+        def fake_card(args, day, channel):
+            item = {'id': 'c:1', 'subject': 'phys', 'front': 'ما هي الدورة؟', 'back': 'زمن اهتزازة كاملة'}
+            return t.card_payload('se', item, channel), item
+        t.send, t.build_poll, t.build_card = fake_send, fake_build, fake_card
 
     def tearDown(self):
-        t.send, t.build_poll = self._send, self._build
+        t.send, t.build_poll, t.build_card = self._saved
         self.tmp.cleanup()
 
     def run_at(self, when, *extra):
@@ -146,12 +166,13 @@ class AutoRunTest(unittest.TestCase):
         sol = self.sent[2][1]
         self.assertEqual(sol['reply_parameters']['message_id'], 101)  # reply to the poll
         self.assertEqual(sol['text'], 'الحل الكامل هنا')  # Monday: no link
+        self.assertTrue(self.sent[1][1]['text'].startswith('بطاقة اليوم'))
         self.assertNotIn('play.google', self.sent[1][1]['text'])
 
     def test_missed_poll_alarm_once_and_no_solution(self):
         self.assertEqual(self.run_at('2026-12-07T18:02'), 1)  # red once (email)
         self.assertEqual(self.run_at('2026-12-07T18:17'), 0)  # then quiet
-        self.assertEqual(self.run_at('2026-12-07T20:02'), 0)  # session still goes out
+        self.assertEqual(self.run_at('2026-12-07T20:02'), 0)  # card still goes out
         self.assertEqual(self.run_at('2026-12-07T21:32'), 0)  # solution skipped
         self.assertEqual([m for m, _ in self.sent], ['sendMessage'])
 
@@ -162,9 +183,9 @@ class AutoRunTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, 'sent.json')))
 
     def test_by_hand_still_once_a_day(self):
-        self.assertEqual(self.run_at('2026-12-07T10:00', '--kind', 'session'), 0)
+        self.assertEqual(self.run_at('2026-12-07T10:00', '--kind', 'card'), 0)
         with self.assertRaises(SystemExit):
-            self.run_at('2026-12-07T20:05', '--kind', 'session')
+            self.run_at('2026-12-07T20:05', '--kind', 'card')
         self.assertEqual(self.run_at('2026-12-07T20:05'), 1)  # auto: already sent (red only for the missing poll)
         self.assertEqual(len(self.sent), 1)
 

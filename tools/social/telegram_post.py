@@ -6,21 +6,22 @@ slot that is due NOW and not yet sent today (catch-up), so a late or skipped
 GitHub cron run does not lose the day, and nothing is ever sent twice:
   poll      13:00-17:59  «سؤال اليوم» quiz poll (3-4 options, the right answer
                          set, short solution as the explanation)
-  session   20:00-21:29  «حصة المراجعة الآن · 5 أسئلة جديدة في التطبيق»
+  card      20:00-21:29  «بطاقة اليوم»: one reviewed flashcard (front as the
+                         question, the answer below it), no link
   solution  21:30-21:59  the day's full reviewed solution (unchanged), as a
                          REPLY to that day's poll (skipped if no poll today)
 A window that has passed is skipped (never post late). Nothing after 22:00.
-Play Store link: only twice a week (the pinned post has it): Sunday's solution
-and Wednesday's session, with a rotating short line. Other posts: no link.
+Every post is useful on its own (no adverts). Play Store link: ONLY on
+Sunday's solution (one rotating line); the pinned post has it.
 
 State: --state-dir/sent.json (what was sent each day + message ids). The
 workflow keeps it on the branch "telegram-state" (committed after every run).
 Health: from 18:00, if today's poll was not sent, the run says so in the
 summary and fails ONCE that day (GitHub emails the failure).
 
-Questions come from the same reviewed duel pools as the Daily 5 (CDN
-manifests, via daily5_sources() on Supabase), with the same checks. One
-question a day, chosen deterministically from the date: SE and M alternate
+Questions and cards come from the same reviewed duel pools as the Daily 5
+(CDN manifests, via daily5_sources() on Supabase), with the same checks.
+One question and one card a day, each chosen deterministically from the date: SE and M alternate
 when both streams exist, and an item comes back only after the whole pool
 (hundreds of items, so never within 42 days).
 
@@ -30,8 +31,8 @@ Safety: everything is built and checked BEFORE the one API call; any problem
 -> nothing is posted and the run exits with an error (red in Actions).
 
   python tools/social/telegram_post.py                 # auto: send what is due
-  python tools/social/telegram_post.py --dry-run       # what is due + all 3 posts
-  python tools/social/telegram_post.py --kind session  # by hand (still once a day)
+  python tools/social/telegram_post.py --dry-run --preview-days 4  # due now + 4 days of posts
+  python tools/social/telegram_post.py --kind card     # by hand (still once a day)
   (local data: --sources-json sources.json --local-cdn C:/kampuslink-content/_cdn_out)
 """
 
@@ -55,11 +56,12 @@ import pick_daily5 as d5  # noqa: E402  (same pools, resolve + checks)
 PLAY_URL = 'https://play.google.com/store/apps/details?id=com.kampuslink.kampuslink'
 MAX_Q, MAX_OPT, MAX_EXPL = 300, 100, 200
 MAX_SOLUTION = 900  # the 21:30 reply stays readable on a phone
+MAX_CARD_FRONT, MAX_CARD_BACK = 200, 600
 KINDS = ('concept', 'short_calc', 'recall')
 
 # Arabic texts (meaning in English; logged in docs/claude/ARABIC_GLOSSARY.md).
 QOTD = 'سؤال اليوم'  # "question of the day"
-SESSION = 'حصة المراجعة الآن · 5 أسئلة جديدة في التطبيق'  # "revision session now · 5 new questions in the app"
+CARD_HEAD = 'بطاقة اليوم'  # "card of the day"
 SUBJECT_AR = {  # official Algerian subject names
     'svt': 'علوم الطبيعة والحياة',  # natural and life sciences
     'math': 'الرياضيات',  # mathematics
@@ -68,7 +70,7 @@ SUBJECT_AR = {  # official Algerian subject names
 STREAM_AR = {'se': 'علوم تجريبية', 'm': 'رياضيات'}  # experimental sciences / mathematics streams
 BAC_AR = 'بكالوريا {year}'  # "bac <year>"
 SOLUTION_LATER = 'الحل الكامل على الساعة 21:30'  # "full solution at 21:30"
-# The Play Store line, at most twice a week; it rotates through these.
+# The Play Store line, only on Sunday's solution; it rotates through these.
 LINK_LINES = [
     'حمّل فهمت مجانًا 👇',  # "download Fhemt for free 👇"
     'أسئلة أخرى مثل هذا في تطبيق فهمت 👇',  # "more questions like this in the Fhemt app 👇"
@@ -78,7 +80,7 @@ LINK_LINES = [
 ]
 
 # slot -> (first minute, last minute) of its window, Algiers time
-WINDOWS = {'poll': (13 * 60, 17 * 60 + 59), 'session': (20 * 60, 21 * 60 + 29),
+WINDOWS = {'poll': (13 * 60, 17 * 60 + 59), 'card': (20 * 60, 21 * 60 + 29),
            'solution': (21 * 60 + 30, 21 * 60 + 59)}
 HEALTH_FROM = 18 * 60  # from 18:00 a missing poll is reported (once a day)
 KEEP_DAYS = 30
@@ -167,14 +169,47 @@ def eligible(picker: d5.Picker) -> list[dict]:
     return sorted(out, key=lambda x: x['id'])
 
 
-def pick_for(day: dt.date, streams: dict[str, list[dict]]) -> tuple[str, dict]:
+def plain_lines(text: str) -> str | None:
+    """plain_math line by line (a card back keeps its line breaks)."""
+    lines = [plain_math(x) for x in (text or '').strip().split('\n') if x.strip()]
+    if not lines or any(x is None for x in lines):
+        return None
+    return '\n'.join(lines)
+
+
+def eligible_cards(picker: d5.Picker) -> list[dict]:
+    """Reviewed flashcards that read well as plain text, sorted by id."""
+    out, seen = [], set()
+    for subj, entries in picker.pool.items():
+        for e in sorted(entries, key=lambda x: x['id']):
+            if e.get('src') != 'card' or e.get('card_id') in seen:
+                continue
+            seen.add(e.get('card_id'))
+            q = d5.resolve(e, picker.manifests[e['module_id']], picker.fetch)
+            if not q or d5.check(d5.clean(q)):
+                continue
+            front = plain_math(q['ar']['prompt'])
+            back = plain_lines(q['ar']['solution'])
+            if not front or not back:
+                continue  # formulas that would read badly: skipped
+            if len(front) < 8 or len(front) > MAX_CARD_FRONT or len(back) > MAX_CARD_BACK:
+                continue
+            if re.search(r'\b[A-Z]\d+-[A-Z]?\d+\b', front + back):
+                continue
+            out.append({'id': e['id'], 'subject': subj, 'front': front, 'back': back})
+    return sorted(out, key=lambda x: x['id'])
+
+
+def pick_for(day: dt.date, streams: dict[str, list[dict]], salt: str = 'telegram') -> tuple[str, dict]:
     names = sorted(streams)
     stream = names[day.toordinal() % len(names)]  # SE and M alternate when both exist
     items = streams[stream]
     order = list(range(len(items)))
-    random.Random(f'telegram:{stream}').shuffle(order)  # fixed order per stream
+    random.Random(f'{salt}:{stream}').shuffle(order)  # fixed order per stream
     n = day.toordinal() // len(names)
     item = items[order[n % len(items)]]
+    if 'options' not in item:  # a card
+        return stream, item
     # shuffle the options for the day (pools often keep the right one first)
     rnd = random.Random(int(hashlib.sha256(f'tg:{stream}:{day}'.encode()).hexdigest()[:12], 16))
     idx = list(range(len(item['options'])))
@@ -202,11 +237,10 @@ def poll_payload(stream: str, item: dict, channel: str) -> dict:
 
 
 def link_line(day: dt.date, kind: str) -> str | None:
-    """The Play Store line: only Sunday's solution and Wednesday's session."""
-    if (kind, day.weekday()) not in (('solution', 6), ('session', 2)):
+    """The Play Store line: only Sunday's solution (one rotating line)."""
+    if kind != 'solution' or day.weekday() != 6:
         return None
-    week = day.isocalendar()[1]
-    n = (week * 2 + (1 if kind == 'solution' else 0)) % len(LINK_LINES)
+    n = day.isocalendar()[1] % len(LINK_LINES)
     return f'{LINK_LINES[n]}\n{PLAY_URL}'
 
 
@@ -221,10 +255,12 @@ def solution_payload(explanation: str, channel: str, poll_message_id: int, day: 
     }
 
 
-def session_payload(channel: str, day: dt.date) -> dict:
-    link = link_line(day, 'session')
-    return {'chat_id': channel, 'text': SESSION + (f'\n\n{link}' if link else ''),
-            'disable_web_page_preview': link is None}
+def card_payload(stream: str, item: dict, channel: str) -> dict:
+    """«بطاقة اليوم»: the card's front as the question, its answer below. No link."""
+    tags = (CARD_HEAD, SUBJECT_AR.get(item['subject'], ''), STREAM_AR.get(stream, ''))
+    head = ' · '.join(t for t in tags if t)
+    return {'chat_id': channel, 'text': f'{head}\n\n❓ {item["front"]}\n\n✅ {item["back"]}',
+            'disable_web_page_preview': True}
 
 
 def normalize_channel(raw: str) -> str:
@@ -303,20 +339,40 @@ def summary(lines: list[str]) -> None:
             f.write('\n'.join(lines) + '\n')
 
 
+_POOLS: dict = {}
+
+
+def pools(args, what: str) -> dict[str, list[dict]]:
+    """stream -> eligible questions ('poll') or cards ('card'); loaded once."""
+    if 'pickers' not in _POOLS:
+        fetch = d5.Fetcher(args.local_cdn)
+        sources = d5.load_sources(args)
+        _POOLS['pickers'] = {s: d5.Picker(s, mods, fetch, {})
+                             for s, mods in (sources.get('streams') or {}).items()}
+    if what not in _POOLS:
+        pick = eligible if what == 'poll' else eligible_cards
+        streams = {}
+        for s, picker in _POOLS['pickers'].items():
+            items = pick(picker)
+            if len(items) > 42:  # enough for "no repeat within 42 days"
+                streams[s] = items
+        if not streams:
+            raise SystemExit(f'no stream has enough checked items for the {what}: nothing posted')
+        print(f'{what} pool sizes: { {s: len(v) for s, v in streams.items()} }')
+        _POOLS[what] = streams
+    return _POOLS[what]
+
+
 def build_poll(args, day: dt.date, channel: str) -> tuple[dict, dict]:
-    fetch = d5.Fetcher(args.local_cdn)
-    sources = d5.load_sources(args)
-    streams = {}
-    for stream, modules in (sources.get('streams') or {}).items():
-        items = eligible(d5.Picker(stream, modules, fetch, {}))
-        if len(items) > 42:  # enough for "no repeat within 42 days"
-            streams[stream] = items
-    if not streams:
-        raise SystemExit('no stream has enough checked questions: nothing posted')
-    stream, item = pick_for(day, streams)
-    print(f'{day} {stream}: {item["id"]} ({item["subject"]}); pool sizes '
-          f'{ {s: len(v) for s, v in streams.items()} }')
+    stream, item = pick_for(day, pools(args, 'poll'))
+    print(f'{day} poll {stream}: {item["id"]} ({item["subject"]})')
     return poll_payload(stream, item, channel), item
+
+
+def build_card(args, day: dt.date, channel: str) -> tuple[dict, dict]:
+    stream, item = pick_for(day, pools(args, 'card'), salt='telegram-card')
+    print(f'{day} card {stream}: {item["id"]} ({item["subject"]})')
+    return card_payload(stream, item, channel), item
 
 
 def _hm(m: int) -> str:
@@ -325,12 +381,13 @@ def _hm(m: int) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument('--kind', choices=['auto', 'poll', 'session', 'solution'], default='auto',
+    ap.add_argument('--kind', choices=['auto', 'poll', 'card', 'solution'], default='auto',
                     help='auto = what is due now (default); a kind = by hand, 07:00-22:00, once a day')
     ap.add_argument('--state-dir', default='tg_state', help='sent.json is read / written here')
     ap.add_argument('--dry-run', action='store_true', help='build and print, send nothing, change nothing')
     ap.add_argument('--sources-json')
     ap.add_argument('--local-cdn')
+    ap.add_argument('--preview-days', type=int, default=1, help='dry run: show the posts of this many days')
     ap.add_argument('--now', help='YYYY-MM-DDTHH:MM Algiers time (tests only)')
     args = ap.parse_args(argv)
 
@@ -340,6 +397,8 @@ def main(argv=None) -> int:
     state_file = Path(args.state_dir) / 'sent.json'
     state = load_state(state_file)
     sent = state['days'].setdefault(day.isoformat(), {})
+    if 'session' in sent and 'card' not in sent:  # the 20:00 slot was called 'session' until 2 Dec
+        sent['card'] = sent.pop('session')
     status = [f'### Telegram {day} {now:%H:%M} Algiers' + (' (DRY RUN: nothing sent)' if args.dry_run else '')]
     for k, (a, b) in WINDOWS.items():
         mark = f'sent at {sent[k]["at"]} (message {sent[k]["message_id"]})' if k in sent else 'not sent'
@@ -362,23 +421,31 @@ def main(argv=None) -> int:
     alarm = (args.kind == 'auto' and minute >= HEALTH_FROM and 'poll' not in sent
              and not sent.get('health_alarm'))
 
-    if args.dry_run:  # show what is due + all three posts of today
+    if args.dry_run:  # what is due now + the posts of the next days
         status.append(f'- due now: {kind or "nothing"}')
         if alarm:
             status.append("- HEALTH: today's 13:00 poll was NOT sent (a real run would go red once)")
         summary(status)
-        payloads = {}
-        try:
-            payloads['poll'], item = build_poll(args, day, channel)
-            reply_to = sent.get('poll', {}).get('message_id') or 0
-            payloads['solution'] = solution_payload(item['explanation'], channel, reply_to, day)
-        except Exception as e:  # dry run: show the problem, keep going
-            print(f'poll / solution could not be built: {e}')
-        payloads['session'] = session_payload(channel, day)
-        for k in ('poll', 'session', 'solution'):
-            if k in payloads:
-                print(f'\n--- {k}' + ('   <== WOULD BE SENT NOW' if k == kind else ''))
-                print(json.dumps(payloads[k], ensure_ascii=False, indent=1))
+        for k in range(max(1, args.preview_days)):
+            d = day + dt.timedelta(days=k)
+            print(f'\n=============== {d} ({d:%A})')
+            posts = []
+            try:
+                poll, item = build_poll(args, d, channel)
+                reply_to = (sent.get('poll', {}).get('message_id') if k == 0 else None) or 0
+                posts += [('poll', poll), ('solution', solution_payload(item['explanation'], channel, reply_to, d))]
+            except Exception as e:  # dry run: show the problem, keep going
+                print(f'--- poll / solution could not be built: {e}')
+            try:
+                posts.append(('card', build_card(args, d, channel)[0]))
+            except Exception as e:
+                print(f'--- card could not be built: {e}')
+            for slot in WINDOWS:
+                for name, payload in posts:
+                    if name == slot:
+                        mark = '   <== WOULD BE SENT NOW' if k == 0 and slot == kind else ''
+                        print(f'--- {slot} ({_hm(WINDOWS[slot][0])}){mark}')
+                        print(json.dumps(payload, ensure_ascii=False, indent=1))
         return 0
 
     if kind is None:
@@ -389,8 +456,10 @@ def main(argv=None) -> int:
             payload, item = build_poll(args, day, channel)
             method = 'sendPoll'
             extra = {'item': item['id'], 'explanation': item['explanation']}
-        elif kind == 'session':
-            payload, method = session_payload(channel, day), 'sendMessage'
+        elif kind == 'card':
+            payload, item = build_card(args, day, channel)
+            method = 'sendMessage'
+            extra = {'item': item['id']}
         else:
             poll = sent.get('poll')
             if not poll:
