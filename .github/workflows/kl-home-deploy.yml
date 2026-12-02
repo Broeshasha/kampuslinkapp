@@ -12,9 +12,13 @@ on:
         description: 'Only build and test, do not deploy'
         type: boolean
         default: true
+      upload_config:
+        description: 'Also upload tools/home/config.json to R2 (REPLACES the founder-edited one: first time only)'
+        type: boolean
+        default: false
   push:
     branches: [main]
-    paths: ['backend/workers/kl-home/**']
+    paths: ['backend/workers/kl-home/**', 'tools/home/spotlight/**']
 
 concurrency:
   group: kl-home-deploy
@@ -47,3 +51,23 @@ jobs:
         run: >
           npx --yes wrangler@4 deploy --config wrangler.toml
           --var "SB_URL:$SB_URL" --var "SB_ANON:$SB_ANON"
+      - name: Spotlight images (R2 v1/home/img, a day of cache)
+        if: github.event_name == 'push' || !inputs.dry_run
+        working-directory: tools/home/spotlight
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          for f in *.webp; do
+            npx --yes wrangler@4 r2 object put "kampuslink-uploads/v1/home/img/$f" --remote --file "$f" --content-type "image/webp" --cache-control "public, max-age=86400"
+          done
+      - name: Starting config (only when asked)
+        if: github.event_name == 'workflow_dispatch' && !inputs.dry_run && inputs.upload_config
+        working-directory: tools/home
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: >
+          npx --yes wrangler@4 r2 object put "kampuslink-uploads/v1/home/config.json" --remote
+          --file config.json --content-type "application/json; charset=utf-8" --cache-control "no-store"

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
+import '../../../data/content/content_source.dart' show cdnBaseUrl;
 import '../fhemt_strings.dart';
 import '../look.dart';
 import '../models.dart';
@@ -377,7 +378,12 @@ class _SlideCard extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _SlideArt(colour: colour, icon: _icon(slide), zoom: active),
+          _SlideArt(
+            colour: colour,
+            icon: _icon(slide),
+            zoom: active,
+            image: slide.image,
+          ),
           // Scrim so the app-drawn text always reads on the image.
           DecoratedBox(
             decoration: BoxDecoration(
@@ -498,16 +504,21 @@ class _SlideArt extends StatelessWidget {
     required this.colour,
     required this.icon,
     required this.zoom,
+    this.image,
   });
 
   final Color colour;
   final IconData icon;
   final bool zoom;
 
+  /// CDN path of the slide's picture (WebP, no text in it). null, offline
+  /// or broken -> the colour + icon art below.
+  final String? image;
+
   @override
   Widget build(BuildContext context) {
     final look = FhemtLook.of(context);
-    final art = DecoratedBox(
+    final plain = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topRight,
@@ -530,6 +541,16 @@ class _SlideArt extends StatelessWidget {
         ),
       ),
     );
+    final path = image;
+    final art = path == null || path.isEmpty
+        ? plain
+        : Image.network(
+            path.startsWith('https://') ? path : '$cdnBaseUrl$path',
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => plain,
+            frameBuilder: (_, child, frame, sync) =>
+                frame == null && !sync ? plain : child,
+          );
     if (!look.animate || !zoom) return art;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 1, end: 1.06),

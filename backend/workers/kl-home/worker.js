@@ -14,6 +14,8 @@
 // No cron (the 5 crons are used): nothing scheduled here.
 
 export const CACHE_SECONDS = 900;
+/// The 6 template pictures on R2 (tools/home/make_spotlight_images.py), no text in them.
+export const IMG = (name) => `v1/home/img/${name}.webp`;
 export const COUNT_FIELDS = ['players_registered', 'studying_now', 'count', 'seats_free', 'size', 'unread'];
 const LANGS = ['ar', 'fr', 'en'];
 
@@ -110,16 +112,18 @@ export function buildHome(state, config, now = Date.now()) {
   const firstMatchDone = !!state?.first_match_done;
 
   if (!firstMatchDone && stream) {
-    spotlight.push({ id: 'first_match', type: 'first_match', priority: 100, action: '/daily5' });
+    spotlight.push({
+      id: 'first_match', type: 'first_match', priority: 100, action: '/daily5', image: IMG('maths_zellige'),
+    });
   }
   if (state?.new_student && cfg.channels_enabled) {
-    spotlight.push({ id: 'join_channels', type: 'join_channels', priority: 90 });
+    spotlight.push({ id: 'join_channels', type: 'join_channels', priority: 90, image: IMG('general_arches') });
   }
 
   const bac = state?.bac || {};
   if (bac.confirmed && Number.isInteger(bac.days_left) && stream) {
     spotlight.push({
-      id: 'bac_countdown', type: 'bac_countdown', priority: 40, action: '/daily5',
+      id: 'bac_countdown', type: 'bac_countdown', priority: 40, action: '/daily5', image: IMG('hg_mountains'),
       params: { days: bac.days_left },
     });
     shelves.push({ id: 'banner', type: 'banner', data: { kind: 'countdown', days_left: bac.days_left } });
@@ -128,7 +132,7 @@ export function buildHome(state, config, now = Date.now()) {
   const streak = state?.streak || {};
   if (Number.isInteger(streak.current) && streak.current >= 3) {
     spotlight.push({
-      id: `streak_${streak.current}`, type: 'personal', priority: 60,
+      id: `streak_${streak.current}`, type: 'personal', priority: 60, image: IMG('chemistry_dunes'),
       params: { kind: 'streak', days: streak.current },
     });
   }
