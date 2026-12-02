@@ -167,6 +167,17 @@ class PickerTest(unittest.TestCase):
         doc2 = json.loads((out2 / 'v1/starter/se.json').read_text(encoding='utf-8'))
         self.assertEqual([q['id'] for q in qs], [q['id'] for q in doc2['questions']])
 
+    def test_mix_only_subject_in_daily_not_in_first_match(self):
+        src = json.loads(self.sources.read_text(encoding='utf-8'))
+        mix = src['streams']['se'][-1]
+        mix['mix_only'] = True  # SQL 99: e.g. philosophy for M
+        self.sources.write_text(json.dumps(src), encoding='utf-8')
+        out = self.tmp / 'o_mix'
+        days = self.run_picker(out, days=20)
+        starter = json.loads((out / 'v1/starter/se.json').read_text(encoding='utf-8'))
+        self.assertNotIn(mix['subject'], [q['subject'] for q in starter['questions']])
+        self.assertIn(mix['subject'], [q['subject'] for d in days.values() for q in d['questions']])
+
     def test_quiz_items_carry_question_id(self):
         days = self.run_picker(self.tmp / 'o_qid', days=10)
         quiz = [q for d in days.values() for q in d['questions'] if str(q['id']).startswith('q')]

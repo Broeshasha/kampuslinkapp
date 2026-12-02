@@ -1,0 +1,17 @@
+# Worker kl-home: the student's home.json (launch job 4). https://kl-home.chidafarai06.workers.dev/v1/home
+# Deploy: GitHub Actions "kl-home deploy" (tests first). No secret on the Worker: the login token is checked with
+# Supabase's PUBLIC key. SB_URL and SB_ANON (public values, the same every phone has) are passed at deploy from the
+# repo secrets SUPABASE_URL / SUPABASE_ANON_KEY (`--var`), so they are not written in this public repo.
+# R2: FILES = the files.kampus-link.com bucket, read only here (v1/home/config.json).
+name = "kl-home"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "kampuslink-uploads"
+
+[observability]
+enabled = true

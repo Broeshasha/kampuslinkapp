@@ -1,0 +1,7 @@
+{
+  "_help": "Home for every student (kl-home Worker, launch job 4). Lives on R2 at v1/home/config.json; edit it there (Cloudflare > R2 > kampuslink-uploads) and Home changes within 15 minutes, no app update. spotlight / shelves items: id, type (see the home.json contract), optional streams [\"se\",\"m\"], starts_at / ends_at (ISO time), priority (higher first), image (v1/home/img/<name>.webp), params, title {ar, fr, en}. Counts below 10 are removed automatically. Text in Arabic needs its English meaning in the glossary.",
+  "channels_enabled": false,
+  "theme": "default",
+  "spotlight": [],
+  "shelves": []
+}

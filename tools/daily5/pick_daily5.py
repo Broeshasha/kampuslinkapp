@@ -268,6 +268,8 @@ class Picker:
         self.manifests: dict[int, dict] = {}
         self.log: list[str] = []
         self.bad: set[str] = set()  # failed a check once: never tried again
+        # SQL 99: shared subjects only for the Daily 5 mix (not in the first match)
+        self.mix_only: set[str] = {m['subject'] for m in modules if m.get('mix_only')}
         seen: set[str] = set()
         fetch.prefetch(m['cdn_path'] for m in modules)
         mans = [fetch.json(m['cdn_path']) for m in modules]
@@ -378,7 +380,8 @@ class Picker:
         """The first match of a new student (PLAN_1.5.0): 5 easy questions, one per subject first (highest bac
         coefficient first), recall or concept, level 1-2, chapter 1 when tagged. Fixed seed per stream."""
         rnd = random.Random(int(hashlib.sha256(f'starter:{self.stream}'.encode()).hexdigest()[:16], 16))
-        subjects = sorted(self.pool, key=lambda s: (-self.coef.get(s, 1), s))
+        subjects = sorted((s for s in self.pool if s not in self.mix_only),
+                          key=lambda s: (-self.coef.get(s, 1), s))
         order = subjects + subjects  # a second round if the stream has fewer than 5 subjects
         items, taken = [], set()
         for subj in order:
