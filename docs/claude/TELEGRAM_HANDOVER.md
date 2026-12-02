@@ -121,6 +121,23 @@ by-hand runs still once a day, a failed send recording nothing, and the link day
   `git worktree remove ../kampuslink-tg`.
 - The old branch `telegram-test` is no longer used by the workflow.
 
+## 6. Update 2 Dec (later): content change from the founder (no adverts)
+
+- The 20:00 "session now · 5 new questions in the app" message is REMOVED. The 20:00 slot (20:00-21:29) is now
+  «بطاقة اليوم» = "Card of the day".
+  - One reviewed flashcard from the published module content: duel-pool entries with `src == 'card'`, the same
+    pools as the Daily 5.
+  - Same stream alternation as the poll, no repeat within 42 days (separate shuffle salt `telegram-card`).
+  - Format: `بطاقة اليوم · <subject> · <stream>`, then `❓ front`, then `✅ back` (all lines of the back).
+  - Plain text only: any card whose text contains `\(` or `\[` is skipped. Pools on 2 Dec: m 442, se 400 cards.
+  - No link.
+- Play Store link: ONLY on Sunday's 21:30 solution (one of the 5 rotating `LINK_LINES`). The Wednesday link is gone.
+- State key `session` -> `card` (an old `session` entry counts as the card for that day).
+  Dispatch modes: dry-run | auto | poll | card | solution.
+- The dry run now shows today and the next 3 days (`--preview-days 4`).
+- Glossary: «بطاقة اليوم» = "Card of the day". Lines no longer used: «حصة المراجعة الآن · 5 أسئلة جديدة في التطبيق».
+- Dry run: https://github.com/Broeshasha/kampuslinkapp/actions/runs/46954957901 (green; 18 tests OK).
+
 ## Summary for ENGINEER_STATE.md
 
 > 2 Dec: Telegram fixed (main a119200, see docs/claude/TELEGRAM_HANDOVER.md). Cause: GitHub cron fired the 1 Dec
