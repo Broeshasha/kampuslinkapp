@@ -38,6 +38,9 @@ class Analytics {
     'daily5_started',
     'daily5_finished',
     'milestone_celebrated',
+    // channels (no ids)
+    'channel_join',
+    'channel_poll_answer',
     'guest_linked',
     'guest_link_taken',
     'guest_signout_warned',

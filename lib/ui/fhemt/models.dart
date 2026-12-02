@@ -110,12 +110,16 @@ class FhemtChannel {
     this.latest = '',
     this.latestAt,
     this.posts = '',
+    this.push = false,
   });
 
   final String id;
   final String name;
   final FSubject subject;
   final bool joined;
+
+  /// The channel's pushes (a second switch: joining never turns them on).
+  final bool push;
 
   /// Real unread count (null = unknown, nothing drawn).
   final int? unread;
@@ -126,11 +130,12 @@ class FhemtChannel {
   /// What it posts ("a question a day...").
   final String posts;
 
-  FhemtChannel copyWith({bool? joined}) => FhemtChannel(
+  FhemtChannel copyWith({bool? joined, bool? push}) => FhemtChannel(
     id: id,
     name: name,
     subject: subject,
     joined: joined ?? this.joined,
+    push: push ?? this.push,
     unread: unread,
     liveNow: liveNow,
     latest: latest,
@@ -149,6 +154,7 @@ class FhemtChannel {
         latest: pickText(j['latest'], lang),
         latestAt: parseTime(j['latest_at']),
         posts: pickText(j['posts'], lang),
+        push: j['push'] == true,
       );
 }
 

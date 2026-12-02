@@ -34,7 +34,10 @@ class FhemtHomeView extends StatelessWidget {
     this.showDaily5 = true,
     this.onSpotAction,
     this.onRetry,
+    this.onChannels,
   });
+
+  final VoidCallback? onChannels;
 
   /// A spotlight slide's button (its deep link).
   final ValueChanged<SpotSlide>? onSpotAction;
@@ -82,6 +85,7 @@ class FhemtHomeView extends StatelessWidget {
           progress: streakToday,
           done: streakDone,
           onStreakTap: onStreakTap,
+          onChannels: onChannels,
         ),
       ),
     ];
@@ -191,12 +195,17 @@ class _TopBar extends StatelessWidget {
     required this.progress,
     required this.done,
     this.onStreakTap,
+    this.onChannels,
   });
 
   final int streak;
   final double progress;
   final bool done;
   final VoidCallback? onStreakTap;
+
+  /// null = channels not shown (switch p2_channels off) - the gallery keeps
+  /// the icon with a no-op.
+  final VoidCallback? onChannels;
 
   @override
   Widget build(BuildContext context) {
@@ -223,11 +232,12 @@ class _TopBar extends StatelessWidget {
             todayProgress: progress,
             onTap: onStreakTap,
           ),
-          IconButton(
-            tooltip: FhemtStrings.of(context).myChannels,
-            onPressed: () {},
-            icon: Icon(Icons.forum_outlined, color: fc.text),
-          ),
+          if (onChannels != null)
+            IconButton(
+              tooltip: FhemtStrings.of(context).myChannels,
+              onPressed: onChannels,
+              icon: Icon(Icons.forum_outlined, color: fc.text),
+            ),
         ],
       ),
     );

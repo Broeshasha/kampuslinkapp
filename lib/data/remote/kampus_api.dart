@@ -117,6 +117,30 @@ class KampusApi {
           .timeout(_timeout) ==
       true;
 
+  /// SQL 103: join / leave a channel, its bell (pushes) as a second switch.
+  Future<Map<String, dynamic>> setChannel(
+    String channel, {
+    bool? join,
+    bool? push,
+  }) async => _map(
+    await _client
+        .rpc(
+          'set_channel',
+          params: {'p_channel': channel, 'p_join': join, 'p_push': push},
+        )
+        .timeout(_timeout),
+  );
+
+  /// SQL 103: [{channel, push}] of the joined channels.
+  Future<List<Map<String, dynamic>>> getMyChannels() async {
+    final r = await _client.rpc('get_my_channels').timeout(_timeout);
+    return [
+      if (r is List)
+        for (final x in r)
+          if (x is Map) x.cast<String, dynamic>(),
+    ];
+  }
+
   /// SQL 81: 'after_school' / 'after_dinner' / 'late_evening', or null =
   /// "not now" (the server remembers it and does not ask again soon).
   Future<void> setReminderSlot(String? slot) async {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
+import '../../core/config/phase2_flags.dart';
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
@@ -133,6 +134,9 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                 if (a != null && const ['/daily5'].contains(a)) context.push(a);
               },
               now: DateTime.now(),
+              onChannels: ref.watch(phase2FlagsProvider).channels
+                  ? () => context.push('/channels')
+                  : null,
               streak: info?.current ?? 0,
               streakToday: info?.todayProgress ?? 0,
               streakDone: info?.todayDone ?? false,

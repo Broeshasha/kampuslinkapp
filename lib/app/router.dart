@@ -32,6 +32,7 @@ import '../features/profile/study_profile_page.dart';
 import '../ui/fhemt/gallery/design_gallery_page.dart';
 import '../core/config/phase2_flags.dart';
 import '../data/push/push_registration.dart' show pendingPushRoute;
+import '../features/channels/channels_pages.dart';
 import '../features/daily5/daily5_page.dart';
 import '../features/daily5/fhemt_home_page.dart';
 import '../features/daily5/question_page.dart';
@@ -88,6 +89,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // «تحدي اليوم» (Home card, push taps)
       GoRoute(path: '/daily5', builder: (_, _) => const Daily5Page()),
+      // in-app channels (switch p2_channels; reached from the new Home)
+      GoRoute(path: '/channels', builder: (_, _) => const ChannelsPage()),
+      GoRoute(
+        path: '/channels/:id',
+        builder: (_, state) =>
+            ChannelFeedPage(channelId: state.pathParameters['id'] ?? ''),
+      ),
       GoRoute(
         path: '/question/:id',
         builder: (_, state) => QuestionPage(

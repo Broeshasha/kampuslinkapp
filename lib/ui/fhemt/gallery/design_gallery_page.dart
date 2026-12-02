@@ -680,6 +680,7 @@ class _HomeSectionState extends State<_HomeSection> {
               backgroundColor: Colors.transparent,
               builder: (_) => const _SheetDemo(),
             ),
+            onChannels: () {}, // the look keeps the icon
           ),
         ),
         Positioned(

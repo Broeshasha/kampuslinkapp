@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../../core/theme/tokens.dart';
+import '../../../render/math_text.dart';
+import '../core/core_loop.dart' show contentDirection;
 import '../fhemt_strings.dart';
 import '../look.dart';
 import '../models.dart';
@@ -17,12 +19,24 @@ class ChannelPostView extends StatelessWidget {
     required this.subject,
     required this.now,
     this.showReplies = true,
+    this.onReact,
+    this.onReply,
+    this.onAnswer,
+    this.onReport,
+    this.onOpenLesson,
   });
 
   final ChannelPost post;
   final FSubject subject;
   final DateTime now;
   final bool showReplies;
+
+  /// Taps (null = look only, e.g. the gallery).
+  final ValueChanged<String?>? onReact;
+  final ValueChanged<String>? onReply;
+  final ValueChanged<int>? onAnswer;
+  final VoidCallback? onReport;
+  final VoidCallback? onOpenLesson;
 
   @override
   Widget build(BuildContext context) {
@@ -48,31 +62,65 @@ class ChannelPostView extends StatelessWidget {
       cdnAccent: post.raw['accent'] as String?,
     );
     final body = switch (post.type) {
-      PostType.lesson => LessonOfDayCard(data: post.raw, accent: accent),
-      PostType.poll => PollPostCard(data: post.raw, accent: accent),
+      PostType.lesson => LessonOfDayCard(
+        data: post.raw,
+        accent: accent,
+        onStudy: onOpenLesson,
+      ),
+      PostType.poll => PollPostCard(
+        data: post.raw,
+        accent: accent,
+        onAnswer: onAnswer,
+      ),
       PostType.mistake => MistakeCard(data: post.raw),
       PostType.session => SessionCard(data: post.raw, now: now, accent: accent),
       PostType.reveal => AnswerRevealCard(data: post.raw),
       PostType.simple => SimpleExplanationCard(data: post.raw, accent: accent),
     };
+    // bac content is Arabic: it keeps right-to-left order in a fr / en app
+    final sample = [
+      for (final k in const ['title', 'question', 'concept', 'intro', 'topic'])
+        pickText(post.raw[k], s.lang),
+    ].firstWhere((t) => t.isNotEmpty, orElse: () => '');
     return _Shell(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          body,
+          sample.isEmpty
+              ? body
+              : Directionality(
+                  textDirection: contentDirection(sample),
+                  child: body,
+                ),
           const SizedBox(height: KSpace.md),
-          ReactionBar(counts: post.reactions, mine: post.myReaction),
+          ReactionBar(
+            counts: post.reactions,
+            mine: post.myReaction,
+            onChanged: onReact,
+          ),
           if (showReplies && post.type != PostType.session) ...[
             const SizedBox(height: KSpace.sm),
-            PresetReplies(counts: post.replies),
+            PresetReplies(counts: post.replies, onSend: onReply),
           ],
           const SizedBox(height: KSpace.xs),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Text(
-              fTime(post.at),
-              style: FType.caption.copyWith(color: fc.textSoft),
-            ),
+          Row(
+            children: [
+              if (onReport != null)
+                TextButton.icon(
+                  onPressed: onReport,
+                  icon: const Icon(Icons.flag_outlined, size: 16),
+                  label: Text(s.thisIsWrong),
+                  style: TextButton.styleFrom(
+                    foregroundColor: fc.textSoft,
+                    textStyle: FType.caption,
+                  ),
+                ),
+              const Spacer(),
+              Text(
+                fTime(post.at),
+                style: FType.caption.copyWith(color: fc.textSoft),
+              ),
+            ],
           ),
         ],
       ),
@@ -175,12 +223,12 @@ class LessonOfDayCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: KSpace.md),
-        Text(
+        MathText(
           _t(data, 'title', s.lang),
           style: FType.headline.copyWith(color: fc.text),
         ),
         const SizedBox(height: KSpace.xs),
-        Text(
+        MathText(
           _t(data, 'summary', s.lang),
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
@@ -272,7 +320,7 @@ class _PollPostCardState extends State<PollPostCard> {
           ],
         ),
         const SizedBox(height: KSpace.sm),
-        Text(
+        MathText(
           _t(widget.data, 'question', s.lang),
           style: FType.bodyStrong.copyWith(color: fc.text),
         ),
@@ -412,8 +460,9 @@ class _PollOption extends StatelessWidget {
                         ),
                       ),
                     Expanded(
-                      child: Text(
+                      child: MathText(
                         label,
+                        shrinkMath: true,
                         style: FType.body.copyWith(color: fc.text),
                       ),
                     ),
@@ -464,7 +513,7 @@ class _MistakeCardState extends State<MistakeCard> {
           color: fc.warning,
         ),
         const SizedBox(height: KSpace.sm),
-        Text(
+        MathText(
           _t(widget.data, 'intro', s.lang),
           style: FType.bodyStrong.copyWith(color: fc.text),
         ),
@@ -502,7 +551,7 @@ class _MistakeCardState extends State<MistakeCard> {
                       child: Directionality(
                         // Worked maths lines read left to right.
                         textDirection: TextDirection.ltr,
-                        child: Text(
+                        child: MathText(
                           lines[i],
                           style: FType.body.copyWith(color: fc.text),
                         ),
@@ -517,7 +566,7 @@ class _MistakeCardState extends State<MistakeCard> {
           ),
         if (done) ...[
           const SizedBox(height: KSpace.xs),
-          Text(
+          MathText(
             _t(widget.data, 'why', s.lang),
             style: FType.small.copyWith(color: fc.text),
           ),
@@ -692,7 +741,7 @@ class _AnswerRevealCardState extends State<AnswerRevealCard> {
           color: fc.success,
         ),
         const SizedBox(height: KSpace.sm),
-        Text(
+        MathText(
           _t(widget.data, 'question', s.lang),
           style: FType.small.copyWith(color: fc.textSoft),
         ),
@@ -708,7 +757,7 @@ class _AnswerRevealCardState extends State<AnswerRevealCard> {
               Icon(Icons.check_circle_rounded, color: fc.success, size: 20),
               const SizedBox(width: KSpace.sm),
               Expanded(
-                child: Text(
+                child: MathText(
                   _t(widget.data, 'answer', s.lang),
                   style: FType.bodyStrong.copyWith(color: fc.text),
                 ),
@@ -717,7 +766,7 @@ class _AnswerRevealCardState extends State<AnswerRevealCard> {
           ),
         ),
         const SizedBox(height: KSpace.sm),
-        Text(
+        MathText(
           _t(widget.data, 'explanation', s.lang),
           style: FType.body.copyWith(color: fc.text),
         ),
@@ -793,12 +842,12 @@ class _SimpleExplanationCardState extends State<SimpleExplanationCard> {
           ],
         ),
         Text(s.fhemtha, style: FType.caption.copyWith(color: fc.textSoft)),
-        Text(
+        MathText(
           _t(widget.data, 'concept', s.lang),
           style: FType.headline.copyWith(color: fc.text),
         ),
         const SizedBox(height: KSpace.sm),
-        Text(
+        MathText(
           _simpler && simplerText.isNotEmpty
               ? simplerText
               : _t(widget.data, 'text', s.lang),
@@ -821,7 +870,7 @@ class _SimpleExplanationCardState extends State<SimpleExplanationCard> {
                   style: FType.label.copyWith(color: fc.readable(a)),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                MathText(
                   _t(widget.data, 'example', s.lang),
                   style: FType.small.copyWith(color: fc.text),
                 ),

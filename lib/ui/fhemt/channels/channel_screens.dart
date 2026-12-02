@@ -19,12 +19,20 @@ class ChannelListView extends StatefulWidget {
     required this.now,
     this.load = FLoad.ready,
     this.onOpen,
+    this.onJoin,
+    this.onPush,
+    this.onRetry,
   });
 
   final List<FhemtChannel> channels;
   final DateTime now;
   final FLoad load;
   final ValueChanged<FhemtChannel>? onOpen;
+  final ValueChanged<FhemtChannel>? onJoin;
+
+  /// The bell offered right after joining (off by default).
+  final void Function(FhemtChannel channel, bool on)? onPush;
+  final VoidCallback? onRetry;
 
   @override
   State<ChannelListView> createState() => _ChannelListViewState();
@@ -33,7 +41,6 @@ class ChannelListView extends StatefulWidget {
 class _ChannelListViewState extends State<ChannelListView> {
   late List<FhemtChannel> _list = widget.channels;
   final Set<String> _notifyAsked = {};
-  final Set<String> _notifyOn = {};
 
   @override
   void didUpdateWidget(ChannelListView old) {
@@ -46,6 +53,7 @@ class _ChannelListViewState extends State<ChannelListView> {
       for (final x in _list) x.id == c.id ? x.copyWith(joined: true) : x,
     ];
     _notifyAsked.add(c.id);
+    widget.onJoin?.call(c);
   });
 
   @override
@@ -115,7 +123,7 @@ class _ChannelListViewState extends State<ChannelListView> {
               child: StateNote(
                 kind: StateNoteKind.error,
                 text: s.couldntRefresh,
-                onRetry: () {},
+                onRetry: widget.onRetry ?? () {},
               ),
             ),
           ),
@@ -138,10 +146,13 @@ class _ChannelListViewState extends State<ChannelListView> {
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 // Joining never turns pushes on: off by default.
-                value: _notifyOn.contains(c.id),
-                onChanged: (v) => setState(
-                  () => v ? _notifyOn.add(c.id) : _notifyOn.remove(c.id),
-                ),
+                value: c.push,
+                onChanged: (v) => setState(() {
+                  _list = [
+                    for (final x in _list) x.id == c.id ? x.copyWith(push: v) : x,
+                  ];
+                  widget.onPush?.call(c, v);
+                }),
                 title: Text(
                   s.notifySession,
                   style: FType.small.copyWith(color: fc.text),
@@ -171,6 +182,14 @@ class ChannelFeedView extends StatelessWidget {
     required this.now,
     this.load = FLoad.ready,
     this.onBack,
+    this.onBell,
+    this.onLeave,
+    this.onRetry,
+    this.onReact,
+    this.onReply,
+    this.onAnswer,
+    this.onReport,
+    this.onOpenLesson,
   });
 
   final FhemtChannel channel;
@@ -178,6 +197,16 @@ class ChannelFeedView extends StatelessWidget {
   final DateTime now;
   final FLoad load;
   final VoidCallback? onBack;
+
+  /// The channel's bell (pushes on / off), leave = one tap.
+  final ValueChanged<bool>? onBell;
+  final VoidCallback? onLeave;
+  final VoidCallback? onRetry;
+  final void Function(ChannelPost post, String? emoji)? onReact;
+  final void Function(ChannelPost post, String key)? onReply;
+  final void Function(ChannelPost post, int choice)? onAnswer;
+  final ValueChanged<ChannelPost>? onReport;
+  final ValueChanged<ChannelPost>? onOpenLesson;
 
   @override
   Widget build(BuildContext context) {
@@ -217,7 +246,17 @@ class ChannelFeedView extends StatelessWidget {
         );
       }
       children.add(
-        ChannelPostView(post: p, subject: channel.subject, now: now),
+        ChannelPostView(
+          key: ValueKey(p.id),
+          post: p,
+          subject: channel.subject,
+          now: now,
+          onReact: onReact == null ? null : (e) => onReact!(p, e),
+          onReply: onReply == null ? null : (k) => onReply!(p, k),
+          onAnswer: onAnswer == null ? null : (c) => onAnswer!(p, c),
+          onReport: onReport == null ? null : () => onReport!(p),
+          onOpenLesson: onOpenLesson == null ? null : () => onOpenLesson!(p),
+        ),
       );
     }
     return Column(
@@ -257,17 +296,26 @@ class ChannelFeedView extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: s.notifyMe,
-                onPressed: () {},
-                icon: const Icon(Icons.notifications_none_rounded),
-              ),
-              PopupMenuButton<String>(
-                tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: 'leave', child: Text(s.leave)),
-                ],
-              ),
+              if (channel.joined)
+                IconButton(
+                  tooltip: s.notifyMe,
+                  onPressed: onBell == null ? null : () => onBell!(!channel.push),
+                  icon: Icon(
+                    channel.push
+                        ? Icons.notifications_active_rounded
+                        : Icons.notifications_none_rounded,
+                  ),
+                ),
+              if (channel.joined)
+                PopupMenuButton<String>(
+                  tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+                  onSelected: (v) {
+                    if (v == 'leave') onLeave?.call();
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'leave', child: Text(s.leave)),
+                  ],
+                ),
             ],
           ),
         ),
@@ -285,7 +333,7 @@ class ChannelFeedView extends StatelessWidget {
             child: StateNote(
               kind: StateNoteKind.error,
               text: s.couldntRefresh,
-              onRetry: () {},
+              onRetry: onRetry ?? () {},
             ),
           ),
         Expanded(
