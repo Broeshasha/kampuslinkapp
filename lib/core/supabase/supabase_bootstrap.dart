@@ -36,6 +36,10 @@ final backendStartingProvider = NotifierProvider<BackendStarting, bool>(
 const _urlDefine = String.fromEnvironment('SUPABASE_URL');
 const _keyDefine = String.fromEnvironment('SUPABASE_ANON_KEY');
 
+/// The project address + public key once started (the guest check reads
+/// the public auth settings with them). null = not started.
+({String url, String key})? supabaseEndpoint;
+
 /// SUPABASE_URL + SUPABASE_ANON_KEY (public by design): --dart-define first,
 /// then .env (phone / PC). Never throws: on failure the app runs offline-only.
 Future<SupabaseClient?> initSupabase() async {
@@ -62,6 +66,7 @@ Future<SupabaseClient?> initSupabase() async {
       return null;
     }
     await Supabase.initialize(url: url, publishableKey: key);
+    supabaseEndpoint = (url: url, key: key);
     appLog.info('supabase: ready (from $source)');
     return Supabase.instance.client;
   } catch (error, stack) {

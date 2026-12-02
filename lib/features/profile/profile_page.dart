@@ -31,6 +31,7 @@ import 'share_app.dart';
 import 'study_profile_page.dart';
 import 'account_actions.dart';
 import 'language_picker.dart';
+import 'guest_save.dart';
 import 'semester_sheet.dart';
 
 /// Where feedback goes. Change it here only.
@@ -62,6 +63,7 @@ class ProfilePage extends ConsumerWidget {
       if (signedIn) ...[
         const _AccountHeader(),
         const SizedBox(height: KSpace.lg),
+        const GuestSaveCard(),
         const _StatsGrid(),
         const SizedBox(height: KSpace.lg),
         const _SavedCardsRow(),
@@ -676,7 +678,7 @@ class _AccountActions extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         OutlinedButton.icon(
-          onPressed: () => signOutEverywhere(ref),
+          onPressed: () => signOutWithGuestCheck(context, ref),
           icon: const Icon(Icons.logout_rounded),
           label: Text(l10n.signOut),
         ),

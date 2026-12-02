@@ -802,6 +802,55 @@ class FhemtStrings {
   );
   String get linkGoogle =>
       _t('ربط حساب Google', 'Relier Google', 'Link Google');
+  // ابدأ بدون حساب = "Start without an account" (guest)
+  String get startAsGuest => _t(
+    'ابدأ بدون حساب',
+    'Commencer sans compte',
+    'Start without an account',
+  );
+  // "Connect to the internet once to start."
+  String get connectOnce => _t(
+    'اتصل بالإنترنت مرة واحدة للبدء.',
+    'Connecte-toi à internet une fois pour commencer.',
+    'Connect to the internet once to start.',
+  );
+  // "Couldn't start right now. Try again or use Google."
+  String get guestFailed => _t(
+    'تعذّر البدء الآن. حاول مجددًا أو استعمل Google.',
+    'Impossible de commencer maintenant. Réessaie ou utilise Google.',
+    "Couldn't start right now. Try again or use Google.",
+  );
+  // "Saved: your progress is now linked to Google."
+  String get progressSaved => _t(
+    'تم الحفظ: تقدّمك مرتبط الآن بحساب Google.',
+    'C'est fait : ta progression est reliée à Google.',
+    'Saved: your progress is now linked to Google.',
+  );
+  // "This Google account already has a Fhemt account. Your progress stays on
+  // this phone and you can keep studying as a guest." (calm, no fear)
+  String get googleTaken => _t(
+    'حساب Google هذا لديه حساب فهمت آخر. تقدّمك باقٍ على هذا الهاتف ويمكنك مواصلة الدراسة كضيف.',
+    'Ce compte Google a déjà un compte Fhemt. Ta progression reste sur ce téléphone et tu peux continuer en invité.',
+    'This Google account already has a Fhemt account. Your progress stays on this phone and you can keep studying as a guest.',
+  );
+  // أنت ضيف = "You are a guest"
+  String get guestSignOutTitle =>
+      _t('أنت تدرس كضيف', 'Tu étudies en invité', "You're studying as a guest");
+  // "If you sign out, this progress can't be brought back. Save it with Google first."
+  String get guestSignOutBody => _t(
+    'إذا سجّلت الخروج، لا يمكن استرجاع هذا التقدّم. احفظه مع Google أولًا.',
+    'Si tu te déconnectes, cette progression ne pourra pas être récupérée. Garde-la avec Google d'abord.',
+    "If you sign out, this progress can't be brought back. Save it with Google first.",
+  );
+  // "Save with Google"
+  String get saveWithGoogle =>
+      _t('احفظ مع Google', 'Garder avec Google', 'Save with Google');
+  // "Sign out anyway"
+  String get signOutAnyway => _t(
+    'تسجيل الخروج رغم ذلك',
+    'Me déconnecter quand même',
+    'Sign out anyway',
+  );
   // "This week"
   String get thisWeek => _t('هذا الأسبوع', 'Cette semaine', 'This week');
   // "N min" / "N answers"

@@ -9,13 +9,17 @@ import '../logging/logger.dart';
 import '../supabase/supabase_bootstrap.dart';
 
 export 'auth_controller.dart'
-    show AuthView, authControllerProvider, isSignedInProvider;
+    show AuthView, authControllerProvider, isGuestProvider, isSignedInProvider;
 
 /// Public OAuth web client id: Supabase checks Google ID tokens against it.
 const _googleServerClientId =
     '649045631810-bajsvemrs6bcec2f4jtu3gfc3bb68her.apps.googleusercontent.com';
 
-/// Google sign-in only (D-001). Same flow as the Play build that works today.
+/// Result of "save my progress with Google" for a guest.
+enum LinkResult { linked, googleTaken, canceled }
+
+/// Google sign-in (D-001, same flow as the Play build that works today) and,
+/// from 1.5.0, guests (anonymous + Turnstile) who can later link Google.
 class AuthRepository {
   AuthRepository(this._client);
 
@@ -33,6 +37,19 @@ class AuthRepository {
           .handleError((Object _) {}) ??
       const Stream<Session?>.empty();
 
+  Future<String> _googleIdToken() async {
+    if (!_googleReady) {
+      await GoogleSignIn.instance.initialize(
+        serverClientId: _googleServerClientId,
+      );
+      _googleReady = true;
+    }
+    final account = await GoogleSignIn.instance.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null) throw const UnauthenticatedFailure();
+    return idToken;
+  }
+
   Future<void> signInWithGoogle() async {
     final client = _client;
     if (client == null) throw const ServerFailure('supabase_not_ready');
@@ -43,19 +60,50 @@ class AuthRepository {
       );
       return;
     }
-    if (!_googleReady) {
-      await GoogleSignIn.instance.initialize(
-        serverClientId: _googleServerClientId,
-      );
-      _googleReady = true;
-    }
-    final account = await GoogleSignIn.instance.authenticate();
-    final idToken = account.authentication.idToken;
-    if (idToken == null) throw const UnauthenticatedFailure();
     await client.auth.signInWithIdToken(
       provider: OAuthProvider.google,
-      idToken: idToken,
+      idToken: await _googleIdToken(),
     );
+  }
+
+  /// Guest = Supabase anonymous user; [captchaToken] from Turnstile.
+  Future<void> signInAsGuest(String captchaToken) async {
+    final client = _client;
+    if (client == null) throw const ServerFailure('supabase_not_ready');
+    await client.auth.signInAnonymously(captchaToken: captchaToken);
+  }
+
+  /// Guest -> Google on the SAME user id (nothing moves, nothing is wiped).
+  /// Google account already used by another Fhemt account -> [googleTaken]
+  /// (the student stays a guest; a merge comes later).
+  Future<LinkResult> linkGoogle() async {
+    final client = _client;
+    if (client == null) throw const ServerFailure('supabase_not_ready');
+    final String idToken;
+    try {
+      idToken = await _googleIdToken();
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return LinkResult.canceled;
+      }
+      rethrow;
+    }
+    try {
+      await client.auth.linkIdentityWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+      );
+      return LinkResult.linked;
+    } on AuthException catch (e) {
+      if (isGoogleTaken(e)) {
+        // the Google session on the phone must not stay half signed in
+        try {
+          await GoogleSignIn.instance.signOut();
+        } catch (_) {}
+        return LinkResult.googleTaken;
+      }
+      rethrow;
+    }
   }
 
   /// The student's own Sign out: works offline too (falls back to ending
@@ -89,6 +137,14 @@ class AuthRepository {
     }
   }
 }
+
+/// The Google account already belongs to another user.
+bool isGoogleTaken(AuthException e) =>
+    e.code == 'identity_already_exists' ||
+    e.code == 'email_exists' ||
+    e.message.toLowerCase().contains('already linked') ||
+    e.message.toLowerCase().contains('already been linked') ||
+    e.message.toLowerCase().contains('already registered');
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(ref.watch(supabaseClientProvider)),

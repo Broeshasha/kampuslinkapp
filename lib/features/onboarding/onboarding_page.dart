@@ -11,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/brand_logo.dart';
 import '../../ui/legal_links.dart';
 import '../auth/google_sign_in_button.dart';
+import '../auth/guest_start_button.dart';
 import '../profile/language_picker.dart';
 import '../reminders/reminder_step.dart';
 import '../motivation/motivation_step.dart';
@@ -227,7 +228,11 @@ class _SignInStep extends StatelessWidget {
         const SizedBox(height: KSpace.xl),
         const LegalLinksLine(),
       ],
-      action: const GoogleSignInButton(),
+      action: const Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [GoogleSignInButton(), GuestStartButton()],
+      ),
     );
   }
 }

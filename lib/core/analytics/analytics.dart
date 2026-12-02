@@ -32,6 +32,11 @@ class Analytics {
     'first_match_finished',
     'first_match_skipped',
     'reminder_prompt',
+    // guest mode (no ids)
+    'guest_created',
+    'guest_linked',
+    'guest_link_taken',
+    'guest_signout_warned',
     'mission_done',
     'week_goal_reached',
     'week_freeze_used',
