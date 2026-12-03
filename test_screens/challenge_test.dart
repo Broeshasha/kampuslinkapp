@@ -12,10 +12,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/native.dart';
 import 'package:http/http.dart' as http;
+import 'package:kampuslink/data/db/app_database.dart';
+import 'package:kampuslink/data/learning/progress_repository.dart';
+import 'package:kampuslink/data/learning/quiz_repository.dart';
+import 'package:kampuslink/data/sync/outbox_repository.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/data/challenge/challenge_repository.dart';
 import 'package:kampuslink/features/challenge/challenge_landing.dart';
+import 'package:kampuslink/features/daily5/fhemt_frame.dart';
 import 'package:kampuslink/features/challenge/challenge_pages.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,12 +78,20 @@ void main() {
       // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       final p = await SharedPreferences.getInstance();
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
       await t.pumpWidget(
         ProviderScope(
           overrides: [
             sharedPrefsProvider.overrideWithValue(p),
-            challengeHttpProvider.overrideWithValue(
-              (m, u, h, [b]) async => http.Response.bytes(utf8.encode(jsonEncode(body)), 200),
+            challengeRepositoryProvider.overrideWithValue(
+              ChallengeRepository(
+                db: db,
+                quiz: QuizRepository(db, OutboxRepository(db), ProgressRepository(db, OutboxRepository(db))),
+                prefs: p,
+                token: () => 'tok',
+                send: (m, u, h, [b]) async => http.Response.bytes(utf8.encode(jsonEncode(body)), 200),
+              ),
             ),
           ],
           child: MaterialApp(
@@ -102,7 +116,9 @@ void main() {
     testWidgets('job6 share card $lang', (t) async {
       await run(
         t,
-        Scaffold(body: ChallengeShareView(challenge: Challenge(challenge(played: false)), score: 4)),
+        FhemtFrame(
+          child: Scaffold(body: ChallengeShareView(challenge: Challenge(challenge(played: false)), score: 4)),
+        ),
         const {},
       );
       await shot(t, '1-share-card');
@@ -119,7 +135,8 @@ void main() {
     });
 
     testWidgets('job6 web landing $lang', (t) async {
-      await run(t, const ChallengeLandingPage(code: 'ABCD23'), const {});
+      final preview = {...challenge(played: false)}..remove('questions');
+      await run(t, ChallengeLandingPage(code: 'ABCD23', load: () async => preview), const {});
       await shot(t, '4-web-landing');
     });
   }

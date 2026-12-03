@@ -21,15 +21,18 @@ Uri playUrlFor(String code) => Uri.parse(
 /// kampus-link.com/c/<code> on the web (a friend without the app): what the
 /// challenge is (public preview: no questions) and the Google Play button.
 class ChallengeLandingPage extends StatefulWidget {
-  const ChallengeLandingPage({super.key, required this.code});
+  const ChallengeLandingPage({super.key, required this.code, this.load});
   final String code;
+
+  /// Test seam (screenshots): the preview instead of the network.
+  final Future<Map<String, dynamic>?> Function()? load;
 
   @override
   State<ChallengeLandingPage> createState() => _ChallengeLandingPageState();
 }
 
 class _ChallengeLandingPageState extends State<ChallengeLandingPage> {
-  late final Future<Map<String, dynamic>?> _preview = _load();
+  late final Future<Map<String, dynamic>?> _preview = (widget.load ?? _load)();
 
   Future<Map<String, dynamic>?> _load() async {
     try {
@@ -94,6 +97,7 @@ class _ChallengeLandingPageState extends State<ChallengeLandingPage> {
                             Text(
                               '@${asMap(p['creator'])['name']} · ${asMap(p['creator'])['score']}/${p['size']}',
                               textAlign: TextAlign.center,
+                              textDirection: TextDirection.ltr,
                               style: FType.bodyStrong.copyWith(color: fc.text),
                             ),
                           ],

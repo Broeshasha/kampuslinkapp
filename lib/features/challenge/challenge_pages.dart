@@ -557,7 +557,15 @@ class ChallengeResultView extends StatelessWidget {
                 const Icon(Icons.person_outline_rounded),
                 const SizedBox(width: KSpace.sm),
                 Expanded(
-                  child: Text('@${r['name']}', style: FType.bodyStrong.copyWith(color: fc.text)),
+                  // a username reads left to right, also in Arabic
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      '@${r['name']}',
+                      textDirection: TextDirection.ltr,
+                      style: FType.bodyStrong.copyWith(color: fc.text),
+                    ),
+                  ),
                 ),
                 Text(
                   '${r['score']}/${challenge.size}',
