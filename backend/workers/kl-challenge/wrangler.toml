@@ -1,0 +1,21 @@
+# Worker kl-challenge: «تحدَّ صديقًا» (launch job 6). https://kl-challenge.chidafarai06.workers.dev
+# Deploy: GitHub Actions "kl-challenge deploy" (tests first). No secret needed to run: login tokens are checked with
+# Supabase's PUBLIC key; SB_URL / SB_ANON (public values) come from the repo secrets at deploy (--var).
+# Optional secret, typed by the founder only: SALT (hash salt for player ids) -> npx wrangler secret put SALT
+name = "kl-challenge"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+keep_vars = true
+
+[[durable_objects.bindings]]
+name = "CHALLENGE"
+class_name = "ChallengeDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ChallengeDO"]   # SQLite-backed = allowed on the Free plan
+
+[observability]
+enabled = true
