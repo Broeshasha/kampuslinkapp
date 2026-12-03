@@ -813,6 +813,73 @@ class FhemtStrings {
   );
   String get linkGoogle =>
       _t('ربط حساب Google', 'Relier Google', 'Link Google');
+  // ---------------------------------------------------------- challenge a friend (job 6)
+  // تحدَّ صديقًا = "Challenge a friend"
+  String get challengeFriend =>
+      _t('تحدَّ صديقًا', 'Défie un ami', 'Challenge a friend');
+  // The fixed challenge titles (no free text). Keys = kl-challenge TITLES.
+  String challengeTitle(String key) => switch (key) {
+    // "Can you beat me?"
+    'beat_me' => _t('هل تتفوّق عليّ؟', 'Tu me bats ?', 'Can you beat me?'),
+    // "Did you get this chapter?"
+    'chapter_check' => _t(
+      'هل فهمت هذا الفصل؟',
+      'Tu as compris ce chapitre ?',
+      'Did you get this chapter?',
+    ),
+    // "Bac warm-up"
+    'bac_warmup' => _t('تسخين للبكالوريا', 'Échauffement bac', 'Bac warm-up'),
+    // "Quick round"
+    'quick_five' => _t('جولة سريعة', 'Partie rapide', 'Quick round'),
+    // "Revision duel"
+    'revision_duel' => _t('مبارزة مراجعة', 'Duel de révision', 'Revision duel'),
+    _ => _t('تحدٍّ', 'Défi', 'Challenge'),
+  };
+  String get pickChapter =>
+      _t('اختر الفصل', 'Choisis le chapitre', 'Pick the chapter');
+  // "N questions" (5 or 10: Arabic plural form for 3-10)
+  String questionsCount(int n) =>
+      _t('$n أسئلة', '$n questions', '$n questions');
+  // "Play first, then send the challenge"
+  String get playFirst => _t(
+    'العب أولًا، ثم أرسل التحدي',
+    "Joue d'abord, puis envoie le défi",
+    'Play first, then send the challenge',
+  );
+  String get sendChallenge =>
+      _t('أرسل التحدي', 'Envoyer le défi', 'Send the challenge');
+  // "This challenge has ended (48 h)"
+  String get challengeEnded => _t(
+    'انتهى هذا التحدي (48 ساعة)',
+    'Ce défi est terminé (48 h)',
+    'This challenge has ended (48 h)',
+  );
+  String get rematch => _t('جولة أخرى', 'Revanche', 'Rematch');
+  // "Sending the challenge needs internet"
+  String get challengeNeedsNet => _t(
+    'يلزم الإنترنت لإرسال التحدي',
+    'Il faut internet pour envoyer le défi',
+    'Sending the challenge needs internet',
+  );
+  // "Not enough questions from this chapter on your phone yet. Download its lessons first."
+  String get challengeNoQuestions => _t(
+    'لا توجد أسئلة كافية من هذا الفصل على هاتفك بعد. حمّل دروسه أولًا.',
+    "Pas assez de questions de ce chapitre sur ton téléphone. Télécharge ses leçons d'abord.",
+    'Not enough questions from this chapter on your phone yet. Download its lessons first.',
+  );
+  // "Waiting for your friend"
+  String get waitingFriend =>
+      _t('في انتظار صديقك', 'En attente de ton ami', 'Waiting for your friend');
+  // Share text: "Fhemt challenge: 4/5. Can you beat me?"
+  String challengeShareText(int score, int n) => _t(
+    'تحدٍّ في فهمت: $score/$n. هل تتفوّق عليّ؟',
+    'Défi Fhemt : $score/$n. Tu me bats ?',
+    'Fhemt challenge: $score/$n. Can you beat me?',
+  );
+  // "Open the challenge" (link from a friend)
+  String get openChallenge =>
+      _t('افتح التحدي', 'Ouvrir le défi', 'Open the challenge');
+
   // ابدأ بدون حساب = "Start without an account" (guest)
   String get startAsGuest => _t(
     'ابدأ بدون حساب',

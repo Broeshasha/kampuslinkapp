@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
+import 'app/install_referrer.dart';
 import 'core/errors/error_handlers.dart';
 import 'core/firebase/firebase_bootstrap.dart';
 import 'core/l10n/locale_controller.dart';
@@ -54,6 +55,7 @@ void main() {
     );
     startupTrace.mark('runApp');
     unawaited(_startBackend(container));
+    unawaited(readInstallReferrer(prefs));
   }, (error, stack) => appLog.error(error, stack, fatal: true, reason: 'zone'));
 }
 

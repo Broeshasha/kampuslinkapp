@@ -105,6 +105,7 @@ test('a friend plays: one result each, side by side; preview has no questions', 
   const p = await handle(req('GET', '/v1/challenges/ABCD23/preview'), env, w);
   const pv = await p.json();
   assert.equal(p.status, 200);
+  assert.equal(p.headers.get('access-control-allow-origin'), '*');
   assert.equal('questions' in pv, false);
   assert.equal(pv.size, 5);
   assert.equal((await handle(req('GET', '/v1/challenges/ZZZZZZ/preview'), env, w)).status, 404);

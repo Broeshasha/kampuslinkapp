@@ -1,0 +1,305 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/auth/auth_repository.dart' show authRepositoryProvider;
+import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
+import '../../ui/fhemt/core/core_loop.dart' show GameQuestion;
+import '../../ui/fhemt/models.dart' show asMap, asMaps;
+import '../../ui/fhemt/tokens.dart' show FSubject, subjectForModule;
+import '../db/app_database.dart';
+import '../learning/learning_providers.dart' show quizRepositoryProvider;
+import '../learning/quiz_repository.dart';
+import '../providers.dart' show appDatabaseProvider;
+
+/// «تحدَّ صديقًا» (launch job 6): the kl-challenge Worker.
+const challengeWorkerUrl = 'https://kl-challenge.chidafarai06.workers.dev';
+
+/// The fixed titles (no free text): key -> shown text in FhemtStrings.
+const challengeTitles = ['beat_me', 'chapter_check', 'bac_warmup', 'quick_five', 'revision_duel'];
+
+/// One question picked on this phone: its ids (what the Worker gets) and the
+/// game question the creator plays.
+class PickedQuestion {
+  const PickedQuestion({
+    required this.moduleId,
+    required this.lessonId,
+    required this.question,
+  });
+  final int moduleId, lessonId;
+  final QuizQuestion question;
+
+  Map<String, int> get ids => {
+    'module_id': moduleId,
+    'lesson_id': lessonId,
+    'question_id': question.id,
+  };
+
+  GameQuestion get game => GameQuestion(
+    question: question.prompt,
+    options: question.options,
+    correct: question.correctIndex,
+    solution: question.explanation,
+    year: question.bacYear,
+    questionId: question.id,
+    lessonId: lessonId,
+    // shown in the source order here: the answer op sends the index as is
+    optionOrder: [for (var i = 0; i < question.options.length; i++) i],
+  );
+}
+
+/// A chapter the student can challenge on (its lessons are on the phone).
+class ChallengeChapter {
+  const ChallengeChapter({
+    required this.subject,
+    required this.number,
+    required this.title,
+    required this.lessonIds,
+  });
+  final FSubject subject;
+  final int number;
+  final Map<String, dynamic> title;
+  final List<int> lessonIds;
+}
+
+/// A challenge as the Worker returns it.
+class Challenge {
+  const Challenge(this.raw);
+  final Map<String, dynamic> raw;
+
+  String get code => '${raw['code']}';
+  String get title => '${raw['title']}';
+  FSubject get subject => FSubject.parse(raw['subject']);
+  int get size => raw['size'] is int ? raw['size'] as int : questionsRaw.length;
+  bool get expired => raw['expired'] == true;
+  List<Map<String, dynamic>> get questionsRaw => asMaps(raw['questions']);
+  List<Map<String, dynamic>> get results => asMaps(raw['results']);
+  Map<String, dynamic> get creator => asMap(raw['creator']);
+  Map<String, dynamic>? get mine =>
+      results.where((r) => r['me'] == true).firstOrNull;
+
+  List<GameQuestion> questions(String lang) => [
+    for (final q in questionsRaw)
+      GameQuestion(
+        question: '${asMap(q[lang])['prompt'] ?? asMap(q['ar'])['prompt'] ?? ''}',
+        options: [
+          for (final o in (asMap(q[lang])['options'] ?? asMap(q['ar'])['options']) as List? ?? const [])
+            '$o',
+        ],
+        correct: q['correct'] is int ? q['correct'] as int : 0,
+        solution: '${asMap(q[lang])['solution'] ?? asMap(q['ar'])['solution'] ?? ''}',
+        questionId: q['question_id'] is int ? q['question_id'] as int : null,
+        lessonId: q['lesson_id'] is int ? q['lesson_id'] as int : null,
+        optionOrder: q['option_order'] is List
+            ? [for (final i in q['option_order'] as List) i is int ? i : 0]
+            : null,
+      ),
+  ];
+}
+
+class ChallengeException implements Exception {
+  const ChallengeException(this.code);
+  final String code; // signed_out, no_username, not_published, offline, not_found, expired, bad_request
+}
+
+typedef ChallengeHttp =
+    Future<http.Response> Function(
+      String method,
+      Uri url,
+      Map<String, String> headers, [
+      String? body,
+    ]);
+
+Future<http.Response> _http(
+  String method,
+  Uri url,
+  Map<String, String> headers, [
+  String? body,
+]) => (method == 'POST'
+        ? http.post(url, headers: headers, body: body)
+        : http.get(url, headers: headers))
+    .timeout(const Duration(seconds: 12));
+
+class ChallengeRepository {
+  ChallengeRepository({
+    required this.db,
+    required this.quiz,
+    required this.prefs,
+    required this.http,
+    required this.token,
+    Random? random,
+  }) : _rnd = random ?? Random();
+
+  final AppDatabase db;
+  final QuizRepository quiz;
+  final SharedPreferences prefs;
+  final ChallengeHttp http;
+  final String? Function() token;
+  final Random _rnd;
+
+  /// Chapters with lessons on this phone, for these modules.
+  Future<List<ChallengeChapter>> chapters(List<int> moduleIds) async {
+    final rows = await (db.select(db.lessons)
+          ..where((t) => t.moduleId.isIn(moduleIds))
+          ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+        .get();
+    final byKey = <String, ChallengeChapter>{};
+    for (final l in rows) {
+      Map<String, dynamic> unit = const {};
+      try {
+        unit = asMap(jsonDecode(l.unitJson ?? '{}'));
+      } catch (_) {}
+      final n = unit['number'] is int ? unit['number'] as int : 1;
+      final subject = subjectForModule(l.moduleId);
+      final key = '${subject.name}:$n';
+      final c = byKey[key];
+      byKey[key] = ChallengeChapter(
+        subject: subject,
+        number: n,
+        title: c?.title ?? asMap(unit['title']),
+        lessonIds: [...?c?.lessonIds, l.id],
+      );
+    }
+    final out = byKey.values.toList()
+      ..sort((a, b) => a.subject == b.subject
+          ? a.number.compareTo(b.number)
+          : a.subject.index.compareTo(b.subject.index));
+    return out;
+  }
+
+  /// [n] random reviewed questions of the chapter (no pictures: the friend's
+  /// phone must show them as they are). Fewer than [n] -> what there is.
+  Future<List<PickedQuestion>> pick(ChallengeChapter chapter, int n, String lang) async {
+    final all = <PickedQuestion>[];
+    for (final lessonId in chapter.lessonIds) {
+      final lesson = await (db.select(db.lessons)..where((t) => t.id.equals(lessonId))).getSingleOrNull();
+      if (lesson == null) continue;
+      for (final q in await quiz.questions(lessonId, lang)) {
+        if (q.figure != null || q.optionFigures.any((f) => f != null)) continue;
+        if (q.options.length < 2 || q.options.length > 6 || q.prompt.trim().isEmpty) continue;
+        all.add(PickedQuestion(moduleId: lesson.moduleId, lessonId: lessonId, question: q));
+      }
+    }
+    all.shuffle(_rnd);
+    return all.take(n).toList();
+  }
+
+  Map<String, String> _headers() {
+    final t = token();
+    if (t == null) throw const ChallengeException('signed_out');
+    return {'authorization': 'Bearer $t', 'content-type': 'application/json'};
+  }
+
+  Never _fail(http.Response r) {
+    String code = 'bad_request';
+    try {
+      code = '${jsonDecode(r.body)['error'] ?? code}';
+    } catch (_) {}
+    throw ChallengeException(code);
+  }
+
+  Future<Challenge> create({
+    required String title,
+    required FSubject subject,
+    required int chapter,
+    required List<PickedQuestion> picked,
+    required int score,
+    required int seconds,
+  }) async {
+    final http.Response r;
+    try {
+      r = await http('POST', Uri.parse('$challengeWorkerUrl/v1/challenges'), _headers(), jsonEncode({
+        'title': title,
+        'subject': subject.name,
+        'chapter': chapter,
+        'items': [for (final p in picked) p.ids],
+        'score': score,
+        'seconds': seconds,
+      }));
+    } on ChallengeException {
+      rethrow;
+    } catch (_) {
+      throw const ChallengeException('offline');
+    }
+    if (r.statusCode != 200) _fail(r);
+    final b = asMap(jsonDecode(r.body));
+    final c = Challenge(asMap(b['challenge']));
+    await _keep(c);
+    return c;
+  }
+
+  Future<void> _keep(Challenge c) => prefs.setString('challenge:${c.code}', jsonEncode(c.raw));
+
+  /// The challenge (kept on the phone: plays offline once opened).
+  Future<Challenge> open(String code) async {
+    try {
+      final r = await http('GET', Uri.parse('$challengeWorkerUrl/v1/challenges/$code'), _headers());
+      if (r.statusCode != 200) _fail(r);
+      final saved = prefs.getString('challenge:$code');
+      final c = Challenge(asMap(jsonDecode(r.body)));
+      // the questions do not change: keep the saved ones when a later view leaves them out
+      if (c.questionsRaw.isEmpty && saved != null) {
+        final old = asMap(jsonDecode(saved));
+        final merged = Challenge({...c.raw, 'questions': old['questions']});
+        await _keep(merged);
+        return merged;
+      }
+      await _keep(c);
+      return c;
+    } on ChallengeException catch (e) {
+      if (e.code != 'offline' && e.code != 'bad_request') rethrow;
+    } catch (_) {}
+    final saved = prefs.getString('challenge:$code');
+    if (saved == null) throw const ChallengeException('offline');
+    return Challenge(asMap(jsonDecode(saved)));
+  }
+
+  /// The player's score (one per player; the server ignores a second one).
+  Future<Challenge> score(String code, int score, int seconds) async {
+    final http.Response r;
+    try {
+      r = await http('POST', Uri.parse('$challengeWorkerUrl/v1/challenges/$code/score'), _headers(),
+          jsonEncode({'score': score, 'seconds': seconds}));
+    } on ChallengeException {
+      rethrow;
+    } catch (_) {
+      await prefs.setString('challenge_pending_score:$code', jsonEncode({'score': score, 'seconds': seconds}));
+      throw const ChallengeException('offline');
+    }
+    if (r.statusCode == 410) {
+      throw const ChallengeException('expired');
+    }
+    if (r.statusCode != 200) _fail(r);
+    await prefs.remove('challenge_pending_score:$code');
+    final saved = asMap(jsonDecode(prefs.getString('challenge:$code') ?? '{}'));
+    final c = Challenge({...asMap(jsonDecode(r.body)), 'questions': saved['questions']});
+    await _keep(c);
+    return c;
+  }
+
+  /// A score saved offline, sent when the challenge is opened again online.
+  Future<void> flush(String code) async {
+    final p = prefs.getString('challenge_pending_score:$code');
+    if (p == null) return;
+    final v = asMap(jsonDecode(p));
+    try {
+      await score(code, v['score'] as int, (v['seconds'] as int?) ?? 0);
+    } catch (_) {}
+  }
+}
+
+final challengeHttpProvider = Provider<ChallengeHttp>((ref) => _http);
+
+final challengeRepositoryProvider = Provider<ChallengeRepository>(
+  (ref) => ChallengeRepository(
+    db: ref.watch(appDatabaseProvider),
+    quiz: ref.watch(quizRepositoryProvider),
+    prefs: ref.watch(sharedPrefsProvider),
+    http: ref.watch(challengeHttpProvider),
+    token: () => ref.read(authRepositoryProvider).session?.accessToken,
+  ),
+);

@@ -24,11 +24,13 @@ const CDN = 'https://files.kampus-link.com/';
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 export const CODE = /^[A-HJ-NP-Z2-9]{6}$/;
 
-const json = (body, status = 200, cache = 'private, no-store') =>
+const json = (body, status = 200, cache = 'private, no-store', extra = {}) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cache },
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cache, ...extra },
   });
+// the landing page on kampus-link.com reads the public preview from the browser
+const CORS = { 'access-control-allow-origin': '*' };
 
 export function newCode(rand = crypto.getRandomValues(new Uint8Array(6))) {
   return [...rand].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
@@ -187,10 +189,10 @@ export async function handle(request, env, deps = {}) {
 
   // public preview (landing page): no questions, no login, cached a minute at the edge
   if (request.method === 'GET' && code && parts[3] === 'preview') {
-    if (!CODE.test(code)) return json({ error: 'not_found' }, 404);
+    if (!CODE.test(code)) return json({ error: 'not_found' }, 404, 'private, no-store', CORS);
     const [c, s] = await call(code, { op: 'get' });
-    if (s !== 200) return json({ error: 'not_found' }, 404);
-    return json(view(c, null, false), 200, 'public, max-age=60');
+    if (s !== 200) return json({ error: 'not_found' }, 404, 'private, no-store', CORS);
+    return json(view(c, null, false), 200, 'public, max-age=60', CORS);
   }
 
   const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');

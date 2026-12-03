@@ -41,6 +41,11 @@ class Analytics {
     // channels (no ids)
     'channel_join',
     'channel_poll_answer',
+    // challenge a friend (numbers only)
+    'challenge_started',
+    'challenge_created',
+    'challenge_shared',
+    'challenge_played',
     'guest_linked',
     'guest_link_taken',
     'guest_signout_warned',

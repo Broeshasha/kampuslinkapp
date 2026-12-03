@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,11 +32,14 @@ import '../features/profile/study_profile_page.dart';
 import '../ui/fhemt/gallery/design_gallery_page.dart';
 import '../core/config/phase2_flags.dart';
 import '../data/push/push_registration.dart' show pendingPushRoute;
+import '../features/challenge/challenge_landing.dart';
+import '../features/challenge/challenge_pages.dart';
 import '../features/channels/channels_pages.dart';
 import '../features/daily5/daily5_page.dart';
 import '../features/daily5/fhemt_home_page.dart';
 import '../features/daily5/question_page.dart';
 import 'app_shell.dart';
+import 'pending_link.dart';
 import 'splash_page.dart';
 
 int _id(GoRouterState state, String name) =>
@@ -58,10 +61,22 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final location = state.matchedLocation;
       if (location == '/onboarding' || location == '/doctor') return null;
-      return switch (ref.read(onboardingStatusProvider)) {
+      // the website: a friend without the app sees the challenge landing page
+      if (kIsWeb && isChallengeLink(location)) return null;
+      final status = ref.read(onboardingStatusProvider);
+      // job 6: a challenge link that arrives before sign-in / onboarding is
+      // kept and opened right after it (incoming links always open at once)
+      if (isChallengeLink(location) && status != OnboardingStatus.done) {
+        pendingLink.value = location;
+      }
+      return switch (status) {
         OnboardingStatus.loading => location == '/splash' ? null : '/splash',
         OnboardingStatus.needed => '/onboarding',
-        OnboardingStatus.done => location == '/splash' ? '/home' : null,
+        OnboardingStatus.done =>
+          (location == '/splash' || location == '/home'
+                  ? takePendingLink()
+                  : null) ??
+              (location == '/splash' ? '/home' : null),
       };
     },
     routes: [
@@ -89,6 +104,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // «تحدي اليوم» (Home card, push taps)
       GoRoute(path: '/daily5', builder: (_, _) => const Daily5Page()),
+      // challenge a friend (job 6): https://kampus-link.com/c/<code> opens here
+      GoRoute(
+        path: '/c/:code',
+        builder: (_, state) {
+          final code = (state.pathParameters['code'] ?? '').toUpperCase();
+          return kIsWeb
+              ? ChallengeLandingPage(code: code)
+              : ChallengePlayPage(code: code);
+        },
+      ),
+      GoRoute(
+        path: '/challenge/new',
+        builder: (_, state) => ChallengeCreatePage(
+          subject: state.uri.queryParameters['subject'],
+          chapter: int.tryParse(state.uri.queryParameters['chapter'] ?? ''),
+        ),
+      ),
       // in-app channels (switch p2_channels; reached from the new Home)
       GoRoute(path: '/channels', builder: (_, _) => const ChannelsPage()),
       GoRoute(
@@ -241,8 +273,17 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   pendingPushRoute.addListener(openPush);
   openPush();
+  // a challenge link known after Home is shown (install referrer): open it
+  void openLink() {
+    if (ref.read(onboardingStatusProvider) != OnboardingStatus.done) return;
+    final target = takePendingLink();
+    if (target != null) Future.microtask(() => router.push(target));
+  }
+
+  pendingLink.addListener(openLink);
   ref.onDispose(() {
     pendingPushRoute.removeListener(openPush);
+    pendingLink.removeListener(openLink);
     router.dispose();
     refresh.dispose();
   });

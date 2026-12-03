@@ -107,6 +107,28 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     });
   }
 
+  /// Under «تحدي اليوم»: the channels suggestion and «تحدَّ صديقًا» (each only
+  /// when its switch is on).
+  Widget? _belowDaily5() {
+    final channels = _channelsCard();
+    final challenge = ref.watch(phase2FlagsProvider).challenge;
+    if (channels == null && !challenge) return null;
+    return Column(
+      children: [
+        ?channels,
+        if (challenge)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: OutlinedButton.icon(
+              onPressed: () => context.push('/challenge/new'),
+              icon: const Icon(Icons.sports_kabaddi_rounded),
+              label: Text(FhemtStrings.of(context).challengeFriend),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget? _channelsCard() {
     if (!ref.watch(phase2FlagsProvider).channels) return null;
     final joinedAny = ref.watch(myChannelsProvider).isNotEmpty;
@@ -155,7 +177,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
               onChannels: ref.watch(phase2FlagsProvider).channels
                   ? () => context.push('/channels')
                   : null,
-              afterDaily5: _channelsCard(),
+              afterDaily5: _belowDaily5(),
               streak: info?.current ?? 0,
               streakToday: info?.todayProgress ?? 0,
               streakDone: info?.todayDone ?? false,

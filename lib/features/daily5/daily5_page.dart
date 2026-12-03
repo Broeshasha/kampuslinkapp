@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
+import '../../core/config/phase2_flags.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
@@ -117,6 +119,9 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     surprise: _surprise,
     reminderSet: remindersOn(ref),
     onHome: () => Navigator.of(context).maybePop(),
+    onChallenge: ref.watch(phase2FlagsProvider).challenge
+        ? () => context.push('/challenge/new')
+        : null,
     onReminder: () async {
       await askReminderSlot(context, ref);
       if (mounted) setState(() {});

@@ -22,6 +22,7 @@ class Phase2Flags {
     this.streakV2 = false,
     this.liteDefault = false,
     this.onboarding = false,
+    this.challenge = false,
   });
 
   factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
@@ -33,6 +34,7 @@ class Phase2Flags {
       streakV2: on('p2_streak_v2'),
       liteDefault: on('p2_lite_default'),
       onboarding: on('p2_onboarding'),
+      challenge: on('p2_challenge'),
     );
   }
 
@@ -41,6 +43,9 @@ class Phase2Flags {
   /// 1.5.0 onboarding: stream -> username -> first match (no wilaya, no
   /// reminder / motivation / download steps).
   final bool onboarding;
+
+  /// «تحدَّ صديقًا» entry points (job 6): Home, end of lesson, result screens.
+  final bool challenge;
 }
 
 /// true, or a list that contains [userId] or its fingerprint

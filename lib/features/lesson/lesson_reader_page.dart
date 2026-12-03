@@ -24,7 +24,10 @@ import '../../ui/confetti.dart';
 import '../../ui/download_issue.dart';
 import '../../ui/states.dart';
 import '../../render/math_text.dart';
+import '../../core/config/phase2_flags.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
 import '../cases/report_sheet.dart';
+import '../challenge/challenge_pages.dart' show challengeRouteFor;
 import '../home/study_activity.dart';
 
 /// The lesson reader: header, blocks, resume (MASTER_PLAN 7.7), text size,
@@ -311,6 +314,10 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                 onDone: () => _markDone(row),
                 onQuiz: _openQuiz,
                 onNext: _leave,
+                // job 6 (switch p2_challenge): challenge a friend on this chapter
+                onChallenge: ref.watch(phase2FlagsProvider).challenge
+                    ? () => context.push(challengeRouteFor(widget.moduleId, row.unitJson))
+                    : null,
               ),
             ),
           ),
@@ -417,6 +424,7 @@ class _LessonFooter extends StatelessWidget {
     required this.onDone,
     required this.onQuiz,
     required this.onNext,
+    this.onChallenge,
   });
 
   final bool done;
@@ -426,6 +434,7 @@ class _LessonFooter extends StatelessWidget {
   final VoidCallback onDone;
   final VoidCallback onQuiz;
   final VoidCallback onNext;
+  final VoidCallback? onChallenge;
 
   @override
   Widget build(BuildContext context) {
@@ -488,6 +497,12 @@ class _LessonFooter extends StatelessWidget {
                 child: Text(hasNext ? l10n.nextLesson : l10n.backToModule),
               ),
             ),
+            if (onChallenge != null)
+              TextButton.icon(
+                onPressed: onChallenge,
+                icon: const Icon(Icons.sports_kabaddi_rounded),
+                label: Text(FhemtStrings.of(context).challengeFriend),
+              ),
           ],
         ],
       ),

@@ -812,11 +812,15 @@ class Daily5DoneView extends StatefulWidget {
     this.reminderSet = false,
     this.onHome,
     this.onReminder,
+    this.onChallenge,
   });
 
   final int score, streakBefore, xp;
   final bool surprise, reminderSet;
   final VoidCallback? onHome, onReminder;
+
+  /// «تحدَّ صديقًا» from the result (null = not shown).
+  final VoidCallback? onChallenge;
 
   @override
   State<Daily5DoneView> createState() => _Daily5DoneViewState();
@@ -963,6 +967,14 @@ class _Daily5DoneViewState extends State<Daily5DoneView>
                 label: Text(s.remindTomorrow),
               ),
             const SizedBox(height: KSpace.sm),
+            if (widget.onChallenge != null) ...[
+              OutlinedButton.icon(
+                onPressed: widget.onChallenge,
+                icon: const Icon(Icons.sports_kabaddi_rounded),
+                label: Text(s.challengeFriend),
+              ),
+              const SizedBox(height: KSpace.sm),
+            ],
             OutlinedButton(
               onPressed: widget.onHome ?? () {},
               child: Text(s.backHome),
