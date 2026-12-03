@@ -12,6 +12,10 @@
 //   FCM_SA       secret  the whole Firebase service-account JSON file
 //   ADMIN_TOKEN  secret  long random text, only for the founder PC test script
 // Visiting the Worker URL only says "kl-push ok" (no data, no secrets).
+//   GH_DISPATCH_TOKEN secret  GitHub token (this repo, Actions read+write): starts the Telegram workflow
+//                             (telegram_kick.js). Optional: without it nothing happens.
+
+import { kickTelegram, logKick } from './telegram_kick.js';
 
 const enc = new TextEncoder();
 const b64url = (buf) =>
@@ -207,6 +211,9 @@ export default {
       await closeDay(env); // a failure throws: the run shows as failed in the dashboard
       return;
     }
+    // Telegram kick beside the push job: never waits for it, never fails it (telegram_kick.js)
+    const kick = kickTelegram(env).then(logKick);
+    if (ctx && ctx.waitUntil) ctx.waitUntil(kick);
     await sqlTests(env); // first, so a broken reminder run never hides the founder's test result
     const r = await run(env).catch((e) => {
       console.error('kl-push error', String(e));
