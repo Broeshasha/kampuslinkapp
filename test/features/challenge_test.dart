@@ -43,7 +43,7 @@ void main() {
       db: db,
       quiz: QuizRepository(db, outbox, ProgressRepository(db, outbox)),
       prefs: await SharedPreferences.getInstance(),
-      http: (m, u, h, [b]) async => http.Response('{}', 500),
+      send: (m, u, h, [b]) async => http.Response('{}', 500),
       token: () => 'tok',
     );
     final chapters = await repo.chapters([7]);
@@ -80,7 +80,7 @@ void main() {
       quiz: QuizRepository(db, outbox, ProgressRepository(db, outbox)),
       prefs: prefs,
       token: () => 'tok',
-      http: (m, u, h, [b]) async {
+      send: (m, u, h, [b]) async {
         if (!online) throw Exception('offline');
         return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
       },

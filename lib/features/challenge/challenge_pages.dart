@@ -71,7 +71,9 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
   }
 
   Future<void> _load() async {
-    final ids = [for (final m in ref.read(catalogValueProvider)?.modules ?? const []) m.id];
+    final ids = <int>[
+      for (final m in ref.read(catalogValueProvider)?.modules ?? const []) m.id,
+    ];
     final list = await _repo.chapters(ids);
     if (!mounted) return;
     setState(() {
@@ -440,16 +442,20 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
     Analytics.log('challenge_played', {'score': score});
     try {
       final after = await _repo.score(c.code, score, _clock.elapsed.inSeconds);
-      if (mounted) setState(() {
-        _c = after;
-        _playing = false;
-      });
+      if (mounted) {
+        setState(() {
+          _c = after;
+          _playing = false;
+        });
+      }
     } catch (e) {
       // offline: the score waits on the phone and is sent next time
-      if (mounted) setState(() {
-        _playing = false;
-        _error = e;
-      });
+      if (mounted) {
+        setState(() {
+          _playing = false;
+          _error = e;
+        });
+      }
     }
   }
 

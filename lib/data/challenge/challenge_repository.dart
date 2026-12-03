@@ -129,7 +129,7 @@ class ChallengeRepository {
     required this.db,
     required this.quiz,
     required this.prefs,
-    required this.http,
+    required this.send,
     required this.token,
     Random? random,
   }) : _rnd = random ?? Random();
@@ -137,7 +137,7 @@ class ChallengeRepository {
   final AppDatabase db;
   final QuizRepository quiz;
   final SharedPreferences prefs;
-  final ChallengeHttp http;
+  final ChallengeHttp send;
   final String? Function() token;
   final Random _rnd;
 
@@ -212,7 +212,7 @@ class ChallengeRepository {
   }) async {
     final http.Response r;
     try {
-      r = await http('POST', Uri.parse('$challengeWorkerUrl/v1/challenges'), _headers(), jsonEncode({
+      r = await send('POST', Uri.parse('$challengeWorkerUrl/v1/challenges'), _headers(), jsonEncode({
         'title': title,
         'subject': subject.name,
         'chapter': chapter,
@@ -237,7 +237,7 @@ class ChallengeRepository {
   /// The challenge (kept on the phone: plays offline once opened).
   Future<Challenge> open(String code) async {
     try {
-      final r = await http('GET', Uri.parse('$challengeWorkerUrl/v1/challenges/$code'), _headers());
+      final r = await send('GET', Uri.parse('$challengeWorkerUrl/v1/challenges/$code'), _headers());
       if (r.statusCode != 200) _fail(r);
       final saved = prefs.getString('challenge:$code');
       final c = Challenge(asMap(jsonDecode(r.body)));
@@ -262,7 +262,7 @@ class ChallengeRepository {
   Future<Challenge> score(String code, int score, int seconds) async {
     final http.Response r;
     try {
-      r = await http('POST', Uri.parse('$challengeWorkerUrl/v1/challenges/$code/score'), _headers(),
+      r = await send('POST', Uri.parse('$challengeWorkerUrl/v1/challenges/$code/score'), _headers(),
           jsonEncode({'score': score, 'seconds': seconds}));
     } on ChallengeException {
       rethrow;
@@ -299,7 +299,7 @@ final challengeRepositoryProvider = Provider<ChallengeRepository>(
     db: ref.watch(appDatabaseProvider),
     quiz: ref.watch(quizRepositoryProvider),
     prefs: ref.watch(sharedPrefsProvider),
-    http: ref.watch(challengeHttpProvider),
+    send: ref.watch(challengeHttpProvider),
     token: () => ref.read(authRepositoryProvider).session?.accessToken,
   ),
 );
