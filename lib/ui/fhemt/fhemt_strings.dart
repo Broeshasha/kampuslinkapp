@@ -820,9 +820,6 @@ class FhemtStrings {
   // "New: challenge a friend"
   String get newChallenge =>
       _t('جديد: تحدَّ صديقًا', 'Nouveau : défie un ami', 'New: challenge a friend');
-  // "Show me everything"
-  String get showEverything =>
-      _t('أظهر لي كل شيء', 'Tout afficher', 'Show me everything');
 
   // ---------------------------------------------------------- challenge a friend (job 6)
   // تحدَّ صديقًا = "Challenge a friend"
