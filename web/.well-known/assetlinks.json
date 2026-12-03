@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.kampuslink.kampuslink",
+      "sha256_cert_fingerprints": [
+        "AC:67:0F:5F:44:88:45:E5:B4:25:2F:77:25:4E:36:E6:BB:8E:20:A6:11:70:BC:20:8A:D4:D9:10:3F:ED:8C:1F",
+        "97:FE:D9:FC:A3:B4:34:05:2B:50:20:92:2D:6C:13:0C:5C:EB:94:06:4D:6C:69:5F:19:12:20:51:1C:0B:B6:23"
+      ]
+    }
+  }
+]
