@@ -16,6 +16,7 @@ import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/models.dart' show pickText;
 import '../../ui/fhemt/tokens.dart';
+import '../../data/unlock/unlock_stages.dart';
 import '../daily5/fhemt_frame.dart';
 import 'challenge_share.dart';
 
@@ -440,6 +441,7 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
     ].length;
     unawaited(ref.read(coreLoopRepositoryProvider).recordAnswers(qs, answers));
     Analytics.log('challenge_played', {'score': score});
+    unawaited(ref.read(unlockProvider.notifier).studied());
     try {
       final after = await _repo.score(c.code, score, _clock.elapsed.inSeconds);
       if (mounted) {

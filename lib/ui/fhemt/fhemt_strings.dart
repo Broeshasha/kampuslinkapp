@@ -813,6 +813,17 @@ class FhemtStrings {
   );
   String get linkGoogle =>
       _t('ربط حساب Google', 'Relier Google', 'Link Google');
+  // ---------------------------------------------------------- unlock as you go (job 7)
+  // "New: subject channels"
+  String get newChannels =>
+      _t('جديد: قنوات المواد', 'Nouveau : les chaînes', 'New: subject channels');
+  // "New: challenge a friend"
+  String get newChallenge =>
+      _t('جديد: تحدَّ صديقًا', 'Nouveau : défie un ami', 'New: challenge a friend');
+  // "Show me everything"
+  String get showEverything =>
+      _t('أظهر لي كل شيء', 'Tout afficher', 'Show me everything');
+
   // ---------------------------------------------------------- challenge a friend (job 6)
   // تحدَّ صديقًا = "Challenge a friend"
   String get challengeFriend =>

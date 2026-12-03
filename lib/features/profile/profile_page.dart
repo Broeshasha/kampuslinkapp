@@ -27,6 +27,8 @@ import '../../ui/states.dart';
 import '../auth/google_sign_in_button.dart';
 import '../preview/preview_page.dart';
 import '../reminders/reminders_page.dart';
+import '../../data/unlock/unlock_stages.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
 import 'share_app.dart';
 import 'study_profile_page.dart';
 import 'account_actions.dart';
@@ -74,6 +76,13 @@ class ProfilePage extends ConsumerWidget {
       const _SettingsCard(),
       // Phase 2 (only behind p2_new_look): game sounds on/off.
       if (ref.watch(phase2FlagsProvider).newLook) const GameSoundsTile(),
+      // job 7: never forced step by step
+      if (ref.watch(phase2FlagsProvider).homeV2)
+        SwitchListTile(
+          value: ref.watch(unlockProvider).everything,
+          onChanged: (v) => ref.read(unlockProvider.notifier).showEverything(v),
+          title: Text(FhemtStrings.of(context).showEverything),
+        ),
       // Bac students have no semesters (3AS, one year).
       if (signedIn && !ref.watch(isBacProvider)) ...[
         const SizedBox(height: KSpace.md),
@@ -93,6 +102,14 @@ class ProfilePage extends ConsumerWidget {
       ],
       if (kDebugMode) ...[
         const SizedBox(height: KSpace.lg),
+        // job 7 test: walk the stages in a simulated week
+        TextButton(
+          onPressed: () {
+            UnlockController.debugDaysOffset++;
+            ref.read(unlockProvider.notifier).evaluate();
+          },
+          child: Text('Unlock: +1 day (now +${UnlockController.debugDaysOffset}, stage ${ref.watch(unlockProvider).stage}) (debug)'),
+        ),
         TextButton(
           onPressed: () => context.go('/design'),
           child: const Text('Design gallery, Phase 2 (debug)'),

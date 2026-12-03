@@ -97,6 +97,7 @@ List<SpotSlide> orderSpotlight(
   DateTime now, {
   Set<String> actedOn = const {},
   bool newStudent = false,
+  int max = 5,
 }) {
   if (newStudent) {
     return [
@@ -131,7 +132,7 @@ List<SpotSlide> orderSpotlight(
   for (final s in ok) {
     if (s.type == SpotType.personal && personal++ >= 1) continue;
     out.add(s);
-    if (out.length == 5) break;
+    if (out.length >= max) break;
   }
   return out;
 }

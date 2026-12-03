@@ -25,6 +25,7 @@ import '../../ui/download_issue.dart';
 import '../../ui/states.dart';
 import '../../render/math_text.dart';
 import '../../core/config/phase2_flags.dart';
+import '../../data/unlock/unlock_stages.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../cases/report_sheet.dart';
 import '../challenge/challenge_pages.dart' show challengeRouteFor;
@@ -151,6 +152,7 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
 
   Future<void> _markDone(LessonRow row) async {
     await guard(() => _progress.completeLesson(row.id));
+    unawaited(ref.read(unlockProvider.notifier).studied()); // job 7
     if (mounted) setState(() => _celebrations++);
   }
 
@@ -315,7 +317,8 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                 onQuiz: _openQuiz,
                 onNext: _leave,
                 // job 6 (switch p2_challenge): challenge a friend on this chapter
-                onChallenge: ref.watch(phase2FlagsProvider).challenge
+                onChallenge: ref.watch(phase2FlagsProvider).challenge &&
+                        ref.watch(unlockProvider).has(3)
                     ? () => context.push(challengeRouteFor(widget.moduleId, row.unitJson))
                     : null,
               ),

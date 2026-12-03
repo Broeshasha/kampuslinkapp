@@ -8,6 +8,7 @@ import '../../core/analytics/analytics.dart';
 import '../../core/config/phase2_flags.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../data/channels/channels_repository.dart' show myChannelsProvider;
+import '../../data/unlock/unlock_stages.dart';
 import '../channels/channels_suggest.dart';
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
@@ -111,7 +112,8 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
   /// when its switch is on).
   Widget? _belowDaily5() {
     final channels = _channelsCard();
-    final challenge = ref.watch(phase2FlagsProvider).challenge;
+    final challenge = ref.watch(phase2FlagsProvider).challenge &&
+        ref.watch(unlockProvider).has(3);
     if (channels == null && !challenge) return null;
     return Column(
       children: [
@@ -130,7 +132,9 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
   }
 
   Widget? _channelsCard() {
-    if (!ref.watch(phase2FlagsProvider).channels) return null;
+    if (!ref.watch(phase2FlagsProvider).channels || !ref.watch(unlockProvider).has(2)) {
+      return null;
+    }
     final joinedAny = ref.watch(myChannelsProvider).isNotEmpty;
     _suggestChannels ??= ChannelsSuggestRule(
       ref.read(sharedPrefsProvider),
@@ -139,8 +143,31 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     return ChannelsSuggestCard(onOpen: () => context.push('/channels'));
   }
 
+  /// One "New" moment per session, never blocking: a quiet note.
+  void _maybeNew() {
+    final n = ref.watch(unlockProvider).newStage;
+    if (n == null) return;
+    final s = FhemtStrings.of(context);
+    final flags = ref.read(phase2FlagsProvider);
+    final text = switch (n) {
+      2 when flags.channels => s.newChannels,
+      3 when flags.challenge => s.newChallenge,
+      _ => null,
+    };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(unlockProvider.notifier).newShown();
+      if (text == null || _newShownThisSession) return;
+      _newShownThisSession = true;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
+    });
+  }
+
+  static bool _newShownThisSession = false;
+
   @override
   Widget build(BuildContext context) {
+    _maybeNew();
     final info = ref.watch(streakProvider).value;
     final home = ref.watch(homeProvider).value;
     final lang = FhemtStrings.of(context).lang;
@@ -174,9 +201,11 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                 }
               },
               now: DateTime.now(),
-              onChannels: ref.watch(phase2FlagsProvider).channels
+              onChannels: ref.watch(phase2FlagsProvider).channels &&
+                      ref.watch(unlockProvider).has(2)
                   ? () => context.push('/channels')
                   : null,
+              maxSlides: ref.watch(unlockProvider).has(2) ? 5 : 2,
               afterDaily5: _belowDaily5(),
               streak: info?.current ?? 0,
               streakToday: info?.todayProgress ?? 0,

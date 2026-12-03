@@ -12,6 +12,7 @@ import 'core/l10n/locale_controller.dart';
 import 'core/logging/logger.dart';
 import 'core/logging/startup_trace.dart';
 import 'core/supabase/supabase_bootstrap.dart';
+import 'data/unlock/unlock_stages.dart';
 import 'core/theme/font_licenses.dart';
 import 'data/providers.dart';
 
@@ -26,6 +27,7 @@ void main() {
     installErrorHandlers();
     registerFontLicenses();
     final prefs = await SharedPreferences.getInstance();
+    await initUnlock(prefs); // job 7: before any sign-in
     startupTrace.mark('settings read');
     final container = ProviderContainer(
       overrides: [sharedPrefsProvider.overrideWithValue(prefs)],

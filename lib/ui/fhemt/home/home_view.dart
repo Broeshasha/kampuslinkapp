@@ -36,7 +36,11 @@ class FhemtHomeView extends StatelessWidget {
     this.onRetry,
     this.onChannels,
     this.afterDaily5,
+    this.maxSlides = 5,
   });
+
+  /// Unlock stage 1: a short Home (2 slides).
+  final int maxSlides;
 
   final VoidCallback? onChannels;
 
@@ -123,6 +127,7 @@ class FhemtHomeView extends StatelessWidget {
       now,
       actedOn: actedOn,
       newStudent: newStudent,
+      max: maxSlides,
     );
     if (spots.isNotEmpty) {
       slivers.add(

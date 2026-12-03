@@ -13,6 +13,7 @@ import '../../data/core_loop/streak_info.dart';
 import '../../data/sync/sync_controller.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
+import '../../data/unlock/unlock_stages.dart';
 import '../reminders/reminder_slot_prompt.dart';
 import 'fhemt_frame.dart';
 
@@ -74,6 +75,7 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
       seconds: _clock.elapsed.inSeconds,
     );
     await ref.read(daily5ProgressProvider.notifier).finish(score);
+    unawaited(ref.read(unlockProvider.notifier).daily5Done()); // job 7
     Analytics.log('daily5_finished', {'score': score});
     // send now when online; the streak (flame, surprise freeze) follows
     unawaited(_syncThenStreak());
@@ -119,7 +121,7 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     surprise: _surprise,
     reminderSet: remindersOn(ref),
     onHome: () => Navigator.of(context).maybePop(),
-    onChallenge: ref.watch(phase2FlagsProvider).challenge
+    onChallenge: ref.watch(phase2FlagsProvider).challenge && ref.watch(unlockProvider).has(3)
         ? () => context.push('/challenge/new')
         : null,
     onReminder: () async {

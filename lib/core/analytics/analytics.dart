@@ -46,6 +46,8 @@ class Analytics {
     'challenge_created',
     'challenge_shared',
     'challenge_played',
+    // unlock as you go (numbers only)
+    'stage_reached',
     'guest_linked',
     'guest_link_taken',
     'guest_signout_warned',
