@@ -454,11 +454,13 @@ class _PollOption extends StatelessWidget {
                         style: FType.body.copyWith(color: fc.text),
                       ),
                     ),
-                    if (percent != null)
+                    if (percent != null) ...[
+                      const SizedBox(width: KSpace.md),
                       Text(
                         '$percent%',
                         style: FType.number(14, color: fc.text),
                       ),
+                    ],
                   ],
                 ),
               ),
