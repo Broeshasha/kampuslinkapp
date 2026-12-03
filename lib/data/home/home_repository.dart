@@ -72,9 +72,11 @@ class HomeController extends AsyncNotifier<HomeData> {
   }
 
   Future<void> refresh({String lang = 'ar'}) async {
-    final token = ref.read(homeTokenProvider)();
-    if (token == null) return;
     try {
+      // no login token yet (starting offline, backend not up): the saved
+      // Home, never an endless loading state
+      final token = ref.read(homeTokenProvider)();
+      if (token == null) throw StateError('no token');
       final r = await _fetch(Uri.parse('$homeUrl?lang=$lang'), {
         'authorization': 'Bearer $token',
       });

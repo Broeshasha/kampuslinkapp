@@ -4,7 +4,7 @@
 //
 //   flutter test test_screens/home_daily5_test.dart --update-goldens
 //
-// Writes docs/claude/screens/job3_<step>_<lang>.png.
+// Writes docs/claude/screens/job3_<step>_<lang>.png (and job7_* for the unlock stages).
 
 import 'dart:convert';
 import 'dart:io';
@@ -13,7 +13,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kampuslink/core/config/phase2_flags.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
+import 'package:kampuslink/data/home/home_repository.dart';
+import 'package:kampuslink/data/unlock/unlock_stages.dart';
 import 'package:kampuslink/data/core_loop/core_loop_repository.dart';
 import 'package:kampuslink/data/core_loop/daily5_progress.dart';
 import 'package:kampuslink/data/core_loop/streak_info.dart';
@@ -77,6 +80,13 @@ class _Outbox implements OutboxRepository {
 }
 
 /// Sample streak for the pictures (a student 6 days in, 3/5 answers today).
+class _Stage extends UnlockController {
+  _Stage(this.n);
+  final int n;
+  @override
+  UnlockState build() => UnlockState(stage: n);
+}
+
 class _Streak extends StreakController {
   @override
   Future<StreakInfo?> build() async => StreakInfo.fromJson({
@@ -103,8 +113,9 @@ void main() {
     Future<void> run(
       WidgetTester t,
       Widget page,
-      Map<String, Object> prefsValues,
-    ) async {
+      Map<String, Object> prefsValues, {
+      int? stage,
+    }) async {
       t.view.physicalSize = const Size(360 * 2, 780 * 2);
       t.view.devicePixelRatio = 2;
       addTearDown(t.view.reset);
@@ -118,6 +129,13 @@ void main() {
             sharedPrefsProvider.overrideWithValue(prefs),
             bacStreamProvider.overrideWithValue('se'),
             streakProvider.overrideWith(_Streak.new),
+            if (stage != null) ...[
+              unlockProvider.overrideWith(() => _Stage(stage)),
+              phase2FlagsProvider.overrideWithValue(
+                const Phase2Flags(homeV2: true, channels: true, challenge: true),
+              ),
+              homeFetchProvider.overrideWithValue((u, h) async => throw Exception('offline')),
+            ],
             coreLoopRepositoryProvider.overrideWithValue(
               CoreLoopRepository(
                 outbox: _Outbox(),
@@ -142,7 +160,7 @@ void main() {
 
     Future<void> shot(WidgetTester t, String step) => expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('../docs/claude/screens/job3_${step}_$lang.png'),
+      matchesGoldenFile('../docs/claude/screens/${step.startsWith('job7') ? step : 'job3_$step'}_$lang.png'),
     );
 
     testWidgets('job3 home $lang', (t) async {
@@ -175,5 +193,13 @@ void main() {
       await t.pump(const Duration(milliseconds: 1500));
       await shot(t, '4-daily5-done');
     });
+  
+
+    for (final st in const [1, 3]) {
+      testWidgets('job7 home stage $st $lang', (t) async {
+        await run(t, const FhemtHomePage(), {}, stage: st);
+        await shot(t, 'job7-stage$st');
+      });
+    }
   }
 }

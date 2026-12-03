@@ -169,7 +169,8 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
   Widget build(BuildContext context) {
     _maybeNew();
     final info = ref.watch(streakProvider).value;
-    final home = ref.watch(homeProvider).value;
+    final homeAsync = ref.watch(homeProvider);
+    final home = homeAsync.value;
     final lang = FhemtStrings.of(context).lang;
     final progress = ref.watch(daily5ProgressProvider);
     final isBac = ref.watch(bacStreamProvider) != null;
@@ -189,7 +190,10 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
             ]),
             child: FhemtHomeView(
               feed: home?.feed,
-              load: home?.load ?? FLoad.loading,
+              // a failed Home is shown as such, never as endless skeletons
+              load: homeAsync.hasError && home == null
+                  ? FLoad.error
+                  : home?.load ?? FLoad.loading,
               savedAt: home?.savedAt,
               newStudent: home?.feed?.newStudent ?? false,
               onRetry: () => ref.read(homeProvider.notifier).refresh(lang: lang),

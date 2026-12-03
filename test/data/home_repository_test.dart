@@ -67,4 +67,20 @@ void main() {
     expect(c.read(homeProvider).value!.load, FLoad.error);
     c.dispose();
   });
+
+  test('no login token: not stuck loading', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final c = ProviderContainer(
+      overrides: [
+        sharedPrefsProvider.overrideWithValue(prefs),
+        homeFetchProvider.overrideWithValue((u, h) async => http.Response('{}', 200)),
+        homeTokenProvider.overrideWithValue(() => null),
+      ],
+    );
+    addTearDown(c.dispose);
+    await c.read(homeProvider.future);
+    await c.read(homeProvider.notifier).refresh();
+    expect(c.read(homeProvider).value!.load, FLoad.error);
+  });
 }
