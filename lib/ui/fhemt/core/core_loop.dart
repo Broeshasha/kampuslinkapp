@@ -1262,99 +1262,126 @@ class StreamPickView extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
-    Widget option(String id, String label, IconData icon, Color c) => Padding(
-      padding: const EdgeInsets.only(bottom: KSpace.md),
-      child: Material(
-        color: fc.tint(c, soon.contains(id) ? 0.06 : 0.16),
-        borderRadius: BorderRadius.circular(KRadius.card),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(KRadius.card),
-          onTap: soon.contains(id) ? null : () => onPick?.call(id),
-          child: Padding(
-            padding: const EdgeInsets.all(KSpace.lg),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: c,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(icon, color: FhemtColors.onColor(c)),
-                ),
-                const SizedBox(width: KSpace.md),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: FType.headline.copyWith(
-                      color: soon.contains(id) ? fc.textSoft : fc.text,
+    // width left for a stream's name (screen minus paddings, icon, arrow)
+    double nameWidth(double screen) =>
+        screen - 2 * KSpace.xl - 2 * KSpace.lg - 48 - KSpace.md - 40;
+    Widget option(String id, String label, IconData icon, Color c, double w) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: KSpace.md),
+          child: Material(
+            color: fc.tint(c, soon.contains(id) ? 0.06 : 0.16),
+            borderRadius: BorderRadius.circular(KRadius.card),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(KRadius.card),
+              onTap: soon.contains(id) ? null : () => onPick?.call(id),
+              child: Padding(
+                padding: const EdgeInsets.all(KSpace.lg),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: c,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(icon, color: FhemtColors.onColor(c)),
                     ),
-                  ),
+                    const SizedBox(width: KSpace.md),
+                    Expanded(
+                      child: WholeWordsText(
+                        label,
+                        maxWidth: w,
+                        style: FType.headline.copyWith(
+                          color: soon.contains(id) ? fc.textSoft : fc.text,
+                        ),
+                      ),
+                    ),
+                    if (soon.contains(id))
+                      Text(
+                        s.soon,
+                        style: FType.caption.copyWith(color: fc.textSoft),
+                      )
+                    else
+                      const Icon(Icons.arrow_forward_rounded),
+                  ],
                 ),
-                if (soon.contains(id))
-                  Text(
-                    s.soon,
-                    style: FType.caption.copyWith(color: fc.textSoft),
-                  )
-                else
-                  const Icon(Icons.arrow_forward_rounded),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
+        );
     return ColoredBox(
       color: fc.bg,
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(KSpace.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'ar', label: Text('ع')),
-                    ButtonSegment(value: 'fr', label: Text('Fr')),
-                    ButtonSegment(value: 'en', label: Text('En')),
-                  ],
-                  selected: {s.lang},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (v) => onLanguage?.call(v.first),
+        // small phones / large text: scrolls instead of overflowing
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            padding: const EdgeInsets.all(KSpace.xl),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (box.maxHeight - 2 * KSpace.xl).clamp(
+                  0,
+                  double.infinity,
                 ),
               ),
-              const Spacer(),
-              Text(
-                'فهمت',
-                textAlign: TextAlign.center,
-                style: FType.display.copyWith(color: fc.text, fontSize: 40),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: 'ar', label: Text('ع')),
+                          ButtonSegment(value: 'fr', label: Text('Fr')),
+                          ButtonSegment(value: 'en', label: Text('En')),
+                        ],
+                        selected: {s.lang},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (v) => onLanguage?.call(v.first),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      'فهمت',
+                      textAlign: TextAlign.center,
+                      style: FType.display.copyWith(
+                        color: fc.text,
+                        fontSize: 40,
+                      ),
+                    ),
+                    const SizedBox(height: KSpace.xl),
+                    Text(
+                      s.iPrepare,
+                      style: FType.title.copyWith(color: fc.text),
+                    ),
+                    const SizedBox(height: KSpace.lg),
+                    option(
+                      'se',
+                      s.streamSE,
+                      Icons.science_rounded,
+                      FSubject.svt.color,
+                      nameWidth(box.maxWidth),
+                    ),
+                    option(
+                      'm',
+                      s.streamM,
+                      Icons.functions_rounded,
+                      FSubject.maths.color,
+                      nameWidth(box.maxWidth),
+                    ),
+                    option(
+                      'uni',
+                      s.streamUni,
+                      Icons.account_balance_rounded,
+                      fc.brand,
+                      nameWidth(box.maxWidth),
+                    ),
+                    const Spacer(),
+                  ],
+                ),
               ),
-              const SizedBox(height: KSpace.xl),
-              Text(s.iPrepare, style: FType.title.copyWith(color: fc.text)),
-              const SizedBox(height: KSpace.lg),
-              option(
-                'se',
-                s.streamSE,
-                Icons.science_rounded,
-                FSubject.svt.color,
-              ),
-              option(
-                'm',
-                s.streamM,
-                Icons.functions_rounded,
-                FSubject.maths.color,
-              ),
-              option(
-                'uni',
-                s.streamUni,
-                Icons.account_balance_rounded,
-                fc.brand,
-              ),
-              const Spacer(),
-            ],
+            ),
           ),
         ),
       ),
@@ -1637,4 +1664,46 @@ class _PlayOnceState extends State<_PlayOnce> {
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// Wraps between words only: when the longest word does not fit the width
+/// (small phone, large text), the text gets a little smaller instead of
+/// breaking the word ("expérimentale / s").
+class WholeWordsText extends StatelessWidget {
+  const WholeWordsText(
+    this.text, {
+    super.key,
+    required this.style,
+    required this.maxWidth,
+  });
+
+  final String text;
+  final TextStyle style;
+
+  /// The width the text gets (known by the caller: works inside scrolling
+  /// and intrinsic layouts, where measuring is not allowed).
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final dir = Directionality.of(context);
+    // the same font the Text below gets (theme font + this style)
+    final full = DefaultTextStyle.of(context).style.merge(style);
+    var widest = 0.0;
+    for (final w in text.split(RegExp(r'\s+'))) {
+      final p = TextPainter(
+        text: TextSpan(text: w, style: full),
+        textDirection: dir,
+        textScaler: scaler,
+      )..layout();
+      if (p.width > widest) widest = p.width;
+      p.dispose();
+    }
+    final size = full.fontSize ?? 16;
+    final fit = widest > maxWidth && maxWidth > 0
+        ? (size * maxWidth / widest * 0.98).clamp(size * 0.6, size)
+        : size;
+    return Text(text, style: style.copyWith(fontSize: fit.toDouble()));
+  }
 }
