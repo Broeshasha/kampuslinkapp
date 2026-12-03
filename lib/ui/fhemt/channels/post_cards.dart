@@ -77,21 +77,11 @@ class ChannelPostView extends StatelessWidget {
       PostType.reveal => AnswerRevealCard(data: post.raw),
       PostType.simple => SimpleExplanationCard(data: post.raw, accent: accent),
     };
-    // bac content is Arabic: it keeps right-to-left order in a fr / en app
-    final sample = [
-      for (final k in const ['title', 'question', 'concept', 'intro', 'topic'])
-        pickText(post.raw[k], s.lang),
-    ].firstWhere((t) => t.isNotEmpty, orElse: () => '');
     return _Shell(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          sample.isEmpty
-              ? body
-              : Directionality(
-                  textDirection: contentDirection(sample),
-                  child: body,
-                ),
+          body,
           const SizedBox(height: KSpace.md),
           ReactionBar(
             counts: post.reactions,
@@ -112,7 +102,7 @@ class ChannelPostView extends StatelessWidget {
                   label: Text(s.thisIsWrong),
                   style: TextButton.styleFrom(
                     foregroundColor: fc.textSoft,
-                    textStyle: FType.caption,
+                    textStyle: fFont(FType.caption),
                   ),
                 ),
               const Spacer(),
@@ -223,15 +213,14 @@ class LessonOfDayCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: KSpace.md),
-        MathText(
+        ContentText(
           _t(data, 'title', s.lang),
           style: FType.headline.copyWith(color: fc.text),
         ),
         const SizedBox(height: KSpace.xs),
-        MathText(
+        ContentText(
           _t(data, 'summary', s.lang),
           maxLines: 3,
-          overflow: TextOverflow.ellipsis,
           style: FType.body.copyWith(color: fc.textSoft),
         ),
         const SizedBox(height: KSpace.md),
@@ -320,7 +309,7 @@ class _PollPostCardState extends State<PollPostCard> {
           ],
         ),
         const SizedBox(height: KSpace.sm),
-        MathText(
+        ContentText(
           _t(widget.data, 'question', s.lang),
           style: FType.bodyStrong.copyWith(color: fc.text),
         ),
@@ -460,9 +449,8 @@ class _PollOption extends StatelessWidget {
                         ),
                       ),
                     Expanded(
-                      child: MathText(
+                      child: ContentText(
                         label,
-                        shrinkMath: true,
                         style: FType.body.copyWith(color: fc.text),
                       ),
                     ),
@@ -513,7 +501,7 @@ class _MistakeCardState extends State<MistakeCard> {
           color: fc.warning,
         ),
         const SizedBox(height: KSpace.sm),
-        MathText(
+        ContentText(
           _t(widget.data, 'intro', s.lang),
           style: FType.bodyStrong.copyWith(color: fc.text),
         ),
@@ -566,7 +554,7 @@ class _MistakeCardState extends State<MistakeCard> {
           ),
         if (done) ...[
           const SizedBox(height: KSpace.xs),
-          MathText(
+          ContentText(
             _t(widget.data, 'why', s.lang),
             style: FType.small.copyWith(color: fc.text),
           ),
@@ -741,7 +729,7 @@ class _AnswerRevealCardState extends State<AnswerRevealCard> {
           color: fc.success,
         ),
         const SizedBox(height: KSpace.sm),
-        MathText(
+        ContentText(
           _t(widget.data, 'question', s.lang),
           style: FType.small.copyWith(color: fc.textSoft),
         ),
@@ -757,7 +745,7 @@ class _AnswerRevealCardState extends State<AnswerRevealCard> {
               Icon(Icons.check_circle_rounded, color: fc.success, size: 20),
               const SizedBox(width: KSpace.sm),
               Expanded(
-                child: MathText(
+                child: ContentText(
                   _t(widget.data, 'answer', s.lang),
                   style: FType.bodyStrong.copyWith(color: fc.text),
                 ),
@@ -766,7 +754,7 @@ class _AnswerRevealCardState extends State<AnswerRevealCard> {
           ),
         ),
         const SizedBox(height: KSpace.sm),
-        MathText(
+        ContentText(
           _t(widget.data, 'explanation', s.lang),
           style: FType.body.copyWith(color: fc.text),
         ),
@@ -842,12 +830,12 @@ class _SimpleExplanationCardState extends State<SimpleExplanationCard> {
           ],
         ),
         Text(s.fhemtha, style: FType.caption.copyWith(color: fc.textSoft)),
-        MathText(
+        ContentText(
           _t(widget.data, 'concept', s.lang),
           style: FType.headline.copyWith(color: fc.text),
         ),
         const SizedBox(height: KSpace.sm),
-        MathText(
+        ContentText(
           _simpler && simplerText.isNotEmpty
               ? simplerText
               : _t(widget.data, 'text', s.lang),
@@ -870,7 +858,7 @@ class _SimpleExplanationCardState extends State<SimpleExplanationCard> {
                   style: FType.label.copyWith(color: fc.readable(a)),
                 ),
                 const SizedBox(height: 2),
-                MathText(
+                ContentText(
                   _t(widget.data, 'example', s.lang),
                   style: FType.small.copyWith(color: fc.text),
                 ),
@@ -945,6 +933,34 @@ class _SimpleExplanationCardState extends State<SimpleExplanationCard> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Post content (bac text, often Arabic): keeps its own reading direction in
+/// a fr / en app, maths drawn; UI labels around it keep the app's direction.
+class ContentText extends StatelessWidget {
+  const ContentText(this.text, {super.key, this.style, this.maxLines});
+
+  final String text;
+  final TextStyle? style;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final dir = contentDirection(text);
+    return Directionality(
+      textDirection: dir,
+      child: SizedBox(
+        width: double.infinity,
+        child: MathText(
+          text,
+          style: style,
+          maxLines: maxLines,
+          shrinkMath: true,
+          textAlign: TextAlign.start,
+        ),
+      ),
     );
   }
 }

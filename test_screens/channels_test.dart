@@ -136,7 +136,7 @@ void main() {
       await run(t, const ChannelFeedPage(channelId: 'se-physics'),
           prefs: {myChannelsKey: jsonEncode({'se-physics': true})});
       await shot(t, '2-feed-top');
-      await t.drag(find.byType(Scrollable).last, const Offset(0, 1400));
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -1200));
       for (var i = 0; i < 6; i++) {
         await t.pump(const Duration(milliseconds: 100));
       }
