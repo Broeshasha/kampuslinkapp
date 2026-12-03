@@ -119,7 +119,7 @@ class ChannelsRepository {
         _auth(),
       );
       if (r.statusCode != 200) return null;
-      final v = jsonDecode(r.body);
+      final v = jsonDecode(utf8.decode(r.bodyBytes));
       return v is Map<String, dynamic> ? v : null;
     } catch (_) {
       return null;
@@ -190,7 +190,7 @@ class ChannelsRepository {
       );
       if (r.statusCode == 400) return const {}; // refused for good: never resend
       if (r.statusCode != 200) return null;
-      final v = jsonDecode(r.body);
+      final v = jsonDecode(utf8.decode(r.bodyBytes));
       return v is Map<String, dynamic> ? asMap(v['post']) : const {};
     } catch (_) {
       return null;

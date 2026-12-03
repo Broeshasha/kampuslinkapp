@@ -197,7 +197,7 @@ class ChallengeRepository {
   Never _fail(http.Response r) {
     String code = 'bad_request';
     try {
-      code = '${jsonDecode(r.body)['error'] ?? code}';
+      code = '${jsonDecode(utf8.decode(r.bodyBytes))['error'] ?? code}';
     } catch (_) {}
     throw ChallengeException(code);
   }
@@ -226,7 +226,7 @@ class ChallengeRepository {
       throw const ChallengeException('offline');
     }
     if (r.statusCode != 200) _fail(r);
-    final b = asMap(jsonDecode(r.body));
+    final b = asMap(jsonDecode(utf8.decode(r.bodyBytes)));
     final c = Challenge(asMap(b['challenge']));
     await _keep(c);
     return c;
@@ -240,7 +240,7 @@ class ChallengeRepository {
       final r = await send('GET', Uri.parse('$challengeWorkerUrl/v1/challenges/$code'), _headers());
       if (r.statusCode != 200) _fail(r);
       final saved = prefs.getString('challenge:$code');
-      final c = Challenge(asMap(jsonDecode(r.body)));
+      final c = Challenge(asMap(jsonDecode(utf8.decode(r.bodyBytes))));
       // the questions do not change: keep the saved ones when a later view leaves them out
       if (c.questionsRaw.isEmpty && saved != null) {
         final old = asMap(jsonDecode(saved));
@@ -276,7 +276,7 @@ class ChallengeRepository {
     if (r.statusCode != 200) _fail(r);
     await prefs.remove('challenge_pending_score:$code');
     final saved = asMap(jsonDecode(prefs.getString('challenge:$code') ?? '{}'));
-    final c = Challenge({...asMap(jsonDecode(r.body)), 'questions': saved['questions']});
+    final c = Challenge({...asMap(jsonDecode(utf8.decode(r.bodyBytes))), 'questions': saved['questions']});
     await _keep(c);
     return c;
   }
