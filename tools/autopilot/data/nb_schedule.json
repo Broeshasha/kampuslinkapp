@@ -1,7 +1,7 @@
 {
   "_help": "Daily Night Battle (founder 4 Dec). Uploaded to R2 v1/nb/schedule.json by the prepare job; the app, kl-live and the checks read it. Change the rotation here (or on R2) without an app update. weekday keys: sat sun mon tue wed thu fri. A subject with no published content that day is skipped (fallback, else no game). Times are Algiers.",
   "version": 1,
-  "enabled": false,
+  "enabled": true,
   "start": "20:30",
   "lobby_minutes": 10,
   "reminder_minutes_before": 10,
