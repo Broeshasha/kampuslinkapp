@@ -12,6 +12,8 @@ SHARDS = "4"            # ~1000 sockets per shard; 4 = 4,000 players. Change onl
 
 # Secrets (set once, never in this file): SB_SECRET, ADMIN_TOKEN, LOADTEST_KEY
 #   Cloudflare dashboard > Workers > kl-live > Settings > Variables and Secrets > Add (type: Secret)
+#   FCM_SA (optional): the Firebase service-account JSON, same as kl-push. Night Battle reminder backup at 20:20
+#   (src/nb_push.js). Missing = no backup message, nothing else changes.
 
 [[durable_objects.bindings]]
 name = "LIVE_HOST"
