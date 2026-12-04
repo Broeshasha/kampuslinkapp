@@ -86,6 +86,8 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
       _sync();
       if (mounted && ref.read(isSignedInProvider)) {
         unawaited(ref.read(reminderControllerProvider.notifier).appOpened());
+        // the student may have changed "Alarms & reminders" in the phone settings: re-check and replan
+        unawaited(ref.read(exactRemindersProvider.notifier).recheckExact());
       }
     }
     if (state == AppLifecycleState.paused ||

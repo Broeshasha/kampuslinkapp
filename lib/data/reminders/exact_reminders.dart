@@ -197,6 +197,14 @@ class ExactRemindersController extends Notifier<ExactStatus> {
     }
   }
 
+  /// App back on screen (sync_triggers): if the exact-alarm permission changed (the student allowed or removed it in
+  /// the phone settings), plan everything again so exact / inexact follows the new state. Never throws.
+  Future<void> recheckExact() async {
+    final before = state.exactAllowed;
+    await checkExact();
+    if (before != null && before != state.exactAllowed) await refresh();
+  }
+
   /// Exact-alarm permission (Settings line). Never throws.
   Future<void> checkExact() async {
     final allowed = await ref
