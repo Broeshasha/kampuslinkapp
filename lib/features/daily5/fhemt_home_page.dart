@@ -19,6 +19,8 @@ import '../../data/games/games_providers.dart';
 import '../../data/home/home_repository.dart';
 import '../../data/home/spot_acted.dart';
 import '../../ui/fhemt/home/game_spots.dart';
+import '../../ui/fhemt/nb_strings.dart';
+import '../night_battle/nb_repository.dart' show nbTonightProvider;
 import '../../ui/fhemt/home/spotlight.dart' show SpotSlide, SpotType;
 import '../../ui/fhemt/games/episode_widgets.dart' show ContinuePlayingCard;
 import '../../ui/fhemt/tokens.dart' show FSubject, subjectForModule;
@@ -124,8 +126,13 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     final challenge = ref.watch(phase2FlagsProvider).challenge &&
         ref.watch(unlockProvider).has(3);
     // Night Battle: one card, only when tonight has a game (or a replay)
+    // (not twice: while tonight's game is a spotlight slide, no card)
+    final nb = _nbSpot();
     final nightBattle = ref.watch(phase2FlagsProvider).nightBattle &&
-        ref.watch(bacStreamProvider) != null;
+        ref.watch(bacStreamProvider) != null &&
+        (nb == null ||
+            ref.watch(spotActedProvider).contains(nbSpotId(nb.gameId)) ||
+            (ref.watch(homeProvider).value?.feed?.newStudent ?? false));
     final games = _continueCard();
     if (channels == null && !challenge && !nightBattle && games == null) {
       return null;
@@ -208,7 +215,24 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
       botLevel: botLevel,
       botModuleId: botModule,
       newWorld: world,
+      nightBattle: _nbSpot(),
       challengeFriend: flags.challenge && ref.watch(unlockProvider).has(3),
+    );
+  }
+
+  /// Tonight's Night Battle (switch p2_night_battle), from the day file.
+  NbSpot? _nbSpot() {
+    if (!ref.watch(phase2FlagsProvider).nightBattle) return null;
+    final g = ref.watch(nbTonightProvider).value?.game;
+    if (g == null) return null;
+    final subject = g.subject == 'hg' ? FSubject.historyGeo : FSubject.parse(g.subject);
+    return NbSpot(
+      gameId: g.id,
+      subject: subject,
+      subjectLabel: NbStrings.of(context).subject(g.subject),
+      startsAt: g.startsAt.toLocal(),
+      endsAt: g.over.toLocal(),
+      bacNight: g.bacNight,
     );
   }
 

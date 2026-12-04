@@ -9,7 +9,11 @@ class NbSpot {
     required this.subjectLabel,
     required this.startsAt,
     this.endsAt,
+    this.bacNight,
   });
+
+  /// From the day file; null -> Thursday is Bac Night.
+  final bool? bacNight;
 
   final String gameId;
   final FSubject subject;
@@ -46,6 +50,8 @@ const gameSpotImages = {
   SpotType.challengeFriend: 'v1/home/img/game_duel.webp',
 };
 
+String nbSpotId(String gameId) => 'g_nb_$gameId';
+
 String _day(DateTime d) =>
     '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
 
@@ -70,12 +76,12 @@ List<SpotSlide> gameSpotSlides({
       : nb.endsAt ?? nb.startsAt.add(const Duration(minutes: 30));
   if (nb != null && nbEnd != null && now.isBefore(nbEnd)) {
     // Thursday = Bac Night (badge for taking part)
-    final type = nb.startsAt.weekday == DateTime.thursday
+    final type = (nb.bacNight ?? nb.startsAt.toLocal().weekday == DateTime.thursday)
         ? SpotType.bacNight
         : SpotType.nightBattle;
     out.add(
       SpotSlide(
-        id: 'g_nb_${nb.gameId}',
+        id: nbSpotId(nb.gameId),
         type: type,
         params: {'title': nb.subjectLabel},
         subject: nb.subject,
@@ -83,7 +89,7 @@ List<SpotSlide> gameSpotSlides({
         action: '/nb',
         startsAt: nb.startsAt,
         endsAt: nbEnd,
-        priority: 50,
+        priority: 90,
       ),
     );
   }
