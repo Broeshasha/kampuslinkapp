@@ -13,7 +13,11 @@ import '../channels/channels_suggest.dart';
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
+import '../../data/games/games_providers.dart';
 import '../../data/home/home_repository.dart';
+import '../../ui/fhemt/games/episode_widgets.dart' show ContinuePlayingCard;
+import '../../ui/fhemt/tokens.dart' show FSubject;
+import '../games/games_pages.dart' show GamesMapPage;
 import '../../ui/fhemt/channels/channel_screens.dart' show FLoad;
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
@@ -114,9 +118,11 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     final channels = _channelsCard();
     final challenge = ref.watch(phase2FlagsProvider).challenge &&
         ref.watch(unlockProvider).has(3);
-    if (channels == null && !challenge) return null;
+    final games = _continueCard();
+    if (channels == null && !challenge && games == null) return null;
     return Column(
       children: [
+        ?games,
         ?channels,
         if (challenge)
           Padding(
@@ -128,6 +134,29 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
             ),
           ),
       ],
+    );
+  }
+
+  /// Games (switch p2_world_map): ONE «Continue» card to the last level
+  /// played; nothing before the first game (Home stays light).
+  Widget? _continueCard() {
+    if (!ref.watch(phase2FlagsProvider).worldMap) return null;
+    if (ref.watch(bacStreamProvider) == null) return null;
+    final last = ref.watch(lastPlayedProvider);
+    if (last == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: ContinuePlayingCard(
+        subject: FSubject.parse(last.subject),
+        worldNumber: last.worldNumber,
+        worldTitle: last.worldTitle,
+        level: last.level,
+        onTap: () => Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute<void>(
+            builder: (_) => GamesMapPage(moduleId: last.moduleId),
+          ),
+        ),
+      ),
     );
   }
 
