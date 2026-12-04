@@ -1,7 +1,7 @@
 // AUTOPILOT part 1 (founder 4 Dec) inside kl-push - the 15-min Cloudflare cron is the reliable clock.
 //   1) dispatch: starts the GitHub jobs that are due (GitHub's own cron skips runs). Jobs are idempotent, so a
 //      double start is harmless. Generalises telegram_kick.js.
-//   2) watch: once an hour (07:00-22:59 Algiers) checks that today's things happened; problems -> founder alert.
+//   2) watch: once an hour (06:00-22:59 Algiers) checks that today's things happened; problems -> founder alert.
 //   3) circuit breaker: a push kind above its cap in one run is NOT sent, is paused (app_config push_paused_kinds)
 //      and the founder is told. The other kinds keep running.
 //   4) Sunday 09:00 summary.
@@ -214,7 +214,7 @@ export async function autopilotTick(env, rpc, now = new Date()) {
     const { day, dow, minute } = algiers(now);
     const status = await readStatus(day).catch(() => null);
     for (const job of dueDispatches(now, status)) log.dispatched.push(await dispatch(env, job));
-    if (minute >= hm(7) && minute < hm(23) && firstTickOfHour(minute)) {
+    if (minute >= hm(6) && minute < hm(23) && firstTickOfHour(minute)) {
       const facts = await gatherFacts(env, now, rpc);
       log.problems = findProblems(now, facts);
       for (const p of log.problems) await alertOnce(env, rpc, p.key, p.text);

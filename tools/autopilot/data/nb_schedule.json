@@ -1,0 +1,24 @@
+{
+  "_help": "Daily Night Battle (founder 4 Dec). Uploaded to R2 v1/nb/schedule.json by the prepare job; the app, kl-live and the checks read it. Change the rotation here (or on R2) without an app update. weekday keys: sat sun mon tue wed thu fri. A subject with no published content that day is skipped (fallback, else no game). Times are Algiers.",
+  "version": 1,
+  "enabled": false,
+  "start": "20:30",
+  "lobby_minutes": 10,
+  "reminder_minutes_before": 10,
+  "streams": ["se", "m", "mtm"],
+  "rotation": {
+    "sat": {"title": "maths", "games": {"se": "maths", "m": "maths", "mtm": "maths"}},
+    "sun": {"title": "physics", "games": {"se": "physics", "m": "physics", "mtm": "physics"}},
+    "mon": {"title": "stream", "games": {"se": "svt", "m": "maths", "mtm": "technology"}, "fallback": {"technology": "physics"}},
+    "tue": {"title": "shared", "shared": true, "shared_cycle": ["hg", "english", "arabic", "french"], "shared_epoch": "2026-12-14"},
+    "wed": {"title": "chemistry", "games": {"se": "chemistry", "m": "chemistry", "mtm": "chemistry"}},
+    "thu": {"title": "bac_night", "bac_night": true, "games": {"se": "mixed", "m": "mixed", "mtm": "mixed"}},
+    "fri": null
+  },
+  "questions": {"normal": 15, "bac_night": 20, "exam_week": 10, "min": 10},
+  "exam_week": "lighter",
+  "bac_week": "none",
+  "ramadan": {"rule": "founder_decides", "note": "part 2: time after tarawih (founder decides the after-22:00 rule)"},
+  "off_days": [],
+  "replay_hours": 24
+}
