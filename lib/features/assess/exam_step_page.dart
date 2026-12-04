@@ -43,8 +43,7 @@ List<ExamStep> examSteps(ExamPaper paper) => [
     if (paper.exercises[e].parts.isEmpty)
       ExamStep(e, paper.exercises[e], null)
     else
-      for (final p in paper.exercises[e].parts)
-        ExamStep(e, paper.exercises[e], p),
+      for (final p in paper.exercises[e].parts) ExamStep(e, paper.exercises[e], p),
 ];
 
 /// Seconds a step is worth: its share of the paper's points.
@@ -107,11 +106,7 @@ class _StepState {
 }
 
 class ExamStepPage extends ConsumerStatefulWidget {
-  const ExamStepPage({
-    super.key,
-    required this.paperId,
-    required this.attemptId,
-  });
+  const ExamStepPage({super.key, required this.paperId, required this.attemptId});
 
   final int paperId;
   final String attemptId;
@@ -152,10 +147,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
     final prefs = ref.read(sharedPrefsProvider);
     setState(() {
       _attempt = a;
-      _s =
-          _StepState.fromJson(
-            prefs.getString('$_stateKey${widget.attemptId}'),
-          ) ??
+      _s = _StepState.fromJson(prefs.getString('$_stateKey${widget.attemptId}')) ??
           _StepState(qStart: a?.startedAt);
       _done = a != null && a.status != AttemptStatus.inProgress;
     });
@@ -197,9 +189,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
     if (_used() >= _allowed(steps[s.index], paper)) {
       HapticFeedback.heavyImpact();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).examQuestionTimeUp),
-        ),
+        SnackBar(content: Text(AppLocalizations.of(context).examQuestionTimeUp)),
       );
       _advance(paper, steps, late: true);
       return;
@@ -236,11 +226,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
     _busy = true;
     if (a.status == AttemptStatus.inProgress) {
       final now = DateTime.now();
-      final done = a.copyWith(
-        status: AttemptStatus.finished,
-        finishedAt: now,
-        at: now,
-      );
+      final done = a.copyWith(status: AttemptStatus.finished, finishedAt: now, at: now);
       await guard(() => ref.read(assessStoreProvider).saveAttempt(done));
       _attempt = done;
       if (mounted) ref.invalidate(examAttemptsProvider(widget.paperId));
@@ -259,28 +245,16 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
         title: Text(l10n.examQuitTitle),
         content: Text(l10n.examQuitBody),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(d).pop(false),
-            child: Text(l10n.examKeepGoing),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(d).pop(true),
-            child: Text(l10n.examQuit),
-          ),
+          TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text(l10n.examKeepGoing)),
+          FilledButton(onPressed: () => Navigator.of(d).pop(true), child: Text(l10n.examQuit)),
         ],
       ),
     );
     if (ok != true) return;
     final a = _attempt;
     if (a != null) {
-      final saved = a.copyWith(
-        status: AttemptStatus.abandoned,
-        at: DateTime.now(),
-      );
-      Analytics.log('exam_quit', {
-        'mode': 'step',
-        'question': (_s?.index ?? 0) + 1,
-      });
+      final saved = a.copyWith(status: AttemptStatus.abandoned, at: DateTime.now());
+      Analytics.log('exam_quit', {'mode': 'step', 'question': (_s?.index ?? 0) + 1});
       await guard(() => container.read(assessStoreProvider).saveAttempt(saved));
       container.invalidate(examAttemptsProvider(widget.paperId));
     }
@@ -290,8 +264,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
   void _correct() {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            ExamPage(paperId: widget.paperId, attemptId: widget.attemptId),
+        builder: (_) => ExamPage(paperId: widget.paperId, attemptId: widget.attemptId),
       ),
     );
   }
@@ -323,8 +296,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
     final left = allowed - _used();
     final total = examRemaining(a, paper.durationMin, DateTime.now()).inSeconds;
     final urgent = left <= 60;
-    final firstOfExercise =
-        s.index == 0 || steps[s.index - 1].exerciseIndex != step.exerciseIndex;
+    final firstOfExercise = s.index == 0 || steps[s.index - 1].exerciseIndex != step.exerciseIndex;
     final ex = step.exercise;
     final last = s.index == steps.length - 1;
 
@@ -343,10 +315,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.timer_outlined,
-                color: urgent ? kc.danger : kc.textPrimary,
-              ),
+              Icon(Icons.timer_outlined, color: urgent ? kc.danger : kc.textPrimary),
               const SizedBox(width: KSpace.xs),
               Text(
                 _clock(left),
@@ -379,22 +348,14 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
           ),
         ),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.lg,
-            KSpace.md,
-            KSpace.lg,
-            KSpace.xxl,
-          ),
+          padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.md, KSpace.lg, KSpace.xxl),
           children: [
             MaxWidth(
               child: Text(
                 '${ex.title.isEmpty ? l10n.exerciseNumber(step.exerciseIndex + 1) : ex.title}'
                 '  ·  ${l10n.examQuestionOf(s.index + 1, steps.length)}'
                 '  ·  ${l10n.examPoints(formatPoints(step.points))}',
-                style: TextStyle(
-                  color: kc.textSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: TextStyle(color: kc.textSecondary, fontWeight: FontWeight.w700),
               ),
             ),
             if (s.bank > 0)
@@ -407,32 +368,18 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
                   ),
                 ),
               ),
-            if (ex.statement.trim().isNotEmpty ||
-                ex.figure != null ||
-                ex.table != null)
+            if (ex.statement.trim().isNotEmpty || ex.figure != null || ex.table != null)
               MaxWidth(
                 child: Card(
                   margin: const EdgeInsets.only(top: KSpace.md),
                   child: ExpansionTile(
-                    key: ValueKey(
-                      'ex-${step.exerciseIndex}-${_openedStatements.contains(step.exerciseIndex) || firstOfExercise}',
-                    ),
-                    initiallyExpanded:
-                        firstOfExercise ||
-                        _openedStatements.contains(step.exerciseIndex),
+                    key: ValueKey('ex-${step.exerciseIndex}-${_openedStatements.contains(step.exerciseIndex) || firstOfExercise}'),
+                    initiallyExpanded: firstOfExercise || _openedStatements.contains(step.exerciseIndex),
                     onExpansionChanged: (open) => open
                         ? _openedStatements.add(step.exerciseIndex)
                         : _openedStatements.remove(step.exerciseIndex),
-                    title: Text(
-                      l10n.examExerciseText,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    childrenPadding: const EdgeInsets.fromLTRB(
-                      KSpace.md,
-                      0,
-                      KSpace.md,
-                      KSpace.md,
-                    ),
+                    title: Text(l10n.examExerciseText, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    childrenPadding: const EdgeInsets.fromLTRB(KSpace.md, 0, KSpace.md, KSpace.md),
                     expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       AssessText(ex.statement),
@@ -452,25 +399,17 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
                         children: [
                           Text(
                             '${step.part!.id})',
-                            style: TextStyle(
-                              color: kc.accentText,
-                              fontWeight: FontWeight.w800,
-                            ),
+                            style: TextStyle(color: kc.accentText, fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(width: KSpace.sm),
-                          Expanded(
-                            child: AssessText(step.part!.prompt, bold: true),
-                          ),
+                          Expanded(child: AssessText(step.part!.prompt, bold: true)),
                         ],
                       ),
               ),
             ),
             const SizedBox(height: KSpace.sm),
             MaxWidth(
-              child: Text(
-                l10n.examOnPaper,
-                style: TextStyle(color: kc.textSecondary, fontSize: 12),
-              ),
+              child: Text(l10n.examOnPaper, style: TextStyle(color: kc.textSecondary, fontSize: 12)),
             ),
           ],
         ),
@@ -486,9 +425,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
                 const Spacer(),
                 FilledButton.icon(
                   onPressed: () => _advance(paper, steps),
-                  icon: Icon(
-                    last ? Icons.flag_rounded : Icons.arrow_forward_rounded,
-                  ),
+                  icon: Icon(last ? Icons.flag_rounded : Icons.arrow_forward_rounded),
                   label: Text(last ? l10n.examFinish : l10n.examNext),
                 ),
               ],
@@ -516,10 +453,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
               color: kc.success,
               child: Text(
                 l10n.examSummaryLine(answered, skipped, late),
-                style: TextStyle(
-                  color: kc.success,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: TextStyle(color: kc.success, fontWeight: FontWeight.w800),
               ),
             ),
           ),

@@ -49,9 +49,7 @@ class StreakInfo {
       repairUntil: repair == null
           ? null
           : DateTime.tryParse('${repair['until']}'),
-      nextMilestone: j['next_milestone'] == null
-          ? null
-          : n(j['next_milestone']),
+      nextMilestone: j['next_milestone'] == null ? null : n(j['next_milestone']),
       surpriseWeek: j['surprise_week'] == true,
       daily5Week: n(j['daily5_week']),
       toCelebrate: [

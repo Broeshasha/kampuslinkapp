@@ -52,8 +52,7 @@ void _autoWeekFreeze(Ref ref, MissionStatus m) {
   if (wallet == null || wallet.weekFreezes <= 0) return;
   final last = m.weekStart.subtract(const Duration(days: 7));
   final monday = dayKey(last);
-  if (m.lastWeekDays >= m.weekGoal || wallet.frozenWeeks.contains(monday))
-    return;
+  if (m.lastWeekDays >= m.weekGoal || wallet.frozenWeeks.contains(monday)) return;
   // A run worth keeping: the week before last reached the goal (or was frozen).
   final runBefore = weeksInRow(
     m.missionDays,
@@ -80,17 +79,11 @@ void _autoWeekFreeze(Ref ref, MissionStatus m) {
 final bacCountdownProvider = Provider<({int value, bool days})?>((ref) {
   if (!ref.watch(isBacProvider)) return null;
   final config = ref.watch(catalogValueProvider)?.config ?? const {};
-  return bacCountdown(
-    config['bac_date'],
-    config['bac_date_confirmed'],
-    DateTime.now(),
-  );
+  return bacCountdown(config['bac_date'], config['bac_date_confirmed'], DateTime.now());
 });
 
 /// MOT-2: readiness bars of the bac subjects the student sees.
-final bacReadinessProvider = FutureProvider<List<SubjectReadiness>>((
-  ref,
-) async {
+final bacReadinessProvider = FutureProvider<List<SubjectReadiness>>((ref) async {
   ref.watch(pendingOpsProvider);
   if (!ref.watch(isBacProvider)) return const [];
   final modules = ref.watch(visibleModulesProvider).value ?? const [];

@@ -190,9 +190,8 @@ class _ItemTileState extends ConsumerState<_ItemTile> {
         !owned &&
         !(item.isFreeze &&
             (item.isWeekFreeze
-                ? (wallet?.weekFreezes ?? 0) >=
-                      (wallet?.maxWeekFreezes ?? 1 << 20)
-                : (wallet?.freezes ?? 0) >= (wallet?.maxFreezes ?? 1 << 20))) &&
+                    ? (wallet?.weekFreezes ?? 0) >= (wallet?.maxWeekFreezes ?? 1 << 20)
+                    : (wallet?.freezes ?? 0) >= (wallet?.maxFreezes ?? 1 << 20))) &&
         balance < item.price;
 
     return Padding(

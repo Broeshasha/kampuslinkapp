@@ -108,9 +108,7 @@ class ProfilePage extends ConsumerWidget {
             UnlockController.debugDaysOffset++;
             ref.read(unlockProvider.notifier).evaluate();
           },
-          child: Text(
-            'Unlock: +1 day (now +${UnlockController.debugDaysOffset}, stage ${ref.watch(unlockProvider).stage}) (debug)',
-          ),
+          child: Text('Unlock: +1 day (now +${UnlockController.debugDaysOffset}, stage ${ref.watch(unlockProvider).stage}) (debug)'),
         ),
         TextButton(
           onPressed: () => context.go('/design'),

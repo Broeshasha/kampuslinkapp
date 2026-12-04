@@ -317,12 +317,9 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                 onQuiz: _openQuiz,
                 onNext: _leave,
                 // job 6 (switch p2_challenge): challenge a friend on this chapter
-                onChallenge:
-                    ref.watch(phase2FlagsProvider).challenge &&
+                onChallenge: ref.watch(phase2FlagsProvider).challenge &&
                         ref.watch(unlockProvider).has(3)
-                    ? () => context.push(
-                        challengeRouteFor(widget.moduleId, row.unitJson),
-                      )
+                    ? () => context.push(challengeRouteFor(widget.moduleId, row.unitJson))
                     : null,
               ),
             ),

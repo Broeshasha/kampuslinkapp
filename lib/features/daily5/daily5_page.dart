@@ -121,9 +121,7 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     surprise: _surprise,
     reminderSet: remindersOn(ref),
     onHome: () => Navigator.of(context).maybePop(),
-    onChallenge:
-        ref.watch(phase2FlagsProvider).challenge &&
-            ref.watch(unlockProvider).has(3)
+    onChallenge: ref.watch(phase2FlagsProvider).challenge && ref.watch(unlockProvider).has(3)
         ? () => context.push('/challenge/new')
         : null,
     onReminder: () async {
