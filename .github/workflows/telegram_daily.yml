@@ -56,6 +56,7 @@ jobs:
           python-version: '3.11'
 
       - name: Post what is due
+        id: post
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL: ${{ secrets.TELEGRAM_CHANNEL }}
@@ -88,7 +89,7 @@ jobs:
           exit 1
 
       - name: Tell the founder (autopilot alert)
-        if: failure()
+        if: failure() && steps.post.outputs.health_only != 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}

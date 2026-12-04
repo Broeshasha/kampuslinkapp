@@ -100,7 +100,11 @@ export function findProblems(now, facts) {
   }
   const tg = facts.telegram;
   if (tg) {
-    if (minute >= hm(14) && !tg.poll) p.push({ key: 'tg_poll', text: 'Telegram: today\'s 13:00 poll was not posted. It is retried every 15 min until 17:59. Nothing to do.' });
+    if (minute >= hm(14) && !tg.poll) {
+      p.push({ key: 'tg_poll', text: minute < hm(18)
+        ? 'Telegram: today\'s 13:00 poll was not posted yet. It is retried every 15 min until 17:59. Nothing to do.'
+        : 'Telegram: today\'s 13:00 poll was not posted (its window ended at 18:00; it is never posted late). Tonight\'s solution is skipped; tomorrow runs normally. Nothing to do.' });
+    }
     if (minute >= hm(21) && !tg.card) p.push({ key: 'tg_card', text: 'Telegram: today\'s 20:00 card was not posted. It is retried until 21:29. Nothing to do.' });
     if (minute >= hm(22) && tg.poll && !tg.solution) p.push({ key: 'tg_solution', text: 'Telegram: the 21:30 solution was not posted. Students who answered the poll did not get the answer. Tell Claude tomorrow.' });
   }

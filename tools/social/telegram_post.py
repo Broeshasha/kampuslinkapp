@@ -484,6 +484,10 @@ def main(argv=None) -> int:
                       "the runs between 13:00 and 18:00. Tonight's solution will be skipped. "
                       '(This run is red once to send you an email; the next runs are normal.)')
         rc = 1
+        out = os.environ.get('GITHUB_OUTPUT')
+        if out:  # the workflow's alert step skips this one: kl-push already sends the founder 'poll not posted'
+            with open(out, 'a', encoding='utf-8') as f:
+                f.write('health_only=true' + chr(10))
     save_state(state_file, state, day)
     summary(status)
     return rc
