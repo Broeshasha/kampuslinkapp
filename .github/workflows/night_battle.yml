@@ -6,7 +6,7 @@ name: Night Battle games
 #   - private bucket kl-live-private: live/games/<id>.json (with answers) and live/schedule.json (for /live/next)
 # Then, ONLY when the switch "enabled" in nb_schedule.json is true, it loads (arms) the games of the next 36 hours
 # into kl-live. While the switch is off, kl-live gets an empty schedule: no game can start.
-# A published day is never rebuilt. Safe to run any number of times. Started by kl-push (autopilot) every morning;
+# Once the switch is on, a published day is never rebuilt (while off, every run rebuilds all 60 days). Safe to run any number of times. Started by kl-push (autopilot) every morning;
 # GitHub's own cron below is only the backup.
 on:
   schedule:
@@ -44,6 +44,7 @@ jobs:
         run: python tools/nb/build_nb.py --out _nb | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Switch off -> empty schedule for kl-live
+        id: sw
         run: |
           python - <<'EOF'
           import json
@@ -52,6 +53,9 @@ jobs:
               json.dump({'schema': 1, 'games': [], 'note': 'Night Battle switched off'},
                         open('_nb/private/live/schedule.json', 'w', encoding='utf-8'))
               print('switch OFF: kl-live gets an empty schedule')
+          import os
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              print('on=' + ('true' if nb.get('enabled') else 'false'), file=f)
           EOF
 
       - name: Upload (public CDN + private bucket)
@@ -69,7 +73,11 @@ jobs:
           for f in _nb/private/live/games/*.json; do put kl-live-private "${f#_nb/private/}" "$f" 0; done
           put kl-live-private live/schedule.json _nb/private/live/schedule.json 0
           for f in _nb/public/v1/nb/2*.json; do put kampuslink-uploads "${f#_nb/public/}" "$f" 300; done
-          put kampuslink-uploads v1/nb/index.json _nb/public/v1/nb/index.json 60
+          # the index freezes the published days: only once the switch is on (while off, every run rebuilds them,
+          # so builder fixes made before the launch still apply)
+          if [ "${{ steps.sw.outputs.on }}" = "true" ]; then
+            put kampuslink-uploads v1/nb/index.json _nb/public/v1/nb/index.json 60
+          fi
           put kampuslink-uploads v1/nb/schedule.json _nb/public/v1/nb/schedule.json 60
 
       - name: Arm the next 36 hours of games (switch ON only)
