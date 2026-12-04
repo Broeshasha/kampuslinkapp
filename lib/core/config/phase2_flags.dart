@@ -23,6 +23,11 @@ class Phase2Flags {
     this.liteDefault = false,
     this.onboarding = false,
     this.challenge = false,
+    this.worldMap = false,
+    this.episodeCards = false,
+    this.gameModes = false,
+    this.smartTimers = false,
+    this.botPersonality = false,
   });
 
   factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
@@ -35,6 +40,11 @@ class Phase2Flags {
       liteDefault: on('p2_lite_default'),
       onboarding: on('p2_onboarding'),
       challenge: on('p2_challenge'),
+      worldMap: on('p2_world_map'),
+      episodeCards: on('p2_episode_cards'),
+      gameModes: on('p2_game_modes'),
+      smartTimers: on('p2_smart_timers'),
+      botPersonality: on('p2_bot_personality'),
     );
   }
 
@@ -46,6 +56,27 @@ class Phase2Flags {
 
   /// «تحدَّ صديقًا» entry points (job 6): Home, end of lesson, result screens.
   final bool challenge;
+
+  /// Games A-C: world map per subject (Study -> subject -> Play), level
+  /// games vs the labelled bot, the Home "Continue" card.
+  final bool worldMap;
+
+  /// Games C: top card of each lesson (its flash cards + a 5-question game)
+  /// and «Test yourself now» at the end of the lesson.
+  final bool episodeCards;
+
+  /// Games F: the level modes (speed true/false, survival, time attack,
+  /// find the mistake, boss) and the lengths (5 / 10 / 15 / bac exercise).
+  /// Off = every level is a classic 10-question game.
+  final bool gameModes;
+
+  /// Games G: per-question timers from kind + reading time + figure, and
+  /// the «no timer» option. Off = the pool's own timer per question.
+  final bool smartTimers;
+
+  /// Games D: the bot's short lines, reactions and the «quiet bot» setting.
+  /// Off = the bot is only its label and its score.
+  final bool botPersonality;
 }
 
 /// true, or a list that contains [userId] or its fingerprint

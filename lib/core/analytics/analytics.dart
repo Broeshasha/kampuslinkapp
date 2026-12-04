@@ -59,6 +59,14 @@ class Analytics {
     'answer_reveal',
     'content_fallback',
     'sync_error',
+    // games (numbers / short codes only)
+    'level_started',
+    'level_finished',
+    'level_up',
+    'mode_played',
+    'episode_cards_opened',
+    'episode_game_played',
+    'reaction_sent',
   };
 
   static const userProps = {'track', 'stream', 'year', 'ui_lang'};
