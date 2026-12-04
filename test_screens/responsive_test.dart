@@ -1,4 +1,5 @@
-// Responsive check of every new (Phase 2) screen, pages with their real code and fake servers:
+// Responsive check of every new (Phase 2) screen and of the older screens students use most
+// (lesson reader, subject list, chapter page, profile, mock exam), real code and fake servers:
 //   sizes: 360x640 small, 320x568 (= 360 wide with Android "display size: large"), 390x844 normal,
 //          430x932 large, 344x882 foldable closed, 673x841 foldable open, 800x1280 tablet,
 //          1280x800 tablet landscape, 844x390 phone landscape
@@ -17,6 +18,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -24,7 +26,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kampuslink/core/auth/auth_repository.dart';
 import 'package:kampuslink/core/config/phase2_flags.dart';
+import 'package:kampuslink/core/connectivity/connectivity.dart';
+import 'package:kampuslink/core/theme/app_theme.dart';
+import 'package:kampuslink/data/assess/assess_models.dart';
+import 'package:kampuslink/data/catalog/catalog.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/data/challenge/challenge_repository.dart';
 import 'package:kampuslink/data/channels/channels_repository.dart';
@@ -33,22 +40,32 @@ import 'package:kampuslink/data/core_loop/daily5_progress.dart';
 import 'package:kampuslink/data/core_loop/streak_info.dart';
 import 'package:kampuslink/data/db/app_database.dart';
 import 'package:kampuslink/data/home/home_repository.dart';
+import 'package:kampuslink/data/learning/learning_providers.dart';
 import 'package:kampuslink/data/learning/progress_repository.dart';
 import 'package:kampuslink/data/learning/quiz_repository.dart';
+import 'package:kampuslink/data/providers.dart';
 import 'package:kampuslink/data/sync/outbox_repository.dart';
 import 'package:kampuslink/data/unlock/unlock_stages.dart';
+import 'package:kampuslink/features/assess/exam_pages.dart';
+import 'package:kampuslink/features/assess/exam_step_page.dart';
 import 'package:kampuslink/features/challenge/challenge_landing.dart';
 import 'package:kampuslink/features/challenge/challenge_pages.dart';
 import 'package:kampuslink/features/channels/channels_pages.dart';
 import 'package:kampuslink/features/daily5/daily5_page.dart';
 import 'package:kampuslink/features/daily5/fhemt_frame.dart';
 import 'package:kampuslink/features/daily5/fhemt_home_page.dart';
+import 'package:kampuslink/features/lesson/lesson_reader_page.dart';
+import 'package:kampuslink/features/modules/module_page.dart';
+import 'package:kampuslink/features/modules/modules_page.dart';
+import 'package:kampuslink/features/profile/profile_page.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:kampuslink/ui/fhemt/channels/channel_screens.dart';
 import 'package:kampuslink/ui/fhemt/core/core_loop.dart';
 import 'package:kampuslink/ui/fhemt/models.dart';
 import 'package:kampuslink/ui/fhemt/streak.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'old_screens_data.dart';
 
 Future<void> _font(String family, List<String> assets) async {
   final loader = FontLoader(family);
@@ -132,9 +149,22 @@ class _Streak extends StreakController {
   Future<void> refresh() async {}
 }
 
+/// Signed-in bac student numbers (what get_me sends; a made-up username, no names).
+class _Stats extends ServerStatsController {
+  @override
+  AsyncValue<Map<String, dynamic>?> build() => const AsyncData({
+    'username': 'swift_comet42',
+    'speciality_name': 'علوم تجريبية',
+    'academic_year': '3AS',
+    'xp': 1240,
+    'current_streak': 6,
+  });
+}
+
 /// One screen of the check: how to build it, and what the fake phone/server has.
 class Screen {
-  const Screen(this.build, {this.prefs = const {}, this.challenge = const {}, this.page = false, this.wait = 4});
+  const Screen(this.build,
+      {this.prefs = const {}, this.challenge = const {}, this.page = false, this.wait = 4, this.seed});
   final Widget Function(String lang) build;
   final Map<String, Object> prefs;
 
@@ -146,6 +176,9 @@ class Screen {
 
   /// Frames (100 ms) to let it load.
   final int wait;
+
+  /// Older screen (app theme, signed-in bac student, local database filled by [seed]).
+  final Future<void> Function(AppDatabase db)? seed;
 }
 
 void main() {
@@ -235,6 +268,27 @@ void main() {
         challenge: challenge(played: true)),
     'challenge_web': Screen((_) => ChallengeLandingPage(code: 'ABCD23',
         load: () async => {...challenge(played: false)}..remove('questions')), page: true),
+    // older screens (1.4.x), real pages on a filled local database
+    'lesson_ar': Screen((_) => const LessonReaderPage(moduleId: physicsModule, lessonId: lessonAr),
+        page: true, seed: seedPhysics),
+    'lesson_fr': Screen((_) => const LessonReaderPage(moduleId: physicsModule, lessonId: lessonFr),
+        page: true, seed: seedPhysics),
+    'subjects': Screen((_) => const ModulesPage(), page: true, seed: seedModules),
+    'chapters': Screen((_) => const ModulePage(moduleId: physicsModule), page: true,
+        seed: (db) async {
+          await seedModules(db);
+          await seedPhysics(db);
+          await seedExam(db, status: AttemptStatus.finished);
+        }),
+    'profile': Screen((_) => const ProfilePage(), page: true, seed: seedModules),
+    'exam_list': Screen((_) => const ExamListPage(moduleId: physicsModule), page: true,
+        seed: (db) => seedExam(db, status: AttemptStatus.finished)),
+    'exam_paper': Screen((_) => const ExamPage(paperId: examPaperId, attemptId: 'a1'), page: true,
+        seed: (db) => seedExam(db, status: AttemptStatus.inProgress)),
+    'exam_step': Screen((_) => const ExamStepPage(paperId: examPaperId, attemptId: 'a1'), page: true,
+        seed: (db) => seedExam(db, status: AttemptStatus.inProgress)),
+    'exam_correction': Screen((_) => const ExamPage(paperId: examPaperId, attemptId: 'a1'), page: true,
+        seed: (db) => seedExam(db, status: AttemptStatus.finished)),
   };
 
   final problems = <String>[];
@@ -245,8 +299,11 @@ void main() {
     // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues(sc.prefs);
     final p = await SharedPreferences.getInstance();
-    final db = AppDatabase(NativeDatabase.memory());
+    final db = AppDatabase(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
     addTearDown(db.close);
+    final seed = sc.seed;
+    final old = seed != null;
+    if (old) await seed(db);
     final outbox = _Outbox();
     final body = sc.page ? sc.build(lang) : FhemtFrame(child: Scaffold(body: sc.build(lang)));
     await t.pumpWidget(
@@ -276,6 +333,15 @@ void main() {
               200,
             ),
           )),
+          if (old) ...[
+            appDatabaseProvider.overrideWithValue(db),
+            connectivityProvider.overrideWith((ref) => Stream.value(true)),
+            isSignedInProvider.overrideWithValue(true),
+            isGuestProvider.overrideWithValue(false),
+            catalogValueProvider.overrideWithValue(null),
+            isBacProvider.overrideWithValue(true),
+            serverStatsProvider.overrideWith(_Stats.new),
+          ],
           challengeRepositoryProvider.overrideWithValue(ChallengeRepository(
             db: db,
             quiz: QuizRepository(db, OutboxRepository(db), ProgressRepository(db, OutboxRepository(db))),
@@ -286,6 +352,7 @@ void main() {
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
+          theme: old ? AppTheme.light : null,
           locale: Locale(lang),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -306,44 +373,67 @@ void main() {
     for (final entry in screens.entries) {
       testWidgets('responsive ${entry.key} $lang', (t) async {
         addTearDown(t.view.reset);
-        for (final size in sizes.entries) {
-          for (final scale in scales) {
-            t.view.physicalSize = size.value * 2;
-            t.view.devicePixelRatio = 2;
-            final where = '${entry.key} $lang ${size.key} x$scale';
-            await pumpScreen(t, entry.key, entry.value, lang, scale);
-            for (var e = t.takeException(); e != null; e = t.takeException()) {
-              problems.add('$where: ${'$e'.split('\n').first}');
-            }
-            // text cut with "..." (only what is on screen)
-            for (final r in t.renderObjectList<RenderParagraph>(find.byType(RichText))) {
-              if (r.attached && r.didExceedMaxLines && r.hasSize) {
-                final text = r.text.toPlainText().replaceAll('\n', ' ');
-                final key = '${entry.key} $lang: "${text.length > 40 ? '${text.substring(0, 40)}…' : text}"';
-                if (!cut.any((c) => c.startsWith(key))) cut.add('$key (first at ${size.key} x$scale)');
+        // which widget broke (file:line), listed under the error's first line
+        final culprits = <String>[];
+        final onError = FlutterError.onError;
+        FlutterError.onError = (d) {
+          final culprit = d.informationCollector
+              ?.call()
+              .whereType<DiagnosticsProperty<Object>>()
+              .where((p) => p is DiagnosticsDebugCreator || '${p.name}'.contains('error-causing widget'))
+              .map((p) => '${p.value}'.replaceAll('\n', ' '))
+              .map((v) => v.length > 300 ? v.substring(0, 300) : v)
+              .firstOrNull;
+          final first = d.exceptionAsString().split('\n').first;
+          culprits.add(culprit == null ? first : '$first @ $culprit');
+          onError?.call(d);
+        };
+        try {
+          for (final size in sizes.entries) {
+            for (final scale in scales) {
+              t.view.physicalSize = size.value * 2;
+              t.view.devicePixelRatio = 2;
+              final where = '${entry.key} $lang ${size.key} x$scale';
+              await pumpScreen(t, entry.key, entry.value, lang, scale);
+              for (var e = t.takeException(); e != null; e = t.takeException()) {
+                problems.add('$where: ${'$e'.split('\n').first}');
               }
-            }
-            if (size.key == 'small' && scale == 1.0) {
-              final h = t.ensureSemantics();
-              final ev = await androidTapTargetGuideline.evaluate(t);
-              if (!ev.passed) {
-                for (final line in ev.reason!.split('\n').where((l) => l.trim().isNotEmpty)) {
-                  tap.add('${entry.key} $lang: ${line.trim()}');
+              for (final w in culprits.toSet()) {
+                problems.add('$where:   $w');
+              }
+              culprits.clear();
+              // text cut with "..." (only what is on screen)
+              for (final r in t.renderObjectList<RenderParagraph>(find.byType(RichText))) {
+                if (r.attached && r.didExceedMaxLines && r.hasSize) {
+                  final text = r.text.toPlainText().replaceAll('\n', ' ');
+                  final key = '${entry.key} $lang: "${text.length > 40 ? '${text.substring(0, 40)}…' : text}"';
+                  if (!cut.any((c) => c.startsWith(key))) cut.add('$key (first at ${size.key} x$scale)');
                 }
               }
-              h.dispose();
+              if (size.key == 'small' && scale == 1.0) {
+                final h = t.ensureSemantics();
+                final ev = await androidTapTargetGuideline.evaluate(t);
+                if (!ev.passed) {
+                  for (final line in ev.reason!.split('\n').where((l) => l.trim().isNotEmpty)) {
+                    tap.add('${entry.key} $lang: ${line.trim()}');
+                  }
+                }
+                h.dispose();
+              }
+              if (autoUpdateGoldenFiles && lang != 'en' && pictureSizes.contains(size.key) &&
+                  pictureScales.contains(scale)) {
+                await expectLater(
+                  find.byType(MaterialApp),
+                  matchesGoldenFile('../docs/claude/screens/resp_${entry.key}_${size.key}_x${scale}_$lang.png'),
+                );
+              }
+              await t.pumpWidget(const SizedBox()); // stop timers
+              await t.pump(const Duration(seconds: 3));
+              t.takeException();
             }
-            if (autoUpdateGoldenFiles && lang != 'en' && pictureSizes.contains(size.key) &&
-                pictureScales.contains(scale)) {
-              await expectLater(
-                find.byType(MaterialApp),
-                matchesGoldenFile('../docs/claude/screens/resp_${entry.key}_${size.key}_x${scale}_$lang.png'),
-              );
-            }
-            await t.pumpWidget(const SizedBox()); // stop timers
-            await t.pump(const Duration(seconds: 3));
-            t.takeException();
           }
+        } finally {
+          FlutterError.onError = onError;
         }
       });
     }
