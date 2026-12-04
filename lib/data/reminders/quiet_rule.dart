@@ -21,12 +21,10 @@ const quietMaghribAsset = 'tools/autopilot/data/maghrib_algiers_2026_27.json';
 /// Days are Algiers wall dates (only year / month / day are read).
 class QuietRule {
   QuietRule({
-    required List<({String from, String to})> holidays,
-    required Set<String> publicHolidays,
-    required Map<String, int> maghrib,
-  }) : _holidays = holidays,
-       _publicHolidays = publicHolidays,
-       _maghrib = maghrib;
+    required this.holidays,
+    required this.publicHolidays,
+    required this.maghribTimes,
+  });
 
   factory QuietRule.fromJson(
     Map<String, dynamic> calendar,
@@ -53,7 +51,7 @@ class QuietRule {
     return QuietRule(
       holidays: holidays,
       publicHolidays: publicHolidays,
-      maghrib: times,
+      maghribTimes: times,
     );
   }
 
@@ -62,12 +60,15 @@ class QuietRule {
   factory QuietRule.nightOnly() => QuietRule(
     holidays: const [],
     publicHolidays: const {},
-    maghrib: const {},
+    maghribTimes: const {},
   );
 
-  final List<({String from, String to})> _holidays;
-  final Set<String> _publicHolidays;
-  final Map<String, int> _maghrib;
+  /// Holiday periods (inclusive 'YYYY-MM-DD' days with no class).
+  final List<({String from, String to})> holidays;
+  final Set<String> publicHolidays;
+
+  /// 'YYYY-MM-DD' -> Maghrib minute of the day.
+  final Map<String, int> maghribTimes;
 
   static QuietRule? _cached;
 
@@ -105,14 +106,14 @@ class QuietRule {
   /// Holiday / public holiday (no school), like day_sim.free_day.
   bool freeDay(DateTime day) {
     final iso = isoDay(day);
-    for (final h in _holidays) {
+    for (final h in holidays) {
       if (h.from.compareTo(iso) <= 0 && iso.compareTo(h.to) <= 0) return true;
     }
-    return _publicHolidays.contains(iso);
+    return publicHolidays.contains(iso);
   }
 
   /// Maghrib minute of the day (Algiers), null = not in the file.
-  int? maghrib(DateTime day) => _maghrib[isoDay(day)];
+  int? maghrib(DateTime day) => maghribTimes[isoDay(day)];
 
   /// 'night' / 'school' / 'maghrib', or null = a notification may ring.
   String? reason(DateTime day, int minute) {
