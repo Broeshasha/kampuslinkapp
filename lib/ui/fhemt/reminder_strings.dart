@@ -1,0 +1,115 @@
+import 'package:flutter/widgets.dart';
+
+/// Texts of the exact-time reminders (settings rows + notification texts).
+/// Same pattern as fhemt_strings.dart: `_t(Arabic, French, English)`; the
+/// English is the meaning of the Arabic.
+/// - ALL Arabic here: NEEDS NATIVE CHECK (simple Fusha, Western digits).
+/// - Kind texts only: no guilt, no pressure, no fake urgency.
+/// Works without a BuildContext too (background isolates): ReminderStrings(lang).
+class ReminderStrings {
+  const ReminderStrings(this.lang);
+
+  /// 'ar', 'fr' or 'en'.
+  final String lang;
+
+  static ReminderStrings of(BuildContext context) {
+    final code = Localizations.maybeLocaleOf(context)?.languageCode ?? 'ar';
+    return ReminderStrings(
+      const ['ar', 'fr', 'en'].contains(code) ? code : 'en',
+    );
+  }
+
+  /// Any language code -> one of ours (French when unknown, like the app).
+  static ReminderStrings forCode(String? code) =>
+      ReminderStrings(const ['ar', 'fr', 'en'].contains(code) ? code! : 'fr');
+
+  String _t(String ar, String fr, String en) => switch (lang) {
+    'ar' => ar,
+    'fr' => fr,
+    _ => en,
+  };
+
+  // ------------------------------------------------------------- Settings
+  // NEEDS NATIVE CHECK. "On time, only if today's challenge is not done yet"
+  String get daily5Exact => _t(
+    'في وقتك بالضبط، فقط إذا لم تُنهِ تحدي اليوم بعد',
+    'À l\'heure pile, seulement si le défi du jour n\'est pas fait',
+    'On time, only if today\'s challenge is not done yet',
+  );
+
+  // NEEDS NATIVE CHECK. "Night Battle reminder"
+  String get nbReminder =>
+      _t('تذكير سهرة المنافسة', 'Rappel Night Battle', 'Night Battle reminder');
+
+  // NEEDS NATIVE CHECK. "At 20:20, on nights with a game"
+  String nbReminderSub(String time) => _t(
+    'على الساعة $time، في الليالي التي فيها منافسة',
+    'À $time, les soirs de partie',
+    'At $time, on nights with a game',
+  );
+
+  // NEEDS NATIVE CHECK. "Messages from Fhemt" (server reminders)
+  String get serverNudges =>
+      _t('رسائل من فهمت', 'Messages de Fhemt', 'Messages from Fhemt');
+
+  // NEEDS NATIVE CHECK. "At most one a day, when you forget"
+  String get serverNudgesSub => _t(
+    'رسالة واحدة في اليوم على الأكثر، إذا نسيت',
+    'Un message par jour au plus, si tu oublies',
+    'At most one a day, if you forget',
+  );
+
+  // NEEDS NATIVE CHECK. "Never at night, during school hours or at Maghrib."
+  String get quietNote => _t(
+    'لا تذكير في الليل ولا في أوقات الدراسة ولا عند المغرب.',
+    'Jamais la nuit, pendant les cours ou au Maghrib.',
+    'Never at night, during school hours or at Maghrib.',
+  );
+
+  // NEEDS NATIVE CHECK. "This phone may deliver reminders a few minutes late."
+  String get inexactNote => _t(
+    'قد يصل التذكير متأخرًا ببضع دقائق على هذا الهاتف.',
+    'Sur ce téléphone, le rappel peut arriver quelques minutes en retard.',
+    'On this phone, reminders may come a few minutes late.',
+  );
+
+  // NEEDS NATIVE CHECK. "Allow exact time"
+  String get allowExact => _t(
+    'السماح بالوقت الدقيق',
+    'Autoriser l\'heure exacte',
+    'Allow exact time',
+  );
+
+  // ------------------------------------------------------- Notifications
+  // NEEDS NATIVE CHECK. Android channel name: "Night Battle"
+  String get nbChannel => _t('سهرة المنافسة', 'Night Battle', 'Night Battle');
+
+  // NEEDS NATIVE CHECK. "Reminder 10 minutes before the Night Battle"
+  String get nbChannelDescription => _t(
+    'تذكير قبل بداية سهرة المنافسة',
+    'Rappel avant le début du Night Battle',
+    'Reminder before the Night Battle starts',
+  );
+
+  // NEEDS NATIVE CHECK. "Night Battle at 20:30"
+  String nbTitle(String time) => _t(
+    'سهرة المنافسة على الساعة $time',
+    'Night Battle à $time',
+    'Night Battle at $time',
+  );
+
+  // NEEDS NATIVE CHECK. "It starts soon. Join if you feel like it."
+  String get nbBody => _t(
+    'تبدأ بعد قليل. انضمّ إن أردت.',
+    'Ça commence bientôt. Rejoins-nous si tu veux.',
+    'It starts soon. Join if you feel like it.',
+  );
+
+  // NEEDS NATIVE CHECK. "It starts soon. Today's challenge is waiting for
+  // you too, whenever you like."
+  String get nbBodyWithDaily5 => _t(
+    'تبدأ بعد قليل. وتحدي اليوم ينتظرك أيضًا متى شئت.',
+    'Ça commence bientôt. Le défi du jour t\'attend aussi, quand tu veux.',
+    'It starts soon. Today\'s challenge is waiting too, whenever you like.',
+  );
+}

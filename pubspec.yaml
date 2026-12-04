@@ -54,6 +54,9 @@ flutter:
     - assets/fonts/OFL-Cairo.txt
     - assets/fonts/OFL-Noto.txt
     - assets/sounds/
+    # Exact reminders: the quiet rule's school calendar + Maghrib times (same files as tools/autopilot)
+    - tools/autopilot/data/calendar_2026_27.json
+    - tools/autopilot/data/maghrib_algiers_2026_27.json
   fonts:
     - family: Cairo
       fonts:

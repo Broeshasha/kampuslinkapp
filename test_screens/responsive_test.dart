@@ -44,6 +44,12 @@ import 'package:kampuslink/data/learning/learning_providers.dart';
 import 'package:kampuslink/data/learning/progress_repository.dart';
 import 'package:kampuslink/data/learning/quiz_repository.dart';
 import 'package:kampuslink/data/providers.dart';
+import 'package:kampuslink/data/reminders/exact_reminders.dart';
+import 'package:kampuslink/data/reminders/nb_alarms.dart';
+import 'package:kampuslink/data/reminders/reminder_controller.dart';
+import 'package:kampuslink/data/reminders/reminder_notifier.dart';
+import 'package:kampuslink/data/reminders/reminder_state.dart';
+import 'package:kampuslink/data/reminders/reminder_texts.dart';
 import 'package:kampuslink/data/sync/outbox_repository.dart';
 import 'package:kampuslink/data/unlock/unlock_stages.dart';
 import 'package:kampuslink/features/assess/exam_pages.dart';
@@ -58,6 +64,7 @@ import 'package:kampuslink/features/lesson/lesson_reader_page.dart';
 import 'package:kampuslink/features/modules/module_page.dart';
 import 'package:kampuslink/features/modules/modules_page.dart';
 import 'package:kampuslink/features/profile/profile_page.dart';
+import 'package:kampuslink/features/reminders/reminders_page.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:kampuslink/ui/fhemt/channels/channel_screens.dart';
 import 'package:kampuslink/ui/fhemt/core/core_loop.dart';
@@ -159,6 +166,35 @@ class _Stats extends ServerStatsController {
     'xp': 1240,
     'current_streak': 6,
   });
+}
+
+class _Phone implements ReminderNotifier {
+  @override
+  Future<void> init(void Function(String?, String?) onTap) async {}
+  @override
+  Future<bool> enabled() async => true;
+  @override
+  Future<bool> requestPermission() async => true;
+  @override
+  Future<void> cancelAll() async {}
+  @override
+  Future<void> schedule(List<ReminderSlot> slots, ReminderTexts texts) async {}
+  @override
+  Future<String?> launchPayload() async => null;
+}
+
+/// A phone that refuses exact alarms (Android 14+ default): the one-line note shows.
+class _NoExact implements NbAlarms {
+  @override
+  Future<bool?> exactAllowed() async => false;
+  @override
+  Future<void> cancel(int id) async {}
+  @override
+  Future<void> schedule(int id, DateTime at, String title, String body, String payload,
+      {required String channelName, required String channelDescription}) async {}
+  @override
+  Future<void> showNow(int id, String title, String body, String payload,
+      {required String channelName, required String channelDescription}) async {}
 }
 
 /// One screen of the check: how to build it, and what the fake phone/server has.
@@ -281,6 +317,9 @@ void main() {
           await seedExam(db, status: AttemptStatus.finished);
         }),
     'profile': Screen((_) => const ProfilePage(), page: true, seed: seedModules),
+    // Profile > Reminders with the exact-time reminders + Night Battle switches on (phone refuses exact alarms)
+    'reminders': Screen((_) => const RemindersPage(), page: true, seed: (_) async {},
+        prefs: {reminderStateKey: jsonEncode(const ReminderState(enabled: true, studyTime: '20:30').toJson())}),
     'exam_list': Screen((_) => const ExamListPage(moduleId: physicsModule), page: true,
         seed: (db) => seedExam(db, status: AttemptStatus.finished)),
     'exam_paper': Screen((_) => const ExamPage(paperId: examPaperId, attemptId: 'a1'), page: true,
@@ -313,7 +352,12 @@ void main() {
           bacStreamProvider.overrideWithValue('se'),
           streakProvider.overrideWith(_Streak.new),
           unlockProvider.overrideWith(() => _Stage(name == 'home_stage1' ? 1 : 3)),
-          phase2FlagsProvider.overrideWithValue(const Phase2Flags(homeV2: true, channels: true, challenge: true)),
+          phase2FlagsProvider.overrideWithValue(name == 'reminders'
+              ? const Phase2Flags(homeV2: true, channels: true, challenge: true, nightBattle: true,
+                  exactReminders: true)
+              : const Phase2Flags(homeV2: true, channels: true, challenge: true)),
+          reminderNotifierProvider.overrideWithValue(_Phone()),
+          nbAlarmsProvider.overrideWithValue(_NoExact()),
           homeFetchProvider.overrideWithValue((u, h) async => throw Exception('offline')),
           coreLoopRepositoryProvider.overrideWithValue(CoreLoopRepository(
             outbox: outbox,

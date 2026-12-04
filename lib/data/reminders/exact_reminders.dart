@@ -1,0 +1,429 @@
+import 'dart:async';
+import 'dart:ui' show DartPluginRegistrant, PlatformDispatcher;
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform, immutable;
+import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:workmanager/workmanager.dart';
+
+import '../../core/config/phase2_flags.dart';
+import '../../core/l10n/locale_controller.dart'
+    show sharedPrefsProvider, supportedLanguageCodes, fallbackLanguageCode;
+import '../../core/logging/logger.dart';
+import '../../features/night_battle/nb_reminder_pref.dart';
+import '../../ui/fhemt/events.dart';
+import '../core_loop/daily5_progress.dart'
+    show daily5ProgressProvider, bacStreamProvider;
+import '../profile/waitlist_check.dart' show waitlistCallbackDispatcher;
+import '../push/push_registration.dart' show pushTokenSyncProvider;
+import 'exact_plan.dart';
+import 'nb_alarms.dart';
+import 'nb_reminder_runner.dart';
+import 'quiet_rule.dart';
+import 'reminder_controller.dart';
+
+/// EXACT-TIME REMINDERS (founder decisions A-I, Dec 2026).
+///  - Night Battle (switch p2_night_battle): local reminder at 20:20 on the
+///    nights the student asked for + FCM topics `nb_<stream>` / nb_shared as a
+///    backup (data message; shown only if the local one was not planned).
+///  - Daily 5 (switch p2_exact_reminders): the existing study reminder at the
+///    exact slot time, quiet rule, not after today's Daily 5, and not at
+///    20:30 on a Night Battle night when the Night Battle reminder is on.
+/// Both switches off = the app behaves exactly as before.
+
+/// "Messages from Fhemt" (server pushes) turned off by the student.
+const serverNudgesOffKey = 'server_nudges_off_v1';
+const exactTask = 'kampuslink.exact_reminders';
+const _exactTaskOnKey = 'exact_reminders_task_v1';
+const _scheduledLoggedKey = 'reminder_scheduled_logged_v1';
+const _firedLoggedKey = 'reminder_fired_logged_v1';
+
+final nbAlarmsProvider = Provider<NbAlarms>(
+  (ref) => LocalNbAlarms(initPlugin: false),
+);
+
+class FcmNbTopics implements NbTopics {
+  @override
+  Future<void> subscribe(String topic) => FirebaseMessaging.instance
+      .subscribeToTopic(topic)
+      .timeout(const Duration(seconds: 10));
+
+  @override
+  Future<void> unsubscribe(String topic) => FirebaseMessaging.instance
+      .unsubscribeFromTopic(topic)
+      .timeout(const Duration(seconds: 10));
+}
+
+bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+/// null = no topics (web, tests, Firebase not started yet).
+final nbTopicsProvider = Provider<NbTopics?>((ref) {
+  if (!_android) return null;
+  try {
+    return Firebase.apps.isEmpty ? null : FcmNbTopics();
+  } catch (_) {
+    return null;
+  }
+});
+
+final nbFetchProvider = Provider<NbFetch>((ref) => cdnJson);
+
+/// The two switches for screens; never throws (no catalog / no sign-in in
+/// some tests = both off).
+final exactFlagsProvider = Provider<({bool nightBattle, bool exact})>((ref) {
+  try {
+    final f = ref.watch(phase2FlagsProvider);
+    return (nightBattle: f.nightBattle, exact: f.exactReminders);
+  } catch (_) {
+    return (nightBattle: false, exact: false);
+  }
+});
+
+/// Overridable clock (tests).
+final exactClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+@immutable
+class ExactStatus {
+  const ExactStatus({this.exactAllowed});
+
+  /// The phone allows exact alarms; false = reminders may come a few
+  /// minutes late (one line in Settings); null = unknown / not Android.
+  final bool? exactAllowed;
+}
+
+class ExactRemindersController extends Notifier<ExactStatus> {
+  NbRunResult _last = const NbRunResult();
+  bool _started = false;
+  bool _fcmWired = false;
+
+  @override
+  ExactStatus build() => const ExactStatus();
+
+  SharedPreferences get _prefs => ref.read(sharedPrefsProvider);
+  DateTime _now() => ref.read(exactClockProvider)();
+
+  Phase2Flags _flags() {
+    try {
+      return ref.read(phase2FlagsProvider);
+    } catch (_) {
+      return const Phase2Flags();
+    }
+  }
+
+  String? _stream() {
+    try {
+      return ref.read(bacStreamProvider);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _lang() {
+    final chosen = _prefs.getString('ui_language');
+    if (chosen != null && supportedLanguageCodes.contains(chosen)) {
+      return chosen;
+    }
+    try {
+      final phone = PlatformDispatcher.instance.locale.languageCode;
+      return supportedLanguageCodes.contains(phone)
+          ? phone
+          : fallbackLanguageCode;
+    } catch (_) {
+      return fallbackLanguageCode;
+    }
+  }
+
+  /// App start (after ReminderController.start). Never throws.
+  Future<void> start() async {
+    if (_started) return;
+    _started = true;
+    await refresh();
+    await ref.read(reminderControllerProvider.notifier).refreshPlan();
+    final flags = _flags();
+    if (flags.nightBattle || flags.exactReminders) _logFired();
+  }
+
+  /// Settings changed, Daily 5 done, stream or switches changed.
+  Future<void> changed() async {
+    await refresh();
+    await ref.read(reminderControllerProvider.notifier).refreshPlan();
+  }
+
+  /// Plans the Night Battle reminders + topics, remembers the clash nights.
+  Future<void> refresh() async {
+    try {
+      await _prefs.reload();
+      final flags = _flags();
+      final stream = _stream();
+      final lang = _lang();
+      await writeExactContext(_prefs, (
+        nb: flags.nightBattle,
+        exact: flags.exactReminders,
+        stream: stream,
+        lang: lang,
+      ));
+      final idle =
+          !flags.nightBattle &&
+          readNbPlan(_prefs).isEmpty &&
+          (_prefs.getStringList(nbTopicsKey) ?? const []).isEmpty;
+      if (!idle) {
+        // (the app's plugin start: its tap handler must stay)
+        await ref.read(reminderControllerProvider.notifier).permissionGranted();
+        final runner = NbReminderRunner(
+          prefs: _prefs,
+          alarms: ref.read(nbAlarmsProvider),
+          files: NbFiles(_prefs, ref.read(nbFetchProvider), _now),
+          quiet: await QuietRule.load(),
+          now: _now,
+          topics: ref.read(nbTopicsProvider),
+          onScheduled: _logScheduled,
+        );
+        _last = await runner.run(
+          nbFlag: flags.nightBattle,
+          stream: stream,
+          lang: lang,
+          daily5DoneToday: daily5DoneIn(_prefs, algiersDayKey(_now())),
+        );
+      }
+      _wireFcm(flags.nightBattle);
+      await _syncTask(flags.nightBattle && _last.choice.any);
+      if (flags.nightBattle || flags.exactReminders) await checkExact();
+    } catch (error) {
+      appLog.warn('exact reminders: $error');
+    }
+  }
+
+  /// Exact-alarm permission (Settings line). Never throws.
+  Future<void> checkExact() async {
+    final allowed = await ref
+        .read(nbAlarmsProvider)
+        .exactAllowed()
+        .catchError((Object _) => null);
+    if (allowed != state.exactAllowed) {
+      state = ExactStatus(exactAllowed: allowed);
+    }
+  }
+
+  /// Hook of ReminderController.refreshPlan (switch p2_exact_reminders).
+  Future<List<DateTime>> adjustDaily5(List<DateTime> plan, DateTime now) async {
+    final out = adjustDaily5Plan(
+      plan,
+      quiet: await QuietRule.load(),
+      now: now,
+      daily5DoneToday: daily5DoneIn(_prefs, algiersDayKey(now)),
+      nbNight: _last.clashNight,
+      nbStartMinute: _last.schedule.startMinute,
+    );
+    final logged = (_prefs.getStringList(_scheduledLoggedKey) ?? const [])
+        .toSet();
+    final fresh = [
+      for (final at in out)
+        if (!logged.contains('d5|${at.toIso8601String()}')) at,
+    ];
+    if (fresh.isNotEmpty) {
+      for (final at in fresh) {
+        _logScheduled('daily5', algiersHm(at));
+      }
+      final keep = [
+        ...logged,
+        for (final at in fresh) 'd5|${at.toIso8601String()}',
+      ]..sort();
+      await _prefs.setStringList(
+        _scheduledLoggedKey,
+        keep.length > 30 ? keep.sublist(keep.length - 30) : keep,
+      );
+    }
+    return out;
+  }
+
+  void _logScheduled(String kind, String at) =>
+      unawaited(P2Events.reminderScheduled(kind, at));
+
+  /// reminder_fired: local reminders whose time passed since the last start
+  /// (the phone cannot run code when a local notification rings) + the FCM
+  /// backups shown by the background isolate.
+  void _logFired() {
+    try {
+      final now = _now();
+      final logged = (_prefs.getStringList(_firedLoggedKey) ?? const [])
+          .toSet();
+      final fresh = <String>[];
+      for (final e in readNbPlan(_prefs)) {
+        final key = 'nb|${e.gameId}';
+        if (!e.at.isAfter(now) && !logged.contains(key)) fresh.add(key);
+      }
+      for (final s
+          in _prefs.getStringList(reminderPlanKey) ?? const <String>[]) {
+        final at = DateTime.tryParse(s);
+        final key = 'd5|$s';
+        if (at != null && !at.isAfter(now) && !logged.contains(key)) {
+          fresh.add(key);
+        }
+      }
+      final inbox = _prefs.getStringList(firedInboxKey) ?? const <String>[];
+      for (final kind in inbox) {
+        unawaited(P2Events.reminderFired(kind));
+      }
+      if (inbox.isNotEmpty) unawaited(_prefs.remove(firedInboxKey));
+      if (fresh.isEmpty) return;
+      for (final k in fresh) {
+        unawaited(
+          P2Events.reminderFired(k.startsWith('nb|') ? 'nb' : 'daily5'),
+        );
+      }
+      final keep = [...logged, ...fresh];
+      unawaited(
+        _prefs.setStringList(
+          _firedLoggedKey,
+          keep.length > 40 ? keep.sublist(keep.length - 40) : keep,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  void _wireFcm(bool nb) {
+    if (_fcmWired || !nb || !_android) return;
+    try {
+      if (Firebase.apps.isEmpty) return; // next refresh
+      _fcmWired = true;
+      // App open: Android shows no push by itself; a data message never does.
+      FirebaseMessaging.onMessage.listen((m) async {
+        if (m.data['kind'] != 'nb') return;
+        final shown = await handleNbPush(
+          m.data,
+          prefs: _prefs,
+          alarms: ref.read(nbAlarmsProvider),
+          quiet: await QuietRule.load(),
+          now: DateTime.now(),
+        );
+        if (shown) _logFired();
+      });
+    } catch (error) {
+      appLog.warn('nb fcm: $error');
+    }
+  }
+
+  /// Daily WorkManager job: plans tomorrow's Night Battle reminder even if
+  /// the app is not opened. Only while a Night Battle reminder is on.
+  Future<void> _syncTask(bool on) async {
+    if (!_android) return;
+    final was = _prefs.getBool(_exactTaskOnKey) ?? false;
+    if (on == was) return;
+    try {
+      // one dispatcher for the app's jobs (it routes [exactTask] here)
+      await Workmanager().initialize(waitlistCallbackDispatcher);
+      if (on) {
+        await Workmanager().registerPeriodicTask(
+          exactTask,
+          exactTask,
+          frequency: const Duration(hours: 24),
+          constraints: Constraints(networkType: NetworkType.connected),
+        );
+      } else {
+        await Workmanager().cancelByUniqueName(exactTask);
+      }
+      await _prefs.setBool(_exactTaskOnKey, on);
+    } catch (error) {
+      appLog.warn('exact reminders job: $error');
+    }
+  }
+
+  /// Settings: "Messages from Fhemt" (server pushes) on / off.
+  Future<void> setServerNudges(bool on) async {
+    if (on) {
+      await _prefs.remove(serverNudgesOffKey);
+    } else {
+      await _prefs.setBool(serverNudgesOffKey, true);
+    }
+    try {
+      await ref.read(pushTokenSyncProvider)();
+    } catch (_) {}
+  }
+}
+
+final exactRemindersProvider =
+    NotifierProvider<ExactRemindersController, ExactStatus>(
+      ExactRemindersController.new,
+    );
+
+/// Called from the app's sync widget build (lib/app/sync_triggers.dart):
+/// re-plan when the Night Battle choice, today's Daily 5, the stream or
+/// the switches change.
+void listenExactReminderTriggers(WidgetRef ref) {
+  void again() =>
+      unawaited(ref.read(exactRemindersProvider.notifier).changed());
+  ref.listen(nbReminderPrefsProvider, (prev, next) {
+    if (prev != next) again();
+  });
+  ref.listen(daily5ProgressProvider.select((p) => p.done), (prev, next) {
+    if (next && prev != true) again();
+  });
+  ref.listen(bacStreamProvider, (prev, next) {
+    if (prev != next) again();
+  });
+  ref.listen(
+    phase2FlagsProvider.select((f) => (f.nightBattle, f.exactReminders)),
+    (prev, next) {
+      if (prev != next) again();
+    },
+  );
+}
+
+/// WorkManager background isolate: re-plans the Night Battle reminders
+/// (no topics, no analytics). Never throws.
+Future<void> runExactRemindersTask() async {
+  try {
+    WidgetsFlutterBinding.ensureInitialized();
+    DartPluginRegistrant.ensureInitialized();
+    final prefs = await SharedPreferences.getInstance();
+    final ctx = readExactContext(prefs);
+    if (!ctx.nb) return;
+    final runner = NbReminderRunner(
+      prefs: prefs,
+      alarms: LocalNbAlarms(),
+      files: NbFiles(prefs, cdnJson, DateTime.now),
+      quiet: await QuietRule.load(),
+      now: DateTime.now,
+    );
+    await runner.run(
+      nbFlag: true,
+      stream: ctx.stream,
+      lang: ctx.lang,
+      daily5DoneToday: daily5DoneIn(prefs, algiersDayKey(DateTime.now())),
+    );
+  } catch (_) {}
+}
+
+/// FCM background isolate (app in the background or closed): the Night
+/// Battle backup message. Registered in main.dart after Firebase starts.
+@pragma('vm:entry-point')
+Future<void> nbPushBackgroundHandler(RemoteMessage message) async {
+  if (message.data['kind'] != 'nb') return;
+  try {
+    WidgetsFlutterBinding.ensureInitialized();
+    DartPluginRegistrant.ensureInitialized();
+    final prefs = await SharedPreferences.getInstance();
+    await handleNbPush(
+      message.data,
+      prefs: prefs,
+      alarms: LocalNbAlarms(),
+      quiet: await QuietRule.load(),
+      now: DateTime.now(),
+    );
+  } catch (_) {}
+}
+
+/// main.dart, once Firebase is ready (Android only).
+void registerNbPushHandler() {
+  if (!_android) return;
+  try {
+    if (Firebase.apps.isEmpty) return;
+    FirebaseMessaging.onBackgroundMessage(nbPushBackgroundHandler);
+  } catch (error) {
+    appLog.warn('nb push handler: $error');
+  }
+}

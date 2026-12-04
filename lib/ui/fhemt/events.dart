@@ -65,6 +65,20 @@ abstract final class P2Events {
   static Future<void> roomFinished(String subject, int minutes) =>
       Analytics.log('room_finished', {'subject': subject, 'minutes': minutes});
 
+  /// [kind]: daily5, nb. [at]: Algiers "HH:MM" (never a date or an id).
+  static Future<void> reminderScheduled(String kind, String at) =>
+      Analytics.log('reminder_scheduled', {'kind': kind, 'at': at});
+
+  /// [kind]: daily5, nb (local reminder whose time passed), nb_push (the
+  /// FCM backup shown).
+  static Future<void> reminderFired(String kind) =>
+      Analytics.log('reminder_fired', {'kind': kind});
+
+  /// For the Night Battle screens: the student joined tonight's game.
+  /// [stream]: se, m, mtm; [shared]: the shared night.
+  static Future<void> nbJoined(String stream, bool shared) =>
+      Analytics.log('nb_joined', {'stream': stream, 'shared': shared ? 1 : 0});
+
   static Future<void> spotlightTap(String slideType) =>
       Analytics.log('spotlight_tap', {'slide_type': slideType});
 }

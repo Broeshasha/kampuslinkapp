@@ -8,6 +8,8 @@ import 'package:workmanager/workmanager.dart';
 
 import '../../core/logging/logger.dart';
 import '../../core/supabase/supabase_bootstrap.dart';
+import '../reminders/exact_reminders.dart'
+    show exactTask, runExactRemindersTask;
 import '../reminders/reminder_notifier.dart'
     show reminderLargeIcon, reminderSmallIcon;
 import 'offers.dart';
@@ -52,6 +54,10 @@ bool waitlistNowOffered(OnboardingOffers offers, WaitlistEntry? entry) =>
 void waitlistCallbackDispatcher() {
   Workmanager().executeTask((task, input) async {
     try {
+      if (task == exactTask) {
+        await runExactRemindersTask(); // Night Battle reminders (daily)
+        return true;
+      }
       await runWaitlistCheck();
     } catch (_) {
       // Never fail the job: it simply runs again tomorrow.

@@ -23,6 +23,8 @@ class Phase2Flags {
     this.liteDefault = false,
     this.onboarding = false,
     this.challenge = false,
+    this.nightBattle = false,
+    this.exactReminders = false,
   });
 
   factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
@@ -35,6 +37,8 @@ class Phase2Flags {
       liteDefault: on('p2_lite_default'),
       onboarding: on('p2_onboarding'),
       challenge: on('p2_challenge'),
+      nightBattle: on('p2_night_battle'),
+      exactReminders: on('p2_exact_reminders'),
     );
   }
 
@@ -46,6 +50,13 @@ class Phase2Flags {
 
   /// «تحدَّ صديقًا» entry points (job 6): Home, end of lesson, result screens.
   final bool challenge;
+
+  /// Night Battle (daily 20:30 game) and everything around it.
+  final bool nightBattle;
+
+  /// Daily 5 reminder at the exact slot time with the quiet rule (off =
+  /// the reminders work exactly as before).
+  final bool exactReminders;
 }
 
 /// true, or a list that contains [userId] or its fingerprint

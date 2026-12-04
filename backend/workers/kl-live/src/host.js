@@ -4,6 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {
   ROUND_MULT, GRACE_MS, HALF_RTT_CAP_MS, assignRanks, betterThanPct, buildTimeline, points, wilayaBattle,
 } from './scoring.js';
+import { nbReminderDue, sendNbReminder } from './nb_push.js';
 
 const LOBBY_OPEN_MS = 10 * 60 * 1000;
 const LOBBY_TICK_MS = 2000;
@@ -20,7 +21,7 @@ export class LiveHost extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       const meta = await ctx.storage.get('meta');
       if (!meta) return;
-      this.game = meta.game; this.tl = meta.tl; this.step = meta.step || 0;
+      this.game = meta.game; this.tl = meta.tl; this.step = meta.step || 0; this.nbSent = !!meta.nbSent;
       const n = meta.chunks || 0;
       for (let c = 0; c < n; c++) {
         const rows = (await ctx.storage.get(`p:${c}`)) || [];
@@ -36,7 +37,7 @@ export class LiveHost extends DurableObject {
     if (!game?.id || !Array.isArray(game.questions) || !game.questions.length) return { error: 'bad_game' };
     if (this.game && this.step > 0 && !this.ended) return { error: 'running' };
     this.game = game; this.tl = buildTimeline(game); this.step = 0; this.players = new Map(); this.ended = null;
-    this.cur = null; this.lastReveal = null; this.lastTop = null; this.prevRank = new Map();
+    this.cur = null; this.lastReveal = null; this.lastTop = null; this.prevRank = new Map(); this.nbSent = false;
     await this.ctx.storage.deleteAll();
     await this.saveMeta(0);
     await this.ctx.storage.setAlarm(Math.max(Date.now() + 100, game.starts_at - LOBBY_OPEN_MS));
@@ -96,6 +97,13 @@ export class LiveHost extends DurableObject {
       return;
     }
     const now = Date.now();
+    // Night Battle reminder backup: ONE FCM data message to the game's topic when the lobby opens (nb_push.js).
+    if (nbReminderDue(this.game, now, LOBBY_OPEN_MS, this.nbSent)) {
+      this.nbSent = true;
+      await this.saveMeta();
+      const r = await sendNbReminder(this.env, this.game);
+      console.log('nb reminder', r.sent ? `sent ${r.topic}` : `not sent: ${r.reason}`);
+    }
     while (this.step < this.tl.length && this.tl[this.step].at <= now + 5) {
       const s = this.tl[this.step];
       this.step++;
@@ -313,7 +321,7 @@ export class LiveHost extends DurableObject {
   async saveMeta(chunks) {
     const old = (await this.ctx.storage.get('meta')) || {};
     await this.ctx.storage.put('meta', { game: this.game, tl: this.tl, step: this.step, ended: this.ended?.common || null,
-      chunks: chunks ?? old.chunks ?? 0 });
+      chunks: chunks ?? old.chunks ?? 0, nbSent: !!this.nbSent });
   }
 
   async savePlayers() {
