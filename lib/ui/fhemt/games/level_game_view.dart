@@ -421,19 +421,24 @@ class _VersusBar extends StatelessWidget {
     final g = GamesStrings.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, 0),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          StudentAvatar(size: 28, color: accent),
-          const SizedBox(width: 6),
-          Flexible(child: Text(g.you, maxLines: 1, overflow: TextOverflow.ellipsis, style: FType.label.copyWith(color: fc.text))),
-          const SizedBox(width: 6),
-          Text('$you', style: FType.number(18, color: fc.text)),
-          const Spacer(),
-          Text('$bot', style: FType.number(18, color: fc.text)),
-          const SizedBox(width: 6),
-          Flexible(flex: 3, child: BotLabel(text: botName)),
-          const SizedBox(width: 6),
-          FhemtRobot(size: 28, level: botLevel),
+          Row(
+            children: [
+              StudentAvatar(size: 28, color: accent),
+              const SizedBox(width: 6),
+              Flexible(child: Text(g.you, maxLines: 1, overflow: TextOverflow.ellipsis, style: FType.label.copyWith(color: fc.text))),
+              const SizedBox(width: 6),
+              Text('$you', style: FType.number(18, color: fc.text)),
+              const Spacer(),
+              Text('$bot', style: FType.number(18, color: fc.text)),
+              const SizedBox(width: 6),
+              FhemtRobot(size: 28, level: botLevel),
+            ],
+          ),
+          // the full label, never cut: it is a bot
+          Align(alignment: AlignmentDirectional.centerEnd, child: BotLabel(text: botName)),
         ],
       ),
     );

@@ -96,12 +96,16 @@ class _WorldMapViewState extends State<WorldMapView> {
   @override
   Widget build(BuildContext context) {
     final current = currentLevel(widget.worlds);
-    // the first world at the bottom: the path goes up
-    return ListView(
+    // the first world at the bottom: the path goes up. Not lazy (a few
+    // worlds), so the current level can be scrolled to at once.
+    return SingleChildScrollView(
       reverse: true,
       padding: const EdgeInsets.only(bottom: KSpace.xl, top: KSpace.md),
-      children: [
-        for (var w = 0; w < widget.worlds.length; w++)
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+        ?widget.header,
+        for (var w = widget.worlds.length - 1; w >= 0; w--)
           _WorldSection(
             index: w,
             data: widget.worlds[w],
@@ -111,8 +115,8 @@ class _WorldMapViewState extends State<WorldMapView> {
             currentKey: _currentKey,
             onPlay: (n) => widget.onPlay(w, n),
           ),
-        ?widget.header,
-      ],
+        ],
+      ),
     );
   }
 }
