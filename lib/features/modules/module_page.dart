@@ -486,9 +486,12 @@ class _LessonTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Up to 6 lines (was 2): long bac lesson titles were cut
+                    // with "..." at text x1.3; the tile grows instead. A
+                    // line limit keeps formulas in their small list form.
                     MathText(
                       title,
-                      maxLines: 2,
+                      maxLines: 6,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w600),

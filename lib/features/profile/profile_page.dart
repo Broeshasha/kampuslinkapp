@@ -271,13 +271,27 @@ class _AccountHeader extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w800),
-                ),
+                // A username is short and has no spaces: on a small phone
+                // with big text it gets a bit smaller instead of "...".
+                if (username.isNotEmpty)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  )
+                else
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
                 if (details.isNotEmpty)
                   Text(
                     details,
@@ -356,7 +370,14 @@ class _StatsGrid extends ConsumerWidget {
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final perRow = constraints.maxWidth >= 520 ? 4 : 2;
+        // Big text on a small phone: one tile per row, so the labels
+        // ("Leçons terminées") are not cut.
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final perRow = constraints.maxWidth >= 520
+            ? 4
+            : constraints.maxWidth / textScale >= 220
+            ? 2
+            : 1;
         final width =
             (constraints.maxWidth - KSpace.sm * (perRow - 1)) / perRow;
         return Wrap(
@@ -407,9 +428,10 @@ class _StatTile extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
+                // Two lines: "Leçons terminées" was cut at text x1.3.
                 Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: kc.textSecondary, fontSize: 12),
                 ),
