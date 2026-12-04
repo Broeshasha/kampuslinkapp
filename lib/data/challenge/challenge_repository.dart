@@ -15,9 +15,11 @@ import '../db/app_database.dart';
 import '../learning/learning_providers.dart' show quizRepositoryProvider;
 import '../learning/quiz_repository.dart';
 import '../providers.dart' show appDatabaseProvider;
+import '../../core/net/host_fallback.dart';
 
 /// «تحدَّ صديقًا» (launch job 6): the kl-challenge Worker.
-const challengeWorkerUrl = 'https://kl-challenge.chidafarai06.workers.dev';
+/// Our domain first, workers.dev if it does not answer (host_fallback.dart).
+const challengeWorkerUrl = 'https://challenge.kampus-link.com';
 
 /// The fixed titles (no free text): key -> shown text in FhemtStrings.
 const challengeTitles = ['beat_me', 'chapter_check', 'bac_warmup', 'quick_five', 'revision_duel'];
@@ -119,10 +121,13 @@ Future<http.Response> _http(
   Uri url,
   Map<String, String> headers, [
   String? body,
-]) => (method == 'POST'
-        ? http.post(url, headers: headers, body: body)
-        : http.get(url, headers: headers))
-    .timeout(const Duration(seconds: 12));
+]) => HostFallback.send(
+  url,
+  (u) => (method == 'POST'
+          ? http.post(u, headers: headers, body: body)
+          : http.get(u, headers: headers))
+      .timeout(const Duration(seconds: 12)),
+);
 
 class ChallengeRepository {
   ChallengeRepository({

@@ -13,14 +13,16 @@ import '../../data/core_loop/daily5_progress.dart' show bacStreamProvider;
 import '../../ui/fhemt/models.dart' show asMap;
 import 'nb_models.dart';
 import 'nb_socket.dart';
+import '../../core/net/host_fallback.dart';
 
 /// kl-live (Cloudflare Worker): live game, report, replay.
-const nbLiveBase = 'https://kl-live.chidafarai06.workers.dev';
+/// Our domain first, workers.dev if it does not answer (host_fallback.dart).
+const nbLiveBase = 'https://live.kampus-link.com';
 
 typedef NbGet = Future<http.Response> Function(Uri url, Map<String, String> headers);
 
 Future<http.Response> _get(Uri url, Map<String, String> headers) =>
-    http.get(url, headers: headers).timeout(const Duration(seconds: 12));
+    HostFallback.send(url, (u) => http.get(u, headers: headers).timeout(const Duration(seconds: 12)));
 
 class NbException implements Exception {
   const NbException(this.code);

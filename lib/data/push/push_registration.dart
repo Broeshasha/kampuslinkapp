@@ -19,6 +19,7 @@ import '../providers.dart';
 import '../reminders/exact_reminders.dart' show serverNudgesOffKey;
 import '../reminders/reminder_controller.dart';
 import '../reminders/reminder_notifier.dart';
+import '../../core/net/host_fallback.dart';
 
 /// MOT-3 PUSH: the phone gives its Firebase token to the server so the
 /// kl-push Worker can remind students whose phone killed the local
@@ -29,7 +30,7 @@ const _testNotificationId = 7300;
 
 /// kl-push Worker test endpoint (SQL 66: push testers only, the server
 /// refuses everyone else). Not a secret.
-const pushTestUrl = 'https://kl-push.chidafarai06.workers.dev/test';
+const pushTestUrl = 'https://push.kampus-link.com/test';
 StreamSubscription<String>? _refreshSub;
 var _openWired = false;
 
@@ -162,9 +163,10 @@ Future<String> sendTestPush(WidgetRef ref) async {
     final token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 10));
     if (token == null) return 'No Firebase token on this phone';
     await api.registerPushToken(token);
-    final res = await http
-        .post(Uri.parse(pushTestUrl), headers: {'authorization': 'Bearer $jwt'})
-        .timeout(const Duration(seconds: 20));
+    final res = await HostFallback.send(
+      Uri.parse(pushTestUrl),
+      (u) => http.post(u, headers: {'authorization': 'Bearer $jwt'}).timeout(const Duration(seconds: 20)),
+    );
     final body = jsonDecode(res.body);
     final map = body is Map ? body : const {};
     final line = map['ok'] == true

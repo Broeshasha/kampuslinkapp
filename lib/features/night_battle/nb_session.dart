@@ -9,6 +9,7 @@ import 'nb_events.dart';
 import 'nb_models.dart';
 import 'nb_repository.dart' show nbLiveBase;
 import 'nb_socket.dart';
+import '../../core/net/host_fallback.dart';
 
 /// Where the live game is (driven by kl-live messages).
 enum NbStage { connecting, lobby, round, question, reveal, ranks, ended, error }
@@ -128,9 +129,10 @@ class NbSession extends ChangeNotifier {
       _fatal('auth');
       return;
     }
-    final url = Uri.parse(
-      '${nbLiveBase.replaceFirst('https://', 'wss://')}/live/$gameId/ws',
-    ).replace(queryParameters: {'u': uid});
+    // our domain first; after a failed connect the retry uses the other address
+    final url = HostFallback.current(
+      Uri.parse('$nbLiveBase/live/$gameId/ws'),
+    ).replace(scheme: 'wss', queryParameters: {'u': uid});
     try {
       final s = await connect(url);
       if (_closed) {
@@ -142,6 +144,7 @@ class NbSession extends ChangeNotifier {
       _send({'t': 'join', 'token': t, 'app_version': appVersion});
       _ping();
     } catch (_) {
+      HostFallback.failed(url.replace(scheme: 'https'));
       _scheduleRetry();
     }
   }

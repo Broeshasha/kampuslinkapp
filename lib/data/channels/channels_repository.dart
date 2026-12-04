@@ -11,9 +11,11 @@ import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../ui/fhemt/models.dart';
 import '../content/content_source.dart' show cdnBaseUrl;
 import '../providers.dart';
+import '../../core/net/host_fallback.dart';
 
 /// The counters Worker (reactions, polls, replies, reports): launch job 5.
-const channelsWorkerUrl = 'https://kl-channels.chidafarai06.workers.dev';
+/// Our domain first, workers.dev if it does not answer (host_fallback.dart).
+const channelsWorkerUrl = 'https://channels.kampus-link.com';
 
 /// How far back a feed shows (the CDN file also holds the next 30 days, so a
 /// phone that goes offline still gets tomorrow's posts at their time).
@@ -32,12 +34,13 @@ Future<http.Response> _http(
   Uri url,
   Map<String, String> headers, [
   String? body,
-]) {
-  final f = method == 'POST'
-      ? http.post(url, headers: headers, body: body)
-      : http.get(url, headers: headers);
-  return f.timeout(const Duration(seconds: 10));
-}
+]) => HostFallback.send(
+  url,
+  (u) => (method == 'POST'
+          ? http.post(u, headers: headers, body: body)
+          : http.get(u, headers: headers))
+      .timeout(const Duration(seconds: 10)),
+);
 
 /// CDN files (channel list, feeds) kept on the phone, Worker counts, taps
 /// queued while offline. Supabase is only used for join / leave / the bell.

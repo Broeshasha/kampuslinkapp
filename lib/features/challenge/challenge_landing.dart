@@ -10,6 +10,7 @@ import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/models.dart' show asMap;
 import '../../ui/fhemt/tokens.dart';
 import '../daily5/fhemt_frame.dart';
+import '../../core/net/host_fallback.dart';
 
 /// Google Play with the challenge as install referrer: after install, the
 /// app opens straight into the challenge (after the username).
@@ -36,9 +37,10 @@ class _ChallengeLandingPageState extends State<ChallengeLandingPage> {
 
   Future<Map<String, dynamic>?> _load() async {
     try {
-      final r = await http
-          .get(Uri.parse('$challengeWorkerUrl/v1/challenges/${widget.code}/preview'))
-          .timeout(const Duration(seconds: 10));
+      final r = await HostFallback.send(
+        Uri.parse('$challengeWorkerUrl/v1/challenges/${widget.code}/preview'),
+        (u) => http.get(u).timeout(const Duration(seconds: 10)),
+      );
       return r.statusCode == 200 ? asMap(jsonDecode(r.body)) : null;
     } catch (_) {
       return null;

@@ -9,9 +9,11 @@ import '../../core/auth/auth_repository.dart' show authRepositoryProvider;
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../ui/fhemt/channels/channel_screens.dart' show FLoad;
 import '../../ui/fhemt/models.dart';
+import '../../core/net/host_fallback.dart';
 
 /// The kl-home Worker (launch job 4): the student's home.json.
-const homeUrl = 'https://kl-home.chidafarai06.workers.dev/v1/home';
+/// Our domain first, workers.dev if it does not answer (host_fallback.dart).
+const homeUrl = 'https://home.kampus-link.com/v1/home';
 
 const homeCacheKey = 'home_json_cache';
 const homeCacheAtKey = 'home_json_saved_at';
@@ -30,9 +32,10 @@ typedef HomeFetch =
 
 final homeFetchProvider = Provider<HomeFetch>(
   (ref) =>
-      (url, headers) => http
-          .get(url, headers: headers)
-          .timeout(const Duration(seconds: 10)),
+      (url, headers) => HostFallback.send(
+        url,
+        (u) => http.get(u, headers: headers).timeout(const Duration(seconds: 10)),
+      ),
 );
 
 /// The login token for the Worker (null = signed out).
