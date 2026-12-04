@@ -1,0 +1,17 @@
+{
+  "_help": "ONE PERFECT DAY (founder 4 Dec, AUTOPILOT item 4), Algiers time. The day simulator prints it; Home phases are read by kl-home / the app. Quiet-time rule = SQL _push_quiet_reason (115), same code in day_sim.py.",
+  "version": 1,
+  "day_close": "00:10",
+  "health_checks": ["06:00", "07:00"],
+  "home_phases": {"morning": "07:00", "evening": "17:00", "night": "22:00"},
+  "early_check": "09:00",
+  "prepare_weekly": {"weekday": "sun", "at": "04:00"},
+  "weekly_summary": {"weekday": "sun", "at": "09:00"},
+  "weekly_recap": {"weekday": "sat", "at": "19:00", "part": 2},
+  "telegram": {"poll": "13:00", "card": "20:00", "solution": "21:30"},
+  "reminder_slots": {"after_school": "18:30", "after_dinner": "20:30", "late_evening": "21:30"},
+  "server_nudge": {"after_slot_minutes": 60, "latest": "21:30", "no_slot": "20:00"},
+  "channel_pushes": {"from": "13:05", "to": "21:59", "enabled": false},
+  "comeback_days": [2, 4, 7, 14, 30],
+  "maghrib_window_minutes": 30
+}

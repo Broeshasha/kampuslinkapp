@@ -1,0 +1,85 @@
+name: Autopilot daily check
+
+# Founder 4 Dec (AUTOPILOT part 1, item 3). 09:00 Algiers: checks the day after tomorrow and tomorrow on the CDN
+# (tools/autopilot/check_days.py): Daily 5 per stream, Home config, channel posts (when on), Telegram, Night Battle.
+# - Day after tomorrow broken -> starts the prepare job (Daily 5 picker) again + the founder is told at 13:00 by
+#   kl-push if it still fails.
+# - Tomorrow broken -> backup content now (good questions from a recent day, default Home config) + founder told.
+# Writes v1/autopilot/check.json; kl-push reads it and restarts this job every hour until it passes (GitHub's own
+# cron below is only the backup). Safe to run any number of times.
+on:
+  schedule:
+    - cron: '0 8 * * *'   # 09:00 Algiers
+    - cron: '0 14 * * *'  # 15:00 Algiers (second chance)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write  # to start the Daily 5 picker again
+
+concurrency:
+  group: autopilot-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check tests
+        run: python -m unittest discover -s tools/autopilot -p "test_*.py"
+
+      - name: Check tomorrow and the day after
+        id: check
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          python tools/autopilot/check_days.py --out _check --backup | tee -a "$GITHUB_STEP_SUMMARY"
+          python - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          r = json.load(open('_check/v1/autopilot/check.json', encoding='utf-8'))
+          later = r['problems_by_day'][r['checked'][1]]
+          print('ok=' + ('true' if r['ok'] else 'false'))
+          print('retry=' + ('true' if any(p.startswith('Daily 5') for p in later) else 'false'))
+          print('backups=' + ' | '.join(r['backups']))
+          EOF
+
+      - name: Upload backups + check result (R2, short cache)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in _check/v1/daily5/*/*.json _check/v1/home/config.json _check/v1/autopilot/check.json; do
+            key="${f#_check/}"
+            npx --yes wrangler@4 r2 object put "kampuslink-uploads/$key" --remote \
+              --file "$f" --content-type "application/json; charset=utf-8" --cache-control "public, max-age=60"
+          done
+
+      - name: Start the Daily 5 picker again (day after tomorrow broken)
+        if: steps.check.outputs.retry == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run daily5.yml --ref main -f dry_run=false
+
+      - name: Tell the founder about backups
+        if: steps.check.outputs.backups != ''
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+        run: python tools/autopilot/alert.py --fixed "Tomorrow had a problem, backup content is in place: ${{ steps.check.outputs.backups }}. Nothing to do; Claude looks at the cause."
+
+      - name: Tell the founder the check itself broke
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+        run: python tools/autopilot/alert.py "The daily check job failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). It is restarted every hour. Nothing to do unless you get this again tomorrow."

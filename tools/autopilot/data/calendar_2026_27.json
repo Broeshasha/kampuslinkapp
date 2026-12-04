@@ -1,0 +1,52 @@
+{
+ "version": 1,
+ "tz": "Africa/Algiers",
+ "school_year": "2026-27",
+ "notes": [
+  "Period from/to are inclusive days with NO class. The Ministry writes breaks as 'from the evening of X to the morning of Y': we store X+1 .. Y-1.",
+  "Hijri dates (Ramadan, Eids, Muharram, Ashura, Mawlid) come from the Ministry of Religious Affairs' calculated 1448 calendar; each is fixed by moon sighting / a communique at the time, so confirmed=false and may move by 1 day.",
+  "Algerian weekend is Friday + Saturday.",
+  "MEN calendar = Ministry of National Education decision no. 41 of 28 Sep 2026, published 5 Oct 2026 (relayed by the press; not read on the ministry site itself)."
+ ],
+ "school_year_bounds": {
+  "staff_start": "2026-09-06",
+  "teachers_start": "2026-09-13",
+  "pupils_start": "2026-09-21",
+  "teachers_leave_from": "2027-07-09",
+  "confirmed": true,
+  "source": "https://news.radioalgerie.dz/ar/node/91974",
+  "note": "Pupils' start was moved from 6 Sep to 21 Sep 2026 (Prime Ministry, 8 Aug 2026). Teachers' leave starts the evening of 8 Jul 2027 (MEN). Pupils' summer starts after term-3 and make-up exams; no exact date."
+ },
+ "periods": [
+  {"id": "autumn_break", "kind": "holiday", "from": "2026-10-28", "to": "2026-11-01", "confirmed": true, "source": "https://www.elbilad.net/s@pfeglxar146067", "official_text": "evening Tue 27 Oct 2026 -> morning Mon 2 Nov 2026"},
+  {"id": "winter_break", "kind": "holiday", "from": "2026-12-18", "to": "2027-01-02", "confirmed": true, "source": "https://www.elbilad.net/s@pfeglxar146067", "official_text": "evening Thu 17 Dec 2026 -> morning Sun 3 Jan 2027"},
+  {"id": "spring_break", "kind": "holiday", "from": "2027-03-19", "to": "2027-04-03", "confirmed": true, "source": "https://www.elbilad.net/s@pfeglxar146067", "official_text": "evening Thu 18 Mar 2027 -> morning Sun 4 Apr 2027"},
+  {"id": "ramadan_1448", "kind": "ramadan", "from": "2027-02-08", "to": "2027-03-09", "confirmed": false, "source": "https://marw.gov.dz/media/calendrier/1448/Alger.pdf"}
+ ],
+ "days": [
+  {"date": "2026-11-01", "kind": "public_holiday", "id": "revolution_day", "confirmed": true, "source": "https://marw.gov.dz/media/calendrier/1448/Alger.pdf"},
+  {"date": "2027-01-01", "kind": "public_holiday", "id": "new_year", "confirmed": true, "source": "https://marw.gov.dz/media/calendrier/1448/Alger.pdf"},
+  {"date": "2027-01-12", "kind": "public_holiday", "id": "yennayer", "confirmed": true, "source": "https://marw.gov.dz/media/calendrier/1448/Alger.pdf"},
+  {"date": "2027-03-10", "kind": "public_holiday", "id": "eid_al_fitr_1", "confirmed": false, "source": "https://marw.gov.dz/media/calendrier/1448/Alger.pdf"},
+  {"date": "2027-03-11", "kind": "public_holiday", "id": "eid_al_fitr_2", "confirmed": false, "source": "https://www.aps.dz/fr/algerie/societe/mmus2xni-les-journees-du-1er-2-et-3-chaoual-chomees-et-payees", "note": "Eids are 3 paid days since the 2023 amendment of law 63-278"},
+  {"date": "2027-03-12", "kind": "public_holiday", "id": "eid_al_fitr_3", "confirmed": false, "source": "https://www.aps.dz/fr/algerie/societe/mmus2xni-les-journees-du-1er-2-et-3-chaoual-chomees-et-payees"},
+  {"date": "2027-05-01", "kind": "public_holiday", "id": "labour_day", "confirmed": true, "source": "https://marw.gov.dz/media/calendrier/1448/Alger.pdf"},
+  {"date": "2027-05-17", "kind": "public_holiday", "id": "eid_al_adha_1", "confirmed": false, "source": "https://marw.gov.dz/media/calendrier/1448/Alger.pdf"},
+  {"date": "2027-05-18", "kind": "public_holiday", "id": "eid_al_adha_2", "confirmed": false, "source": "https://news.radioalgerie.dz/fr/node/27465"},
+  {"date": "2027-05-19", "kind": "public_holiday", "id": "eid_al_adha_3", "confirmed": false, "source": "https://news.radioalgerie.dz/fr/node/27465"},
+  {"date": "2027-06-06", "kind": "public_holiday", "id": "islamic_new_year_1449", "confirmed": false, "source": "https://marw.gov.dz/media/calendrier/1448/Alger.pdf"},
+  {"date": "2027-06-15", "kind": "public_holiday", "id": "ashura_1449", "confirmed": false, "source": "https://lepetitjournal.com/alger/comprendre-algerie/jours-feries-algerie-328951", "note": "10 Muharram 1449 = 1 Muharram (6 Jun, Ministry) + 9 days"},
+  {"date": "2027-07-05", "kind": "public_holiday", "id": "independence_day", "confirmed": true, "source": "https://marw.gov.dz/media/calendrier/1448/Alger.pdf"},
+  {"date": "2027-08-15", "kind": "public_holiday", "id": "mawlid_1449", "confirmed": false, "source": "https://lepetitjournal.com/alger/comprendre-algerie/jours-feries-algerie-328951", "note": "estimate (12 Rabi al-Awwal 1449); not in the Ministry's 1448 calendar"}
+ ],
+ "ramadan": {"from": "2027-02-08", "to": "2027-03-09", "confirmed": false, "source": "https://marw.gov.dz/media/calendrier/1448/Alger.pdf", "note": "moon sighting; Ministry calendar: 1 Ramadan = Mon 8 Feb 2027, 30 days to Tue 9 Mar; Eid al-Fitr Wed 10 Mar"},
+ "bac": {"from": null, "to": null, "confirmed": false, "source": null, "note": "BAC 2027 not announced by MEN as of 4 Dec 2026. Usual window: 2nd-3rd week of June (after Eid al-Adha 17-19 May). Unofficial sites guess 7-11 Jun or 13-17 Jun 2027."},
+ "bem": {"from": null, "to": null, "confirmed": false, "source": null, "note": "BEM 2027 not announced. 4AM term-3 exams: 9-11 May 2027 (MEN)."},
+ "exam_weeks": [
+  {"id": "term1_exams", "kind": "exam_week", "from": "2026-12-06", "to": "2026-12-10", "levels": ["1AS", "2AS", "3AS"], "confirmed": true, "source": "https://www.elbilad.net/s@pfeglxar146067"},
+  {"id": "term2_exams", "kind": "exam_week", "from": "2027-03-02", "to": "2027-03-08", "levels": ["1AS", "2AS", "3AS"], "confirmed": true, "source": "https://www.elbilad.net/s@pfeglxar146067", "note": "exam days 2,3,4,7,8 Mar (5-6 Mar is the weekend). Awras wrote 7-11 Mar, but that crosses Eid al-Fitr (10 Mar); El Bilad's day list is used.", "alt_source": "https://www.awras.com/?p=517079"},
+  {"id": "term3_exams_3as", "kind": "exam_week", "from": "2027-05-09", "to": "2027-05-13", "levels": ["3AS"], "confirmed": true, "source": "https://www.elbilad.net/s@pfeglxar146067"},
+  {"id": "term3_exams", "kind": "exam_week", "from": "2027-05-23", "to": "2027-05-27", "levels": ["1AS", "2AS"], "confirmed": true, "source": "https://www.elbilad.net/s@pfeglxar146067"}
+ ],
+ "streak_pause_days": []
+}
