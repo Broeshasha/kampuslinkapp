@@ -50,6 +50,9 @@ test('Firebase refuses: result says why, token kept', async () => {
 });
 
 test('nightly cron: only the streak close runs, no push', async () => {
+  // the earlier tests start the autopilot in the background (no ctx.waitUntil here): let it finish first,
+  // else its calls (hourly checks, depending on the clock) land in this test's fetch
+  await new Promise((r) => setTimeout(r, 200));
   const calls = [];
   globalThis.fetch = async (url, init) => {
     calls.push(String(url));

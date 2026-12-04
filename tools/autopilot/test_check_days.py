@@ -48,7 +48,7 @@ class Others(unittest.TestCase):
         self.assertEqual(c.nb_problems(None, None, '2026-12-07'), [])            # switched off: nothing
         self.assertEqual(c.nb_problems(on, None, '2026-12-11'), [])              # Friday: no game
         self.assertIn('missing', c.nb_problems(on, None, '2026-12-07')[0])
-        game = {'games': [{'id': 'se', 'questions': [1] * 12}, {'id': 'm', 'questions': [1] * 3}]}
+        game = {'games': [{'id': 'se', 'n': 12}, {'id': 'm', 'n': 3}]}
         self.assertEqual(c.nb_problems(on, game, '2026-12-07'), ['Night Battle 2026-12-07: game m has 3 questions'])
 
 

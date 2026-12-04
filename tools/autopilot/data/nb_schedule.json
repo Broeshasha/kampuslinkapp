@@ -15,6 +15,19 @@
     "thu": {"title": "bac_night", "bac_night": true, "games": {"se": "mixed", "m": "mixed", "mtm": "mixed"}},
     "fri": null
   },
+  "subjects": {
+    "_help": "Night Battle subject -> pool (daily5_sources subject key, optionally only some modules). physics = the nuclear/electricity/mechanics modules, chemistry = the chemistry modules.",
+    "maths": {"src": "math"},
+    "physics": {"src": "phys", "modules": [3002, 3012]},
+    "chemistry": {"src": "phys", "modules": [3003, 3013]},
+    "svt": {"src": "svt"},
+    "technology": {"src": "tech"},
+    "hg": {"src": "hg"},
+    "english": {"src": "eng"},
+    "arabic": {"src": "arabic"},
+    "french": {"src": "french"}
+  },
+  "rounds": {"15": [5, 6, 3, 1], "20": [6, 8, 5, 1], "10": [3, 4, 2, 1]},
   "questions": {"normal": 15, "bac_night": 20, "exam_week": 10, "min": 10},
   "exam_week": "lighter",
   "bac_week": "none",

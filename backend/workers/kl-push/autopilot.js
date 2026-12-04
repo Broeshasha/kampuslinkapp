@@ -48,6 +48,10 @@ export function dueDispatches(now, status) {
   if (!checked && inWindow && firstTickOfHour(minute)) {
     out.push({ workflow: 'autopilot_check.yml', inputs: {}, why: 'daily check' });
   }
+  // Night Battle games (build 60 days, arm the next 36 h when the switch is on): 05:00, second chance 13:00
+  if ((minute >= hm(5) && minute < hm(5, 15)) || (minute >= hm(13) && minute < hm(13, 15))) {
+    out.push({ workflow: 'night_battle.yml', inputs: {}, why: 'night battle games' });
+  }
   return out;
 }
 

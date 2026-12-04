@@ -127,8 +127,9 @@ def nb_problems(schedule, game, day: str) -> list[str]:
         return [f'Night Battle {day}: game file missing']
     if not game.get('games'):
         return [f'Night Battle {day}: no game in the file']
-    return [f'Night Battle {day}: game {g.get("id")} has {len(g.get("questions") or [])} questions'
-            for g in game['games'] if len(g.get('questions') or []) < int(g.get('min_questions', 10))]
+    # the public day file has no questions (answers stay private): 'n' = number of questions of the game
+    return [f'Night Battle {day}: game {g.get("id")} has {int(g.get("n") or 0)} questions'
+            for g in game['games'] if int(g.get('n') or 0) < int(g.get('min_questions', 10))]
 
 
 def telegram_problems(day: dt.date, sources_json: str | None, local_cdn: str | None) -> list[str]:

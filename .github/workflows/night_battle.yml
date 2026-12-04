@@ -1,0 +1,85 @@
+name: Night Battle games
+
+# Founder 4 Dec (DAILY NIGHT BATTLE). Builds the nightly games for the next 60 days from the reviewed duel pools
+# (tools/nb/build_nb.py, rotation in tools/autopilot/data/nb_schedule.json) and uploads:
+#   - public CDN (kampuslink-uploads): v1/nb/<day>.json (no questions, no answers), v1/nb/index.json, v1/nb/schedule.json
+#   - private bucket kl-live-private: live/games/<id>.json (with answers) and live/schedule.json (for /live/next)
+# Then, ONLY when the switch "enabled" in nb_schedule.json is true, it loads (arms) the games of the next 36 hours
+# into kl-live. While the switch is off, kl-live gets an empty schedule: no game can start.
+# A published day is never rebuilt. Safe to run any number of times. Started by kl-push (autopilot) every morning;
+# GitHub's own cron below is only the backup.
+on:
+  schedule:
+    - cron: '40 4 * * *'   # 05:40 Algiers
+    - cron: '0 13 * * *'   # 14:00 Algiers (second chance before the 20:30 game)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: night-battle
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Tests
+        run: |
+          python -m unittest discover -s tools/nb -p "test_*.py"
+          python -m unittest discover -s tools/autopilot -p "test_*.py"
+
+      - name: Build the games
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: python tools/nb/build_nb.py --out _nb | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Switch off -> empty schedule for kl-live
+        run: |
+          python - <<'EOF'
+          import json
+          nb = json.load(open('tools/autopilot/data/nb_schedule.json', encoding='utf-8'))
+          if not nb.get('enabled'):
+              json.dump({'schema': 1, 'games': [], 'note': 'Night Battle switched off'},
+                        open('_nb/private/live/schedule.json', 'w', encoding='utf-8'))
+              print('switch OFF: kl-live gets an empty schedule')
+          EOF
+
+      - name: Upload (public CDN + private bucket)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          put() {  # bucket key file max-age
+            npx --yes wrangler@4 r2 object put "$1/$2" --remote --file "$3" \
+              --content-type "application/json; charset=utf-8" --cache-control "public, max-age=$4"
+          }
+          # private first: a day must never be public before its game exists
+          for f in _nb/private/live/games/*.json; do put kl-live-private "${f#_nb/private/}" "$f" 0; done
+          put kl-live-private live/schedule.json _nb/private/live/schedule.json 0
+          for f in _nb/public/v1/nb/2*.json; do put kampuslink-uploads "${f#_nb/public/}" "$f" 300; done
+          put kampuslink-uploads v1/nb/index.json _nb/public/v1/nb/index.json 60
+          put kampuslink-uploads v1/nb/schedule.json _nb/public/v1/nb/schedule.json 60
+
+      - name: Arm the next 36 hours of games (switch ON only)
+        env:
+          KL_LIVE_ADMIN_TOKEN: ${{ secrets.KL_LIVE_ADMIN_TOKEN }}
+        run: python tools/nb/arm_nb.py --out _nb
+
+      - name: Tell the founder
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+        run: python tools/autopilot/alert.py "The Night Battle job failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). It runs again at 14:00. Nothing to do unless you get this again."

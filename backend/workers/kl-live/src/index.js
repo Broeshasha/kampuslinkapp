@@ -5,6 +5,7 @@ import { LiveHost } from './host.js';
 import { LiveShard } from './shard.js';
 import { LeagueDO } from './league_do.js';
 import { verifyUser } from './auth.js';
+import { upcoming } from './schedule.js';
 
 export { LiveHost, LiveShard, LeagueDO };
 
@@ -51,14 +52,14 @@ async function readJson(bucket, key) {
   return o ? o.json() : null;
 }
 
-async function nextGame(env) {
+async function nextGame(env, stream) {
   const sched = (await readJson(env.PRIVATE, 'live/schedule.json')) || { games: [] };
   const now = Date.now();
-  const games = (sched.games || []).filter((g) => g.starts_at + 25 * 60000 > now).sort((a, b) => a.starts_at - b.starts_at);
+  const games = upcoming(sched.games, now, stream);
   const g = games[0];
   if (!g) return { next: null };
   return { next: { id: g.id, starts_at: g.starts_at, subject: g.subject, chapters: g.chapters || [], grand: !!g.grand,
-    golden_teaser: g.golden_teaser || null }, after: games[1] ? { id: games[1].id, starts_at: games[1].starts_at,
+    golden_teaser: g.golden_teaser || null, streams: g.streams || null, n: g.n || null }, after: games[1] ? { id: games[1].id, starts_at: games[1].starts_at,
     subject: games[1].subject, chapters: games[1].chapters || [] } : null, server_now: now };
 }
 
@@ -163,7 +164,11 @@ export default {
     if (parts[0] !== 'live') return json({ error: 'not_found' }, 404);
     try {
       if (parts[1] === 'admin') return await admin(request, env, ['', ...parts]);
-      if (parts[1] === 'next' && request.method === 'GET') return cached(request, 30, async () => json(await nextGame(env)));
+      if (parts[1] === 'next' && request.method === 'GET') {
+        const st = url.searchParams.get('stream');
+        if (st && !/^[a-z]{1,8}$/.test(st)) return json({ error: 'bad stream' }, 400);
+        return cached(request, 30, async () => json(await nextGame(env, st)));
+      }
       if (parts[1] === 'league' && parts[2] === 'me' && request.method === 'GET') {
         const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
         const uid = await verifyUser(token, env);

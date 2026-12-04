@@ -124,3 +124,9 @@ test('horizon = the earliest last day over the streams', async () => {
   assert.equal(horizonOf([{ days: { '2027-01-30': [] } }, null]), null);
   assert.equal(horizonOf([]), null);
 });
+
+test('Night Battle job at 05:00 and 13:00 Algiers', () => {
+  assert.deepEqual(wf(dueDispatches(at(MON, '04:00'), good(MON))), ['night_battle.yml']);
+  assert.deepEqual(wf(dueDispatches(at(MON, '12:05'), good(MON))), ['night_battle.yml', 'telegram_daily.yml']);
+  assert.deepEqual(wf(dueDispatches(at(MON, '12:20'), good(MON))), ['telegram_daily.yml']);
+});
