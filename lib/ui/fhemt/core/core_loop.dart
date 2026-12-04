@@ -55,7 +55,8 @@ List<GameQuestion> daily5FromJson(Map<String, dynamic> doc, String lang) {
   final out = <GameQuestion>[];
   for (final q in (doc['questions'] as List? ?? const [])) {
     if (q is! Map) continue;
-    final t = (q[lang] ?? q['ar']) as Map? ?? const {};
+    // the app language, else the question's own (French subject: 'fr')
+    final t = (q[lang] ?? q['ar'] ?? q['fr'] ?? q['en']) as Map? ?? const {};
     final options = [for (final o in (t['options'] as List? ?? const [])) '$o'];
     final correct = q['correct'];
     if (options.length < 2 ||
@@ -87,6 +88,9 @@ List<GameQuestion> daily5FromJson(Map<String, dynamic> doc, String lang) {
           'hg' => FSubject.historyGeo,
           'philo' => FSubject.philosophy,
           'eng' => FSubject.english,
+          // SQL 111: TM Daily 5
+          'arabic' => FSubject.arabic,
+          'french' => FSubject.french,
           _ => FSubject.general,
         },
       ),

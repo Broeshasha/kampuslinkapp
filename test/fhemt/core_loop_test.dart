@@ -5,6 +5,7 @@ import 'package:kampuslink/ui/fhemt/core/core_loop.dart';
 import 'package:kampuslink/ui/fhemt/gallery/core_mock.dart';
 import 'package:kampuslink/ui/fhemt/look.dart';
 import 'package:kampuslink/ui/fhemt/theme.dart';
+import 'package:kampuslink/ui/fhemt/tokens.dart' show FSubject;
 
 Widget _wrap(Widget child, {bool reduceMotion = true}) => MaterialApp(
   theme: FhemtTheme.dark(),
@@ -182,5 +183,40 @@ void main() {
     expect(en.last.year, isNull);
     // French: bac content stays Arabic
     expect(daily5FromJson(doc, 'fr').first.question, 'س');
+  });
+
+  test('TM Daily 5: a French-subject question (fr + en only) shows in French to an Arabic-language student', () {
+    final doc = {
+      'questions': [
+        {
+          'subject': 'french',
+          'correct': 0,
+          'fr': {
+            'prompt': 'La thèse est…',
+            'options': ['une idée défendue', 'un exemple'],
+            'solution': 'S',
+          },
+          'en': {
+            'prompt': 'The thesis is…',
+            'options': ['an idea defended', 'an example'],
+            'solution': 'S',
+          },
+        },
+        {
+          'subject': 'arabic',
+          'correct': 1,
+          'ar': {
+            'prompt': 'ما إعراب…',
+            'options': ['أ', 'ب'],
+            'solution': 'ح',
+          },
+        },
+      ],
+    };
+    final ar = daily5FromJson(doc, 'ar');
+    expect(ar.length, 2);
+    expect(ar.first.question, 'La thèse est…');
+    expect(ar.first.subject, FSubject.french);
+    expect(ar.last.subject, FSubject.arabic);
   });
 }

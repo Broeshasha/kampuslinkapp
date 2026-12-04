@@ -98,5 +98,6 @@ final daily5ProgressProvider =
 final bacStreamProvider = Provider<String?>((ref) {
   final me = ref.watch(catalogValueProvider)?.me;
   final s = '${me?['bac_stream'] ?? ''}'.toLowerCase();
-  return const ['se', 'm'].contains(s) ? s : null;
+  // TM (MTM): Daily 5 with its subjects mixed equally (SQL 111)
+  return const ['se', 'm', 'mtm'].contains(s) ? s : null;
 });
