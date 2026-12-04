@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/data/learning/bac_source.dart';
 import 'package:kampuslink/data/learning/option_order.dart';
@@ -5,6 +6,9 @@ import 'package:kampuslink/data/lessons/lesson_content.dart';
 import 'package:kampuslink/data/sync/sync_controller.dart';
 import 'package:kampuslink/features/cases/case_models.dart';
 import 'package:kampuslink/render/figure_block.dart';
+import 'package:kampuslink/core/theme/app_theme.dart';
+import 'package:kampuslink/l10n/app_localizations.dart';
+import 'package:kampuslink/render/block_style.dart';
 
 String _img(String type, int chars) =>
     '<image href="data:image/$type;base64,${'A' * chars}" width="10" height="10"/>';
@@ -62,6 +66,23 @@ void main() {
     expect(pickLanguage(['en', 'ar'], 'fr'), 'ar');
     expect(pickLanguage(['en', 'ar'], 'en'), 'en');
     expect(pickLanguage(['fr', 'ar'], 'en'), 'fr');
+  });
+
+  test('French subject (3009, fr + en): Arabic and French students get the French text, left to right', () {
+    expect(pickLanguage(['fr', 'en'], 'ar', source: 'fr'), 'fr');
+    expect(pickLanguage(['fr', 'en'], 'fr', source: 'fr'), 'fr');
+    // Arabic subject (3008, ar + en): French students get the Arabic text
+    expect(pickLanguage(['ar', 'en'], 'fr', source: 'ar'), 'ar');
+    // the lesson's direction comes from the lesson language, not from the app language
+    BlockStyle style(String l) => BlockStyle(
+      language: l,
+      scale: 1,
+      kc: KampusColors.light,
+      labels: lookupAppLocalizations(const Locale('ar')),
+      base: const TextStyle(),
+    );
+    expect(style('fr').direction, TextDirection.ltr);
+    expect(style('ar').direction, TextDirection.rtl);
   });
 
   test('B17: photos inside SVG within the caps', () {
