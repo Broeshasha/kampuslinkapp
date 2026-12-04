@@ -12,10 +12,12 @@
 //   FCM_SA       secret  the whole Firebase service-account JSON file
 //   ADMIN_TOKEN  secret  long random text, only for the founder PC test script
 // Visiting the Worker URL only says "kl-push ok" (no data, no secrets).
-//   GH_DISPATCH_TOKEN secret  GitHub token (this repo, Actions read+write): starts the Telegram workflow
-//                             (telegram_kick.js). Optional: without it nothing happens.
+//   GH_DISPATCH_TOKEN secret  GitHub token (this repo, Actions read+write): starts the due GitHub jobs
+//                             (autopilot.js; Telegram, prepare, daily check). Optional: without it nothing happens.
+//   TELEGRAM_BOT_TOKEN + FOUNDER_CHAT_ID secrets: private autopilot alerts to the founder (optional).
+// Service binding HOME (wrangler.toml) = kl-home, checked hourly by the autopilot.
 
-import { kickTelegram, logKick } from './telegram_kick.js';
+import { autopilotTick, circuitBreak, alertOnce } from './autopilot.js';
 
 const enc = new TextEncoder();
 const b64url = (buf) =>
@@ -125,7 +127,16 @@ async function sendAll(env, list) {
 async function run(env) {
   const batch = await rpc(env, 'push_batch', { p_limit: 300 });
   if (!Array.isArray(batch) || batch.length === 0) return { sent: 0, failed: 0, dead: 0, errors: [] };
-  return sendAll(env, batch);
+  // circuit breaker (SQL 113): a kind above its cap in one run is paused, the others go out
+  let cfg = null;
+  try { cfg = await rpc(env, 'autopilot_watch_state', {}); } catch { cfg = null; } // 113 not run yet: no caps
+  const cb = circuitBreak(batch, cfg?.config?.push_kind_caps, cfg?.config?.push_paused_kinds);
+  for (const kind of cb.pauseNow) {
+    try { await rpc(env, 'autopilot_pause_push_kind', { p_kind: kind }); } catch (e) { console.error('kl-push pause', String(e)); }
+    await alertOnce(env, rpc, `paused:${kind}`, `Push spike: ${cb.counts[kind]} "${kind}" pushes in one 15-min run (above the safe limit). That kind is PAUSED; all other pushes continue. Tell Claude: it is switched back on in app_config push_paused_kinds after a check.`);
+  }
+  const r = cb.send.length ? await sendAll(env, cb.send) : { sent: 0, failed: 0, dead: 0, errors: [] };
+  return { ...r, held: cb.skipped };
 }
 
 const TEST_TEXT = {
@@ -211,9 +222,9 @@ export default {
       await closeDay(env); // a failure throws: the run shows as failed in the dashboard
       return;
     }
-    // Telegram kick beside the push job: never waits for it, never fails it (telegram_kick.js)
-    const kick = kickTelegram(env).then(logKick);
-    if (ctx && ctx.waitUntil) ctx.waitUntil(kick);
+    // Autopilot beside the push job: never waits for it, never fails it (autopilot.js)
+    const auto = autopilotTick(env, rpc).then((l) => console.log('kl-push autopilot', JSON.stringify(l)));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(auto);
     await sqlTests(env); // first, so a broken reminder run never hides the founder's test result
     const r = await run(env).catch((e) => {
       console.error('kl-push error', String(e));

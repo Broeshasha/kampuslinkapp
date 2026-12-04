@@ -1,0 +1,119 @@
+// Autopilot (autopilot.js): dispatch times, problems in plain English, circuit breaker, alerts once, never throws.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { algiers, dueDispatches, findProblems, circuitBreak, alertOnce, summaryText, autopilotTick,
+  telegramSentToday, dispatch } from '../autopilot.js';
+
+// 2026-12-06 is a Sunday. Times are UTC (Algiers = UTC+1).
+const at = (day, utc) => new Date(`${day}T${utc}:00Z`);
+const SUN = '2026-12-06', MON = '2026-12-07';
+const good = (day) => ({ prepare: { horizon: '2027-02-04' }, check: { day, ok: true }, streams: ['se', 'm'] });
+const wf = (l) => l.map((j) => j.workflow).sort();
+
+test('Algiers day, weekday and minute', () => {
+  assert.deepEqual(algiers(at(SUN, '23:30')), { day: MON, dow: 1, minute: 30 });
+  assert.equal(algiers(at(SUN, '08:00')).minute, 9 * 60);
+});
+
+test('telegram only 06:00-21:59 Algiers', () => {
+  assert.deepEqual(wf(dueDispatches(at(MON, '04:59'), good(MON))), []);
+  assert.deepEqual(wf(dueDispatches(at(MON, '05:00'), good(MON))), ['telegram_daily.yml']);
+  assert.deepEqual(wf(dueDispatches(at(MON, '20:59'), good(MON))), ['telegram_daily.yml']);
+  assert.deepEqual(wf(dueDispatches(at(MON, '21:00'), good(MON))), []);
+});
+
+test('prepare: Sunday 04:00 always, other days only when the horizon is short (once an hour)', () => {
+  assert.ok(wf(dueDispatches(at(SUN, '03:05'), good(SUN))).includes('daily5.yml'));
+  assert.ok(!wf(dueDispatches(at(MON, '03:05'), good(MON))).includes('daily5.yml'));
+  const short = { ...good(MON), prepare: { horizon: '2026-12-20' } };
+  assert.ok(wf(dueDispatches(at(MON, '09:00'), short)).includes('daily5.yml'));
+  assert.ok(!wf(dueDispatches(at(MON, '09:15'), short)).includes('daily5.yml')); // not every tick
+  assert.ok(wf(dueDispatches(at(MON, '09:00'), null)).includes('daily5.yml')); // no status file yet
+  assert.equal(dueDispatches(at(MON, '09:00'), null).find((j) => j.workflow === 'daily5.yml').inputs.dry_run, 'false');
+});
+
+test('daily check: 09:00-12:59 + 15:00, hourly, until it passed today', () => {
+  const notYet = { ...good(MON), check: { day: SUN, ok: true } };
+  assert.ok(wf(dueDispatches(at(MON, '08:00'), notYet)).includes('autopilot_check.yml')); // 09:00
+  assert.ok(!wf(dueDispatches(at(MON, '08:15'), notYet)).includes('autopilot_check.yml'));
+  assert.ok(wf(dueDispatches(at(MON, '11:00'), notYet)).includes('autopilot_check.yml')); // 12:00 retry
+  assert.ok(!wf(dueDispatches(at(MON, '12:00'), notYet)).includes('autopilot_check.yml')); // 13:00 no
+  assert.ok(wf(dueDispatches(at(MON, '14:00'), notYet)).includes('autopilot_check.yml')); // 15:00
+  assert.ok(!wf(dueDispatches(at(MON, '08:00'), good(MON))).includes('autopilot_check.yml')); // passed
+});
+
+test('dispatch: no token = nothing called; github error never throws', async () => {
+  globalThis.fetch = async () => { throw new Error('should not call'); };
+  assert.equal((await dispatch({}, { workflow: 'x.yml' })).why, 'no token');
+  globalThis.fetch = async () => new Response('', { status: 401 });
+  assert.equal((await dispatch({ GH_DISPATCH_TOKEN: 't' }, { workflow: 'x.yml' })).why, 'github 401');
+  const calls = [];
+  globalThis.fetch = async (u, init) => { calls.push({ u: String(u), init }); return new Response(null, { status: 204 }); };
+  assert.equal((await dispatch({ GH_DISPATCH_TOKEN: ' t\n' }, { workflow: 'daily5.yml', inputs: { dry_run: 'false' } })).started, true);
+  assert.match(calls[0].u, /actions\/workflows\/daily5\.yml\/dispatches$/);
+  assert.equal(calls[0].init.headers.authorization, 'Bearer t');
+  assert.deepEqual(JSON.parse(calls[0].init.body), { ref: 'main', inputs: { dry_run: 'false' } });
+});
+
+test('problems: a healthy afternoon has none', () => {
+  const facts = { status: good(MON), daily5: { se: 200, m: 200 }, telegram: { poll: true, card: true, solution: true },
+    watch: { pushes_today: 40, pushes_7d_avg: 35, config: {} }, home: 401 };
+  assert.deepEqual(findProblems(at(MON, '21:00'), facts), []);
+});
+
+test('problems: each broken thing, in plain English, at the right time', () => {
+  const facts = { status: { prepare: { horizon: '2026-12-10' }, check: { day: SUN, ok: false, problems: ['m Daily 5 missing'] } },
+    daily5: { se: 200, m: 404 }, telegram: { poll: false, card: false, solution: false },
+    watch: { pushes_today: 0, pushes_7d_avg: 30, config: {} }, home: 500 };
+  const keys = (t) => findProblems(at(MON, t), facts).map((p) => p.key).sort();
+  assert.deepEqual(keys('08:00'), ['daily5_m', 'home_down', 'horizon_short']); // 09:00: no Telegram / check yet
+  assert.deepEqual(keys('21:00'), ['check_failed', 'daily5_m', 'home_down', 'horizon_short', 'pushes_zero', 'tg_card', 'tg_poll']);
+  const check = findProblems(at(MON, '21:00'), facts).find((p) => p.key === 'check_failed');
+  assert.match(check.text, /m Daily 5 missing/);
+  assert.equal(findProblems(at(MON, '10:00'), { status: null }).map((p) => p.key)[0], 'status_missing');
+});
+
+test('telegram record: old "session" counts as the card', () => {
+  assert.deepEqual(telegramSentToday({ days: { [MON]: { session: {}, poll: {} } } }, MON), { poll: true, card: true, solution: false });
+  assert.deepEqual(telegramSentToday(null, MON), { poll: false, card: false, solution: false });
+});
+
+test('circuit breaker: only the spiking kind is held and paused', () => {
+  const batch = [...Array(5)].map(() => ({ kind: 'daily5' })).concat([{ kind: 'comeback' }, {}]);
+  const r = circuitBreak(batch, { daily5: 3, default: 10 }, []);
+  assert.deepEqual(r.pauseNow, ['daily5']);
+  assert.equal(r.send.length, 2);
+  assert.equal(r.skipped, 5);
+  const again = circuitBreak(batch, { daily5: 100 }, ['comeback']); // already paused kind stays held
+  assert.deepEqual(again.pauseNow, []);
+  assert.equal(again.send.length, 5);
+  assert.equal(circuitBreak(batch, null, null).send.length, 7); // no caps (113 not run): default 1000
+});
+
+test('alert: sent only the first time today, never without the secrets', async () => {
+  const sent = [];
+  globalThis.fetch = async (u, init) => { sent.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }); };
+  const env = { TELEGRAM_BOT_TOKEN: 'b', FOUNDER_CHAT_ID: '42' };
+  let first = true;
+  const rpc = async () => { const r = first; first = false; return r; };
+  assert.equal(await alertOnce(env, rpc, 'k', 'Broken thing'), true);
+  assert.equal(await alertOnce(env, rpc, 'k', 'Broken thing'), false);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].chat_id, '42');
+  assert.match(sent[0].text, /Broken thing/);
+  assert.equal(await alertOnce({}, async () => true, 'k2', 'x'), false); // no secrets: nothing
+  assert.equal(await alertOnce(env, async () => { throw new Error('no 113'); }, 'k3', 'x'), false);
+});
+
+test('weekly summary text', () => {
+  assert.match(summaryText({ problems_7d: 0, open_today: [], students_3plus_days: 12, students_any_day: 40, fixed_7d: 2 }),
+    /All good ✅[\s\S]*12 students studied 3\+ days[\s\S]*2 problems fixed automatically/);
+  assert.match(summaryText({ problems_7d: 1, open_today: ['Home down'] }), /Needs you: Home down/);
+});
+
+test('tick never throws, even with everything failing', async () => {
+  globalThis.fetch = async () => { throw new Error('network down'); };
+  const log = await autopilotTick({ GH_DISPATCH_TOKEN: 't' }, async () => { throw new Error('db'); }, at(MON, '09:00'));
+  assert.ok(Array.isArray(log.dispatched));
+  assert.ok(log.dispatched.every((d) => d.started === false));
+});

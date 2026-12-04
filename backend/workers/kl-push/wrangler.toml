@@ -15,3 +15,9 @@ crons = ["*/15 * * * *", "10 23 * * *"]
 
 [observability]
 enabled = true
+
+# Autopilot (autopilot.js): checks once an hour that the Home service answers (401 without login = alive).
+# A Worker cannot fetch another *.workers.dev Worker of the same account directly -> service binding.
+[[services]]
+binding = "HOME"
+service = "kl-home"
