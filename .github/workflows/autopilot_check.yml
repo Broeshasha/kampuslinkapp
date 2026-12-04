@@ -75,7 +75,8 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
-        run: python tools/autopilot/alert.py --fixed "Tomorrow had a problem, backup content is in place: ${{ steps.check.outputs.backups }}. Nothing to do; Claude looks at the cause."
+        run: |
+          python tools/autopilot/alert.py --fixed "Tomorrow had a problem, backup content is in place: ${{ steps.check.outputs.backups }}. Nothing to do; Claude looks at the cause."
 
       - name: Tell the founder the check itself broke
         if: failure()
