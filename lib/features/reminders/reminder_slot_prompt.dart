@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../../data/reminders/reminder_controller.dart';
 import '../../data/reminders/reminder_state.dart';
 import '../../ui/fhemt/core/core_loop.dart';
+import 'exact_ask.dart';
 
 /// The student's choice in «ذكّرني غدًا؟»: [slot] = after_school /
 /// after_dinner / late_evening, null = "not now". Saves the slot on the
@@ -43,4 +44,8 @@ Future<void> askReminderSlot(BuildContext context, WidgetRef ref) async {
   );
   if (slot == null) return; // closed without a choice: ask again another day
   await applyReminderSlot(ref, slot.isEmpty ? null : slot);
+  final time = slot.isEmpty ? null : reminderSlotTimes[slot];
+  if (time != null && context.mounted) {
+    await askExactInContext(context, ref, time: time);
+  }
 }

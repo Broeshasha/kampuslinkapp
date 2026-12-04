@@ -29,6 +29,25 @@ class ReminderStrings {
     _ => en,
   };
 
+  // ------------------------------------------------- exact-time ask (once)
+  // NEEDS NATIVE CHECK. "Reminder on time?"
+  String get exactAskTitle => _t(
+    'تذكير في الوقت بالضبط؟',
+    "Rappel à l'heure pile ?",
+    'Reminder on time?',
+  );
+
+  // NEEDS NATIVE CHECK. "Allow exact reminders so the reminder arrives exactly at
+  // [time]. Without it, it may arrive a few minutes late."
+  String exactAskBody(String time) => _t(
+    'اسمح بالتذكيرات الدقيقة ليصلك التذكير على الساعة $time بالضبط. بدونها قد يتأخر بضع دقائق.',
+    'Autorise les rappels exacts pour recevoir le rappel à $time pile. Sinon, il peut arriver quelques minutes en retard.',
+    'Allow exact reminders so the reminder arrives exactly at $time. Without it, it may arrive a few minutes late.',
+  );
+
+  // NEEDS NATIVE CHECK. "Not now"
+  String get exactAskLater => _t('ليس الآن', 'Pas maintenant', 'Not now');
+
   // ------------------------------------------------------------- Settings
   // NEEDS NATIVE CHECK. "On time, only if today's challenge is not done yet"
   String get daily5Exact => _t(

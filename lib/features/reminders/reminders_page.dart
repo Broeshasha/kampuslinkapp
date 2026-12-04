@@ -17,6 +17,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/fhemt/reminder_strings.dart';
 import '../../ui/max_width.dart';
 import 'exact_reminder_settings.dart';
+import 'exact_ask.dart';
 import 'reminder_form.dart';
 
 /// Test builds only: one reminder in a minute, outside the planned ids so
@@ -217,7 +218,11 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                   ReminderForm(
                     time: s.studyTime,
                     days: s.studyDays,
-                    onTime: (t) => _update(s, time: t),
+                    onTime: (t) {
+                      _update(s, time: t);
+                      // exact-time permission: asked once, in context (founder 5 Dec)
+                      askExactInContext(context, ref, time: t);
+                    },
                     onDays: (d) => _update(s, days: d),
                   ),
                   const SizedBox(height: KSpace.md),
