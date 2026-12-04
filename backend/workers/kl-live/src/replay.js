@@ -23,7 +23,7 @@ export function replayPayload(game, results, now, hours = REPLAY_HOURS) {
       questions: game.questions.map((q, i) => ({
         i, round: q.round, kind: q.kind || 'concept', text: q.text, opts: q.opts, correct: q.correct,
         sol: q.sol || '', bac: Number.isInteger(q.bac_year) ? q.bac_year : null,
-        read_ms: readMs(q.text), ans_ms: answerMs(q.kind),
+        fig: q.fig || null, read_ms: readMs(q.text), ans_ms: answerMs(q.kind, q.fig),
       })),
     },
   };

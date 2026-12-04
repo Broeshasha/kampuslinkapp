@@ -2,14 +2,14 @@
 // % per option, top lists, wilaya battle. Talks to the LiveShards by RPC. Writes results to R2 + ONE Supabase call.
 import { DurableObject } from 'cloudflare:workers';
 import {
-  ROUND_MULT, GRACE_MS, HALF_RTT_CAP_MS, assignRanks, betterThanPct, buildTimeline, points, wilayaBattle,
+  ROUND_MULT, GRACE_MS, HALF_RTT_CAP_MS, SHOW_COUNT_MIN, assignRanks, betterThanPct, buildTimeline, divisionGamePoints,
+  figuresOf, neighbours, pointsParts, revealDist, showCount, wilayaBattle,
 } from './scoring.js';
 
 const LOBBY_OPEN_MS = 10 * 60 * 1000;
 const LOBBY_TICK_MS = 2000;
 const REACT_TICK_MS = 1000;
 const CHUNK = 500;
-const SHOW_COUNT_MIN = 50; // real player count shown only when >= 50 (LIVE_DESIGN 4.2)
 
 export class LiveHost extends DurableObject {
   constructor(ctx, env) {
@@ -73,8 +73,9 @@ export class LiveHost extends DurableObject {
     for (const [e, c] of Object.entries(reacts || {})) this.reacts[e] = (this.reacts[e] || 0) + c;
     const cur = this.cur;
     if (!cur || cur.revealed) return { ok: true };
+    const nOpts = this.game.questions[cur.i]?.opts?.length || 4;
     for (const a of batch) {
-      if (a.i !== cur.i) continue;
+      if (a.i !== cur.i || a.c >= nOpts) continue;
       const p = this.players.get(a.u);
       if (!p || p.ans[a.i]) continue;
       const half = Math.min(HALF_RTT_CAP_MS, Math.max(0, a.h || 0));
@@ -145,16 +146,17 @@ export class LiveHost extends DurableObject {
     const cur = this.cur;
     cur.revealed = true;
     const mult = ROUND_MULT[q.round] || 1;
-    const dist = [0, 0, 0, 0];
+    const dist = q.opts.map(() => 0);
     let answered = 0; let right = 0;
     for (const p of this.players.values()) {
       const a = p.ans[i];
-      let ok = 0; let pts = 0;
+      let ok = 0; let pts = 0; let speed = 0;
       if (a) {
         dist[a.c]++; answered++;
         if (a.c === q.correct) {
           ok = 1; right++;
-          pts = points({ correct: true, mult, ansMs: cur.ans_ms, elapsedMs: a.ms, streakBefore: p.streak });
+          ({ total: pts, speed } = pointsParts({ correct: true, mult, ansMs: cur.ans_ms, elapsedMs: a.ms,
+            streakBefore: p.streak }));
           p.streak++; p.correct++;
           if (q.round === 'golden') p.golden = true;
         } else { p.streak = 0; p.missed.push(i); }
@@ -164,22 +166,26 @@ export class LiveHost extends DurableObject {
       }
       p.score += pts;
       p.rounds[q.round] = (p.rounds[q.round] || 0) + pts;
-      p.last = [ok, pts];
+      p.last = [ok, pts, speed];
     }
     const list = assignRanks(this.players.values());
     const n = list.length;
     const total = Math.max(1, n);
     const perShard = {};
-    for (const p of list) {
+    // me = [ok, pts, score, rank, delta, streak, speed bonus, above name, points to pass them, below name, lead]
+    list.forEach((p, idx) => {
       const prev = this.prevRank.get(p.uid);
       const delta = prev ? prev - p.rank : 0;
       this.prevRank.set(p.uid, p.rank);
-      (perShard[p.k] ||= {})[p.uid] = [p.last[0], p.last[1], p.score, p.rank, delta, p.streak];
-    }
-    const pct = dist.map((d) => Math.round((d / total) * 100));
-    this.lastReveal = { v: 1, t: 'reveal', i, correct: q.correct, dist: pct, right: Math.round((right / total) * 100), n };
-    const top = list.slice(0, 5).map((p) => ({ n: p.name, a: p.avatar, s: p.score }));
-    this.lastTop = { v: 1, t: 'top', i, top5: top, n, t10: list[Math.min(9, n - 1)]?.score ?? 0 };
+      p.row = [p.last[0], p.last[1], p.score, p.rank, delta, p.streak, p.last[2] || 0, ...neighbours(list, idx)];
+      (perShard[p.k] ||= {})[p.uid] = p.row;
+    });
+    // n = the REAL number of players, only from SHOW_COUNT_MIN up (else null: the app shows no count)
+    this.lastReveal = { v: 1, t: 'reveal', i, correct: q.correct, dist: revealDist(dist, q.opts.length, total),
+      right: Math.round((right / total) * 100), n: showCount(n) };
+    const top = list.slice(0, 10).map((p) => ({ n: p.name, a: p.avatar, s: p.score }));
+    this.lastTop = { v: 1, t: 'top', i, top10: top, top5: top.slice(0, 5), n: showCount(n),
+      t10: list[Math.min(9, n - 1)]?.score ?? 0 };
     await this.broadcast(this.lastReveal, perShard);
     await this.savePlayers();
   }
@@ -193,7 +199,7 @@ export class LiveHost extends DurableObject {
     for (const p of list) (perShard[p.k] ||= {})[p.uid] = me[p.uid];
     const top50 = list.slice(0, 50).map((p) => ({ r: p.rank, n: p.name, a: p.avatar, s: p.score }));
     const wil = wilayaBattle(list);
-    const common = { v: 1, t: 'end', podium: top50.slice(0, 3), top50, wilayas: wil.slice(0, 5), n,
+    const common = { v: 1, t: 'end', podium: top50.slice(0, 3), top50, wilayas: wil.slice(0, 5), n: showCount(n),
       next: g.next || null };
     this.ended = { common, me };
     await this.broadcast(common, perShard);
@@ -214,7 +220,7 @@ export class LiveHost extends DurableObject {
     const results = {
       game_id: g.id, subject: g.subject, starts_at: g.starts_at, n,
       questions: g.questions.map((q) => ({ id: q.id, round: q.round, text: q.text, opts: q.opts, correct: q.correct,
-        ref: q.ref || null, bac: q.bac_year || null, sol: q.sol || '' })),
+        ref: q.ref || null, bac: q.bac_year || null, sol: q.sol || '', fig: q.fig || null })),
       rows: Object.fromEntries(list.map((p) => [p.uid, { r: p.rank, s: p.score, c: p.correct, gd: p.golden,
         rd: p.rounds, m: p.missed, ms: p.totalMs }])),
       top50: this.ended.common.top50, wilayas: wil,
@@ -251,8 +257,10 @@ export class LiveHost extends DurableObject {
     const n = list.length;
     const me = {};
     for (const p of list) {
+      // league = the division points LeagueDO.applyGame adds for this game (same pure rule)
       me[p.uid] = { rank: p.rank, score: p.score, pct: betterThanPct(p.rank, n), correct: p.correct,
-        golden: p.golden, rounds: p.rounds };
+        golden: p.golden, rounds: p.rounds,
+        league: divisionGamePoints({ rank: p.rank, n, finished: true, goldenOk: p.golden, prepDone: false }) };
     }
     return me;
   }
@@ -267,7 +275,7 @@ export class LiveHost extends DurableObject {
 
   hello(now) {
     return { v: 1, t: 'hello', clock: now, starts: this.game.starts_at, id: this.game.id, subject: this.game.subject,
-      n: this.game.questions.length, golden: this.game.golden_teaser || null, figs: this.game.figs || [] };
+      n: this.game.questions.length, golden: this.game.golden_teaser || null, figs: figuresOf(this.game) };
   }
 
   lobbyMsg(now) {
@@ -282,8 +290,8 @@ export class LiveHost extends DurableObject {
     const q = this.game.questions[s.i];
     msgs.push({ ...this.qMsg(s, q), snap: 1, answered: me.ans[s.i] ? me.ans[s.i].c : null });
     if (s.revealed && this.lastReveal) {
-      msgs.push({ ...this.lastReveal, snap: 1, me: [me.ans[s.i] ? (me.ans[s.i].c === q.correct ? 1 : 0) : -1,
-        me.last?.[1] || 0, me.score, me.rank, 0, me.streak] });
+      msgs.push({ ...this.lastReveal, snap: 1, me: me.row || [me.ans[s.i] ? (me.ans[s.i].c === q.correct ? 1 : 0) : -1,
+        me.last?.[1] || 0, me.score, me.rank, 0, me.streak, 0, null, null, null, null] });
       if (this.lastTop) msgs.push(this.lastTop);
     }
     return msgs;

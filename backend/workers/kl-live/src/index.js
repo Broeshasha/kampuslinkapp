@@ -7,6 +7,7 @@ import { LeagueDO } from './league_do.js';
 import { verifyUser } from './auth.js';
 import { upcoming } from './schedule.js';
 import { REPLAY_HOURS, replayPayload, withSolutions } from './replay.js';
+import { questionOk } from './scoring.js';
 
 export { LiveHost, LiveShard, LeagueDO };
 
@@ -122,9 +123,7 @@ async function admin(request, env, parts) {
     g.id = id;
     if (!Array.isArray(g.questions) || !g.questions.length) return json({ error: 'questions[] required' }, 400);
     for (const q of g.questions) {
-      if (!q.text || !Array.isArray(q.opts) || q.opts.length !== 4 || !(q.correct >= 0 && q.correct <= 3) || !q.round) {
-        return json({ error: 'bad question', q: q.id }, 400);
-      }
+      if (!questionOk(q)) return json({ error: 'bad question', q: q.id }, 400);
     }
     await env.PRIVATE.put(`live/games/${id}.json`, JSON.stringify(g));
     return json({ ok: true, id, questions: g.questions.length });
