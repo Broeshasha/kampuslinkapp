@@ -37,7 +37,12 @@ class FhemtHomeView extends StatelessWidget {
     this.onChannels,
     this.afterDaily5,
     this.maxSlides = 5,
+    this.gameSlides = const [],
   });
+
+  /// Game slides made by the app (play the bot, new world, Night Battle,
+  /// challenge a friend), ordered with the server's by the same rules.
+  final List<SpotSlide> gameSlides;
 
   /// Unlock stage 1: a short Home (2 slides).
   final int maxSlides;
@@ -123,6 +128,7 @@ class FhemtHomeView extends StatelessWidget {
       [
         for (final j in feed?.spotlight ?? const <Map<String, dynamic>>[])
           ?SpotSlide.fromJson(j),
+        ...gameSlides,
       ],
       now,
       actedOn: actedOn,

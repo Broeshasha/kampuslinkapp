@@ -1,14 +1,17 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../data/content/content_source.dart' show cdnBaseUrl;
 import '../fhemt_strings.dart';
+import '../games_strings.dart';
 import '../look.dart';
 import '../models.dart';
 import '../streak.dart';
 import '../tokens.dart';
+import 'spot_image_cache.dart';
 
 /// Slide types home.json may send in "spotlight" (others are skipped).
 enum SpotType {
@@ -23,7 +26,18 @@ enum SpotType {
   videoSeries,
   firstMatch,
   joinChannels,
+  // game slides (made by the app, founder 4 Dec)
+  playBot,
+  newWorld,
+  nightBattle,
+  bacNight,
+  challengeFriend,
 }
+
+/// A game that starts at [SpotSlide.startsAt]: shown before it starts,
+/// first from 60 min before, with a live countdown.
+bool isTimedSpot(SpotType t) =>
+    t == SpotType.live || t == SpotType.nightBattle || t == SpotType.bacNight;
 
 SpotType? parseSpotType(Object? v) => switch (v) {
   'live' => SpotType.live,
@@ -37,6 +51,11 @@ SpotType? parseSpotType(Object? v) => switch (v) {
   'video_series' => SpotType.videoSeries,
   'first_match' => SpotType.firstMatch,
   'join_channels' => SpotType.joinChannels,
+  'play_bot' => SpotType.playBot,
+  'new_world' => SpotType.newWorld,
+  'night_battle' => SpotType.nightBattle,
+  'bac_night' => SpotType.bacNight,
+  'challenge_friend' => SpotType.challengeFriend,
   _ => null,
 };
 
@@ -107,7 +126,7 @@ List<SpotSlide> orderSpotlight(
     ];
   }
   bool live(SpotSlide s) =>
-      s.type == SpotType.live &&
+      isTimedSpot(s.type) &&
       s.startsAt != null &&
       s.startsAt!.difference(now).inMinutes <= 60 &&
       (s.endsAt == null || now.isBefore(s.endsAt!));
@@ -117,7 +136,7 @@ List<SpotSlide> orderSpotlight(
           s.type != SpotType.firstMatch &&
           s.type != SpotType.joinChannels &&
           (s.startsAt == null ||
-              s.type == SpotType.live ||
+              isTimedSpot(s.type) ||
               !now.isBefore(s.startsAt!)) &&
           (s.endsAt == null || now.isBefore(s.endsAt!)))
         s,
@@ -285,6 +304,7 @@ class _SlideCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
+    final g = GamesStrings.of(context);
     final p = slide.params;
     final colour = switch (slide.type) {
       SpotType.live when p['night'] == true => fc.night,
@@ -293,6 +313,9 @@ class _SlideCard extends StatelessWidget {
       SpotType.challenge => fc.flame,
       SpotType.personal => flameColor(fc, 7),
       SpotType.firstMatch || SpotType.joinChannels => fc.brand,
+      SpotType.nightBattle || SpotType.bacNight => fc.night,
+      SpotType.playBot => fc.bot,
+      SpotType.challengeFriend => fc.flame,
       _ => slide.subject == FSubject.general ? fc.brand : slide.subject.color,
     };
     final title = pickText(p['title'], s.lang);
@@ -370,10 +393,39 @@ class _SlideCard extends StatelessWidget {
         s.start,
       ),
       SpotType.joinChannels => (s.myChannels, s.joinTitle, s.joinWhy, s.join),
+      SpotType.playBot => (
+        g.spotPlayBot,
+        g.botName(realCount(p['level']) ?? 1),
+        g.spotPlayBotLine,
+        s.play,
+      ),
+      SpotType.newWorld => (
+        g.spotNewWorld,
+        '${g.world(realCount(p['n']) ?? 1)}${title.isEmpty ? '' : ' · $title'}',
+        g.spotNewWorldLine,
+        s.play,
+      ),
+      SpotType.nightBattle || SpotType.bacNight => (
+        slide.type == SpotType.bacNight ? g.spotBacNight : s.nightBattle,
+        title,
+        slide.startsAt == null ? '' : g.spotTonightAt(fTime(slide.startsAt!)),
+        slide.startsAt != null && now.isBefore(slide.startsAt!)
+            ? g.spotOpenLobby
+            : s.joinNow,
+      ),
+      SpotType.challengeFriend => (
+        s.challengeFriend,
+        g.spotDuelHeadline,
+        g.spotDuelLine,
+        g.spotDuelButton,
+      ),
     };
     final mmss = _countdown(slide, now);
     final needsNet =
-        offline && (slide.type == SpotType.live || slide.type == SpotType.room);
+        offline &&
+        (isTimedSpot(slide.type) ||
+            slide.type == SpotType.room ||
+            slide.type == SpotType.challengeFriend);
     return ClipRRect(
       borderRadius: BorderRadius.circular(KRadius.card),
       child: Stack(
@@ -405,7 +457,8 @@ class _SlideCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    if (slide.type == SpotType.live) ...[
+                    if (isTimedSpot(slide.type) &&
+                        (slide.type == SpotType.live || mmss != null)) ...[
                       _PulseDot(color: fc.live),
                       const SizedBox(width: 6),
                     ],
@@ -474,7 +527,7 @@ class _SlideCard extends StatelessWidget {
   }
 
   static String? _countdown(SpotSlide s, DateTime now) {
-    if (s.type != SpotType.live || s.startsAt == null) return null;
+    if (!isTimedSpot(s.type) || s.startsAt == null) return null;
     final d = s.startsAt!.difference(now);
     if (d.isNegative || d.inMinutes >= 60) return null;
     final m = d.inMinutes.toString().padLeft(2, '0');
@@ -494,6 +547,11 @@ class _SlideCard extends StatelessWidget {
     SpotType.videoSeries => Icons.smart_display_rounded,
     SpotType.firstMatch => Icons.sports_esports_rounded,
     SpotType.joinChannels => Icons.forum_rounded,
+    SpotType.playBot => Icons.smart_toy_rounded,
+    SpotType.newWorld => Icons.map_rounded,
+    SpotType.nightBattle => Icons.nightlight_round,
+    SpotType.bacNight => Icons.local_fire_department_rounded,
+    SpotType.challengeFriend => Icons.sports_kabaddi_rounded,
   };
 }
 
@@ -545,12 +603,20 @@ class _SlideArt extends StatelessWidget {
     final path = image;
     final art = path == null || path.isEmpty
         ? plain
-        : Image.network(
-            path.startsWith('https://') ? path : '$cdnBaseUrl$path',
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => plain,
-            frameBuilder: (_, child, frame, sync) =>
-                frame == null && !sync ? plain : child,
+        : FutureBuilder<Uint8List?>(
+            future: SpotImageCache.load(
+              path.startsWith('https://') ? path : '$cdnBaseUrl$path',
+            ),
+            builder: (_, snap) {
+              final bytes = snap.data;
+              if (bytes == null) return plain;
+              return Image.memory(
+                bytes,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => plain,
+              );
+            },
           );
     if (!look.animate || !zoom) return art;
     return TweenAnimationBuilder<double>(

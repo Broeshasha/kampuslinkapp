@@ -335,4 +335,30 @@ class GamesStrings {
   // ----------------------------------------------------------------- Home
   // NEEDS NATIVE CHECK: "Continue" + "Subject · World 2 · Level 3"
   String get continuePlaying => _t('واصل اللعب', 'Continuer à jouer', 'Continue playing');
+
+  // ------------------------------------------------------ Home spotlight
+  // NEEDS NATIVE CHECK: "Play against the bot"
+  String get spotPlayBot => _t('العب ضد الروبوت', 'Joue contre le bot', 'Play against the bot');
+  // NEEDS NATIVE CHECK: "A level that fits you. It is a program, not a person."
+  String get spotPlayBotLine => _t(
+    'مستوى يناسبك. إنه برنامج وليس شخصًا.',
+    'Un niveau fait pour toi. C’est un programme, pas une personne.',
+    'A level that fits you. It is a program, not a person.',
+  );
+  // NEEDS NATIVE CHECK: "New world open"
+  String get spotNewWorld => _t('عالم جديد مفتوح', 'Nouveau monde ouvert', 'New world open');
+  // NEEDS NATIVE CHECK: "10 levels from your lessons"
+  String get spotNewWorldLine => _t('10 مستويات من دروسك', '10 niveaux tirés de tes leçons', '10 levels from your lessons');
+  // NEEDS NATIVE CHECK: ليلة البكالوريا = "Bac Night" (Thursday)
+  String get spotBacNight => _t('ليلة البكالوريا', 'Nuit du bac', 'Bac Night');
+  // NEEDS NATIVE CHECK: "Tonight at 20:30"
+  String spotTonightAt(String hhmm) => _t('الليلة على الساعة $hhmm', 'Ce soir à $hhmm', 'Tonight at $hhmm');
+  // NEEDS NATIVE CHECK: "Open" (the waiting room)
+  String get spotOpenLobby => _t('افتح', 'Ouvrir', 'Open');
+  // NEEDS NATIVE CHECK: "Same questions: who understands more?"
+  String get spotDuelHeadline => _t('نفس الأسئلة، من يفهم أكثر؟', 'Mêmes questions : qui comprend le mieux ?', 'Same questions: who understands more?');
+  // NEEDS NATIVE CHECK: "Send a link to a friend"
+  String get spotDuelLine => _t('أرسل رابطًا لصديقك', 'Envoie un lien à un ami', 'Send a link to a friend');
+  // NEEDS NATIVE CHECK: "Challenge"
+  String get spotDuelButton => _t('تحدَّ', 'Défier', 'Challenge');
 }

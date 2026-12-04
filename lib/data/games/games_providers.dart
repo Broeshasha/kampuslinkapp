@@ -80,6 +80,17 @@ class GameModule {
     return before.values.where((r) => r.stars > 0).length >= 5;
   }
 
+  /// The first world after world 1 that is open but not played yet (Home
+  /// "New world" slide); null when there is none.
+  int? newlyOpenedIndex(GameProgress p) {
+    for (var i = 1; i < worlds.length; i++) {
+      if (!unlocked(i, p)) continue;
+      final played = p.world(moduleId, worlds[i].chapterRef).values.any((r) => r.plays > 0);
+      if (!played) return i;
+    }
+    return null;
+  }
+
   /// The world + map level a lesson's game counts for: lesson i of the k
   /// lessons of its chapter -> level 1..9 (the boss stays the bac).
   ({String chapterRef, int level})? levelOfLesson(int lessonId) {

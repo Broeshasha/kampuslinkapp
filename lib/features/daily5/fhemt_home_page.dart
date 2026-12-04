@@ -13,10 +13,14 @@ import '../channels/channels_suggest.dart';
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
+import '../../data/games/game_bot.dart';
 import '../../data/games/games_providers.dart';
 import '../../data/home/home_repository.dart';
+import '../../data/home/spot_acted.dart';
+import '../../ui/fhemt/home/game_spots.dart';
+import '../../ui/fhemt/home/spotlight.dart' show SpotSlide, SpotType;
 import '../../ui/fhemt/games/episode_widgets.dart' show ContinuePlayingCard;
-import '../../ui/fhemt/tokens.dart' show FSubject;
+import '../../ui/fhemt/tokens.dart' show FSubject, subjectForModule;
 import '../games/games_pages.dart' show GamesMapPage;
 import '../../ui/fhemt/channels/channel_screens.dart' show FLoad;
 import '../../ui/fhemt/core/core_loop.dart';
@@ -160,6 +164,68 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     );
   }
 
+  /// Game slides for the spotlight (founder 4 Dec): only what this student
+  /// has unlocked; nothing before the switches are on.
+  List<SpotSlide> _gameSlides(String lang) {
+    if (ref.watch(bacStreamProvider) == null) return const [];
+    final flags = ref.watch(phase2FlagsProvider);
+    int? botLevel, botModule;
+    NewWorldSpot? world;
+    if (flags.worldMap) {
+      final last = ref.watch(lastPlayedProvider);
+      if (last != null) {
+        final progress = ref.watch(gameProgressProvider);
+        botLevel = GameBot.suggest(
+          studentAccuracy: progress.accuracy,
+          recentWins: progress.recentWins,
+        );
+        botModule = last.moduleId;
+        final module = ref
+            .watch(gameModuleProvider((last.moduleId, lang)))
+            .value;
+        final i = module?.newlyOpenedIndex(progress);
+        if (module != null && i != null) {
+          final w = module.worlds[i];
+          world = NewWorldSpot(
+            moduleId: module.moduleId,
+            chapterRef: w.chapterRef,
+            number: w.number,
+            title: w.title,
+            subject: subjectForModule(module.moduleId),
+          );
+        }
+      }
+    }
+    return gameSpotSlides(
+      now: DateTime.now(),
+      botLevel: botLevel,
+      botModuleId: botModule,
+      newWorld: world,
+      challengeFriend: flags.challenge && ref.watch(unlockProvider).has(3),
+    );
+  }
+
+  void _onSpot(SpotSlide slide) {
+    Analytics.log('spot_tap', {'type': slide.type.name});
+    unawaited(ref.read(spotActedProvider.notifier).add(slide.id));
+    final module = slide.params['module'];
+    if ((slide.type == SpotType.playBot || slide.type == SpotType.newWorld) &&
+        module is int) {
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (_) => GamesMapPage(moduleId: module),
+        ),
+      );
+      return;
+    }
+    final a = slide.action;
+    // only the app's own screens; anything else is ignored
+    if (a != null &&
+        const ['/daily5', '/channels', '/challenge/new', '/nb'].contains(a)) {
+      context.push(a);
+    }
+  }
+
   Widget? _channelsCard() {
     if (!ref.watch(phase2FlagsProvider).channels || !ref.watch(unlockProvider).has(2)) {
       return null;
@@ -226,13 +292,9 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
               savedAt: home?.savedAt,
               newStudent: home?.feed?.newStudent ?? false,
               onRetry: () => ref.read(homeProvider.notifier).refresh(lang: lang),
-              onSpotAction: (slide) {
-                final a = slide.action;
-                // only the app's own screens; anything else is ignored
-                if (a != null && const ['/daily5', '/channels'].contains(a)) {
-                  context.push(a);
-                }
-              },
+              onSpotAction: _onSpot,
+              gameSlides: _gameSlides(lang),
+              actedOn: ref.watch(spotActedProvider),
               now: DateTime.now(),
               onChannels: ref.watch(phase2FlagsProvider).channels &&
                       ref.watch(unlockProvider).has(2)
