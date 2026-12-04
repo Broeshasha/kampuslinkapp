@@ -290,6 +290,7 @@ void main() {
         'me': {'rank': 12, 'score': 1400, 'pct': 97, 'correct': 11, 'golden': true, 'league': 106,
             'rounds': {'warmup': 500, 'bac': 600, 'final': 0, 'golden': 300}}});
       await t.pump();
+      await t.pump(const Duration(milliseconds: 100)); // one more frame for the results page
       expect(find.byKey(const ValueKey('nb-league')), findsOneWidget);
       expect(find.byKey(const ValueKey('nb-bac-night-played')), findsOneWidget);
       expect(find.byKey(const ValueKey('nb-bac-night-top10')), findsNothing);
