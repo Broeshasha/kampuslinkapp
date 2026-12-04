@@ -157,10 +157,10 @@ class _NbGameViewState extends State<NbGameView> {
             icon: const Icon(Icons.close_rounded),
             onPressed: widget.onClose,
           ),
-          title: Text(
-            s.subject.isEmpty ? t.title : t.subject(s.subject),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(s.subject.isEmpty ? t.title : t.subject(s.subject)),
           ),
           actions: [
             if (s.me != null && s.stage != NbStage.ended)
@@ -687,8 +687,7 @@ class _Podium extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   players[k].name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                   textDirection: TextDirection.ltr,
                   style: FType.label.copyWith(color: fc.text),
                 ),

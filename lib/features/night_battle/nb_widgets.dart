@@ -416,10 +416,9 @@ class NbPlayerRow extends StatelessWidget {
           NbAvatar(player: player, size: 28),
           const SizedBox(width: KSpace.sm),
           Expanded(
+            // usernames are short and have no spaces: wrap rather than cut
             child: Text(
               player.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.start,
               style: FType.bodyStrong.copyWith(color: fc.text),
