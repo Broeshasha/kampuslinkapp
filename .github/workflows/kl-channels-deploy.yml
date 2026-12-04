@@ -1,0 +1,49 @@
+# Deploys the Cloudflare Worker kl-channels (channel reactions / polls / reports, launch job 5) from backend/workers/kl-channels.
+# Tests run first; a failing test stops the deploy. No secret on the Worker: SB_URL / SB_ANON are the public
+# values every phone has, passed from the repo secrets SUPABASE_URL / SUPABASE_ANON_KEY (not written in the repo).
+# Runs: by hand (Actions > kl-channels deploy > Run workflow) or on a push to main that changes the Worker.
+# Needs the repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (same as kl-push / daily5).
+name: kl-channels deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only build and test, do not deploy'
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths: ['backend/workers/kl-channels/**']
+
+concurrency:
+  group: kl-channels-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend/workers/kl-channels
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Tests
+        run: node --test test/*.test.mjs
+      - name: Build only (dry run)
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        run: npx --yes wrangler@4 deploy --config wrangler.toml --dry-run --outdir dist
+      - name: Deploy
+        if: github.event_name == 'push' || !inputs.dry_run
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_ANON: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: >
+          npx --yes wrangler@4 deploy --config wrangler.toml
+          --var "SB_URL:$SB_URL" --var "SB_ANON:$SB_ANON"
