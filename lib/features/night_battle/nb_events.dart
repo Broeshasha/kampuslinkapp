@@ -6,9 +6,6 @@ abstract final class NbEvents {
   static Future<void> lobbyView(String status) =>
       Analytics.log('nb_lobby_view', {'status': status});
 
-  static Future<void> joined(String subject) =>
-      Analytics.log('nb_joined', {'subject': subject});
-
   /// [i] question index, [ok] 1 right / 0 wrong / -1 no answer, [ms] answer time.
   static Future<void> answer(int i, int ok, int ms) =>
       Analytics.log('nb_answer', {'i': i, 'ok': ok, 'ms': ms});

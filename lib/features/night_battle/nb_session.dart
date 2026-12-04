@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../ui/fhemt/models.dart' show asMap;
+import '../../ui/fhemt/events.dart' show P2Events;
 import 'nb_events.dart';
 import 'nb_models.dart';
 import 'nb_repository.dart' show nbLiveBase;
@@ -27,6 +28,8 @@ class NbSession extends ChangeNotifier {
     required this.now,
     this.appVersion = '',
     this.subjectHint = '',
+    this.stream = '',
+    this.shared = false,
   });
 
   final String gameId;
@@ -36,6 +39,10 @@ class NbSession extends ChangeNotifier {
   final DateTime Function() now;
   final String appVersion;
   final String subjectHint;
+
+  /// For the nb_joined event: the student's stream and the shared night.
+  final String stream;
+  final bool shared;
 
   NbStage stage = NbStage.connecting;
 
@@ -215,7 +222,7 @@ class NbSession extends ChangeNotifier {
         if (stage == NbStage.connecting) stage = NbStage.lobby;
         if (!_joinedLogged) {
           _joinedLogged = true;
-          NbEvents.joined(subject.isEmpty ? subjectHint : subject);
+          P2Events.nbJoined(stream, shared);
         }
       case 'pong':
         final c = (m['c'] as num?)?.toInt();

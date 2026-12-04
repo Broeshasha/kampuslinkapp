@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_config.dart' show packageInfoProvider;
 import '../../core/theme/tokens.dart';
+import '../../data/core_loop/daily5_progress.dart' show bacStreamProvider;
 import '../../data/profile/wilayas.dart';
 import '../../render/compact_figure.dart';
 import '../../ui/fhemt/look.dart';
@@ -48,6 +49,8 @@ class _NbGamePageState extends ConsumerState<NbGamePage> with WidgetsBindingObse
       now: ref.read(nbNowProvider),
       appVersion: ref.read(packageInfoProvider).value?.version ?? '',
       subjectHint: game?.subject ?? '',
+      stream: ref.read(bacStreamProvider) ?? '',
+      shared: game?.shared ?? false,
     );
     NbReactionMute.load();
     _session.start();
