@@ -94,3 +94,10 @@ jobs:
             key="${f#_channels_out/}"
             npx --yes wrangler@4 r2 object put "kampuslink-uploads/$key" --remote --file "$f" --content-type "application/json; charset=utf-8" --cache-control "public, max-age=3600"
           done
+
+      - name: Tell the founder (autopilot alert)
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+        run: python tools/autopilot/alert.py "The weekly preparation job (Daily 5 + channels, 60 days ahead) failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Weeks of content are already prepared and it is restarted every hour; tell Claude if this comes again tomorrow."

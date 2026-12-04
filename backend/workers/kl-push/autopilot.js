@@ -28,7 +28,7 @@ const hm = (h, m = 0) => h * 60 + m;
 const firstTickOfHour = (minute) => minute % 60 < 15;
 
 // ------------------------------------------------------------------ 1) dispatch
-// status = v1/autopilot/status.json on the CDN (written by the GitHub jobs), or null when missing.
+// status = readStatus(): {prepare: {horizon}, check: check.json or null, streams}.
 export function dueDispatches(now, status) {
   const { day, dow, minute } = algiers(now);
   const out = [];
@@ -80,7 +80,7 @@ export function findProblems(now, facts) {
   const p = [];
   const status = facts.status;
   if (!status) {
-    p.push({ key: 'status_missing', text: 'The autopilot status file is missing on the CDN. The preparation job may not have run yet. I will keep trying; nothing to do unless this repeats tomorrow.' });
+    p.push({ key: 'status_missing', text: 'The CDN could not be read to check the coming days. I will keep trying; nothing to do unless this repeats in 2 hours.' });
   } else {
     const horizon = status.prepare?.horizon;
     if (!horizon || horizon < addDays(day, 30)) {
@@ -118,6 +118,23 @@ export function telegramSentToday(state, day) {
   return { poll: !!d.poll, card: !!(d.card || d.session), solution: !!d.solution };
 }
 
+// Status = check.json (written by autopilot_check.yml) + the Daily 5 horizon (the last day every stream has a file,
+// from the per-stream index the prepare job uploads last). Missing files -> null parts (= problems / dispatch).
+export function horizonOf(indexes) {
+  const ends = indexes.map((ix) => (ix && ix.days ? Object.keys(ix.days).sort().pop() : null));
+  if (!ends.length || ends.some((e) => !e)) return null;
+  return ends.sort()[0];
+}
+
+export async function readStatus(day) {
+  const bust = `?d=${day}-${Date.now() % 100000}`;
+  const check = await getJson(`${CDN}/v1/autopilot/check.json${bust}`).catch(() => null);
+  const streams = Array.isArray(check?.streams) && check.streams.length ? check.streams : ['se', 'm'];
+  const indexes = [];
+  for (const s of streams) indexes.push(await getJson(`${CDN}/v1/daily5/${s}/index.json${bust}`).catch(() => null));
+  return { prepare: { horizon: horizonOf(indexes) }, check, streams };
+}
+
 async function getJson(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT), cf: { cacheTtl: 0 } });
   if (!res.ok) return null;
@@ -133,7 +150,7 @@ async function headCode(url) {
 
 export async function gatherFacts(env, now, rpc) {
   const { day } = algiers(now);
-  const status = await getJson(`${CDN}/v1/autopilot/status.json?d=${day}`).catch(() => null);
+  const status = await readStatus(day).catch(() => null);
   const streams = status?.streams?.length ? status.streams : ['se', 'm'];
   const daily5 = {};
   for (const s of streams) daily5[s] = await headCode(`${CDN}/v1/daily5/${s}/${day}.json`);
@@ -195,7 +212,7 @@ export async function autopilotTick(env, rpc, now = new Date()) {
   const log = { dispatched: [], problems: [] };
   try {
     const { day, dow, minute } = algiers(now);
-    const status = await getJson(`${CDN}/v1/autopilot/status.json?d=${day}`).catch(() => null);
+    const status = await readStatus(day).catch(() => null);
     for (const job of dueDispatches(now, status)) log.dispatched.push(await dispatch(env, job));
     if (minute >= hm(7) && minute < hm(23) && firstTickOfHour(minute)) {
       const facts = await gatherFacts(env, now, rpc);

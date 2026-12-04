@@ -86,3 +86,10 @@ jobs:
           for i in 1 2 3; do git push -q origin HEAD:telegram-state && exit 0; sleep 5; done
           echo "::error::could not save sent.json: the next run might send the same post again"
           exit 1
+
+      - name: Tell the founder (autopilot alert)
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+        run: python tools/autopilot/alert.py "A Telegram channel run failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Nothing broken was posted; the next run in 15 min tries again."

@@ -117,3 +117,10 @@ test('tick never throws, even with everything failing', async () => {
   assert.ok(Array.isArray(log.dispatched));
   assert.ok(log.dispatched.every((d) => d.started === false));
 });
+
+test('horizon = the earliest last day over the streams', async () => {
+  const { horizonOf } = await import('../autopilot.js');
+  assert.equal(horizonOf([{ days: { '2027-01-30': [], '2027-01-29': [] } }, { days: { '2027-02-02': [] } }]), '2027-01-30');
+  assert.equal(horizonOf([{ days: { '2027-01-30': [] } }, null]), null);
+  assert.equal(horizonOf([]), null);
+});
