@@ -491,8 +491,6 @@ class _WorldBanner extends StatelessWidget {
                 if (w.title.isNotEmpty)
                   MathText(
                     w.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                     style: FType.headline.copyWith(color: on),
                   ),
                 const SizedBox(height: 2),

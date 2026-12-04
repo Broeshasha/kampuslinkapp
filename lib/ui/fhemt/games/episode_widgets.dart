@@ -321,8 +321,6 @@ class ContinuePlayingCard extends StatelessWidget {
                     if (worldTitle.isNotEmpty)
                       MathText(
                         worldTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: FType.caption.copyWith(color: fc.textSoft),
                       ),
                   ],
