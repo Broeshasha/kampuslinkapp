@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { weekOf, moveCounts, makeGroups, settleGroup, seasonReset, DIVS } from '../src/league.js';
+import { weekOf, moveCounts, makeGroups, settleGroup, seasonReset, DIVS, divIndex, higher } from '../src/league.js';
 
 test('week starts Monday 00:00 Algiers (= Sunday 23:00 UTC)', () => {
   const sunLate = Date.UTC(2026, 11, 6, 22, 59); // Sun 6 Dec 23:59 Algiers
@@ -50,8 +50,16 @@ test('ties: more correct, then less time', () => {
   assert.deepEqual(s.map((r) => r.uid), ['b', 'c', 'a']);
 });
 
-test('season reset -1, bronze stays; legend reachable in 5 promotions', () => {
+test('season reset -1, bronze stays; legend reachable in 4 promotions', () => {
   assert.equal(seasonReset('gold'), 'silver');
   assert.equal(seasonReset('bronze'), 'bronze');
-  assert.equal(DIVS.length - 1, 5);
+  assert.equal(DIVS.length - 1, 4);
+});
+
+test('founder 5 Dec: exactly 5 divisions; old platinum counts as gold', () => {
+  assert.deepEqual(DIVS, ['bronze', 'silver', 'gold', 'diamond', 'legend']);
+  assert.equal(divIndex('platinum'), DIVS.indexOf('gold'));
+  assert.equal(seasonReset('platinum'), 'silver');
+  assert.equal(higher('platinum', 'silver'), 'platinum');
+  assert.equal(divIndex('nonsense'), 0);
 });
