@@ -214,7 +214,7 @@ export class LiveHost extends DurableObject {
     const results = {
       game_id: g.id, subject: g.subject, starts_at: g.starts_at, n,
       questions: g.questions.map((q) => ({ id: q.id, round: q.round, text: q.text, opts: q.opts, correct: q.correct,
-        ref: q.ref || null, bac: q.bac_year || null })),
+        ref: q.ref || null, bac: q.bac_year || null, sol: q.sol || '' })),
       rows: Object.fromEntries(list.map((p) => [p.uid, { r: p.rank, s: p.score, c: p.correct, gd: p.golden,
         rd: p.rounds, m: p.missed, ms: p.totalMs }])),
       top50: this.ended.common.top50, wilayas: wil,
