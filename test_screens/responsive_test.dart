@@ -65,6 +65,7 @@ import 'package:kampuslink/ui/fhemt/models.dart';
 import 'package:kampuslink/ui/fhemt/streak.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'nb_fixtures.dart';
 import 'old_screens_data.dart';
 
 Future<void> _font(String family, List<String> assets) async {
@@ -289,6 +290,9 @@ void main() {
         seed: (db) => seedExam(db, status: AttemptStatus.inProgress)),
     'exam_correction': Screen((_) => const ExamPage(paperId: examPaperId, attemptId: 'a1'), page: true,
         seed: (db) => seedExam(db, status: AttemptStatus.finished)),
+    // Night Battle (switch p2_night_battle): Home card, lobby, live game, results, report, replay
+    for (final e in nbScreens.entries)
+      e.key: Screen(e.value.$1, page: e.value.$2, wait: e.value.$3),
   };
 
   final problems = <String>[];
