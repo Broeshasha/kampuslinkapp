@@ -63,9 +63,11 @@ void main() {
     await t.pump();
     expect(find.text('World 1'), findsOneWidget);
     expect(find.text('Real bac exercise'), findsWidgets);
-    expect(find.textContaining('Read one lesson'), findsWidgets);
     await t.tap(find.text('Play'));
     expect(played, ['0:2']);
+    // world 2 is higher up the path (the map goes up)
+    await t.scrollUntilVisible(find.textContaining('Read one lesson'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('Read one lesson'), findsWidgets);
   });
 
   test('current level = first open level without a star', () {
