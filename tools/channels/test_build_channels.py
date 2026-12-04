@@ -98,6 +98,20 @@ class BuildChannelsTest(unittest.TestCase):
         self.assertEqual([p['id'] for p in a['official']], ['o1'])  # unknown type and out-of-window dropped
         self.assertEqual(a['countdown'], [])
 
+    def test_tm_gets_its_physics_channel_and_note_posts_pass(self):
+        s = json.loads((self.tmp / 's.json').read_text(encoding='utf-8'))
+        s['streams']['mtm'] = [m for m in s['streams']['se'] if m['subject'] == 'phys']
+        (self.tmp / 's.json').write_text(json.dumps(s), encoding='utf-8')
+        self.manual.write_text(json.dumps({'posts': [
+            {'channel': 'countdown', 'id': 'cd1', 'type': 'note', 'at': '2026-12-20T09:00:00+01:00',
+             'title': {'ar': 'عنوان', 'en': 'Title'}, 'text': {'ar': 'نص', 'en': 'Text'}}]}), encoding='utf-8')
+        index, feeds = self.run_build(self.tmp / 'o5')
+        tm = [c for c in index['channels'] if c.get('stream') == 'mtm']
+        self.assertEqual([c['id'] for c in tm], ['mtm-physics'])
+        self.assertEqual(tm[0]['name']['en'], 'Physical sciences · Technical mathematics')
+        self.assertTrue(feeds['mtm-physics'])
+        self.assertEqual([p['id'] for p in feeds['countdown']], ['cd1'])
+
     def test_polls_change_day_to_day_without_quick_repeats(self):
         _, f = self.run_build(self.tmp / 'o4')
         sources = [p['source'] for p in f['se-maths'] if p['type'] == 'poll']
@@ -106,3 +120,32 @@ class BuildChannelsTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FounderPostsTest(unittest.TestCase):
+    def test_posts_are_complete_and_honest(self):
+        import make_founder_posts as m
+        d = m.build(m.BAC_PROVISIONAL, False)
+        ids = [p['id'] for p in d['posts']]
+        self.assertEqual(len(ids), len(set(ids)))
+        for p in d['posts']:
+            self.assertEqual(p['type'], 'note')
+            for key in ('title', 'text'):
+                self.assertEqual(set(p[key]), {'ar', 'fr', 'en'})
+                self.assertTrue(all(v.strip() for v in p[key].values()))
+        cd = [p for p in d['posts'] if p['channel'] == 'countdown']
+        self.assertTrue(all(m.NOT_CONFIRMED['en'] in p['text']['en'] for p in cd))  # says the date is not official
+        self.assertTrue(all(p['title']['en'].startswith('About ') for p in cd))
+        self.assertEqual(cd[-1]['title']['en'], 'About 1 week to the bac')
+        self.assertTrue(all(p['at'] < m.BAC_PROVISIONAL for p in cd))
+        # confirmed date -> exact days, no "not announced" line
+        c = [p for p in m.build('2027-06-13T08:30:00+01:00', True)['posts'] if p['channel'] == 'countdown']
+        self.assertTrue(c[0]['title']['en'].endswith('days to the bac'))
+        self.assertNotIn(m.NOT_CONFIRMED['en'], c[0]['text']['en'])
+
+    def test_pinned_posts_stay_after_7_days(self):
+        posts = [{'channel': 'official', 'id': 'w', 'type': 'note', 'pinned': True, 'at': '2026-12-05T10:00:00+01:00'},
+                 {'channel': 'official', 'id': 'old', 'type': 'note', 'at': '2026-12-05T10:00:00+01:00'}]
+        import datetime as dt
+        out = b.manual_posts({'posts': posts}, 'official', dt.date(2027, 1, 10), dt.date(2027, 2, 10))
+        self.assertEqual([p['id'] for p in out], ['w'])

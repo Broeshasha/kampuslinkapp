@@ -1,0 +1,491 @@
+{
+ "schema": 1,
+ "note": "Made by tools/channels/make_founder_posts.py; founder-approved texts only.",
+ "bac_date": "2027-06-13T08:30:00+01:00",
+ "bac_date_confirmed": false,
+ "posts": [
+  {
+   "channel": "official",
+   "type": "note",
+   "pinned": true,
+   "at": "2026-12-05T10:00:00+01:00",
+   "id": "official-welcome",
+   "title": {
+    "ar": "مرحبًا بك في فهمت",
+    "fr": "Bienvenue sur Fhemt",
+    "en": "Welcome to Fhemt"
+   },
+   "text": {
+    "ar": "فهمت مصمَّم لتلاميذ البكالوريا في الجزائر. كل يوم: تحدي اليوم (5 أسئلة بمستوى البكالوريا)، قنوات موادك، ألعاب ضد روبوت فهمت (برنامج وليس شخصًا) وسهرة المنافسة على الساعة 20:30. تقدّم بالسرعة التي تناسبك.",
+    "fr": "Fhemt est fait pour les élèves de terminale en Algérie. Chaque jour : le défi du jour (5 questions niveau bac), les chaînes de tes matières, des jeux contre le bot Fhemt (un programme, pas une personne) et le Night Battle à 20:30. Avance à ton rythme.",
+    "en": "Fhemt is made for bac students in Algeria. Every day: the Daily 5 (five bac-level questions), your subject channels, games against the Fhemt bot (a program, not a person) and Night Battle at 20:30. Go at your own pace."
+   }
+  },
+  {
+   "channel": "official",
+   "type": "note",
+   "pinned": true,
+   "at": "2026-12-05T10:00:00+01:00",
+   "id": "official-night-battle",
+   "title": {
+    "ar": "كيف تعمل سهرة المنافسة",
+    "fr": "Comment marche le Night Battle",
+    "en": "How Night Battle works"
+   },
+   "text": {
+    "ar": "كل مساء على الساعة 20:30، ما عدا الجمعة. مادة واحدة في كل ليلة حسب شعبتك. الثلاثاء: سهرة مشتركة لكل الشعب. الخميس: ليلة البكالوريا بكل المواد. لا نحسب إلا اللاعبين الحقيقيين، والروبوت مكتوب عليه دائمًا أنه روبوت.",
+    "fr": "Chaque soir à 20:30, sauf le vendredi. Une matière par soir selon ta filière. Mardi : une soirée commune à toutes les filières. Jeudi : la Nuit du bac, toutes les matières. Seuls les vrais joueurs sont comptés ; le bot est toujours indiqué.",
+    "en": "Every evening at 20:30, except Friday. One subject per night for your stream. Tuesday: one shared night for all streams. Thursday: Bac Night, all subjects. Only real players are counted; the bot is always labelled."
+   }
+  },
+  {
+   "channel": "official",
+   "type": "note",
+   "pinned": true,
+   "at": "2026-12-05T10:00:00+01:00",
+   "id": "official-safety",
+   "title": {
+    "ar": "سلامتك",
+    "fr": "Ta sécurité",
+    "en": "Your safety"
+   },
+   "text": {
+    "ar": "لا يرى الآخرون إلا اسم المستخدم والصورة الرمزية. لا توجد دردشة ولا أسماء حقيقية. إذا بدا لك منشور خاطئًا، أبلغ عنه بزر ⋯.",
+    "fr": "Les autres ne voient que ton pseudo et ton avatar. Pas de chat, pas de vrais noms. Si une publication te semble fausse, signale-la avec le bouton ⋯.",
+    "en": "Others only see your username and avatar. There is no chat and no real names. If a post looks wrong, report it with the ⋯ button."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2026-12-06",
+   "type": "note",
+   "at": "2026-12-06T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 27 أسبوعًا على البكالوريا",
+    "fr": "Environ 27 semaines avant le bac",
+    "en": "About 27 weeks to the bac"
+   },
+   "text": {
+    "ar": "القليل كل يوم أفضل من ليلة طويلة قبل الامتحان. تحدي اليوم يأخذ حوالي 5 دقائق.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Un peu chaque jour vaut mieux qu’une longue nuit avant l’examen. Le défi du jour prend environ 5 minutes.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "A little every day is better than a long night before the exam. Your Daily 5 takes about 5 minutes.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2026-12-13",
+   "type": "note",
+   "at": "2026-12-13T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 26 أسبوعًا على البكالوريا",
+    "fr": "Environ 26 semaines avant le bac",
+    "en": "About 26 weeks to the bac"
+   },
+   "text": {
+    "ar": "أعد الأسئلة التي أخطأت فيها: هي التي تعلّمك أكثر.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Refais les questions que tu as ratées : ce sont elles qui t’apprennent le plus.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Redo the questions you got wrong: they are the ones that teach you the most.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2026-12-20",
+   "type": "note",
+   "at": "2026-12-20T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 25 أسبوعًا على البكالوريا",
+    "fr": "Environ 25 semaines avant le bac",
+    "en": "About 25 weeks to the bac"
+   },
+   "text": {
+    "ar": "اختر فصلًا واحدًا هذا الأسبوع وأكمله: الدرس، البطاقات، ثم عالمه في الألعاب.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Choisis un chapitre cette semaine et termine-le : la leçon, les cartes, puis son monde dans les jeux.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Choose one chapter this week and finish it: the lesson, the cards, then its world in the games.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2026-12-27",
+   "type": "note",
+   "at": "2026-12-27T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 24 أسبوعًا على البكالوريا",
+    "fr": "Environ 24 semaines avant le bac",
+    "en": "About 24 weeks to the bac"
+   },
+   "text": {
+    "ar": "النوم جزء من المراجعة: ما تتعلمه في المساء يترسّخ أثناء الليل.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Le sommeil fait partie des révisions : ce que tu apprends le soir se fixe pendant la nuit.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Sleep is part of revising: what you learn in the evening settles during the night.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-01-03",
+   "type": "note",
+   "at": "2027-01-03T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 23 أسبوعًا على البكالوريا",
+    "fr": "Environ 23 semaines avant le bac",
+    "en": "About 23 weeks to the bac"
+   },
+   "text": {
+    "ar": "تدرّب على تمارين بكالوريا حقيقية: جولة البكالوريا في سهرة المنافسة والمستوى الأخير من عوالم كثيرة تستعملها.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Entraîne-toi sur de vrais exercices du bac : la manche bac du Night Battle et le dernier niveau de beaucoup de mondes les utilisent.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Practise on real bac exercises: the bac round of Night Battle and the last level of many worlds use them.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-01-10",
+   "type": "note",
+   "at": "2027-01-10T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 22 أسبوعًا على البكالوريا",
+    "fr": "Environ 22 semaines avant le bac",
+    "en": "About 22 weeks to the bac"
+   },
+   "text": {
+    "ar": "اشرح الدرس بصوت عالٍ وبكلماتك. إذا استطعت قوله ببساطة، فقد فهمته.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Explique une leçon à voix haute avec tes mots. Si tu peux la dire simplement, tu l’as comprise.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Explain a lesson out loud in your own words. If you can say it simply, you understood it.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-01-17",
+   "type": "note",
+   "at": "2027-01-17T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 21 أسبوعًا على البكالوريا",
+    "fr": "Environ 21 semaines avant le bac",
+    "en": "About 21 weeks to the bac"
+   },
+   "text": {
+    "ar": "خذ استراحة قصيرة كل 45 دقيقة: امشِ قليلًا، اشرب الماء، ثم عد.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Fais une petite pause toutes les 45 minutes : marche un peu, bois de l’eau, puis reviens.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Take a short break every 45 minutes: walk a little, drink water, then come back.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-01-24",
+   "type": "note",
+   "at": "2027-01-24T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 20 أسبوعًا على البكالوريا",
+    "fr": "Environ 20 semaines avant le bac",
+    "en": "About 20 weeks to the bac"
+   },
+   "text": {
+    "ar": "الأخطاء أمر عادي. اقرأ الحل، ثم جرّب سؤالًا مشابهًا في اليوم التالي.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Les erreurs sont normales. Lis la solution, puis essaie une question proche le lendemain.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Mistakes are normal. Read the solution, then try a similar question the next day.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-01-31",
+   "type": "note",
+   "at": "2027-01-31T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 19 أسبوعًا على البكالوريا",
+    "fr": "Environ 19 semaines avant le bac",
+    "en": "About 19 weeks to the bac"
+   },
+   "text": {
+    "ar": "راجع مع صديق: تحدَّه على نفس الأسئلة وقارنا النتائج.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Révise avec un ami : défie-le sur les mêmes questions et comparez.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Revise with a friend: challenge them on the same questions and compare.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-02-07",
+   "type": "note",
+   "at": "2027-02-07T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 18 أسبوعًا على البكالوريا",
+    "fr": "Environ 18 semaines avant le bac",
+    "en": "About 18 weeks to the bac"
+   },
+   "text": {
+    "ar": "خطّط لأسبوعك يوم الأحد: أي فصول وأي أيام. أهداف صغيرة يمكنك بلوغها.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Planifie ta semaine le dimanche : quels chapitres, quels jours. De petits objectifs atteignables.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Plan your week on Sunday: which chapters, which days. Small goals you can reach.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-02-14",
+   "type": "note",
+   "at": "2027-02-14T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 17 أسبوعًا على البكالوريا",
+    "fr": "Environ 17 semaines avant le bac",
+    "en": "About 17 weeks to the bac"
+   },
+   "text": {
+    "ar": "القليل كل يوم أفضل من ليلة طويلة قبل الامتحان. تحدي اليوم يأخذ حوالي 5 دقائق.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Un peu chaque jour vaut mieux qu’une longue nuit avant l’examen. Le défi du jour prend environ 5 minutes.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "A little every day is better than a long night before the exam. Your Daily 5 takes about 5 minutes.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-02-21",
+   "type": "note",
+   "at": "2027-02-21T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 16 أسبوعًا على البكالوريا",
+    "fr": "Environ 16 semaines avant le bac",
+    "en": "About 16 weeks to the bac"
+   },
+   "text": {
+    "ar": "أعد الأسئلة التي أخطأت فيها: هي التي تعلّمك أكثر.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Refais les questions que tu as ratées : ce sont elles qui t’apprennent le plus.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Redo the questions you got wrong: they are the ones that teach you the most.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-02-28",
+   "type": "note",
+   "at": "2027-02-28T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 15 أسبوعًا على البكالوريا",
+    "fr": "Environ 15 semaines avant le bac",
+    "en": "About 15 weeks to the bac"
+   },
+   "text": {
+    "ar": "اختر فصلًا واحدًا هذا الأسبوع وأكمله: الدرس، البطاقات، ثم عالمه في الألعاب.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Choisis un chapitre cette semaine et termine-le : la leçon, les cartes, puis son monde dans les jeux.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Choose one chapter this week and finish it: the lesson, the cards, then its world in the games.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-03-07",
+   "type": "note",
+   "at": "2027-03-07T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 14 أسبوعًا على البكالوريا",
+    "fr": "Environ 14 semaines avant le bac",
+    "en": "About 14 weeks to the bac"
+   },
+   "text": {
+    "ar": "النوم جزء من المراجعة: ما تتعلمه في المساء يترسّخ أثناء الليل.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Le sommeil fait partie des révisions : ce que tu apprends le soir se fixe pendant la nuit.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Sleep is part of revising: what you learn in the evening settles during the night.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-03-14",
+   "type": "note",
+   "at": "2027-03-14T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 13 أسبوعًا على البكالوريا",
+    "fr": "Environ 13 semaines avant le bac",
+    "en": "About 13 weeks to the bac"
+   },
+   "text": {
+    "ar": "تدرّب على تمارين بكالوريا حقيقية: جولة البكالوريا في سهرة المنافسة والمستوى الأخير من عوالم كثيرة تستعملها.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Entraîne-toi sur de vrais exercices du bac : la manche bac du Night Battle et le dernier niveau de beaucoup de mondes les utilisent.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Practise on real bac exercises: the bac round of Night Battle and the last level of many worlds use them.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-03-21",
+   "type": "note",
+   "at": "2027-03-21T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 12 أسبوعًا على البكالوريا",
+    "fr": "Environ 12 semaines avant le bac",
+    "en": "About 12 weeks to the bac"
+   },
+   "text": {
+    "ar": "اشرح الدرس بصوت عالٍ وبكلماتك. إذا استطعت قوله ببساطة، فقد فهمته.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Explique une leçon à voix haute avec tes mots. Si tu peux la dire simplement, tu l’as comprise.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Explain a lesson out loud in your own words. If you can say it simply, you understood it.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-03-28",
+   "type": "note",
+   "at": "2027-03-28T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 11 أسبوعًا على البكالوريا",
+    "fr": "Environ 11 semaines avant le bac",
+    "en": "About 11 weeks to the bac"
+   },
+   "text": {
+    "ar": "خذ استراحة قصيرة كل 45 دقيقة: امشِ قليلًا، اشرب الماء، ثم عد.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Fais une petite pause toutes les 45 minutes : marche un peu, bois de l’eau, puis reviens.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Take a short break every 45 minutes: walk a little, drink water, then come back.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-04-04",
+   "type": "note",
+   "at": "2027-04-04T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 10 أسابيع على البكالوريا",
+    "fr": "Environ 10 semaines avant le bac",
+    "en": "About 10 weeks to the bac"
+   },
+   "text": {
+    "ar": "الأخطاء أمر عادي. اقرأ الحل، ثم جرّب سؤالًا مشابهًا في اليوم التالي.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Les erreurs sont normales. Lis la solution, puis essaie une question proche le lendemain.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Mistakes are normal. Read the solution, then try a similar question the next day.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-04-11",
+   "type": "note",
+   "at": "2027-04-11T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 9 أسابيع على البكالوريا",
+    "fr": "Environ 9 semaines avant le bac",
+    "en": "About 9 weeks to the bac"
+   },
+   "text": {
+    "ar": "راجع مع صديق: تحدَّه على نفس الأسئلة وقارنا النتائج.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Révise avec un ami : défie-le sur les mêmes questions et comparez.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Revise with a friend: challenge them on the same questions and compare.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-04-18",
+   "type": "note",
+   "at": "2027-04-18T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 8 أسابيع على البكالوريا",
+    "fr": "Environ 8 semaines avant le bac",
+    "en": "About 8 weeks to the bac"
+   },
+   "text": {
+    "ar": "خطّط لأسبوعك يوم الأحد: أي فصول وأي أيام. أهداف صغيرة يمكنك بلوغها.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Planifie ta semaine le dimanche : quels chapitres, quels jours. De petits objectifs atteignables.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Plan your week on Sunday: which chapters, which days. Small goals you can reach.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-04-25",
+   "type": "note",
+   "at": "2027-04-25T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 7 أسابيع على البكالوريا",
+    "fr": "Environ 7 semaines avant le bac",
+    "en": "About 7 weeks to the bac"
+   },
+   "text": {
+    "ar": "القليل كل يوم أفضل من ليلة طويلة قبل الامتحان. تحدي اليوم يأخذ حوالي 5 دقائق.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Un peu chaque jour vaut mieux qu’une longue nuit avant l’examen. Le défi du jour prend environ 5 minutes.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "A little every day is better than a long night before the exam. Your Daily 5 takes about 5 minutes.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-05-02",
+   "type": "note",
+   "at": "2027-05-02T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 6 أسابيع على البكالوريا",
+    "fr": "Environ 6 semaines avant le bac",
+    "en": "About 6 weeks to the bac"
+   },
+   "text": {
+    "ar": "أعد الأسئلة التي أخطأت فيها: هي التي تعلّمك أكثر.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Refais les questions que tu as ratées : ce sont elles qui t’apprennent le plus.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Redo the questions you got wrong: they are the ones that teach you the most.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-05-09",
+   "type": "note",
+   "at": "2027-05-09T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 5 أسابيع على البكالوريا",
+    "fr": "Environ 5 semaines avant le bac",
+    "en": "About 5 weeks to the bac"
+   },
+   "text": {
+    "ar": "اختر فصلًا واحدًا هذا الأسبوع وأكمله: الدرس، البطاقات، ثم عالمه في الألعاب.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Choisis un chapitre cette semaine et termine-le : la leçon, les cartes, puis son monde dans les jeux.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Choose one chapter this week and finish it: the lesson, the cards, then its world in the games.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-05-16",
+   "type": "note",
+   "at": "2027-05-16T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 4 أسابيع على البكالوريا",
+    "fr": "Environ 4 semaines avant le bac",
+    "en": "About 4 weeks to the bac"
+   },
+   "text": {
+    "ar": "النوم جزء من المراجعة: ما تتعلمه في المساء يترسّخ أثناء الليل.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Le sommeil fait partie des révisions : ce que tu apprends le soir se fixe pendant la nuit.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Sleep is part of revising: what you learn in the evening settles during the night.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-05-23",
+   "type": "note",
+   "at": "2027-05-23T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي 3 أسابيع على البكالوريا",
+    "fr": "Environ 3 semaines avant le bac",
+    "en": "About 3 weeks to the bac"
+   },
+   "text": {
+    "ar": "تدرّب على تمارين بكالوريا حقيقية: جولة البكالوريا في سهرة المنافسة والمستوى الأخير من عوالم كثيرة تستعملها.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Entraîne-toi sur de vrais exercices du bac : la manche bac du Night Battle et le dernier niveau de beaucoup de mondes les utilisent.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Practise on real bac exercises: the bac round of Night Battle and the last level of many worlds use them.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-05-30",
+   "type": "note",
+   "at": "2027-05-30T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي أسبوعين على البكالوريا",
+    "fr": "Environ 2 semaines avant le bac",
+    "en": "About 2 weeks to the bac"
+   },
+   "text": {
+    "ar": "اشرح الدرس بصوت عالٍ وبكلماتك. إذا استطعت قوله ببساطة، فقد فهمته.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Explique une leçon à voix haute avec tes mots. Si tu peux la dire simplement, tu l’as comprise.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Explain a lesson out loud in your own words. If you can say it simply, you understood it.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  },
+  {
+   "channel": "countdown",
+   "id": "countdown-2027-06-06",
+   "type": "note",
+   "at": "2027-06-06T09:00:00+01:00",
+   "title": {
+    "ar": "حوالي أسبوع واحد على البكالوريا",
+    "fr": "Environ 1 semaine avant le bac",
+    "en": "About 1 week to the bac"
+   },
+   "text": {
+    "ar": "خذ استراحة قصيرة كل 45 دقيقة: امشِ قليلًا، اشرب الماء، ثم عد.\nلم تعلن الوزارة التاريخ الدقيق بعد؛ نحسب حتى منتصف جوان.",
+    "fr": "Fais une petite pause toutes les 45 minutes : marche un peu, bois de l’eau, puis reviens.\nLe ministère n’a pas encore annoncé la date exacte ; nous comptons jusqu’à mi-juin.",
+    "en": "Take a short break every 45 minutes: walk a little, drink water, then come back.\nThe Ministry has not announced the exact date yet; we count to mid-June."
+   }
+  }
+ ]
+}
