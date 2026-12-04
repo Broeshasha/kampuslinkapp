@@ -65,6 +65,7 @@ import 'package:kampuslink/ui/fhemt/models.dart';
 import 'package:kampuslink/ui/fhemt/streak.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'games_fixtures.dart';
 import 'old_screens_data.dart';
 
 Future<void> _font(String family, List<String> assets) async {
@@ -268,6 +269,8 @@ void main() {
         challenge: challenge(played: true)),
     'challenge_web': Screen((_) => ChallengeLandingPage(code: 'ABCD23',
         load: () async => {...challenge(played: false)}..remove('questions')), page: true),
+    // games A-G (real reviewed SVT items, test_screens/games_fixtures.dart)
+    for (final e in gamesScreens.entries) e.key: Screen(e.value),
     // older screens (1.4.x), real pages on a filled local database
     'lesson_ar': Screen((_) => const LessonReaderPage(moduleId: physicsModule, lessonId: lessonAr),
         page: true, seed: seedPhysics),

@@ -1,0 +1,1562 @@
+{
+ "note": "Real reviewed SVT chapter 2 duel items (module 3001), for screenshots only",
+ "chapter": {
+  "number": 2,
+  "ref": "chapter_02",
+  "title": {
+   "ar": "العلاقة بين بنية البروتين ووظيفته",
+   "en": "Structure-function relationship of proteins"
+  }
+ },
+ "questions": [
+  {
+   "ar": {
+    "prompt": "الغليسين جذره R = H. إلى أي صنف ينتمي؟",
+    "options": [
+     "متعادل",
+     "موجبة",
+     "بنية ثالثية",
+     "COOH الأول و NH2 الثاني"
+    ],
+    "solution": "متعادل\nجذره لا يحمل COOH ولا NH2 إضافية."
+   },
+   "en": {
+    "prompt": "Glycine has R = H. Which class is it?",
+    "options": [
+     "Neutral",
+     "Positive",
+     "Tertiary structure",
+     "COOH of the first and NH2 of the second"
+    ],
+    "solution": "Neutral\nIts radical has no extra COOH or NH2."
+   },
+   "correct": 0,
+   "id": "c:3733",
+   "kind": "recall",
+   "level": 1,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "كم ثنائي ببتيد مختلف يمكن تكوينه من 20 نوعاً من الأحماض الأمينية؟",
+    "options": [
+     "50",
+     "570",
+     "400",
+     "2"
+    ],
+    "solution": "400\n20 × 20: كل موضع يقبل أياً من الـ 20."
+   },
+   "en": {
+    "prompt": "How many different dipeptides can 20 kinds of amino acids make?",
+    "options": [
+     "50",
+     "570",
+     "400",
+     "2"
+    ],
+    "solution": "400\n20 x 20: each position accepts any of the 20."
+   },
+   "correct": 2,
+   "id": "c:3734",
+   "kind": "recall",
+   "level": 1,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "صحيح أم فخ: الحمض الأميني حمضي لأنه يحمل وظيفة COOH.",
+    "options": [
+     "فخ!",
+     "فخ!",
+     "فخ!",
+     "فخ!"
+    ],
+    "solution": "فخ!\nكل الأحماض الأمينية فيها COOH على الكربون α؛ الحمضي له COOH إضافية في R."
+   },
+   "en": {
+    "prompt": "True or trap: an amino acid is acidic because it carries a COOH group.",
+    "options": [
+     "Trap!",
+     "Trap!",
+     "Trap!",
+     "Trap!"
+    ],
+    "solution": "Trap!\nEvery amino acid has COOH on the α carbon; an acidic one has an extra COOH in R."
+   },
+   "correct": 0,
+   "id": "c:3735",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "لماذا تختلف الأحماض الأمينية العشرون عن بعضها؟",
+    "options": [
+     "لأن الموقع الفعال جزء صغير",
+     "لأنها تحدد الشكل الفراغي",
+     "بسبب الجذر R",
+     "لأن بنيته الفراغية تتغير"
+    ],
+    "solution": "بسبب الجذر R\nالجزء NH2-CH-COOH مشترك بينها كلها."
+   },
+   "en": {
+    "prompt": "Why do the twenty amino acids differ from each other?",
+    "options": [
+     "Because the active site is a small part",
+     "Because they set the 3D shape",
+     "Because of the radical R",
+     "Because its 3D structure changes"
+    ],
+    "solution": "Because of the radical R\nThe NH2-CH-COOH part is shared by all of them."
+   },
+   "correct": 2,
+   "id": "c:3737",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "كم ثلاثي ببتيد ممكن انطلاقاً من 20 نوعاً من الأحماض الأمينية؟",
+    "options": [
+     "2",
+     "34",
+     "8000",
+     "570"
+    ],
+    "solution": "8000\n20 × 20 × 20 = 20^3."
+   },
+   "en": {
+    "prompt": "How many tripeptides are possible from 20 kinds of amino acids?",
+    "options": [
+     "2",
+     "34",
+     "8000",
+     "570"
+    ],
+    "solution": "8000\n20 x 20 x 20 = 20^3."
+   },
+   "correct": 2,
+   "id": "c:3738",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "صحيح أم فخ: السيستيين حمضي لأن جذره يحتوي الكبريت.",
+    "options": [
+     "فخ!",
+     "فخ!",
+     "فخ!",
+     "فخ!"
+    ],
+    "solution": "فخ!\nجذره CH2-SH بلا COOH ولا NH2 إضافية: متعادل."
+   },
+   "en": {
+    "prompt": "True or trap: cysteine is acidic because its radical contains sulfur.",
+    "options": [
+     "Trap!",
+     "Trap!",
+     "Trap!",
+     "Trap!"
+    ],
+    "solution": "Trap!\nIts radical CH2-SH has no extra COOH or NH2: neutral."
+   },
+   "correct": 1,
+   "id": "c:3739",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "بكالوريا 2026: ما الصيغة العامة التي تأخذ علامة 0.25؟",
+    "options": [
+     "β مركبتوإيثانول",
+     "NH2-CH(R)-COOH",
+     "نعم",
+     "روابط ببتيدية تكافؤية (CO-NH)"
+    ],
+    "solution": "NH2-CH(R)-COOH\nالكربون α في الوسط يحمل H والجذر R."
+   },
+   "en": {
+    "prompt": "Bac 2026: which general formula earns the 0.25 mark?",
+    "options": [
+     "β-mercaptoethanol",
+     "NH2-CH(R)-COOH",
+     "Yes",
+     "Covalent peptide bonds (CO-NH)"
+    ],
+    "solution": "NH2-CH(R)-COOH\nThe α carbon in the middle carries H and R."
+   },
+   "correct": 1,
+   "id": "c:3740",
+   "kind": "recall",
+   "level": 3,
+   "bac": 2026,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "pH الوسط أصغر من pHi. ما شحنة الحمض الأميني؟",
+    "options": [
+     "بنية ثالثية",
+     "متعادل",
+     "موجبة",
+     "COOH الأول و NH2 الثاني"
+    ],
+    "solution": "موجبة\nالوظيفة الأمينية تكتسب بروتوناً: NH3+."
+   },
+   "en": {
+    "prompt": "pH of the medium is below pHi. What is the charge of the amino acid?",
+    "options": [
+     "Tertiary structure",
+     "Neutral",
+     "Positive",
+     "COOH of the first and NH2 of the second"
+    ],
+    "solution": "Positive\nThe amine group gains a proton: NH3+."
+   },
+   "correct": 2,
+   "id": "c:3741",
+   "kind": "recall",
+   "level": 1,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "الليزين (pHi = 9.74) في pH = 6: نحو أي قطب يهاجر؟",
+    "options": [
+     "نحو القطب السالب (-)",
+     "400",
+     "27",
+     "نحو القطب الموجب (+)"
+    ],
+    "solution": "نحو القطب السالب (-)\npH < pHi: الليزين موجب الشحنة."
+   },
+   "en": {
+    "prompt": "Lysine (pHi = 9.74) at pH = 6: toward which pole does it move?",
+    "options": [
+     "Toward the negative pole (-)",
+     "400",
+     "27",
+     "Toward the positive pole (+)"
+    ],
+    "solution": "Toward the negative pole (-)\npH < pHi: lysine is positive."
+   },
+   "correct": 0,
+   "id": "c:3742",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "حمض الأسبارتيك (pHi = 2.98) في pH = 6: نحو أي قطب؟",
+    "options": [
+     "نحو القطب السالب (-)",
+     "H3N+-CH(CH2-SH)-COO-",
+     "≈ 1.8%",
+     "نحو القطب الموجب (+)"
+    ],
+    "solution": "نحو القطب الموجب (+)\npH > pHi: الحمض الأميني سالب الشحنة."
+   },
+   "en": {
+    "prompt": "Aspartic acid (pHi = 2.98) at pH = 6: toward which pole?",
+    "options": [
+     "Toward the negative pole (-)",
+     "H3N+-CH(CH2-SH)-COO-",
+     "About 1.8%",
+     "Toward the positive pole (+)"
+    ],
+    "solution": "Toward the positive pole (+)\npH > pHi: the amino acid is negative."
+   },
+   "correct": 3,
+   "id": "c:3743",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "صحيح أم فخ: الحمض الأميني الموجب يهاجر نحو القطب الموجب.",
+    "options": [
+     "فخ!",
+     "فخ!",
+     "فخ!",
+     "فخ!"
+    ],
+    "solution": "فخ!\nالشحنات المختلفة تتجاذب: الموجب نحو القطب السالب."
+   },
+   "en": {
+    "prompt": "True or trap: a positive amino acid migrates to the positive pole.",
+    "options": [
+     "Trap!",
+     "Trap!",
+     "Trap!",
+     "Trap!"
+    ],
+    "solution": "Trap!\nOpposite charges attract: positive goes to the negative pole."
+   },
+   "correct": 1,
+   "id": "c:3744",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "لماذا نقول إن الحمض الأميني حمقلي (أمفوتيري)؟",
+    "options": [
+     "لأنها تحدد الشكل الفراغي",
+     "يسلك سلوك حمض وسلوك قاعدة",
+     "تتالي الأحماض الأمينية يعيد الانطواء",
+     "لأن بنيته الفراغية تتغير"
+    ],
+    "solution": "يسلك سلوك حمض وسلوك قاعدة\nيعطي H+ في الوسط القاعدي ويأخذه في الوسط الحامضي."
+   },
+   "en": {
+    "prompt": "Why do we say an amino acid is amphoteric?",
+    "options": [
+     "Because they set the 3D shape",
+     "It acts as an acid and as a base",
+     "The sequence re-folds the chain",
+     "Because its 3D structure changes"
+    ],
+    "solution": "It acts as an acid and as a base\nIt gives H+ in a basic medium and takes it in an acidic one."
+   },
+   "correct": 1,
+   "id": "c:3745",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "بكالوريا 2018: اكتب Cys (R = CH2-SH) في pH = 5 = pHi.",
+    "options": [
+     "نحو القطب الموجب (+)",
+     "H3N+-CH(CH2-SH)-COO-",
+     "نحو القطب السالب (-)",
+     "≈ 1.8%"
+    ],
+    "solution": "H3N+-CH(CH2-SH)-COO-\nNH3+ و COO- معاً: الشحنة الإجمالية معدومة."
+   },
+   "en": {
+    "prompt": "Bac 2018: write Cys (R = CH2-SH) at pH = 5 = pHi.",
+    "options": [
+     "Toward the positive pole (+)",
+     "H3N+-CH(CH2-SH)-COO-",
+     "Toward the negative pole (-)",
+     "About 1.8%"
+    ],
+    "solution": "H3N+-CH(CH2-SH)-COO-\nNH3+ and COO- together: zero net charge."
+   },
+   "correct": 1,
+   "id": "c:3747",
+   "kind": "recall",
+   "level": 3,
+   "bac": 2018,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "الرابطة الببتيدية: بين أية وظيفتين؟",
+    "options": [
+     "COOH الأول و NH2 الثاني",
+     "متعادل",
+     "بنية ثالثية",
+     "موجبة"
+    ],
+    "solution": "COOH الأول و NH2 الثاني\nمع فقد جزيئة ماء."
+   },
+   "en": {
+    "prompt": "The peptide bond: between which two groups?",
+    "options": [
+     "COOH of the first and NH2 of the second",
+     "Neutral",
+     "Tertiary structure",
+     "Positive"
+    ],
+    "solution": "COOH of the first and NH2 of the second\nWith loss of one water molecule."
+   },
+   "correct": 0,
+   "id": "c:3749",
+   "kind": "recall",
+   "level": 1,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "ثلاثي ببتيد: كم رابطة ببتيدية فيه؟",
+    "options": [
+     "34",
+     "570",
+     "2",
+     "50"
+    ],
+    "solution": "2\nn حمضاً أمينياً ← n - 1 رابطة."
+   },
+   "en": {
+    "prompt": "A tripeptide: how many peptide bonds?",
+    "options": [
+     "34",
+     "570",
+     "2",
+     "50"
+    ],
+    "solution": "2\nn amino acids -> n - 1 bonds."
+   },
+   "correct": 2,
+   "id": "c:3750",
+   "kind": "recall",
+   "level": 1,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "كم جزيئة ماء تتحرر لتكوين سلسلة من 51 حمضاً أمينياً؟",
+    "options": [
+     "2",
+     "570",
+     "50",
+     "400"
+    ],
+    "solution": "50\nجزيئة ماء لكل رابطة ببتيدية: n - 1."
+   },
+   "en": {
+    "prompt": "How many water molecules are released to build a chain of 51 amino acids?",
+    "options": [
+     "2",
+     "570",
+     "50",
+     "400"
+    ],
+    "solution": "50\nOne water molecule per peptide bond: n - 1."
+   },
+   "correct": 2,
+   "id": "c:3751",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "بكالوريا 2012: كم ثلاثي ببتيد ممكن من Lys و Asp و Ala (مع التكرار)؟",
+    "options": [
+     "نحو القطب السالب (-)",
+     "27",
+     "نحو القطب الموجب (+)",
+     "400"
+    ],
+    "solution": "27\n3^3: كل موضع يقبل أياً من الثلاثة (تصحيح 2012)."
+   },
+   "en": {
+    "prompt": "Bac 2012: how many tripeptides from Lys, Asp and Ala (repeats allowed)?",
+    "options": [
+     "Toward the negative pole (-)",
+     "27",
+     "Toward the positive pole (+)",
+     "400"
+    ],
+    "solution": "27\n3^3: each position accepts any of the three (2012 key)."
+   },
+   "correct": 1,
+   "id": "c:3752",
+   "kind": "recall",
+   "level": 2,
+   "bac": 2012,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "صحيح أم فخ: الرابطة الببتيدية تنشأ بين جذرين R.",
+    "options": [
+     "فخ!",
+     "فخ!",
+     "فخ!",
+     "فخ!"
+    ],
+    "solution": "فخ!\nتربط وظيفتي الكربون α: COOH و NH2."
+   },
+   "en": {
+    "prompt": "True or trap: the peptide bond forms between two radicals R.",
+    "options": [
+     "Trap!",
+     "Trap!",
+     "Trap!",
+     "Trap!"
+    ],
+    "solution": "Trap!\nIt links the α-carbon groups: COOH and NH2."
+   },
+   "correct": 1,
+   "id": "c:3753",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "تصحيح 2026: ما نوع الروابط بين الأحماض الأمينية المتتالية في السلسلة؟",
+    "options": [
+     "β مركبتوإيثانول",
+     "NH2-CH(R)-COOH",
+     "روابط ببتيدية تكافؤية (CO-NH)",
+     "نعم"
+    ],
+    "solution": "روابط ببتيدية تكافؤية (CO-NH)\nعلامة 0.25 في النص العلمي."
+   },
+   "en": {
+    "prompt": "2026 key: what kind of bonds link successive amino acids in a chain?",
+    "options": [
+     "β-mercaptoethanol",
+     "NH2-CH(R)-COOH",
+     "Covalent peptide bonds (CO-NH)",
+     "Yes"
+    ],
+    "solution": "Covalent peptide bonds (CO-NH)\nA 0.25 mark in the scientific text."
+   },
+   "correct": 2,
+   "id": "c:3754",
+   "kind": "recall",
+   "level": 2,
+   "bac": 2026,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "ما الرابطة التي تثبت البنية الثانوية؟",
+    "options": [
+     "متعادل",
+     "بنية ثالثية",
+     "COOH الأول و NH2 الثاني",
+     "الروابط الهيدروجينية"
+    ],
+    "solution": "الروابط الهيدروجينية\nحسب تصحيح 2026."
+   },
+   "en": {
+    "prompt": "Which bond holds the secondary structure?",
+    "options": [
+     "Neutral",
+     "Tertiary structure",
+     "COOH of the first and NH2 of the second",
+     "Hydrogen bonds"
+    ],
+    "solution": "Hydrogen bonds\nAs in the 2026 correction."
+   },
+   "correct": 3,
+   "id": "c:3756",
+   "kind": "recall",
+   "level": 1,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "سلسلة واحدة منطوية، كروية، بجسور ثنائية الكبريت: أي مستوى؟",
+    "options": [
+     "الروابط الهيدروجينية",
+     "COOH الأول و NH2 الثاني",
+     "بنية ثالثية",
+     "متعادل"
+    ],
+    "solution": "بنية ثالثية\nتصحيح 2021: ثلاث خصائص تكفي."
+   },
+   "en": {
+    "prompt": "One folded chain, globular, with disulfide bridges: which level?",
+    "options": [
+     "Hydrogen bonds",
+     "COOH of the first and NH2 of the second",
+     "Tertiary structure",
+     "Neutral"
+    ],
+    "solution": "Tertiary structure\n2021 key: three features are enough."
+   },
+   "correct": 2,
+   "id": "c:3757",
+   "kind": "recall",
+   "level": 2,
+   "bac": 2021,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "الألبومين فيه 17 جسراً ثنائي الكبريت. كم سيستيين على الأقل يشارك فيها؟",
+    "options": [
+     "34",
+     "570",
+     "8000",
+     "2"
+    ],
+    "solution": "34\nكل جسر S-S يربط سيستيينين."
+   },
+   "en": {
+    "prompt": "Albumin has 17 disulfide bridges. At least how many cysteines take part?",
+    "options": [
+     "34",
+     "570",
+     "8000",
+     "2"
+    ],
+    "solution": "34\nEach S-S bridge joins two cysteines."
+   },
+   "correct": 0,
+   "id": "c:3758",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "صحيح أم فخ: بروتين بسلسلة واحدة يمكن أن تكون له بنية رابعية.",
+    "options": [
+     "فخ!",
+     "فخ!",
+     "فخ!",
+     "فخ!"
+    ],
+    "solution": "فخ!\nالرابعية = عدة سلاسل ببتيدية مجتمعة."
+   },
+   "en": {
+    "prompt": "True or trap: a one-chain protein can have a quaternary structure.",
+    "options": [
+     "Trap!",
+     "Trap!",
+     "Trap!",
+     "Trap!"
+    ],
+    "solution": "Trap!\nQuaternary = several peptide chains together."
+   },
+   "correct": 1,
+   "id": "c:3759",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "صحيح أم فخ: الروابط الكارهة للماء روابط تكافؤية.",
+    "options": [
+     "فخ!",
+     "فخ!",
+     "فخ!",
+     "فخ!"
+    ],
+    "solution": "فخ!\nمن روابط البنية الفراغية: الجسور S-S فقط تكافؤية (2023)."
+   },
+   "en": {
+    "prompt": "True or trap: hydrophobic bonds are covalent bonds.",
+    "options": [
+     "Trap!",
+     "Trap!",
+     "Trap!",
+     "Trap!"
+    ],
+    "solution": "Trap!\nAmong 3D-structure bonds only S-S bridges are covalent (2023)."
+   },
+   "correct": 3,
+   "id": "c:3760",
+   "kind": "recall",
+   "level": 3,
+   "bac": 2023,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "لماذا يجب أن تنشأ الروابط بين أحماض أمينية في مواقع محددة؟",
+    "options": [
+     "يسلك سلوك حمض وسلوك قاعدة",
+     "لأنها تحدد الشكل الفراغي",
+     "تتالي الأحماض الأمينية يعيد الانطواء",
+     "لأن بنيته الفراغية تتغير"
+    ],
+    "solution": "لأنها تحدد الشكل الفراغي\nالشكل يحدد الوظيفة: رابطة في غير مكانها تغيّرها."
+   },
+   "en": {
+    "prompt": "Why must the bonds form between amino acids at precise positions?",
+    "options": [
+     "It acts as an acid and as a base",
+     "Because they set the 3D shape",
+     "The sequence re-folds the chain",
+     "Because its 3D structure changes"
+    ],
+    "solution": "Because they set the 3D shape\nShape sets function: a misplaced bond changes it."
+   },
+   "correct": 1,
+   "id": "c:3761",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "هيموغلوبين: سلسلتان من 141 وسلسلتان من 146 حمضاً أمينياً. كم رابطة ببتيدية؟",
+    "options": [
+     "50",
+     "400",
+     "570",
+     "2"
+    ],
+    "solution": "570\nلكل سلسلة n - 1: 2×140 + 2×145."
+   },
+   "en": {
+    "prompt": "Haemoglobin: 2 chains of 141 and 2 of 146 amino acids. How many peptide bonds?",
+    "options": [
+     "50",
+     "400",
+     "570",
+     "2"
+    ],
+    "solution": "570\nPer chain n - 1: 2x140 + 2x145."
+   },
+   "correct": 2,
+   "id": "c:3763",
+   "kind": "recall",
+   "level": 3,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "في تجربة أنفنسن: أي مادة تكسر الجسور ثنائية الكبريت؟",
+    "options": [
+     "β مركبتوإيثانول",
+     "روابط ببتيدية تكافؤية (CO-NH)",
+     "NH2-CH(R)-COOH",
+     "نعم"
+    ],
+    "solution": "β مركبتوإيثانول\nأما اليوريا فتكسر الروابط الهيدروجينية."
+   },
+   "en": {
+    "prompt": "In Anfinsen's experiment: which substance breaks the disulfide bridges?",
+    "options": [
+     "β-mercaptoethanol",
+     "Covalent peptide bonds (CO-NH)",
+     "NH2-CH(R)-COOH",
+     "Yes"
+    ],
+    "solution": "β-mercaptoethanol\nUrea breaks the hydrogen bonds."
+   },
+   "correct": 0,
+   "id": "c:3764",
+   "kind": "recall",
+   "level": 1,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "صحيح أم فخ: اليوريا تكسر الروابط الببتيدية للريبونكلياز.",
+    "options": [
+     "فخ!",
+     "فخ!",
+     "فخ!",
+     "فخ!"
+    ],
+    "solution": "فخ!\nالبنية الأولية تبقى، ولهذا يعود النشاط."
+   },
+   "en": {
+    "prompt": "True or trap: urea breaks the peptide bonds of ribonuclease.",
+    "options": [
+     "Trap!",
+     "Trap!",
+     "Trap!",
+     "Trap!"
+    ],
+    "solution": "Trap!\nThe primary structure stays; that is why activity returns."
+   },
+   "correct": 1,
+   "id": "c:3765",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "لماذا يستعيد الريبونكلياز نشاطه بعد إزالة اليوريا والمركبتوإيثانول؟",
+    "options": [
+     "تتالي الأحماض الأمينية يعيد الانطواء",
+     "لأن بنيته الفراغية تتغير",
+     "يسلك سلوك حمض وسلوك قاعدة",
+     "لأنها تحدد الشكل الفراغي"
+    ],
+    "solution": "تتالي الأحماض الأمينية يعيد الانطواء\nالبنية الأولية سليمة فتتشكل نفس الروابط."
+   },
+   "en": {
+    "prompt": "Why does ribonuclease recover its activity once urea and mercaptoethanol are removed?",
+    "options": [
+     "The sequence re-folds the chain",
+     "Because its 3D structure changes",
+     "It acts as an acid and as a base",
+     "Because they set the 3D shape"
+    ],
+    "solution": "The sequence re-folds the chain\nThe primary structure is intact, so the same bonds re-form."
+   },
+   "correct": 0,
+   "id": "c:3766",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "بكالوريا 2015: لماذا لا تحدد كل الأحماض الأمينية التأثير النوعي للإنزيم؟",
+    "options": [
+     "يسلك سلوك حمض وسلوك قاعدة",
+     "لأنها تحدد الشكل الفراغي",
+     "لأن الموقع الفعال جزء صغير",
+     "لأن بنيته الفراغية تتغير"
+    ],
+    "solution": "لأن الموقع الفعال جزء صغير\nأحماض أمينية محددة بشكل مكمّل للركيزة."
+   },
+   "en": {
+    "prompt": "Bac 2015: why do not all amino acids set the enzyme's specific effect?",
+    "options": [
+     "It acts as an acid and as a base",
+     "Because they set the 3D shape",
+     "Because the active site is a small part",
+     "Because its 3D structure changes"
+    ],
+    "solution": "Because the active site is a small part\nSpecific amino acids, shaped to fit the substrate."
+   },
+   "correct": 2,
+   "id": "c:3767",
+   "kind": "recall",
+   "level": 2,
+   "bac": 2015,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "α-أميلاز: 511 حمضاً أمينياً، 9 منها في الموقع الفعال. كم النسبة تقريباً؟",
+    "options": [
+     "نحو القطب السالب (-)",
+     "≈ 1.8%",
+     "H3N+-CH(CH2-SH)-COO-",
+     "نحو القطب الموجب (+)"
+    ],
+    "solution": "≈ 1.8%\n9 ÷ 511 × 100: الوظيفة تقوم على قلة من الأحماض الأمينية."
+   },
+   "en": {
+    "prompt": "α-amylase: 511 amino acids, 9 in the active site. Roughly what percentage?",
+    "options": [
+     "Toward the negative pole (-)",
+     "About 1.8%",
+     "H3N+-CH(CH2-SH)-COO-",
+     "Toward the positive pole (+)"
+    ],
+    "solution": "About 1.8%\n9 / 511 x 100: function rests on a few amino acids."
+   },
+   "correct": 1,
+   "id": "c:3768",
+   "kind": "recall",
+   "level": 2,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "لماذا يفقد إنزيم نشاطه إذا خرّبت الحرارة جسوره ثنائية الكبريت؟",
+    "options": [
+     "تتالي الأحماض الأمينية يعيد الانطواء",
+     "لأنها تحدد الشكل الفراغي",
+     "لأن بنيته الفراغية تتغير",
+     "يسلك سلوك حمض وسلوك قاعدة"
+    ],
+    "solution": "لأن بنيته الفراغية تتغير\nيتغير شكل الموقع الفعال فلا يتكامل مع الركيزة."
+   },
+   "en": {
+    "prompt": "Why does an enzyme lose its activity when heat destroys its disulfide bridges?",
+    "options": [
+     "The sequence re-folds the chain",
+     "Because they set the 3D shape",
+     "Because its 3D structure changes",
+     "It acts as an acid and as a base"
+    ],
+    "solution": "Because its 3D structure changes\nThe active site changes shape and no longer fits the substrate."
+   },
+   "correct": 2,
+   "id": "c:3770",
+   "kind": "recall",
+   "level": 3,
+   "bac": null,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "إنزيمان مختلفان في البنية لكن بنفس أحماض الموقع الفعال: نفس الوظيفة؟",
+    "options": [
+     "نعم",
+     "NH2-CH(R)-COOH",
+     "β مركبتوإيثانول",
+     "روابط ببتيدية تكافؤية (CO-NH)"
+    ],
+    "solution": "نعم\nنفس الأحماض الأمينية في نفس الوضع الفراغي (2019)."
+   },
+   "en": {
+    "prompt": "Two enzymes differ in structure but share active-site amino acids: same function?",
+    "options": [
+     "Yes",
+     "NH2-CH(R)-COOH",
+     "β-mercaptoethanol",
+     "Covalent peptide bonds (CO-NH)"
+    ],
+    "solution": "Yes\nSame amino acids in the same spatial position (2019)."
+   },
+   "correct": 0,
+   "id": "c:3771",
+   "kind": "recall",
+   "level": 3,
+   "bac": 2019,
+   "timer": 10,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "حمض أميني جذره R = CH2-COOH هو حمض أميني:",
+    "options": [
+     "حمضي",
+     "قاعدي",
+     "متعادل"
+    ],
+    "solution": "الجذر يحمل وظيفة COOH إضافية: حمضي (حمض الأسبارتيك)."
+   },
+   "en": {
+    "prompt": "An amino acid with R = CH2-COOH is:",
+    "options": [
+     "acidic",
+     "basic",
+     "neutral"
+    ],
+    "solution": "The radical carries an extra COOH: acidic (aspartic acid)."
+   },
+   "correct": 0,
+   "id": "q:5302",
+   "kind": "short_calc",
+   "level": 1,
+   "bac": null,
+   "timer": 30,
+   "points": 150
+  },
+  {
+   "ar": {
+    "prompt": "بكالوريا 2012: الليزين (R = (CH2)4-NH2) يصنف حمضاً أمينياً:",
+    "options": [
+     "حمضياً",
+     "متعادلاً",
+     "قاعدياً"
+    ],
+    "solution": "وظيفة NH2 إضافية في الجذر: قاعدي. المعيار: طبيعة الجذر R."
+   },
+   "en": {
+    "prompt": "Bac 2012: lysine (R = (CH2)4-NH2) is classified as:",
+    "options": [
+     "acidic",
+     "neutral",
+     "basic"
+    ],
+    "solution": "An extra NH2 in the radical: basic. The criterion: the nature of R."
+   },
+   "correct": 2,
+   "id": "q:5303",
+   "kind": "short_calc",
+   "level": 2,
+   "bac": 2012,
+   "timer": 30,
+   "points": 150
+  },
+  {
+   "ar": {
+    "prompt": "كل الأحماض الأمينية تحمل COOH و NH2 مرتبطتين بالكربون α.",
+    "options": [
+     "صحيح",
+     "خطأ"
+    ],
+    "solution": "هذا هو الجزء المشترك؛ الاختلاف في R فقط."
+   },
+   "en": {
+    "prompt": "Every amino acid carries a COOH and an NH2 bound to the α carbon.",
+    "options": [
+     "True",
+     "False"
+    ],
+    "solution": "That is the shared part; they differ only in R."
+   },
+   "correct": 0,
+   "id": "q:5304",
+   "kind": "short_calc",
+   "level": 1,
+   "bac": null,
+   "timer": 30,
+   "points": 150
+  },
+  {
+   "ar": {
+    "prompt": "سلسلتان ببتيديتان بنفس عدد الأحماض الأمينية. لماذا تختلف وظيفتهما؟",
+    "options": [
+     "نوع الوظيفة الأمينية",
+     "ترتيب ونوع الأحماض الأمينية",
+     "طول السلسلة",
+     "عدد الروابط الببتيدية"
+    ],
+    "solution": "تصحيح 2016: نفس العدد، فالتخصص يعود إلى الترتيب والنوع."
+   },
+   "en": {
+    "prompt": "Two peptide chains have the same number of amino acids. Why do their functions differ?",
+    "options": [
+     "the type of amine group",
+     "the order and type of amino acids",
+     "the chain length",
+     "the number of peptide bonds"
+    ],
+    "solution": "2016 correction: same number, so specificity comes from order and type."
+   },
+   "correct": 1,
+   "id": "q:5305",
+   "kind": "concept",
+   "level": 3,
+   "bac": 2016,
+   "timer": 15,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "عندما يكون pH الوسط = pHi، الحمض الأميني:",
+    "options": [
+     "يهاجر نحو القطب السالب",
+     "لا يهاجر",
+     "يهاجر نحو القطب الموجب"
+    ],
+    "solution": "الشحنة الإجمالية معدومة (شاردة ثنائية القطب)."
+   },
+   "en": {
+    "prompt": "When the pH of the medium = pHi, the amino acid:",
+    "options": [
+     "migrates to the negative pole",
+     "does not migrate",
+     "migrates to the positive pole"
+    ],
+    "solution": "The net charge is zero (dipolar ion)."
+   },
+   "correct": 1,
+   "id": "q:5306",
+   "kind": "concept",
+   "level": 1,
+   "bac": null,
+   "timer": 15,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "بكالوريا 2010: الوحدة (س) هاجرت نحو القطب الموجب في pH = 6. إذن pHi لها:",
+    "options": [
+     "أصغر من 6",
+     "يساوي 6",
+     "أكبر من 6"
+    ],
+    "solution": "سالبة الشحنة إذن pH > pHi: pHi < 6."
+   },
+   "en": {
+    "prompt": "Bac 2010: unit (س) moved to the positive pole at pH = 6. So its pHi is:",
+    "options": [
+     "below 6",
+     "equal to 6",
+     "above 6"
+    ],
+    "solution": "It is negative, so pH > pHi: pHi < 6."
+   },
+   "correct": 0,
+   "id": "q:5307",
+   "kind": "short_calc",
+   "level": 2,
+   "bac": 2010,
+   "timer": 30,
+   "points": 150
+  },
+  {
+   "ar": {
+    "prompt": "حمض الغلوتاميك (pHi = 3.08) في وسط pH = 1.5 يحمل شحنة:",
+    "options": [
+     "سالبة",
+     "معدومة",
+     "موجبة"
+    ],
+    "solution": "pH < pHi: يكتسب بروتوناً فيصبح موجباً، حتى لو كان حمضياً."
+   },
+   "en": {
+    "prompt": "Glutamic acid (pHi = 3.08) in a medium of pH = 1.5 carries a charge that is:",
+    "options": [
+     "negative",
+     "zero",
+     "positive"
+    ],
+    "solution": "pH < pHi: it gains a proton and becomes positive, even though it is acidic."
+   },
+   "correct": 2,
+   "id": "q:5308",
+   "kind": "short_calc",
+   "level": 2,
+   "bac": null,
+   "timer": 30,
+   "points": 150
+  },
+  {
+   "ar": {
+    "prompt": "في pH = 12 تهاجر كل الأحماض الأمينية في الجدول نحو القطب الموجب.",
+    "options": [
+     "صحيح",
+     "خطأ"
+    ],
+    "solution": "أكبر pHi في الجدول 10.76 (Arg) < 12: كلها سالبة."
+   },
+   "en": {
+    "prompt": "At pH = 12 every amino acid in the table migrates to the positive pole.",
+    "options": [
+     "True",
+     "False"
+    ],
+    "solution": "The highest pHi in the table is 10.76 (Arg) < 12: all are negative."
+   },
+   "correct": 0,
+   "id": "q:5309",
+   "kind": "short_calc",
+   "level": 2,
+   "bac": null,
+   "timer": 30,
+   "points": 150
+  },
+  {
+   "ar": {
+    "prompt": "تُكتب الرابطة الببتيدية:",
+    "options": [
+     "-CO-O-",
+     "-S-S-",
+     "-NH-NH-",
+     "-CO-NH-"
+    ],
+    "solution": "C=O من الحمض الأول مرتبطة بـ N-H من الثاني."
+   },
+   "en": {
+    "prompt": "The peptide bond is written:",
+    "options": [
+     "-CO-O-",
+     "-S-S-",
+     "-NH-NH-",
+     "-CO-NH-"
+    ],
+    "solution": "C=O of the first amino acid joined to N-H of the second."
+   },
+   "correct": 3,
+   "id": "q:5310",
+   "kind": "concept",
+   "level": 1,
+   "bac": null,
+   "timer": 15,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "ثنائيا الببتيد Gly-Ala و Ala-Gly هما:",
+    "options": [
+     "غير ممكنين",
+     "جزيئتان مختلفتان",
+     "نفس الجزيئة"
+    ],
+    "solution": "الترتيب مهم: NH2 الحرة في بداية مختلفة."
+   },
+   "en": {
+    "prompt": "The dipeptides Gly-Ala and Ala-Gly are:",
+    "options": [
+     "impossible",
+     "two different molecules",
+     "the same molecule"
+    ],
+    "solution": "Order matters: the free NH2 end is a different amino acid."
+   },
+   "correct": 1,
+   "id": "q:5311",
+   "kind": "concept",
+   "level": 2,
+   "bac": null,
+   "timer": 15,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "تشكل رابطة ببتيدية يحرر جزيئة ماء واحدة.",
+    "options": [
+     "صحيح",
+     "خطأ"
+    ],
+    "solution": "OH من COOH و H من NH2."
+   },
+   "en": {
+    "prompt": "Forming one peptide bond releases one water molecule.",
+    "options": [
+     "True",
+     "False"
+    ],
+    "solution": "OH from COOH and H from NH2."
+   },
+   "correct": 0,
+   "id": "q:5312",
+   "kind": "concept",
+   "level": 1,
+   "bac": null,
+   "timer": 15,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "بكالوريا 2023: ترتيب الأحماض الأمينية في السلسلة يفرضه ترتيب الرامزات في:",
+    "options": [
+     "ARNt",
+     "ARNm",
+     "ARNr"
+    ],
+    "solution": "تصحيح 2023: الإجابة b = ARNm."
+   },
+   "en": {
+    "prompt": "Bac 2023: the order of amino acids in the chain is imposed by the order of codons in:",
+    "options": [
+     "tRNA",
+     "mRNA",
+     "rRNA"
+    ],
+    "solution": "2023 key: answer b = mRNA."
+   },
+   "correct": 1,
+   "id": "q:5313",
+   "kind": "short_calc",
+   "level": 2,
+   "bac": 2023,
+   "timer": 30,
+   "points": 150
+  },
+  {
+   "ar": {
+    "prompt": "البنية الأولية تثبتها:",
+    "options": [
+     "الروابط الببتيدية",
+     "الروابط الهيدروجينية",
+     "الجسور ثنائية الكبريت",
+     "الروابط الكارهة للماء"
+    ],
+    "solution": "البنية الأولية = تتالي الأحماض الأمينية المرتبطة بروابط ببتيدية."
+   },
+   "en": {
+    "prompt": "The primary structure is held by:",
+    "options": [
+     "peptide bonds",
+     "hydrogen bonds",
+     "disulfide bridges",
+     "hydrophobic bonds"
+    ],
+    "solution": "Primary structure = the sequence of amino acids joined by peptide bonds."
+   },
+   "correct": 0,
+   "id": "q:5314",
+   "kind": "concept",
+   "level": 1,
+   "bac": null,
+   "timer": 15,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "بكالوريا 2016: الأميلاز سلسلة واحدة منطوية كروية فيها حلزونات α. مستواها البنيوي:",
+    "options": [
+     "رابعي",
+     "أولي",
+     "ثالثي",
+     "ثانوي"
+    ],
+    "solution": "سلسلة أحادية منطوية تظهر فيها بنيات ثانوية: ثالثية."
+   },
+   "en": {
+    "prompt": "Bac 2016: amylase is one folded globular chain with α helices. Its structural level:",
+    "options": [
+     "quaternary",
+     "primary",
+     "tertiary",
+     "secondary"
+    ],
+    "solution": "One folded chain showing secondary structures: tertiary."
+   },
+   "correct": 2,
+   "id": "q:5315",
+   "kind": "short_calc",
+   "level": 2,
+   "bac": 2016,
+   "timer": 30,
+   "points": 150
+  },
+  {
+   "ar": {
+    "prompt": "الروابط التكافؤية التي تساهم في استقرار البنية الفراغية هي:",
+    "options": [
+     "الروابط الشاردية",
+     "الجسور ثنائية الكبريت",
+     "الروابط الكارهة للماء"
+    ],
+    "solution": "تصحيح 2023: الجسور ثنائية الكبريت فقط."
+   },
+   "en": {
+    "prompt": "The covalent bonds that help stabilise the 3D structure are:",
+    "options": [
+     "ionic bonds",
+     "disulfide bridges",
+     "hydrophobic bonds"
+    ],
+    "solution": "2023 key: disulfide bridges only."
+   },
+   "correct": 1,
+   "id": "q:5316",
+   "kind": "concept",
+   "level": 2,
+   "bac": 2023,
+   "timer": 15,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "البنية الرابعية تخص البروتينات المكونة من عدة سلاسل ببتيدية.",
+    "options": [
+     "صحيح",
+     "خطأ"
+    ],
+    "solution": "مثل الهيموغلوبين: 4 سلاسل غلوبين."
+   },
+   "en": {
+    "prompt": "The quaternary structure concerns proteins made of several peptide chains.",
+    "options": [
+     "True",
+     "False"
+    ],
+    "solution": "Like haemoglobin: 4 globin chains."
+   },
+   "correct": 0,
+   "id": "q:5317",
+   "kind": "concept",
+   "level": 2,
+   "bac": null,
+   "timer": 15,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "في تجربة أنفنسن، اليوريا تكسر:",
+    "options": [
+     "الروابط الببتيدية",
+     "الجسور ثنائية الكبريت",
+     "الروابط الهيدروجينية"
+    ],
+    "solution": "الجسور S-S يكسرها المركبتوإيثانول؛ الببتيدية لا تتأثر."
+   },
+   "en": {
+    "prompt": "In Anfinsen's experiment, urea breaks:",
+    "options": [
+     "peptide bonds",
+     "disulfide bridges",
+     "hydrogen bonds"
+    ],
+    "solution": "S-S bridges are broken by mercaptoethanol; peptide bonds are untouched."
+   },
+   "correct": 2,
+   "id": "q:5318",
+   "kind": "concept",
+   "level": 1,
+   "bac": null,
+   "timer": 15,
+   "points": 100
+  },
+  {
+   "ar": {
+    "prompt": "بكالوريا 2021: بعد التخلص التدريجي من اليوريا والمركبتوإيثانول، الريبونكلياز:",
+    "options": [
+     "يتفكك إلى أحماض أمينية",
+     "يستعيد نشاطه",
+     "يبقى غير نشط"
+    ],
+    "solution": "يستعيد بنيته الفراغية الطبيعية فيستعيد نشاطه."
+   },
+   "en": {
+    "prompt": "Bac 2021: after gradual removal of urea and mercaptoethanol, ribonuclease:",
+    "options": [
+     "breaks down into amino acids",
+     "recovers its activity",
+     "stays inactive"
+    ],
+    "solution": "It regains its natural 3D structure, so it regains its activity."
+   },
+   "correct": 1,
+   "id": "q:5319",
+   "kind": "short_calc",
+   "level": 2,
+   "bac": 2021,
+   "timer": 30,
+   "points": 150
+  },
+  {
+   "ar": {
+    "prompt": "بكالوريا 2017: تغيّر الحمض الأميني رقم 58 من موقع الأميلاز الفعال يؤدي إلى:",
+    "options": [
+     "نشاط أضعف: معقد ES أقل",
+     "لا تغيير",
+     "نشاط أقوى",
+     "تغير البنية الأولية للركيزة"
+    ],
+    "solution": "يتغير الجذر ← يفقد التكامل البنيوي مع الركيزة."
+   },
+   "en": {
+    "prompt": "Bac 2017: a change in amino acid 58 of amylase's active site leads to:",
+    "options": [
+     "weaker activity: less ES complex",
+     "no change",
+     "stronger activity",
+     "a change in the substrate's primary structure"
+    ],
+    "solution": "The radical changes -> structural complementarity with the substrate is lost."
+   },
+   "correct": 0,
+   "id": "q:5320",
+   "kind": "boss",
+   "level": 3,
+   "bac": 2017,
+   "timer": 60,
+   "points": 250
+  },
+  {
+   "ar": {
+    "prompt": "كل اختلاف في بنية الإنزيم يؤدي حتماً إلى اختلاف وظيفته.",
+    "options": [
+     "صحيح",
+     "خطأ"
+    ],
+    "solution": "بكالوريا 2019: إنزيمان مختلفان بنفس الموقع الفعال يؤديان نفس الوظيفة."
+   },
+   "en": {
+    "prompt": "Every difference in an enzyme's structure necessarily changes its function.",
+    "options": [
+     "True",
+     "False"
+    ],
+    "solution": "Bac 2019: two different enzymes with the same active site do the same job."
+   },
+   "correct": 1,
+   "id": "q:5321",
+   "kind": "concept",
+   "level": 3,
+   "bac": null,
+   "timer": 15,
+   "points": 100
+  }
+ ],
+ "cards": [
+  {
+   "ar": {
+    "front": "الغليسين جذره R = H. إلى أي صنف ينتمي؟",
+    "back": "متعادل\nجذره لا يحمل COOH ولا NH2 إضافية."
+   },
+   "en": {
+    "front": "Glycine has R = H. Which class is it?",
+    "back": "Neutral\nIts radical has no extra COOH or NH2."
+   }
+  },
+  {
+   "ar": {
+    "front": "كم ثنائي ببتيد مختلف يمكن تكوينه من 20 نوعاً من الأحماض الأمينية؟",
+    "back": "400\n20 × 20: كل موضع يقبل أياً من الـ 20."
+   },
+   "en": {
+    "front": "How many different dipeptides can 20 kinds of amino acids make?",
+    "back": "400\n20 x 20: each position accepts any of the 20."
+   }
+  },
+  {
+   "ar": {
+    "front": "صحيح أم فخ: الحمض الأميني حمضي لأنه يحمل وظيفة COOH.",
+    "back": "فخ!\nكل الأحماض الأمينية فيها COOH على الكربون α؛ الحمضي له COOH إضافية في R."
+   },
+   "en": {
+    "front": "True or trap: an amino acid is acidic because it carries a COOH group.",
+    "back": "Trap!\nEvery amino acid has COOH on the α carbon; an acidic one has an extra COOH in R."
+   }
+  },
+  {
+   "ar": {
+    "front": "لماذا تختلف الأحماض الأمينية العشرون عن بعضها؟",
+    "back": "بسبب الجذر R\nالجزء NH2-CH-COOH مشترك بينها كلها."
+   },
+   "en": {
+    "front": "Why do the twenty amino acids differ from each other?",
+    "back": "Because of the radical R\nThe NH2-CH-COOH part is shared by all of them."
+   }
+  },
+  {
+   "ar": {
+    "front": "كم ثلاثي ببتيد ممكن انطلاقاً من 20 نوعاً من الأحماض الأمينية؟",
+    "back": "8000\n20 × 20 × 20 = 20^3."
+   },
+   "en": {
+    "front": "How many tripeptides are possible from 20 kinds of amino acids?",
+    "back": "8000\n20 x 20 x 20 = 20^3."
+   }
+  }
+ ]
+}
