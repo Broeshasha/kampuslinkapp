@@ -120,8 +120,10 @@ def card_answer(back: str) -> str:
     return (back or '').split('\n', 1)[0].strip()
 
 
-def resolve(entry: dict, manifest: dict, fetch: Fetcher) -> dict | None:
-    """Turns a pool entry (ids only) into a full question with ar + en text."""
+def resolve(entry: dict, manifest: dict, fetch: Fetcher, allow_figure=None) -> dict | None:
+    """Turns a pool entry (ids only) into a full question with ar + en text.
+    allow_figure(figure) -> bool: when given (Night Battle, games), a question whose figure passes it keeps the
+    figure in out['figure']; the Daily 5 passes nothing and keeps skipping every figure question."""
     src = entry.get('src')
     out = {'ar': {}, 'en': {}}
     if src == 'quiz':
@@ -132,8 +134,10 @@ def resolve(entry: dict, manifest: dict, fetch: Fetcher) -> dict | None:
         q = next((x for x in blob.get('questions', []) if x['id'] == entry.get('question_id')), None)
         if not q:
             return None
-        if q.get('figure') or q.get('option_figures'):
+        if q.get('option_figures') or (q.get('figure') and not (allow_figure and allow_figure(q['figure']))):
             return {'skip': 'figure'}
+        if q.get('figure'):
+            out['figure'] = q['figure']
         for lang in ('ar', 'en'):
             t = (q.get('i18n') or {}).get(lang) or {}
             out[lang] = {'prompt': t.get('prompt', ''), 'options': t.get('options') or [], 'solution': t.get('explanation', '')}
@@ -147,8 +151,10 @@ def resolve(entry: dict, manifest: dict, fetch: Fetcher) -> dict | None:
         sl = next((x for x in (st or {}).get('slides', []) if x['id'] == entry.get('slide_id')), None)
         if not sl:
             return None
-        if sl.get('figure'):
+        if sl.get('figure') and not (allow_figure and allow_figure(sl['figure'])):
             return {'skip': 'figure'}
+        if sl.get('figure'):
+            out['figure'] = sl['figure']
         for lang in ('ar', 'en'):
             out[lang] = {
                 'prompt': (sl.get('prompt') or {}).get(lang, ''),
@@ -167,8 +173,10 @@ def resolve(entry: dict, manifest: dict, fetch: Fetcher) -> dict | None:
         opts = [cards.get(i) for i in entry.get('option_cards') or []]
         if not main or any(o is None for o in opts):
             return None
-        if main[0].get('figure'):
+        if main[0].get('figure') and not (allow_figure and allow_figure(main[0]['figure'])):
             return {'skip': 'figure'}
+        if main[0].get('figure'):
+            out['figure'] = main[0]['figure']
         for lang in ('ar', 'en'):
             t = (main[0].get('i18n') or {}).get(lang) or {}
             out[lang] = {
