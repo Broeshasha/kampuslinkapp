@@ -214,6 +214,25 @@ void main() {
       expect(find.text('10 answers'), findsOneWidget);
     });
 
+    testWidgets('note: team message, no study buttons', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          NoteCard(
+            data: const {
+              'title': {'en': 'Welcome to Fhemt'},
+              'text': {'en': 'Go at your own pace.'},
+            },
+            accent: FSubject.general.color,
+          ),
+        ),
+      );
+      expect(find.text('From the Fhemt team'), findsOneWidget);
+      expect(find.text('Welcome to Fhemt'), findsOneWidget);
+      expect(find.text('Go at your own pace.'), findsOneWidget);
+      expect(find.text('Got it?'), findsNothing);
+      expect(parsePostType('note'), PostType.note);
+    });
+
     testWidgets('poll: fewer than 5 answers -> no %', (tester) async {
       final data = {
         'question': 'Q?',

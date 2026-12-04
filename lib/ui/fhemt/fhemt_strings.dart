@@ -255,6 +255,9 @@ class FhemtStrings {
   // فهمتها؟ = "did you get it?" (correct Fusha too; Algerian use not
   // confirmed online: native check)
   String get fhemtha => _t('فهمتها؟', 'Compris ?', 'Got it?');
+  // NEEDS NATIVE CHECK. "From the Fhemt team" (official / countdown posts)
+  String get fromFhemtTeam =>
+      _t('من فريق فهمت', "De l'équipe Fhemt", 'From the Fhemt team');
   // فهمت = "I understood"
   String get gotIt => _t('فهمت ✅', "J'ai compris ✅", 'Got it ✅');
   // لم أفهم بعد = "I haven't understood yet"

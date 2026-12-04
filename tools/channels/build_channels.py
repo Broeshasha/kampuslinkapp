@@ -11,7 +11,7 @@ A post is visible in the app from its time: nothing is "published" by a job. Eve
   20:00 simple     "card of the day": a reviewed flashcard (front, then back)
   21:30 reveal     the 13:00 question's answer + explanation
 No mistake / session posts: no real data for them yet (never invented). Official + countdown channels: posts only
-from the founder's file v1/channels/manual.json (R2) - nothing generated.
+from the founder-approved file tools/channels/data/manual.json (made by make_founder_posts.py; "pinned" posts stay).
 Subjects: only maths, physics (+ chemistry), natural sciences (the shared mix_only subjects stay out, as on Telegram).
 Deterministic: same input = same posts (fixed order per channel, no repeat until the pool has gone round).
 
@@ -37,7 +37,7 @@ BACK_DAYS, AHEAD_DAYS = 7, 30
 POLL_KINDS = ('concept', 'short_calc', 'recall')
 # daily5 subject key -> app subject (FSubject name)
 SUBJECTS = {'math': 'maths', 'phys': 'physics', 'svt': 'svt'}
-STREAMS = ('se', 'm')
+STREAMS = ('se', 'm', 'mtm')  # mtm (founder 5 Dec): its own modules' subjects only (physics today)
 SLOTS = {'poll': (13, 0), 'lesson': (17, 0), 'simple': (20, 0), 'reveal': (21, 30)}
 
 # Channel names (ar meaning in English; logged in docs/claude/ARABIC_GLOSSARY.md, needs native check).
@@ -49,6 +49,8 @@ SUBJECT_NAME = {
 STREAM_NAME = {
     'se': {'ar': 'علوم تجريبية', 'fr': 'Sciences expérimentales', 'en': 'Experimental sciences'},
     'm': {'ar': 'رياضيات', 'fr': 'Mathématiques', 'en': 'Mathematics'},
+    # "Technical mathematics" (same words as the app's streamTM)
+    'mtm': {'ar': 'تقني رياضي', 'fr': 'Techniques mathématiques', 'en': 'Technical mathematics'},
 }
 # "A question a day, the lesson of the day, a card every evening"
 SUBJECT_POSTS = {'ar': 'سؤال كل يوم، درس اليوم، وبطاقة كل مساء',
@@ -204,18 +206,18 @@ def channel_posts(picker: d5.Picker, channel: str, subj: str, days: list[dt.date
 
 
 def manual_posts(raw: object, channel: str, first: dt.date, last: dt.date) -> list[dict]:
-    """Founder posts (official / countdown / any channel) from v1/channels/manual.json: kept as written, inside
-    the window, only known post types."""
+    """Founder posts (official / countdown / any channel) from manual.json: kept as written, inside the window,
+    only known post types. "pinned": true = also kept after the 7 days back (e.g. the welcome note)."""
     out = []
     for p in (raw or {}).get('posts', []) if isinstance(raw, dict) else []:
         if not isinstance(p, dict) or p.get('channel') != channel or p.get('type') not in (
-                'simple', 'lesson', 'poll', 'reveal', 'mistake', 'session'):
+                'simple', 'lesson', 'poll', 'reveal', 'mistake', 'session', 'note'):
             continue
         try:
             at = dt.datetime.fromisoformat(p['at'])
         except (KeyError, ValueError, TypeError):
             continue
-        if first <= at.date() <= last and p.get('id'):
+        if (first <= at.date() or p.get('pinned') is True) and at.date() <= last and p.get('id'):
             out.append({k: v for k, v in p.items() if k != 'channel'})
     return out
 
@@ -224,7 +226,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--sources-json')
     ap.add_argument('--local-cdn')
-    ap.add_argument('--manual-json', help='founder posts (default: v1/channels/manual.json on the CDN, optional)')
+    ap.add_argument('--manual-json', help='founder posts (default: tools/channels/data/manual.json in the repo, '
+                                          'else v1/channels/manual.json on the CDN; optional)')
     ap.add_argument('--out', required=True)
     ap.add_argument('--start', help='today (YYYY-MM-DD), default today in Algiers')
     args = ap.parse_args(argv)
@@ -234,7 +237,9 @@ def main(argv=None) -> int:
     days = [today + dt.timedelta(days=i) for i in range(-BACK_DAYS, AHEAD_DAYS + 1)]
     fetch = d5.Fetcher(args.local_cdn)
     sources = d5.load_sources(args)
-    manual = (json.loads(Path(args.manual_json).read_text(encoding='utf-8')) if args.manual_json
+    repo_manual = Path(__file__).resolve().parent / 'data' / 'manual.json'
+    manual_path = Path(args.manual_json) if args.manual_json else (repo_manual if repo_manual.exists() else None)
+    manual = (json.loads(manual_path.read_text(encoding='utf-8')) if manual_path
               else fetch.json('v1/channels/manual.json', optional=True)) or {}
     out = Path(args.out)
     index = {'schema': SCHEMA, 'generated_at': dt.datetime.now(dt.timezone.utc).isoformat(), 'channels': []}

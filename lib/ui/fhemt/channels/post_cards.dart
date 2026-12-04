@@ -76,6 +76,7 @@ class ChannelPostView extends StatelessWidget {
       PostType.session => SessionCard(data: post.raw, now: now, accent: accent),
       PostType.reveal => AnswerRevealCard(data: post.raw),
       PostType.simple => SimpleExplanationCard(data: post.raw, accent: accent),
+      PostType.note => NoteCard(data: post.raw, accent: accent),
     };
     return _Shell(
       child: Column(
@@ -88,7 +89,9 @@ class ChannelPostView extends StatelessWidget {
             mine: post.myReaction,
             onChanged: onReact,
           ),
-          if (showReplies && post.type != PostType.session) ...[
+          if (showReplies &&
+              post.type != PostType.session &&
+              post.type != PostType.note) ...[
             const SizedBox(height: KSpace.sm),
             PresetReplies(counts: post.replies, onSend: onReply),
           ],
@@ -776,6 +779,50 @@ class _AnswerRevealCardState extends State<AnswerRevealCard> {
 }
 
 /// «فهمتها؟» - simple explanation, Got it / Still lost, Full lesson.
+/// A plain message from the Fhemt team (official / countdown channels):
+/// "From the Fhemt team", a title, the text. No study buttons, no replies.
+class NoteCard extends StatelessWidget {
+  const NoteCard({super.key, required this.data, required this.accent});
+  final Map<String, dynamic> data;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    final title = _t(data, 'title', s.lang);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: fc.tint(accent, 0.22),
+                borderRadius: BorderRadius.circular(FRadius.pill),
+              ),
+              child: Text(
+                s.fromFhemtTeam,
+                style: FType.label.copyWith(color: fc.readable(accent)),
+              ),
+            ),
+          ],
+        ),
+        if (title.isNotEmpty) ...[
+          const SizedBox(height: KSpace.sm),
+          ContentText(title, style: FType.headline.copyWith(color: fc.text)),
+        ],
+        const SizedBox(height: KSpace.sm),
+        ContentText(
+          _t(data, 'text', s.lang),
+          style: FType.body.copyWith(color: fc.text),
+        ),
+      ],
+    );
+  }
+}
+
 class SimpleExplanationCard extends StatefulWidget {
   const SimpleExplanationCard({
     super.key,

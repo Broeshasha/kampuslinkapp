@@ -158,7 +158,9 @@ class FhemtChannel {
       );
 }
 
-enum PostType { lesson, poll, mistake, session, reveal, simple }
+/// note = a plain message from the Fhemt team (official / countdown
+/// channels): title + text, no study buttons.
+enum PostType { lesson, poll, mistake, session, reveal, simple, note }
 
 PostType? parsePostType(Object? v) => switch (v) {
   'lesson' => PostType.lesson,
@@ -167,6 +169,7 @@ PostType? parsePostType(Object? v) => switch (v) {
   'session' => PostType.session,
   'reveal' => PostType.reveal,
   'simple' => PostType.simple,
+  'note' => PostType.note,
   _ => null,
 };
 
