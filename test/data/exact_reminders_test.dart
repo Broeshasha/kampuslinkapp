@@ -1,0 +1,337 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kampuslink/data/reminders/exact_plan.dart';
+import 'package:kampuslink/data/reminders/nb_alarms.dart';
+import 'package:kampuslink/data/reminders/nb_reminder_runner.dart';
+import 'package:kampuslink/data/reminders/quiet_rule.dart';
+import 'package:kampuslink/data/reminders/reminder_state.dart';
+import 'package:kampuslink/features/night_battle/nb_reminder_pref.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Map<String, dynamic> _json(String path) =>
+    (jsonDecode(File(path).readAsStringSync()) as Map).cast<String, dynamic>();
+
+class FakeAlarms implements NbAlarms {
+  final scheduled = <int, ({DateTime at, String title, String body})>{};
+  final shown = <int, String>{};
+  final cancelled = <int>[];
+
+  @override
+  Future<bool?> exactAllowed() async => false;
+
+  @override
+  Future<void> schedule(
+    int id,
+    DateTime at,
+    String title,
+    String body,
+    String payload, {
+    required String channelName,
+    required String channelDescription,
+  }) async => scheduled[id] = (at: at, title: title, body: body);
+
+  @override
+  Future<void> showNow(
+    int id,
+    String title,
+    String body,
+    String payload, {
+    required String channelName,
+    required String channelDescription,
+  }) async => shown[id] = body;
+
+  @override
+  Future<void> cancel(int id) async {
+    cancelled.add(id);
+    scheduled.remove(id);
+  }
+}
+
+class FakeTopics implements NbTopics {
+  final subs = <String>{};
+
+  @override
+  Future<void> subscribe(String topic) async => subs.add(topic);
+
+  @override
+  Future<void> unsubscribe(String topic) async => subs.remove(topic);
+}
+
+/// Sunday 13 Dec 2026 [h]:[m] Algiers.
+DateTime _sun(int h, [int m = 0]) => algiersToUtc(2026, 12, 13, h, m);
+
+Map<String, Object?> _day(
+  String day,
+  List<String> streams, {
+  bool shared = false,
+}) => {
+  'games': [
+    for (final s in shared ? ['all'] : streams)
+      {
+        'id': 'nb-$day-$s',
+        'streams': shared ? streams : [s],
+        'shared': shared,
+        'subject': 'maths',
+        'starts_at': algiersToUtc(
+          int.parse(day.substring(0, 4)),
+          int.parse(day.substring(5, 7)),
+          int.parse(day.substring(8, 10)),
+          20,
+          30,
+        ).millisecondsSinceEpoch,
+      },
+  ],
+};
+
+void main() {
+  final quiet = QuietRule.fromJson(
+    _json(quietCalendarAsset),
+    _json(quietMaghribAsset),
+  );
+  final schedule = _json('tools/autopilot/data/nb_schedule.json')
+    ..['enabled'] = true;
+
+  late SharedPreferences prefs;
+  late FakeAlarms alarms;
+  late FakeTopics topics;
+  late List<String> fetched;
+  late DateTime now;
+  late List<(String, String)> logged;
+
+  Future<Object?> fetch(String path) async {
+    fetched.add(path);
+    if (path == 'v1/nb/schedule.json') return schedule;
+    final day = path.substring('v1/nb/'.length, path.length - 5);
+    if (day == '2026-12-13') return _day(day, ['se', 'm', 'mtm']);
+    if (day == '2026-12-14') return _day(day, ['se', 'm', 'mtm']);
+    if (day == '2026-12-15') {
+      return _day(day, ['se', 'm', 'mtm'], shared: true);
+    }
+    return null;
+  }
+
+  NbReminderRunner runner({NbFetch? f}) => NbReminderRunner(
+    prefs: prefs,
+    alarms: alarms,
+    files: NbFiles(prefs, f ?? fetch, () => now),
+    quiet: quiet,
+    now: () => now,
+    topics: topics,
+    onScheduled: (k, at) => logged.add((k, at)),
+  );
+
+  Future<NbRunResult> run({
+    bool nb = true,
+    String? stream = 'se',
+    bool done = false,
+    NbFetch? f,
+  }) =>
+      runner(f: f)
+          .run(nbFlag: nb, stream: stream, lang: 'en', daily5DoneToday: done);
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+    alarms = FakeAlarms();
+    topics = FakeTopics();
+    fetched = [];
+    logged = [];
+    now = _sun(9);
+  });
+
+  test('reminder off: nothing planned, no topics', () async {
+    final r = await run();
+    expect(alarms.scheduled, isEmpty);
+    expect(topics.subs, isEmpty);
+    expect(r.clashNight('2026-12-13'), isFalse);
+  });
+
+  test(
+    'every night: 20:20 on the 3 next nights, own stream + shared, topics',
+    () async {
+      await prefs.setBool(nbRemindEveryNightKey, true);
+      final r = await run();
+      final ids = {
+        nbNotificationId('nb-2026-12-13-se'),
+        nbNotificationId('nb-2026-12-14-se'),
+        nbNotificationId('nb-2026-12-15-all'),
+      };
+      expect(alarms.scheduled.keys.toSet(), ids);
+      for (final s in alarms.scheduled.values) {
+        expect(algiersMinute(s.at), 20 * 60 + 20);
+        expect(s.title, 'Night Battle at 20:30');
+      }
+      expect(topics.subs, {'nb_se', 'nb_shared'});
+      expect(r.clashNight('2026-12-13'), isTrue);
+      expect(r.clashNight('2026-12-18'), isFalse); // Friday (rotation)
+      expect(r.clashNight('2026-12-20'), isTrue); // Sunday, no file yet
+      expect(logged, [for (var i = 0; i < 3; i++) ('nb', '20:20')]);
+    },
+  );
+
+  test(
+    'tonight only: one reminder; Daily 5 mentioned until it is done',
+    () async {
+      final n = NbReminderPrefs(tonightDays: {'2026-12-13'});
+      await prefs.setStringList(nbRemindTonightKey, n.tonightDays.toList());
+      await run();
+      final id = nbNotificationId('nb-2026-12-13-se');
+      expect(alarms.scheduled.keys, [id]);
+      expect(alarms.scheduled[id]!.body, contains("challenge"));
+      await run(done: true);
+      expect(alarms.scheduled[id]!.body, isNot(contains('challenge')));
+      expect(logged.length, 1); // same time: not logged again
+    },
+  );
+
+  test('switch off / no stream: cancelled, topics left', () async {
+    await prefs.setBool(nbRemindEveryNightKey, true);
+    await run();
+    expect(alarms.scheduled, isNotEmpty);
+    await run(nb: false);
+    expect(alarms.scheduled, isEmpty);
+    expect(topics.subs, isEmpty);
+    expect(readNbPlan(prefs), isEmpty);
+    await run(stream: null);
+    expect(alarms.scheduled, isEmpty);
+  });
+
+  test('schedule switched off on the CDN: no reminder, no clash', () async {
+    await prefs.setBool(nbRemindEveryNightKey, true);
+    schedule['enabled'] = false;
+    final r = await run();
+    schedule['enabled'] = true;
+    expect(alarms.scheduled, isEmpty);
+    expect(r.clashNight('2026-12-13'), isFalse);
+  });
+
+  test('a fired reminder is never cancelled (stays in the tray)', () async {
+    await prefs.setBool(nbRemindEveryNightKey, true);
+    await run();
+    now = _sun(20, 22);
+    alarms.cancelled.clear();
+    await run();
+    expect(
+      alarms.cancelled,
+      isNot(contains(nbNotificationId('nb-2026-12-13-se'))),
+    );
+    expect(
+      readNbPlan(prefs).map((e) => e.gameId),
+      contains('nb-2026-12-13-se'),
+    );
+  });
+
+  test('offline: the copy on the phone is used', () async {
+    await prefs.setBool(nbRemindEveryNightKey, true);
+    await run();
+    now = now.add(const Duration(hours: 4)); // copy too old -> refetch fails
+    alarms.scheduled.clear();
+    final r = await run(f: (_) async => throw const SocketException('off'));
+    expect(alarms.scheduled, isNotEmpty);
+    expect(r.clashNight('2026-12-14'), isTrue);
+  });
+
+  group('FCM backup (no double alert)', () {
+    final starts = _sun(20, 30);
+    Map<String, dynamic> msg([String id = 'nb-2026-12-13-se']) => {
+      'kind': 'nb',
+      'game_id': id,
+      'starts_at': '${starts.millisecondsSinceEpoch}',
+    };
+
+    Future<bool> push({DateTime? at, String id = 'nb-2026-12-13-se'}) =>
+        handleNbPush(
+          msg(id),
+          prefs: prefs,
+          alarms: alarms,
+          quiet: quiet,
+          now: at ?? _sun(20, 20),
+        );
+
+    setUp(() async {
+      await writeExactContext(prefs, (
+        nb: true,
+        exact: false,
+        stream: 'se',
+        lang: 'fr',
+      ));
+      await prefs.setBool(nbRemindEveryNightKey, true);
+    });
+
+    test('local reminder planned: the push shows nothing', () async {
+      await run();
+      expect(await push(), isFalse);
+      expect(alarms.shown, isEmpty);
+    });
+
+    test('no local reminder (app not opened): shown once, same id', () async {
+      expect(await push(), isTrue);
+      expect(alarms.shown.keys, [nbNotificationId('nb-2026-12-13-se')]);
+      expect(alarms.shown.values.single, contains('défi du jour'));
+      expect(await push(), isFalse); // a second copy
+      expect(prefs.getStringList(firedInboxKey), ['nb_push']);
+    });
+
+    test('reminder off, switch off, wrong kind, quiet time: nothing', () async {
+      await prefs.setBool(nbRemindEveryNightKey, false);
+      expect(await push(), isFalse);
+      await prefs.setBool(nbRemindEveryNightKey, true);
+      await writeExactContext(prefs, (
+        nb: false,
+        exact: false,
+        stream: 'se',
+        lang: 'fr',
+      ));
+      expect(await push(), isFalse);
+      await writeExactContext(prefs, (
+        nb: true,
+        exact: false,
+        stream: 'se',
+        lang: 'fr',
+      ));
+      expect(
+        await handleNbPush(
+          {'kind': 'daily5'},
+          prefs: prefs,
+          alarms: alarms,
+          quiet: quiet,
+          now: _sun(20, 20),
+        ),
+        isFalse,
+      );
+      expect(await push(at: _sun(22, 5)), isFalse); // night
+      expect(alarms.shown, isEmpty);
+    });
+
+    test('Daily 5 done today: the text does not mention it', () async {
+      await prefs.setString(
+        'daily5_progress',
+        jsonEncode({
+          'day': '2026-12-13',
+          'done': true,
+          'answers': [],
+          'score': 5,
+        }),
+      );
+      expect(await push(), isTrue);
+      expect(alarms.shown.values.single, isNot(contains('défi')));
+    });
+  });
+
+  test('context round trip', () async {
+    await writeExactContext(prefs, (
+      nb: true,
+      exact: true,
+      stream: 'mtm',
+      lang: 'ar',
+    ));
+    expect(readExactContext(prefs), (
+      nb: true,
+      exact: true,
+      stream: 'mtm',
+      lang: 'ar',
+    ));
+  });
+}

@@ -126,7 +126,7 @@ class NbLobbyView extends StatelessWidget {
         _GameHero(game: g, now: now, onEnter: onEnter),
         const SizedBox(height: KSpace.md),
         _ReminderCard(
-          tonight: nbRemindOn(remind, tonight.day),
+          tonight: remind.remindOn(tonight.day),
           everyNight: remind.everyNight,
           onTonight: onRemindTonight,
           onEveryNight: onEveryNight,

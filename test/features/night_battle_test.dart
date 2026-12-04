@@ -141,12 +141,12 @@ void main() {
     addTearDown(c.dispose);
     final n = c.read(nbReminderPrefsProvider.notifier);
     await n.setTonight('2026-12-13', true);
-    expect(nbRemindOn(c.read(nbReminderPrefsProvider), '2026-12-13'), isTrue);
-    expect(nbRemindOn(c.read(nbReminderPrefsProvider), '2026-12-14'), isFalse);
+    expect(c.read(nbReminderPrefsProvider).remindOn('2026-12-13'), isTrue);
+    expect(c.read(nbReminderPrefsProvider).remindOn('2026-12-14'), isFalse);
     await n.setEveryNight(true);
-    expect(nbRemindOn(c.read(nbReminderPrefsProvider), '2026-12-14'), isTrue);
+    expect(c.read(nbReminderPrefsProvider).remindOn('2026-12-14'), isTrue);
     expect(prefs.getBool(nbRemindEveryNightKey), isTrue);
-    expect(prefs.getStringList(nbRemindDaysKey), ['2026-12-13']);
+    expect(prefs.getStringList(nbRemindTonightKey), ['2026-12-13']);
   });
 
   group('lobby', () {

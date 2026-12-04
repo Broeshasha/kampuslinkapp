@@ -33,6 +33,8 @@ sys.path.insert(0, str(ROOT / 'tools' / 'daily5'))
 sys.path.insert(0, str(ROOT / 'tools' / 'autopilot'))
 import pick_daily5 as d5  # noqa: E402
 import day_sim  # noqa: E402
+sys.path.insert(0, str(ROOT / 'tools' / 'nb'))
+import figures  # noqa: E402
 
 SCHEMA = 1
 DAYS = 60
@@ -184,16 +186,19 @@ def build_game(g: dict, day: dt.date, pools: Pools, exclude: set[str], log: list
                 fresh = [c for c in fresh if used.get(c[1]['subject'], 0) == low]
             rnd.shuffle(fresh)
             for p, e in fresh:
-                q = d5.resolve(e, p.manifests[e['module_id']], p.fetch)
+                # figures allowed when readable on a 360x640 phone (figures.py); 3 or 4 options
+                q = d5.resolve(e, p.manifests[e['module_id']], p.fetch, allow_figure=figures.readable)
                 why = d5.check(d5.clean(q)) if q else 'not_found'
-                if not why and len(q['ar']['options']) != 4:
-                    why = 'not_4_options'  # kl-live: always 4 options
+                if not why and len(q['ar']['options']) not in (3, 4):
+                    why = 'not_3_or_4_options'
                 if why:
                     log.append(f'{g["id"]} swap {e["id"]}: {why}')
                     pools.bad.add(e['id'])
                     continue
                 taken.add(e['id'])
                 item = p._item(e, q)
+                if q.get('figure'):
+                    item['figure'] = q['figure']
                 d5.shuffle_options(item, rnd)
                 return item
         return None
@@ -223,10 +228,13 @@ def build_game(g: dict, day: dt.date, pools: Pools, exclude: set[str], log: list
                     'sol': it['en'].get('solution', '')}}
         if isinstance(it.get('bac_year'), int):  # only a real source exam year (shown with the bac badge)
             q['bac_year'] = it['bac_year']
+        if it.get('figure'):  # inline SVG asset (same shape as in the lessons); the app preloads it in the lobby
+            q['fig'] = it['figure']
         out_q.append(q)
     return {'schema': SCHEMA, 'id': g['id'], 'day': day.isoformat(), 'streams': g['streams'], 'subject': g['subject'],
             'bac_night': g['bac_night'], 'shared': g['shared'], 'grand': g['bac_night'],
-            'starts_at': starts_at_ms(day, pools.nb['start']), 'questions': out_q, 'golden_teaser': None}
+            'starts_at': starts_at_ms(day, pools.nb['start']), 'questions': out_q, 'golden_teaser': None,
+            'figs': [i for i, q in enumerate(out_q) if q.get('fig')]}
 
 
 def public_game(game: dict, nb: dict) -> dict:

@@ -14,6 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_nb as b  # noqa: E402
 
 KIND_OF = {0: 'recall', 1: 'short_calc', 2: 'concept', 3: 'boss'}
+GOOD_SVG = '<svg viewBox="0 0 360 220"><text font-size="14">F</text></svg>'
+SMALL_SVG = '<svg viewBox="0 0 540 200"><text font-size="8">F</text></svg>'
 REAL = json.loads((b.ROOT / 'tools/autopilot/data/nb_schedule.json').read_text(encoding='utf-8'))
 
 
@@ -27,8 +29,13 @@ def make_cdn(root: Path) -> dict:
         for k in range(4):
             for i in range(25):
                 qid += 1
-                n_opts = 3 if i == 2 else 4  # some 3-option questions: never in a live game
-                questions.append({'id': qid, 'correct_index': 1, 'i18n': {
+                n_opts = 2 if i == 2 else (3 if i == 5 else 4)  # 2 options: never in a live game; 3 or 4: ok
+                fig = None
+                if i == 3:  # readable: 360 wide, text 14 -> 12.8 dp
+                    fig = {'asset': {'svg': GOOD_SVG, 'height': 220}}
+                elif i == 4:  # unreadable: text 8 in a 540 wide figure -> 4.9 dp
+                    fig = {'asset': {'svg': SMALL_SVG, 'height': 200}}
+                questions.append({'id': qid, 'correct_index': 1, 'figure': fig, 'i18n': {
                     'ar': {'prompt': f'سؤال {qid}', 'options': [f'خيار {j} {qid}' for j in range(n_opts)],
                            'explanation': f'حل {qid}'},
                     'en': {'prompt': f'Q {qid}', 'options': [f'o{j}' for j in range(n_opts)], 'explanation': 'S'}}})
@@ -99,7 +106,7 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(len(g['questions']), 15)
         self.assertEqual([q['round'] for q in g['questions']][-1], 'golden')
         for q in g['questions']:
-            self.assertEqual(len(q['opts']), 4)
+            self.assertIn(len(q['opts']), (3, 4))
             self.assertIn(q['correct'], range(4))
             self.assertTrue(q['text'] and q['round'] and q['kind'] in ('recall', 'concept', 'calc', 'boss'))
             self.assertTrue(q['src_id'].startswith('q:9003'))  # physics module only, never chemistry
@@ -151,6 +158,15 @@ class BuildTest(unittest.TestCase):
         self.assertFalse((out2 / 'o/public/v1/nb/2026-12-12.json').exists())
         self.assertTrue((out2 / 'o/public/v1/nb/2026-12-19.json').exists())
 
+    def test_games_carry_readable_figures_only(self):
+        games = [json.loads(p.read_text(encoding='utf-8')) for p in (self.out / 'private/live/games').glob('*.json')]
+        self.assertTrue(games)
+        figs = [q for g in games for q in g['questions'] if q.get('fig')]
+        self.assertTrue(figs)  # readable figure questions do get in
+        self.assertTrue(all(q['fig']['asset']['svg'] == GOOD_SVG for q in figs))
+        for g in games:
+            self.assertEqual(g['figs'], [i for i, q in enumerate(g['questions']) if q.get('fig')])
+
 
 class ArmTest(unittest.TestCase):
     def test_due_window(self):
@@ -175,6 +191,18 @@ class ChangedTest(unittest.TestCase):
         self.assertTrue(changed_days.same(a, dict(a, generated_at='y')))
         self.assertFalse(changed_days.same(a, dict(a, games=[2])))
         self.assertFalse(changed_days.same(a, None))
+
+
+class FigureTest(unittest.TestCase):
+    def test_readable_rule(self):
+        import figures as f
+        self.assertTrue(f.readable({'asset': {'svg': GOOD_SVG}}))
+        self.assertFalse(f.readable({'asset': {'svg': SMALL_SVG}}))
+        self.assertFalse(f.readable({'asset': {'svg': '<svg viewBox="0 0 360 500"></svg>'}}))   # too tall
+        self.assertTrue(f.readable({'asset': {'svg': '<svg viewBox="0 0 360 200"><path d="M0 0"/></svg>'}}))
+        self.assertFalse(f.readable({'asset': {'svg': '<svg width="10"></svg>'}}))             # no viewBox
+        self.assertFalse(f.readable({'path': 'v1/x.png'}))                                       # not measurable
+        self.assertFalse(f.readable({'asset': {'svg': '<svg viewBox="0 0 900 300"><text>F</text></svg>'}}))  # default 16
 
 
 if __name__ == '__main__':

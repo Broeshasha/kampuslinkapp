@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'nb_alarms.dart' show zonedScheduleSafe;
 import 'reminder_texts.dart';
 
 const reminderActionStart = 'start';
@@ -68,9 +69,13 @@ abstract interface class ReminderNotifier {
 }
 
 /// flutter_local_notifications, inexact (a few minutes late is fine), no
-/// exact alarms, no full-screen intent, normal notification sound.
+/// full-screen intent, normal notification sound. [exact] (switch
+/// p2_exact_reminders): exact time when the phone allows it, else inexact.
 class LocalReminderNotifier implements ReminderNotifier {
   final _plugin = FlutterLocalNotificationsPlugin();
+
+  /// Set by ReminderController before each plan.
+  bool exact = false;
   tz.Location? _algiers;
   bool _ready = false;
 
@@ -155,6 +160,19 @@ class LocalReminderNotifier implements ReminderNotifier {
       ),
     );
     for (final s in slots) {
+      if (exact) {
+        await zonedScheduleSafe(
+          _plugin,
+          id: s.id,
+          title: s.title,
+          body: s.body,
+          at: tz.TZDateTime.from(s.at, algiers),
+          details: details,
+          payload: s.payload,
+          wantExact: true,
+        );
+        continue;
+      }
       await _plugin.zonedSchedule(
         s.id,
         s.title,

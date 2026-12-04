@@ -8,12 +8,15 @@ import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../data/reminders/exact_reminders.dart';
 import '../../data/reminders/reminder_controller.dart';
 import '../../data/reminders/reminder_notifier.dart';
 import '../../data/reminders/reminder_state.dart';
 import '../../data/reminders/reminder_texts.dart';
 import '../../l10n/app_localizations.dart';
+import '../../ui/fhemt/reminder_strings.dart';
 import '../../ui/max_width.dart';
+import 'exact_reminder_settings.dart';
 import 'reminder_form.dart';
 
 /// Test builds only: one reminder in a minute, outside the planned ids so
@@ -81,6 +84,8 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _check();
+      // back from "Alarms & reminders": the one-line note may go away
+      ref.read(exactRemindersProvider.notifier).checkExact();
     }
   }
 
@@ -180,6 +185,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
         s.pausedUntil!.isAfter(DateTime.now());
     final next = _next;
     final secondary = TextStyle(color: kc.textSecondary);
+    final exact = ref.watch(exactFlagsProvider).exact;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.remindersTitle)),
       body: ListView(
@@ -192,6 +198,9 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.remindersTitle),
+                  subtitle: exact
+                      ? Text(ReminderStrings.of(context).daily5Exact)
+                      : null,
                   value: s.enabled && !s.stopped,
                   onChanged: (on) async {
                     await _update(s, enabled: on);
@@ -226,6 +235,8 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                   const SizedBox(height: KSpace.sm),
                   Text(l10n.remindersBatteryTip, style: secondary),
                 ],
+                // switches p2_night_battle / p2_exact_reminders (else empty)
+                const ExactReminderSettings(),
                 if (_granted == false) ...[
                   const SizedBox(height: KSpace.lg),
                   Card(

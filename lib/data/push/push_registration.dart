@@ -10,11 +10,13 @@ import 'package:http/http.dart' as http;
 
 import '../../core/analytics/analytics.dart';
 import '../../core/auth/auth_repository.dart';
+import '../../core/config/phase2_flags.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/logging/logger.dart';
 import '../providers.dart';
+import '../reminders/exact_reminders.dart' show serverNudgesOffKey;
 import '../reminders/reminder_controller.dart';
 import '../reminders/reminder_notifier.dart';
 
@@ -48,7 +50,12 @@ Future<void> syncPushToken(Ref ref) async {
   // Never chose + permission not (yet) known -> change nothing (no flapping
   // while the notification plugin is still starting).
   final saved = ref.read(reminderControllerProvider);
-  final bool? active = saved != null
+  // Switch p2_exact_reminders: "Messages from Fhemt" off = no server push.
+  final nudgesOff =
+      (prefs.getBool(serverNudgesOffKey) ?? false) && _exactRemindersOn(ref);
+  final bool? active = nudgesOff
+      ? false
+      : saved != null
       ? saved.active
       : (await ref.read(reminderNotifierProvider).enabled().catchError((_) => false) ? true : null);
   final r = await guard(() async {
@@ -109,6 +116,14 @@ Future<void> syncPushToken(Ref ref) async {
     await prefs.remove(_sentKey);
     await syncPushToken(ref);
   });
+}
+
+bool _exactRemindersOn(Ref ref) {
+  try {
+    return ref.read(phase2FlagsProvider).exactReminders;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Where a tapped push opens the app (SQL 83/85 send `kind`). null = the
