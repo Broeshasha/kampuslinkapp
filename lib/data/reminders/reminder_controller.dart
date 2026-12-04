@@ -18,7 +18,8 @@ import '../learning/feed_repository.dart';
 import '../motivation/motivation_providers.dart';
 import '../profile/study_level.dart';
 import '../providers.dart';
-import 'exact_plan.dart' show isNbPayload;
+import '../push/push_registration.dart' show pendingPushRoute;
+import 'exact_plan.dart' show isNbPayload, nbRouteFor;
 import 'exact_reminders.dart' show exactRemindersProvider;
 import 'notification_templates.dart';
 import 'reminder_api.dart';
@@ -111,6 +112,9 @@ class ReminderController extends Notifier<ReminderState?> {
     await guard(() async {
       await _notifier.init(_onTap);
       final payload = await _notifier.launchPayload();
+      if (isNbPayload(payload)) {
+        pendingPushRoute.value = nbRouteFor(payload); // the app was opened by the Night Battle reminder
+      }
       if (payload != null &&
           payload != waitlistPayload &&
           !isNbPayload(payload)) {
@@ -175,7 +179,11 @@ class ReminderController extends Notifier<ReminderState?> {
   }
 
   void _onTap(String? payload, String? action) {
-    if (payload == waitlistPayload || isNbPayload(payload)) {
+    if (isNbPayload(payload)) {
+      pendingPushRoute.value = nbRouteFor(payload); // Night Battle: its lobby
+      return;
+    }
+    if (payload == waitlistPayload) {
       return; // not a study reminder
     }
     final response = action == reminderActionNotNow

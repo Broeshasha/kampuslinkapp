@@ -8,23 +8,67 @@ export const SUSPENSE_MS = 1800;     // timer end -> reveal (covers grace + shar
 export const REVEAL_MS = 4000;
 export const RANKS_MS = 3000;
 export const ROUND_CARD_MS = 3000;
+export const FIG_EXTRA_MS = 5000;     // a question with a figure gets 5 s more to answer
+export const SHOW_COUNT_MIN = 50;     // a real player count is shown only when >= 50 (LIVE_DESIGN 4.2)
 
 export function readMs(text) {
   const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
   return Math.min(6000, 3000 + 1000 * Math.floor(words / 15));
 }
 
-export function answerMs(kind) {
-  return KIND_MS[kind] || KIND_MS.concept;
+// Answer time of a question: by kind, + FIG_EXTRA_MS when it has a figure. The ONE place for the timer.
+export function answerMs(kind, fig = null) {
+  return (KIND_MS[kind] || KIND_MS.concept) + (fig ? FIG_EXTRA_MS : 0);
 }
 
-// streakBefore = correct answers in a row before this question.
-export function points({ correct, mult, ansMs, elapsedMs, streakBefore }) {
-  if (!correct) return 0;
+// streakBefore = correct answers in a row before this question. -> { total, speed, streak } (speed and streak
+// = the bonus points inside total, shown to the player).
+export function pointsParts({ correct, mult, ansMs, elapsedMs, streakBefore }) {
+  if (!correct) return { total: 0, speed: 0, streak: 0 };
+  const m = mult || 1;
   const left = Math.max(0, Math.min(1, 1 - elapsedMs / ansMs));
   const streakNow = streakBefore + 1;
   const streakBonus = streakNow >= 3 ? Math.min(0.6, 0.2 * (streakNow - 2)) : 0;
-  return Math.round(100 * (mult || 1) * (1 + 0.5 * left + streakBonus));
+  const total = Math.round(100 * m * (1 + 0.5 * left + streakBonus));
+  const speed = Math.round(100 * m * 0.5 * left);
+  return { total, speed, streak: Math.round(100 * m * streakBonus) };
+}
+
+export function points(args) {
+  return pointsParts(args).total;
+}
+
+// The real player count, or null below SHOW_COUNT_MIN (never a made-up number).
+export function showCount(n) {
+  return n >= SHOW_COUNT_MIN ? n : null;
+}
+
+// % of players per option, as many entries as the question has options (3 or 4).
+export function revealDist(counts, nOpts, total) {
+  return counts.slice(0, nOpts).map((d) => Math.round((d / Math.max(1, total)) * 100));
+}
+
+// Live board line of the player at index i of the ranked list: who is just above and just below (username and
+// score only) -> [aboveName, pointsToPassThem, belowName, pointsAhead] (null when none).
+export function neighbours(list, i) {
+  const p = list[i];
+  const a = i > 0 ? list[i - 1] : null;
+  const b = i + 1 < list.length ? list[i + 1] : null;
+  return [a ? a.name : null, a ? Math.max(0, a.score - p.score) : null,
+    b ? b.name : null, b ? Math.max(0, p.score - b.score) : null];
+}
+
+// Figures of a game for the hello message: [{ i, fig }] (inline figure objects, sent before the start so a phone
+// has them ready; no answer in them).
+export function figuresOf(game) {
+  return (game.questions || []).map((q, i) => (q.fig ? { i, fig: q.fig } : null)).filter(Boolean);
+}
+
+// A question the admin may store: text, 3 or 4 options, correct inside them, a round, optional figure object.
+export function questionOk(q) {
+  return !!(q && q.text && Array.isArray(q.opts) && (q.opts.length === 3 || q.opts.length === 4)
+    && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.opts.length && q.round
+    && (q.fig === undefined || q.fig === null || (typeof q.fig === 'object' && !Array.isArray(q.fig))));
 }
 
 // Ties: same score -> lower total answer time wins; then more correct; then uid (stable).
@@ -84,7 +128,7 @@ export function buildTimeline(game) {
       lastRound = q.round;
     }
     const read = s(readMs(q.text));
-    const ans = s(answerMs(q.kind));
+    const ans = s(answerMs(q.kind, q.fig));
     const tOpen = t + read;
     const tClose = tOpen + ans;
     steps.push({ type: 'q', i, at: t, t_open: tOpen, t_close: tClose, read_ms: read, ans_ms: ans });

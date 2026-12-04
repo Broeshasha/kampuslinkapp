@@ -38,6 +38,10 @@ import '../features/channels/channels_pages.dart';
 import '../features/daily5/daily5_page.dart';
 import '../features/daily5/fhemt_home_page.dart';
 import '../features/daily5/question_page.dart';
+import '../features/night_battle/nb_game_page.dart';
+import '../features/night_battle/nb_lobby_page.dart';
+import '../features/night_battle/nb_replay_page.dart';
+import '../features/night_battle/nb_report_page.dart';
 import 'app_shell.dart';
 import 'pending_link.dart';
 import 'splash_page.dart';
@@ -104,6 +108,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // «تحدي اليوم» (Home card, push taps)
       GoRoute(path: '/daily5', builder: (_, _) => const Daily5Page()),
+      // Night Battle (switch p2_night_battle; Home card)
+      GoRoute(path: '/nb', builder: (_, _) => const NbLobbyPage()),
+      GoRoute(
+        path: '/nb/play/:id',
+        builder: (_, state) => NbGamePage(gameId: state.pathParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: '/nb/report/:id',
+        builder: (_, state) => NbReportPage(gameId: state.pathParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: '/nb/replay/:id',
+        builder: (_, state) => NbReplayPage(gameId: state.pathParameters['id'] ?? ''),
+      ),
       // challenge a friend (job 6): https://kampus-link.com/c/<code> opens here
       GoRoute(
         path: '/c/:code',

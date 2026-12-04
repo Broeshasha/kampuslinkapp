@@ -136,6 +136,8 @@ String? pushTarget(Map<String, dynamic> data) {
     case 'comeback':
       final id = int.tryParse('${data['question_id'] ?? ''}');
       return id == null || id <= 0 ? null : '/question/$id';
+    case 'nb':
+      return '/nb';
     case 'channel':
       final c = '${data['channel'] ?? ''}';
       return RegExp(r'^[a-z0-9-]{2,40}$').hasMatch(c) ? '/channels/$c' : null;

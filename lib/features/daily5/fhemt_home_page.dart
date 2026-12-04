@@ -10,6 +10,7 @@ import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../data/channels/channels_repository.dart' show myChannelsProvider;
 import '../../data/unlock/unlock_stages.dart';
 import '../channels/channels_suggest.dart';
+import '../night_battle/nb_home_card.dart';
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
@@ -122,11 +123,17 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     final channels = _channelsCard();
     final challenge = ref.watch(phase2FlagsProvider).challenge &&
         ref.watch(unlockProvider).has(3);
+    // Night Battle: one card, only when tonight has a game (or a replay)
+    final nightBattle = ref.watch(phase2FlagsProvider).nightBattle &&
+        ref.watch(bacStreamProvider) != null;
     final games = _continueCard();
-    if (channels == null && !challenge && games == null) return null;
+    if (channels == null && !challenge && !nightBattle && games == null) {
+      return null;
+    }
     return Column(
       children: [
         ?games,
+        if (nightBattle) const NbHomeCard(),
         ?channels,
         if (challenge)
           Padding(

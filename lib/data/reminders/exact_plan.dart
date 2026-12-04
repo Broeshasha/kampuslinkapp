@@ -172,6 +172,10 @@ const nbPayloadPrefix = 'nb:';
 bool isNbPayload(String? payload) =>
     payload != null && payload.startsWith(nbPayloadPrefix);
 
+/// Where a tap on the Night Battle reminder (payload `nb:<gameId>`) opens:
+/// the Night Battle lobby (tonight's game, the way in when the room is open).
+String nbRouteFor(String? payload) => '/nb';
+
 /// The local Night Battle reminder time for [game] (UTC), null = none
 /// (quiet until after the start, or already past).
 DateTime? planNbReminder(

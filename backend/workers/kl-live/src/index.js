@@ -6,6 +6,8 @@ import { LiveShard } from './shard.js';
 import { LeagueDO } from './league_do.js';
 import { verifyUser } from './auth.js';
 import { upcoming } from './schedule.js';
+import { REPLAY_HOURS, replayPayload, withSolutions } from './replay.js';
+import { questionOk } from './scoring.js';
 
 export { LiveHost, LiveShard, LeagueDO };
 
@@ -64,21 +66,42 @@ async function nextGame(env, stream) {
 }
 
 const resultsCache = new Map(); // gameId -> { at, data }
+const gameCache = new Map(); // gameId -> { at, data } (game files WITH answers: memory only, never public)
 
-async function report(env, gameId, uid) {
-  let c = resultsCache.get(gameId);
+async function cachedPrivate(env, cache, key, gameId) {
+  let c = cache.get(gameId);
   if (!c || Date.now() - c.at > 600000) {
-    const data = await readJson(env.PRIVATE, `live/results/${gameId}.json`);
+    const data = await readJson(env.PRIVATE, key);
     if (!data) return null;
     c = { at: Date.now(), data };
-    if (resultsCache.size > 10) resultsCache.clear();
-    resultsCache.set(gameId, c);
+    if (cache.size > 10) cache.clear();
+    cache.set(gameId, c);
   }
-  const d = c.data;
+  return c.data;
+}
+
+const resultsOf = (env, gameId) => cachedPrivate(env, resultsCache, `live/results/${gameId}.json`, gameId);
+const gameOf = (env, gameId) => cachedPrivate(env, gameCache, `live/games/${gameId}.json`, gameId);
+
+// Night Battle replay: questions + answers + solutions, only after the game ended and until replay_until.
+async function replay(env, gameId) {
+  const results = await resultsOf(env, gameId);
+  const game = await gameOf(env, gameId);
+  return replayPayload(game, results, Date.now(), Number(env.REPLAY_HOURS) || REPLAY_HOURS);
+}
+
+async function report(env, gameId, uid) {
+  const d = await resultsOf(env, gameId);
+  if (!d) return null;
   const row = d.rows[uid];
   if (!row) return { played: false, game_id: gameId, n: d.n };
   return { played: true, game_id: gameId, subject: d.subject, n: d.n, rank: row.r, score: row.s, correct: row.c,
-    golden: row.gd, rounds: row.rd, missed: row.m.map((i) => d.questions[i]) };
+    golden: row.gd, rounds: row.rd, missed: await missedWithSolutions(env, gameId, row.m.map((i) => d.questions[i])) };
+}
+
+async function missedWithSolutions(env, gameId, missed) {
+  if (missed.every((q) => q && q.sol !== undefined)) return missed;
+  return withSolutions(missed, await gameOf(env, gameId).catch(() => null));
 }
 
 async function admin(request, env, parts) {
@@ -100,9 +123,7 @@ async function admin(request, env, parts) {
     g.id = id;
     if (!Array.isArray(g.questions) || !g.questions.length) return json({ error: 'questions[] required' }, 400);
     for (const q of g.questions) {
-      if (!q.text || !Array.isArray(q.opts) || q.opts.length !== 4 || !(q.correct >= 0 && q.correct <= 3) || !q.round) {
-        return json({ error: 'bad question', q: q.id }, 400);
-      }
+      if (!questionOk(q)) return json({ error: 'bad question', q: q.id }, 400);
     }
     await env.PRIVATE.put(`live/games/${id}.json`, JSON.stringify(g));
     return json({ ok: true, id, questions: g.questions.length });
@@ -196,6 +217,13 @@ export default {
         if (!uid) return json({ error: 'auth' }, 401);
         const r = await report(env, gameId, uid);
         return r ? json(r) : json({ error: 'not_ready' }, 404);
+      }
+      if (parts[2] === 'replay' && request.method === 'GET') {
+        const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+        const uid = await verifyUser(token, env);
+        if (!uid) return json({ error: 'auth' }, 401);
+        const r = await replay(env, gameId);
+        return json(r.body, r.status, r.status === 200 ? { 'cache-control': 'private, max-age=300' } : {});
       }
       return json({ error: 'not_found' }, 404);
     } catch (e) {

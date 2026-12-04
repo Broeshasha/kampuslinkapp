@@ -63,6 +63,12 @@ class Analytics {
     'answer_reveal',
     'content_fallback',
     'sync_error',
+    // Night Battle (numbers / codes only)
+    'nb_lobby_view',
+    'nb_answer',
+    'nb_reaction_sent',
+    'nb_game_end',
+    'nb_replay_started',
     // games (numbers / short codes only)
     'level_started',
     'level_finished',
