@@ -160,6 +160,7 @@ class NbQuestion {
     required this.tOpen,
     this.bac,
     this.answered,
+    this.fig,
   });
 
   factory NbQuestion.fromJson(Map<String, dynamic> j) => NbQuestion(
@@ -174,6 +175,7 @@ class NbQuestion {
     tOpen: _int(j['t_open']),
     bac: j['bac'] is int ? j['bac'] as int : null,
     answered: j['answered'] is int ? j['answered'] as int : null,
+    fig: j['fig'] is Map ? asMap(j['fig']) : null,
   );
 
   final int i, n, readMs, ansMs;
@@ -189,6 +191,14 @@ class NbQuestion {
   /// Snapshot after a reconnect: my answer already sent, if any.
   final int? answered;
 
+  /// Figure (same shape as a lesson question's figure: {asset: {svg, height, alt}}).
+  final Map<String, dynamic>? fig;
+
+  NbQuestion withFig(Map<String, dynamic>? f) => f == null || fig != null
+      ? this
+      : NbQuestion(i: i, n: n, round: round, kind: kind, text: text, opts: opts, readMs: readMs, ansMs: ansMs,
+          tOpen: tOpen, bac: bac, answered: answered, fig: f);
+
   int get tClose => tOpen + ansMs;
 }
 
@@ -201,10 +211,18 @@ class NbMe {
     required this.rank,
     required this.delta,
     required this.streak,
+    this.speed = 0,
+    this.aboveName,
+    this.aboveGap,
+    this.belowName,
+    this.belowGap,
   });
 
+  /// [ok, pts, score, rank, delta, streak, speed, aboveName, aboveGap, belowName, belowGap] (the last five are
+  /// optional: older servers send six).
   static NbMe? fromJson(Object? v) {
     if (v is! List || v.length < 6) return null;
+    Object? at(int k) => k < v.length ? v[k] : null;
     return NbMe(
       ok: _int(v[0]),
       pts: _int(v[1]),
@@ -212,26 +230,45 @@ class NbMe {
       rank: _int(v[3]),
       delta: _int(v[4]),
       streak: _int(v[5]),
+      speed: _int(at(6)),
+      aboveName: at(7) is String ? at(7) as String : null,
+      aboveGap: at(8) is num ? (at(8) as num).toInt() : null,
+      belowName: at(9) is String ? at(9) as String : null,
+      belowGap: at(10) is num ? (at(10) as num).toInt() : null,
     );
   }
 
   /// 1 right, 0 wrong, -1 no answer.
   final int ok;
   final int pts, score, rank, delta, streak;
+
+  /// Speed bonus inside [pts].
+  final int speed;
+
+  /// The player just above me (username only) and the points I need to pass them.
+  final String? aboveName;
+  final int? aboveGap;
+
+  /// The player just below me and my lead.
+  final String? belowName;
+  final int? belowGap;
 }
 
 class NbReveal {
-  const NbReveal({required this.i, required this.correct, required this.dist, required this.right, required this.n});
+  const NbReveal({required this.i, required this.correct, required this.dist, required this.right, this.n});
 
   factory NbReveal.fromJson(Map<String, dynamic> j) => NbReveal(
     i: _int(j['i']),
     correct: _int(j['correct']),
     dist: [for (final d in (j['dist'] as List?) ?? const []) _int(d)],
     right: _int(j['right']),
-    n: _int(j['n']),
+    n: j['n'] is num ? (j['n'] as num).toInt() : null,
   );
 
-  final int i, correct, right, n;
+  final int i, correct, right;
+
+  /// Real number of players, only when the server sends it (>= 50).
+  final int? n;
 
   /// % of players per option.
   final List<int> dist;
@@ -255,16 +292,22 @@ class NbPlayer {
 }
 
 class NbTop {
-  const NbTop({required this.top5, required this.n, required this.t10});
+  const NbTop({required this.top10, this.n, this.t10 = 0});
 
   factory NbTop.fromJson(Map<String, dynamic> j) => NbTop(
-    top5: [for (final p in asMaps(j['top5'])) NbPlayer.fromJson(p)],
-    n: _int(j['n']),
+    top10: [
+      for (final p in asMaps(j['top10'] ?? j['top5'])) NbPlayer.fromJson(p),
+    ],
+    n: j['n'] is num ? (j['n'] as num).toInt() : null,
     t10: _int(j['t10']),
   );
 
-  final List<NbPlayer> top5;
-  final int n, t10;
+  /// Live top 10 (username + avatar + score).
+  final List<NbPlayer> top10;
+
+  /// Real number of players, only when >= 50.
+  final int? n;
+  final int t10;
 }
 
 /// Wilaya battle line: only an average per wilaya, as the server sends it.
@@ -286,6 +329,7 @@ class NbFinal {
     required this.correct,
     required this.golden,
     required this.rounds,
+    this.league,
   });
 
   static NbFinal? fromJson(Object? v) {
@@ -298,10 +342,14 @@ class NbFinal {
       correct: _int(j['correct']),
       golden: j['golden'] == true,
       rounds: {for (final e in asMap(j['rounds']).entries) e.key: _int(e.value)},
+      league: j['league'] is num ? (j['league'] as num).toInt() : null,
     );
   }
 
   final int rank, score, pct, correct;
+
+  /// League (division) points this game added, when the server sends them.
+  final int? league;
   final bool golden;
   final Map<String, int> rounds;
 }
@@ -311,7 +359,7 @@ class NbEnd {
     required this.podium,
     required this.top50,
     required this.wilayas,
-    required this.n,
+    this.n,
     this.me,
   });
 
@@ -319,13 +367,15 @@ class NbEnd {
     podium: [for (final p in asMaps(j['podium'])) NbPlayer.fromJson(p)],
     top50: [for (final p in asMaps(j['top50'])) NbPlayer.fromJson(p)],
     wilayas: [for (final w in asMaps(j['wilayas'])) NbWilaya.fromJson(w)],
-    n: _int(j['n']),
+    n: j['n'] is num ? (j['n'] as num).toInt() : null,
     me: NbFinal.fromJson(j['me']),
   );
 
   final List<NbPlayer> podium, top50;
   final List<NbWilaya> wilayas;
-  final int n;
+
+  /// Real number of players, only when >= 50.
+  final int? n;
   final NbFinal? me;
 }
 
@@ -341,6 +391,7 @@ class NbSolved {
     this.bac,
     this.readMs = 3000,
     this.ansMs = 15000,
+    this.fig,
   });
 
   factory NbSolved.fromJson(Map<String, dynamic> j) => NbSolved(
@@ -353,8 +404,10 @@ class NbSolved {
     bac: j['bac'] is int ? j['bac'] as int : null,
     readMs: _int(j['read_ms'], 3000),
     ansMs: _int(j['ans_ms'], 15000),
+    fig: j['fig'] is Map ? asMap(j['fig']) : null,
   );
 
+  final Map<String, dynamic>? fig;
   final String round, kind, text, sol;
   final List<String> opts;
   final int correct, readMs, ansMs;

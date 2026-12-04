@@ -128,7 +128,27 @@ class NbStrings {
   String get rank => _t('الترتيب', 'Rang', 'Rank');
   String get score => _t('النقاط', 'Score', 'Score');
   String get top5 => _t('أفضل 5', 'Top 5', 'Top 5');
-  String rankOf(int r, int n) => _t('$r من $n', '$r sur $n', '$r of $n');
+  // username inside an Arabic line: kept left-to-right
+  static String _u(String name) => '\u2066$name\u2069';
+  // "You're #12 of 340" (no "of N" when the server sends no count: fewer than 50 players)
+  String youAre(int r, int? n) => n == null
+      ? _t('أنت رقم $r', 'Tu es n°$r', 'You’re #$r')
+      : _t('أنت رقم $r من $n', 'Tu es n°$r sur $n', 'You’re #$r of $n');
+  // "3 points to pass swift_comet42"
+  String toPass(int gap, String name) => _t(
+    'باقي $gap نقطة لتتجاوز ${_u(name)}',
+    'Encore $gap points pour dépasser ${_u(name)}',
+    '$gap points to pass ${_u(name)}',
+  );
+  // "You lead calm_prism07 by 12 points"
+  String lead(int gap, String name) => _t(
+    'تتقدّم على ${_u(name)} بـ $gap نقطة',
+    'Tu devances ${_u(name)} de $gap points',
+    'You lead ${_u(name)} by $gap points',
+  );
+  // "incl. 50 speed bonus"
+  String speedBonus(int p) => _t('منها $p مكافأة سرعة ⚡', 'dont $p de bonus vitesse ⚡', 'incl. $p speed bonus ⚡');
+  String get top10 => _t('أفضل 10', 'Top 10', 'Top 10');
   String streak(int n) => _t('$n متتالية 🔥', '$n de suite 🔥', '$n in a row 🔥');
   String get you => _t('أنت', 'Toi', 'You');
 
@@ -192,6 +212,17 @@ class NbStrings {
     'Mieux que $pct% des joueurs',
     'Better than $pct% of players',
   );
+  // when the server sends no player count
+  String finishedRank(int r) => _t('ترتيبك $r', 'Tu finis n°$r', 'You finished #$r');
+  // أفضل نتيجة = "best score" (kept on this phone)
+  String personalBest(int b) => _t('أفضل نتيجة لك: $b', 'Ton record : $b', 'Your personal best: $b');
+  String get newBest => _t('رقم قياسي شخصي جديد! 🎉', 'Nouveau record personnel ! 🎉', 'New personal best! 🎉');
+  String leaguePoints(int p) => _t('+$p نقطة في الدوري', '+$p points de ligue', '+$p league points');
+  // شاركت في ليلة البكالوريا = "you took part in Bac Night"
+  String get bacNightPlayed =>
+      _t('شاركت في ليلة البكالوريا 🔥', 'Tu as joué la Nuit du bac 🔥', 'You played Bac Night 🔥');
+  String get bacNightTop10 =>
+      _t('من أفضل 10 في ليلة البكالوريا 🏆', 'Top 10 de la Nuit du bac 🏆', 'Bac Night top 10 🏆');
   String correctCount(int c, int n) => _t('$c/$n صحيحة', '$c/$n justes', '$c/$n right');
   String get golden => _t('السؤال الذهبي', 'Question en or', 'Golden question');
   String get goldenOk => _t('السؤال الذهبي ✓', 'Question en or ✓', 'Golden question ✓');

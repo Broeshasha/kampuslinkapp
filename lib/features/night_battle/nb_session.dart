@@ -64,6 +64,10 @@ class NbSession extends ChangeNotifier {
   /// auth, not_eligible, closed, replaced, no_game, server
   String? error;
 
+  /// The game's figures by question index, from hello (ready before the
+  /// question, also for a late joiner).
+  final figs = <int, Map<String, dynamic>>{};
+
   /// Reactions from everyone (one emoji per item, already capped).
   final reactions = StreamController<String>.broadcast();
 
@@ -203,6 +207,9 @@ class NbSession extends ChangeNotifier {
         startsAt = (m['starts'] as num?)?.toInt() ?? startsAt;
         questionsTotal = (m['n'] as num?)?.toInt() ?? questionsTotal;
         subject = '${m['subject'] ?? subjectHint}';
+        for (final f in (m['figs'] as List?) ?? const []) {
+          if (f is Map && f['i'] is int && f['fig'] is Map) figs[f['i'] as int] = asMap(f['fig']);
+        }
         _tries = 0;
         reconnecting = false;
         if (stage == NbStage.connecting) stage = NbStage.lobby;
@@ -229,7 +236,8 @@ class NbSession extends ChangeNotifier {
         roundMult = (m['mult'] as num?)?.toInt() ?? 1;
         stage = NbStage.round;
       case 'q':
-        final nq = NbQuestion.fromJson(m);
+        final raw = NbQuestion.fromJson(m);
+        final nq = raw.withFig(figs[raw.i]);
         final same = q?.i == nq.i;
         final pending = same ? myChoice : null;
         q = nq;

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/tokens.dart';
+import '../../render/compact_figure.dart';
 import '../../render/math_text.dart';
 import '../../ui/fhemt/core/core_loop.dart' show contentDirection;
 import '../../ui/fhemt/look.dart';
@@ -205,9 +206,12 @@ class NbTimerRing extends StatelessWidget {
 
 /// The question text (Arabic + LaTeX via MathText) with its badges.
 class NbQuestionCard extends StatelessWidget {
-  const NbQuestionCard({super.key, required this.text, required this.round, this.bac});
+  const NbQuestionCard({super.key, required this.text, required this.round, this.bac, this.fig});
   final String text, round;
   final int? bac;
+
+  /// Figure on top (tap to zoom with pinch), the question below.
+  final Map<String, dynamic>? fig;
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +229,10 @@ class NbQuestionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (fig != null) ...[
+            CompactFigure(figure: fig!, language: s.lang, height: 180, showCaption: false),
+            const SizedBox(height: KSpace.sm),
+          ],
           if (showBac) ...[
             NbPill(
               key: const ValueKey('nb-bac-badge'),

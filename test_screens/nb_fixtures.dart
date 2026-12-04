@@ -58,7 +58,7 @@ class _NoSocket implements NbSocket {
 }
 
 /// A session put in a state by server messages (never connected).
-NbSession nbSessionWith(List<Map<String, Object?>> msgs, {int? answer}) {
+NbSession nbSessionWith(List<Map<String, Object?>> msgs, {int? answer, List<Object?> figs = const []}) {
   final s = NbSession(
     gameId: 'nb-2026-12-17-se',
     connect: (_) async => _NoSocket(),
@@ -67,7 +67,8 @@ NbSession nbSessionWith(List<Map<String, Object?>> msgs, {int? answer}) {
     now: () => DateTime.fromMillisecondsSinceEpoch(_server, isUtc: true),
   );
   // ignore: invalid_use_of_visible_for_testing_member
-  s.handle(jsonEncode({'v': 1, 't': 'hello', 'clock': _server, 'starts': _server - 600000, 'subject': 'mixed', 'n': 20}));
+  s.handle(jsonEncode({'v': 1, 't': 'hello', 'clock': _server, 'starts': _server - 600000, 'subject': 'mixed', 'n': 20,
+    'figs': figs}));
   for (final m in msgs) {
     // ignore: invalid_use_of_visible_for_testing_member
     s.handle(jsonEncode({'v': 1, ...m}));
@@ -89,8 +90,33 @@ final nbEndMsg = <String, Object?>{
     {'w': 19, 'avg': 2150, 'n': 14}, {'w': 9, 'avg': 2080, 'n': 11},
   ],
   'me': {'rank': 37, 'score': 2140, 'pct': 91, 'correct': 15, 'golden': true,
-    'rounds': {'warmup': 720, 'bac': 980, 'final': 0, 'golden': 440}},
+    'rounds': {'warmup': 720, 'bac': 980, 'final': 0, 'golden': 440}, 'league': 102},
 };
+
+/// Bac Night, 4th, fewer than 50 players: no count anywhere.
+final nbEndTop10 = <String, Object?>{
+  ...nbEndMsg,
+  'n': null,
+  'wilayas': const [],
+  'me': {'rank': 4, 'score': 2950, 'pct': 90, 'correct': 18, 'golden': true,
+    'rounds': {'warmup': 800, 'bac': 1150, 'final': 600, 'golden': 400}, 'league': 92},
+};
+
+const _svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 220'>"
+    "<rect width='360' height='220' rx='12' fill='{{bg}}'/>"
+    "<line x1='40' y1='180' x2='320' y2='180' stroke='{{muted}}' stroke-width='2'/>"
+    "<line x1='60' y1='200' x2='60' y2='20' stroke='{{muted}}' stroke-width='2'/>"
+    "<polyline points='60,170 120,140 180,90 240,70 300,62' fill='none' stroke='{{accent}}' stroke-width='4'/>"
+    "<text x='300' y='50' font-size='16' fill='{{fg}}'>f</text></svg>";
+
+final nbFigQuestion = <String, Object?>{
+  't': 'q', 'i': 2, 'n': 20, 'round': 'warmup', 'kind': 'recall',
+  'text': r'من خلال المنحنى، ما هي نهاية الدالة \(f\) عند \(+\infty\)؟',
+  'opts': [r'\(2\)', r'\(+\infty\)', r'\(0\)'], 'read_ms': 4000, 'ans_ms': 15000, 't_open': _server - 2000, 'bac': null,
+};
+final nbFigs = [
+  {'i': 2, 'fig': {'asset': {'svg': _svg, 'height': 220, 'alt': {'ar': 'منحنى الدالة f', 'en': 'graph of f'}}}},
+];
 
 final nbReport = NbReport(played: true, rank: 37, score: 2140, correct: 15, n: 412, golden: true, missed: [
   const NbSolved(round: 'bac', text: _qText, opts: _opts, correct: 0, bac: 2019,
@@ -148,7 +174,7 @@ final nbScreens = <String, (Widget Function(String lang), bool, int)>{
     (_) => NbGameView(session: nbSessionWith([
       _q(),
       {'t': 'reveal', 'i': 7, 'correct': 0, 'dist': [41, 18, 33, 8], 'right': 41, 'n': 412,
-        'me': [1, 168, 1460, 37, 5, 4]},
+        'me': [1, 168, 1460, 37, 5, 4, 48, 'quiet_orbit19', 12, 'bold_atom11', 7]},
     ], answer: 0)),
     true,
     8,
@@ -157,14 +183,18 @@ final nbScreens = <String, (Widget Function(String lang), bool, int)>{
     (_) => NbGameView(session: nbSessionWith([
       _q(),
       {'t': 'reveal', 'i': 7, 'correct': 0, 'dist': [41, 18, 33, 8], 'right': 41, 'n': 412,
-        'me': [1, 168, 1460, 37, 5, 4]},
-      {'t': 'top', 'i': 7, 'top5': [for (var k = 0; k < 5; k++) {'n': _names[k], 'a': null, 's': 1900 - k * 60}],
-        'n': 412, 't10': 1700},
+        'me': [1, 168, 1460, 37, 5, 4, 48, 'quiet_orbit19', 12, 'bold_atom11', 7]},
+      {'t': 'top', 'i': 7, 'top10': [
+        for (var k = 0; k < 10; k++) {'n': _names[k % 5] + (k >= 5 ? '_$k' : ''), 'a': null, 's': 1900 - k * 30},
+      ], 'n': 412, 't10': 1630},
     ])),
     true,
     4,
   ),
   'nb_results': ((_) => NbGameView(session: nbSessionWith([nbEndMsg]), bacNight: true, onReport: () {}), true, 8),
+  'nb_question_fig': ((_) => NbGameView(session: nbSessionWith([nbFigQuestion], figs: nbFigs)), true, 6),
+  'nb_results_top10': ((_) => NbGameView(session: nbSessionWith([nbEndTop10]), bacNight: true, onReport: () {}),
+      true, 8),
   'nb_report': ((_) => NbReportView(report: nbReport), false, 4),
   'nb_replay': ((_) => Column(children: [const NbReplayBanner(), Expanded(child: NbReplayView(replay: nbReplay))]),
       false, 52),

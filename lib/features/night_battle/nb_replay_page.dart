@@ -211,7 +211,7 @@ class _NbReplayViewState extends State<NbReplayView> {
               ],
             ),
             const SizedBox(height: KSpace.sm),
-            NbQuestionCard(text: q.text, round: q.round, bac: q.bac),
+            NbQuestionCard(text: q.text, round: q.round, bac: q.bac, fig: q.fig),
             const SizedBox(height: KSpace.md),
             if (_phase == _RPhase.read)
               Padding(

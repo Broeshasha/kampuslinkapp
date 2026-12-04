@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_config.dart' show packageInfoProvider;
 import '../../core/theme/tokens.dart';
 import '../../data/profile/wilayas.dart';
+import '../../render/compact_figure.dart';
 import '../../ui/fhemt/look.dart';
 import '../../ui/fhemt/nb_strings.dart';
 import '../../ui/fhemt/sounds.dart';
@@ -96,6 +98,27 @@ class NbGameView extends StatefulWidget {
 class _NbGameViewState extends State<NbGameView> {
   Timer? _tick;
   int? _soundFor;
+  bool _bestAsked = false, _bestKnown = false;
+  int? _bestBefore;
+
+  /// Best score per kind (subject; Bac Night = mixed), kept on this phone.
+  Future<void> _personalBest() async {
+    final f = s.end?.me;
+    if (_bestAsked || f == null) return;
+    _bestAsked = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'nb_best_${s.subject.isEmpty ? 'all' : s.subject}';
+      final before = prefs.getInt(key);
+      if (before == null || f.score > before) await prefs.setInt(key, f.score);
+      if (mounted) {
+        setState(() {
+          _bestBefore = before;
+          _bestKnown = true;
+        });
+      }
+    } catch (_) {}
+  }
 
   NbSession get s => widget.session;
 
@@ -103,6 +126,7 @@ class _NbGameViewState extends State<NbGameView> {
   void initState() {
     super.initState();
     s.addListener(_changed);
+    if (s.stage == NbStage.ended) _personalBest();
     _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (mounted && (s.stage == NbStage.question || s.stage == NbStage.lobby)) setState(() {});
     });
@@ -119,6 +143,7 @@ class _NbGameViewState extends State<NbGameView> {
 
   void _changed() {
     if (!mounted) return;
+    if (s.stage == NbStage.ended) _personalBest();
     final r = s.reveal;
     if (s.stage == NbStage.reveal && r != null && _soundFor != r.i && s.myChoice != null) {
       _soundFor = r.i;
@@ -241,6 +266,8 @@ class _NbGameViewState extends State<NbGameView> {
           end: s.end!,
           total: s.questionsTotal,
           bacNight: widget.bacNight,
+          bestBefore: _bestBefore,
+          bestKnown: _bestKnown,
           onReport: s.end!.me == null ? null : widget.onReport,
           onDone: widget.onClose,
         );
@@ -289,6 +316,16 @@ class _Lobby extends StatelessWidget {
             ),
             const SizedBox(height: KSpace.md),
             Text(t.rules, textAlign: TextAlign.center, style: FType.small.copyWith(color: fc.textSoft)),
+            // the game's figures, drawn once off screen so they are ready before their question
+            if (session.figs.isNotEmpty)
+              Offstage(
+                child: Column(
+                  children: [
+                    for (final f in session.figs.values)
+                      CompactFigure(figure: f, language: t.lang, height: 180, showCaption: false),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -350,7 +387,7 @@ class _Question extends StatelessWidget {
               ],
             ),
             const SizedBox(height: KSpace.sm),
-            NbQuestionCard(text: q.text, round: q.round, bac: q.bac),
+            NbQuestionCard(text: q.text, round: q.round, bac: q.bac, fig: q.fig),
             const SizedBox(height: KSpace.md),
             if (!showOptions)
               Padding(
@@ -389,6 +426,13 @@ class _Question extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: FType.headline.copyWith(color: fc.readable(fc.xp)),
                 ),
+              if (me != null && me.pts > 0 && me.speed > 0)
+                Text(
+                  t.speedBonus(me.speed),
+                  key: const ValueKey('nb-speed'),
+                  textAlign: TextAlign.center,
+                  style: FType.small.copyWith(color: fc.textSoft),
+                ),
             ] else if (mine != null)
               Text(
                 t.locked,
@@ -417,8 +461,11 @@ class _Ranks extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final t = NbStrings.of(context);
+    final look = FhemtLook.of(context);
     final me = session.me;
     final top = session.top;
+    // the REAL number of players, only when the server sends it (>= 50)
+    final n = top?.n ?? session.reveal?.n;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(KSpace.lg),
       child: NbColumn(
@@ -432,56 +479,73 @@ class _Ranks extends StatelessWidget {
                   color: fc.tint(fc.brand, 0.18),
                   borderRadius: BorderRadius.circular(KRadius.card),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(t.rank, style: FType.label.copyWith(color: fc.textSoft)),
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  t.rankOf(me.rank, top?.n ?? session.reveal?.n ?? me.rank),
-                                  key: const ValueKey('nb-rank'),
-                                  style: FType.title.copyWith(color: fc.text),
-                                ),
-                              ),
-                              if (me.delta != 0) ...[
-                                const SizedBox(width: KSpace.xs),
-                                Icon(
-                                  me.delta > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                                  color: me.delta > 0 ? fc.success : fc.danger,
-                                  size: 20,
-                                ),
-                                Text(
-                                  '${me.delta.abs()}',
-                                  style: FType.number(14, color: me.delta > 0 ? fc.success : fc.danger),
-                                ),
-                              ],
-                            ],
-                          ),
-                          if (me.streak >= 3)
-                            Text(t.streak(me.streak), style: FType.label.copyWith(color: fc.readable(fc.flame))),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                    Row(
                       children: [
-                        Text(t.score, style: FType.label.copyWith(color: fc.textSoft)),
-                        Text('${me.score}', style: FType.number(24, color: fc.text)),
+                        Expanded(
+                          // climbs from the old rank to the new one (reduce motion: no animation)
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(
+                              begin: look.animate ? (me.rank + me.delta).toDouble() : me.rank.toDouble(),
+                              end: me.rank.toDouble(),
+                            ),
+                            duration: look.d(FMotion.celebrate),
+                            curve: FMotion.curveIn,
+                            builder: (context, v, _) => Text(
+                              t.youAre(v.round().clamp(1, 1 << 30), n),
+                              key: const ValueKey('nb-rank'),
+                              style: FType.title.copyWith(color: fc.text),
+                            ),
+                          ),
+                        ),
+                        if (me.delta != 0) ...[
+                          const SizedBox(width: KSpace.xs),
+                          Icon(
+                            me.delta > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                            color: me.delta > 0 ? fc.success : fc.danger,
+                            size: 22,
+                          ),
+                          Text(
+                            '${me.delta.abs()}',
+                            key: const ValueKey('nb-delta'),
+                            style: FType.number(16, color: me.delta > 0 ? fc.success : fc.danger),
+                          ),
+                        ],
                       ],
                     ),
+                    const SizedBox(height: KSpace.xs),
+                    Wrap(
+                      spacing: KSpace.sm,
+                      runSpacing: KSpace.xs,
+                      children: [
+                        NbPill(text: '${me.score} ${t.points}', color: fc.xp, icon: Icons.star_rounded),
+                        if (me.streak >= 3)
+                          NbPill(key: const ValueKey('nb-streak'), text: t.streak(me.streak), color: fc.flame),
+                      ],
+                    ),
+                    if (me.aboveName != null && me.aboveGap != null) ...[
+                      const SizedBox(height: KSpace.sm),
+                      Text(
+                        t.toPass(me.aboveGap!, me.aboveName!),
+                        key: const ValueKey('nb-to-pass'),
+                        style: FType.bodyStrong.copyWith(color: fc.text),
+                      ),
+                    ],
+                    if (me.belowName != null && me.belowGap != null)
+                      Text(
+                        t.lead(me.belowGap!, me.belowName!),
+                        style: FType.small.copyWith(color: fc.textSoft),
+                      ),
                   ],
                 ),
               ),
-            if (top != null && top.top5.isNotEmpty) ...[
+            if (top != null && top.top10.isNotEmpty) ...[
               const SizedBox(height: KSpace.lg),
-              Text(t.top5, style: FType.headline.copyWith(color: fc.text)),
+              Text(t.top10, style: FType.headline.copyWith(color: fc.text)),
               const SizedBox(height: KSpace.xs),
-              for (var k = 0; k < top.top5.length; k++) NbPlayerRow(rank: k + 1, player: top.top5[k]),
+              for (var k = 0; k < top.top10.length; k++) NbPlayerRow(rank: k + 1, player: top.top10[k]),
             ],
           ],
         ),
@@ -537,6 +601,8 @@ class NbResultsView extends StatelessWidget {
     required this.end,
     required this.total,
     this.bacNight = false,
+    this.bestBefore,
+    this.bestKnown = false,
     this.onReport,
     this.onDone,
   });
@@ -544,6 +610,11 @@ class NbResultsView extends StatelessWidget {
   final NbEnd end;
   final int total;
   final bool bacNight;
+
+  /// My best score of this kind before tonight (this phone); [bestKnown] =
+  /// it was read (null then means: first game of this kind).
+  final int? bestBefore;
+  final bool bestKnown;
   final VoidCallback? onReport, onDone;
 
   @override
@@ -596,11 +667,18 @@ class NbResultsView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        t.finished(me.rank, end.n),
+                        end.n == null ? t.finishedRank(me.rank) : t.finished(me.rank, end.n!),
                         key: const ValueKey('nb-final-rank'),
                         style: FType.title.copyWith(color: fc.text),
                       ),
-                      if (end.n > 1) Text(t.betterThan(me.pct), style: FType.body.copyWith(color: fc.textSoft)),
+                      if (end.n != null && end.n! > 1)
+                        Text(t.betterThan(me.pct), style: FType.body.copyWith(color: fc.textSoft)),
+                      if (bestBefore != null || bestKnown)
+                        Text(
+                          bestBefore == null || me.score > bestBefore! ? t.newBest : t.personalBest(bestBefore!),
+                          key: const ValueKey('nb-best'),
+                          style: FType.bodyStrong.copyWith(color: fc.readable(fc.xp)),
+                        ),
                       const SizedBox(height: KSpace.sm),
                       Wrap(
                         spacing: KSpace.sm,
@@ -613,6 +691,15 @@ class NbResultsView extends StatelessWidget {
                             icon: Icons.check_rounded,
                           ),
                           if (me.golden) NbPill(text: t.goldenOk, color: fc.xp),
+                          if (me.league != null && me.league! > 0)
+                            NbPill(
+                              key: const ValueKey('nb-league'),
+                              text: t.leaguePoints(me.league!),
+                              color: fc.brand,
+                              icon: Icons.shield_outlined,
+                            ),
+                          if (bacNight && me.rank > 10)
+                            NbPill(key: const ValueKey('nb-bac-night-played'), text: t.bacNightPlayed, color: fc.flame),
                         ],
                       ),
                     ],
@@ -622,6 +709,22 @@ class NbResultsView extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: KSpace.md),
                   child: Text(t.notPlayed, style: FType.body.copyWith(color: fc.textSoft)),
+                ),
+              if (me != null && bacNight && me.rank <= 10)
+                Container(
+                  key: const ValueKey('nb-bac-night-top10'),
+                  margin: const EdgeInsets.only(top: KSpace.md),
+                  padding: const EdgeInsets.all(KSpace.lg),
+                  decoration: BoxDecoration(
+                    color: fc.tint(fc.xp, 0.3),
+                    borderRadius: BorderRadius.circular(KRadius.card),
+                    border: Border.all(color: fc.xp, width: 2),
+                  ),
+                  child: Text(
+                    t.bacNightTop10,
+                    textAlign: TextAlign.center,
+                    style: FType.title.copyWith(color: fc.text),
+                  ),
                 ),
               if (me != null && me.rounds.isNotEmpty)
                 section(t.byRound, [
@@ -673,6 +776,7 @@ class _Podium extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
+    final look = FhemtLook.of(context);
     final medals = [fc.xp, const Color(0xFFB8C0CC), const Color(0xFFCD7F32)];
     // 2nd, 1st, 3rd: the winner in the middle
     final order = [if (players.length > 1) 1, 0, if (players.length > 2) 2];
@@ -681,29 +785,38 @@ class _Podium extends StatelessWidget {
       children: [
         for (final k in order)
           Expanded(
-            child: Column(
-              children: [
-                NbAvatar(player: players[k], size: k == 0 ? 52 : 42),
-                const SizedBox(height: 4),
-                Text(
-                  players[k].name,
-                  textAlign: TextAlign.center,
-                  textDirection: TextDirection.ltr,
-                  style: FType.label.copyWith(color: fc.text),
-                ),
-                Text('${players[k].score}', style: FType.number(13, color: fc.textSoft)),
-                const SizedBox(height: 4),
-                Container(
-                  height: k == 0 ? 56 : k == 1 ? 40 : 28,
-                  margin: const EdgeInsets.symmetric(horizontal: 6),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: fc.tint(medals[k], 0.45),
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+            // the steps rise (3rd, 2nd, then 1st); reduce motion: drawn at once
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: look.animate ? 0 : 1, end: 1),
+              duration: look.d(Duration(milliseconds: 500 + (2 - k) * 250)),
+              curve: Curves.easeOutBack,
+              builder: (context, v, _) => Column(
+                children: [
+                  Opacity(
+                    opacity: v.clamp(0.0, 1.0),
+                    child: NbAvatar(player: players[k], size: k == 0 ? 52 : 42),
                   ),
-                  child: Text('${k + 1}', style: FType.number(18, color: fc.text)),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    players[k].name,
+                    textAlign: TextAlign.center,
+                    textDirection: TextDirection.ltr,
+                    style: FType.label.copyWith(color: fc.text),
+                  ),
+                  Text('${players[k].score}', style: FType.number(13, color: fc.textSoft)),
+                  const SizedBox(height: 4),
+                  Container(
+                    height: (k == 0 ? 56 : k == 1 ? 40 : 28) * v.clamp(0.05, 1.2),
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: fc.tint(medals[k], 0.45),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+                    ),
+                    child: v > 0.6 ? Text('${k + 1}', style: FType.number(18, color: fc.text)) : null,
+                  ),
+                ],
+              ),
             ),
           ),
       ],

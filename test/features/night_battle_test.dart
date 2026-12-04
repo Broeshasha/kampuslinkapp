@@ -16,6 +16,7 @@ import 'package:kampuslink/features/night_battle/nb_repository.dart';
 import 'package:kampuslink/features/night_battle/nb_session.dart';
 import 'package:kampuslink/features/night_battle/nb_socket.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
+import 'package:kampuslink/render/compact_figure.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 13 Dec 2026, 18:00 Algiers; tonight's game at 20:30 Algiers.
@@ -265,26 +266,33 @@ void main() {
       await t.tap(find.byKey(const ValueKey('nb-opt-1')));
       expect(sock.sent.where((m) => m['t'] == 'ans').length, 1);
       sock.push({'t': 'reveal', 'i': 0, 'correct': 2, 'dist': [10, 5, 82, 3], 'right': 82, 'n': 340,
-          'me': [1, 140, 140, 12, 0, 1]});
+          'me': [1, 140, 140, 12, 3, 1, 50, 'swift_comet42', 10, 'calm_prism07', 2]});
       await t.pump();
       expect(find.text('82%'), findsOneWidget);
       expect(find.text('82% got it 💪'), findsOneWidget);
       expect(find.byKey(const ValueKey('nb-points')), findsOneWidget);
-      sock.push({'t': 'top', 'i': 0, 'top5': [
+      expect(find.text('incl. 50 speed bonus ⚡'), findsOneWidget);
+      sock.push({'t': 'top', 'i': 0, 'top10': [
         {'n': 'swift_comet42', 'a': null, 's': 150},
         {'n': 'calm_prism07', 'a': null, 's': 148},
       ], 'n': 340, 't10': 120});
       await t.pump();
-      expect(find.text('12 of 340'), findsOneWidget);
+      await t.pump(const Duration(seconds: 2)); // the rank climbs from 15 to 12
+      expect(find.text('You’re #12 of 340'), findsOneWidget);
+      expect(find.byKey(const ValueKey('nb-delta')), findsOneWidget);
+      expect(find.text('10 points to pass \u2066swift_comet42\u2069'), findsOneWidget);
       expect(find.text('swift_comet42'), findsOneWidget);
       sock.push({'t': 'end', 'n': 340, 'podium': [
         {'r': 1, 'n': 'swift_comet42', 'a': null, 's': 1800},
       ], 'top50': [
         {'r': 1, 'n': 'swift_comet42', 'a': null, 's': 1800},
       ], 'wilayas': [{'w': 16, 'avg': 1200, 'n': 40}],
-        'me': {'rank': 12, 'score': 1400, 'pct': 97, 'correct': 11, 'golden': true,
+        'me': {'rank': 12, 'score': 1400, 'pct': 97, 'correct': 11, 'golden': true, 'league': 106,
             'rounds': {'warmup': 500, 'bac': 600, 'final': 0, 'golden': 300}}});
       await t.pump();
+      expect(find.byKey(const ValueKey('nb-league')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nb-bac-night-played')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nb-bac-night-top10')), findsNothing);
       expect(find.text('You finished 12 of 340'), findsOneWidget);
       expect(find.text('Golden question ✓'), findsOneWidget);
       expect(find.byKey(const ValueKey('nb-bac-night-badge')), findsOneWidget);
@@ -293,6 +301,30 @@ void main() {
       final wilayaRow = find.ancestor(of: find.text('Alger'), matching: find.byType(Row)).first;
       expect(find.descendant(of: wilayaRow, matching: find.text('swift_comet42')), findsNothing);
       expect(find.byKey(const ValueKey('nb-report')), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('no count under 50: just the rank; streak badge; figure from hello; 3 options', (t) async {
+      await open(t);
+      const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10' fill='{{bg}}'/></svg>";
+      sock.push({'t': 'hello', 'clock': server, 'starts': server - 60000, 'subject': 'maths', 'n': 15,
+        'figs': [{'i': 3, 'fig': {'asset': {'svg': svg, 'height': 220, 'alt': {'en': 'a square'}}}}]});
+      await t.pump();
+      expect(session.figs.keys, [3]);
+      sock.push({'t': 'q', 'i': 3, 'n': 15, 'round': 'warmup', 'kind': 'recall', 'text': 'Look at the figure',
+          'opts': ['a', 'b', 'c'], 'read_ms': 3000, 'ans_ms': 15000, 't_open': server - 1000});
+      await t.pump();
+      expect(session.q!.fig, isNotNull);
+      expect(find.byType(CompactFigure), findsOneWidget);
+      expect(find.byKey(const ValueKey('nb-opt-2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nb-opt-3')), findsNothing);
+      sock.push({'t': 'reveal', 'i': 3, 'correct': 1, 'dist': [20, 70, 10], 'right': 70, 'n': null,
+          'me': [1, 120, 900, 4, 0, 3, 20, 'calm_prism07', 30, null, null]});
+      sock.push({'t': 'top', 'i': 3, 'top10': [{'n': 'calm_prism07', 'a': null, 's': 930}], 'n': null, 't10': 0});
+      await t.pump();
+      await t.pump(const Duration(seconds: 2));
+      expect(find.text('You’re #4'), findsOneWidget);
+      expect(find.byKey(const ValueKey('nb-streak')), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     });
 

@@ -111,7 +111,7 @@ class NbSolvedCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (showQuestion) ...[
-          NbQuestionCard(text: q.text, round: q.round, bac: q.bac),
+          NbQuestionCard(text: q.text, round: q.round, bac: q.bac, fig: q.fig),
           const SizedBox(height: KSpace.xs),
         ],
         Container(
