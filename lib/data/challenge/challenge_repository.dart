@@ -20,7 +20,13 @@ import '../providers.dart' show appDatabaseProvider;
 const challengeWorkerUrl = 'https://kl-challenge.chidafarai06.workers.dev';
 
 /// The fixed titles (no free text): key -> shown text in FhemtStrings.
-const challengeTitles = ['beat_me', 'chapter_check', 'bac_warmup', 'quick_five', 'revision_duel'];
+const challengeTitles = [
+  'beat_me',
+  'chapter_check',
+  'bac_warmup',
+  'quick_five',
+  'revision_duel',
+];
 
 /// One question picked on this phone: its ids (what the Worker gets) and the
 /// game question the creator plays.
@@ -85,13 +91,18 @@ class Challenge {
   List<GameQuestion> questions(String lang) => [
     for (final q in questionsRaw)
       GameQuestion(
-        question: '${asMap(q[lang])['prompt'] ?? asMap(q['ar'])['prompt'] ?? ''}',
+        question:
+            '${asMap(q[lang])['prompt'] ?? asMap(q['ar'])['prompt'] ?? ''}',
         options: [
-          for (final o in (asMap(q[lang])['options'] ?? asMap(q['ar'])['options']) as List? ?? const [])
+          for (final o
+              in (asMap(q[lang])['options'] ?? asMap(q['ar'])['options'])
+                      as List? ??
+                  const [])
             '$o',
         ],
         correct: q['correct'] is int ? q['correct'] as int : 0,
-        solution: '${asMap(q[lang])['solution'] ?? asMap(q['ar'])['solution'] ?? ''}',
+        solution:
+            '${asMap(q[lang])['solution'] ?? asMap(q['ar'])['solution'] ?? ''}',
         questionId: q['question_id'] is int ? q['question_id'] as int : null,
         lessonId: q['lesson_id'] is int ? q['lesson_id'] as int : null,
         optionOrder: q['option_order'] is List
@@ -106,23 +117,23 @@ class ChallengeException implements Exception {
   final String code; // signed_out, no_username, not_published, offline, not_found, expired, bad_request
 }
 
-typedef ChallengeHttp =
-    Future<http.Response> Function(
-      String method,
-      Uri url,
-      Map<String, String> headers, [
-      String? body,
-    ]);
+typedef ChallengeHttp = Future<http.Response> Function(
+  String method,
+  Uri url,
+  Map<String, String> headers, [
+  String? body,
+]);
 
 Future<http.Response> _http(
   String method,
   Uri url,
   Map<String, String> headers, [
   String? body,
-]) => (method == 'POST'
-        ? http.post(url, headers: headers, body: body)
-        : http.get(url, headers: headers))
-    .timeout(const Duration(seconds: 12));
+]) =>
+    (method == 'POST'
+            ? http.post(url, headers: headers, body: body)
+            : http.get(url, headers: headers))
+        .timeout(const Duration(seconds: 12));
 
 class ChallengeRepository {
   ChallengeRepository({
@@ -143,10 +154,11 @@ class ChallengeRepository {
 
   /// Chapters with lessons on this phone, for these modules.
   Future<List<ChallengeChapter>> chapters(List<int> moduleIds) async {
-    final rows = await (db.select(db.lessons)
-          ..where((t) => t.moduleId.isIn(moduleIds))
-          ..orderBy([(t) => OrderingTerm.asc(t.position)]))
-        .get();
+    final rows =
+        await (db.select(db.lessons)
+              ..where((t) => t.moduleId.isIn(moduleIds))
+              ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+            .get();
     final byKey = <String, ChallengeChapter>{};
     for (final l in rows) {
       Map<String, dynamic> unit = const {};
@@ -165,23 +177,40 @@ class ChallengeRepository {
       );
     }
     final out = byKey.values.toList()
-      ..sort((a, b) => a.subject == b.subject
-          ? a.number.compareTo(b.number)
-          : a.subject.index.compareTo(b.subject.index));
+      ..sort(
+        (a, b) => a.subject == b.subject
+            ? a.number.compareTo(b.number)
+            : a.subject.index.compareTo(b.subject.index),
+      );
     return out;
   }
 
   /// [n] random reviewed questions of the chapter (no pictures: the friend's
   /// phone must show them as they are). Fewer than [n] -> what there is.
-  Future<List<PickedQuestion>> pick(ChallengeChapter chapter, int n, String lang) async {
+  Future<List<PickedQuestion>> pick(
+    ChallengeChapter chapter,
+    int n,
+    String lang,
+  ) async {
     final all = <PickedQuestion>[];
     for (final lessonId in chapter.lessonIds) {
-      final lesson = await (db.select(db.lessons)..where((t) => t.id.equals(lessonId))).getSingleOrNull();
+      final lesson = await (db.select(
+        db.lessons,
+      )..where((t) => t.id.equals(lessonId))).getSingleOrNull();
       if (lesson == null) continue;
       for (final q in await quiz.questions(lessonId, lang)) {
         if (q.figure != null || q.optionFigures.any((f) => f != null)) continue;
-        if (q.options.length < 2 || q.options.length > 6 || q.prompt.trim().isEmpty) continue;
-        all.add(PickedQuestion(moduleId: lesson.moduleId, lessonId: lessonId, question: q));
+        if (q.options.length < 2 ||
+            q.options.length > 6 ||
+            q.prompt.trim().isEmpty)
+          continue;
+        all.add(
+          PickedQuestion(
+            moduleId: lesson.moduleId,
+            lessonId: lessonId,
+            question: q,
+          ),
+        );
       }
     }
     all.shuffle(_rnd);
@@ -212,14 +241,19 @@ class ChallengeRepository {
   }) async {
     final http.Response r;
     try {
-      r = await send('POST', Uri.parse('$challengeWorkerUrl/v1/challenges'), _headers(), jsonEncode({
-        'title': title,
-        'subject': subject.name,
-        'chapter': chapter,
-        'items': [for (final p in picked) p.ids],
-        'score': score,
-        'seconds': seconds,
-      }));
+      r = await send(
+        'POST',
+        Uri.parse('$challengeWorkerUrl/v1/challenges'),
+        _headers(),
+        jsonEncode({
+          'title': title,
+          'subject': subject.name,
+          'chapter': chapter,
+          'items': [for (final p in picked) p.ids],
+          'score': score,
+          'seconds': seconds,
+        }),
+      );
     } on ChallengeException {
       rethrow;
     } catch (_) {
@@ -232,12 +266,17 @@ class ChallengeRepository {
     return c;
   }
 
-  Future<void> _keep(Challenge c) => prefs.setString('challenge:${c.code}', jsonEncode(c.raw));
+  Future<void> _keep(Challenge c) =>
+      prefs.setString('challenge:${c.code}', jsonEncode(c.raw));
 
   /// The challenge (kept on the phone: plays offline once opened).
   Future<Challenge> open(String code) async {
     try {
-      final r = await send('GET', Uri.parse('$challengeWorkerUrl/v1/challenges/$code'), _headers());
+      final r = await send(
+        'GET',
+        Uri.parse('$challengeWorkerUrl/v1/challenges/$code'),
+        _headers(),
+      );
       if (r.statusCode != 200) _fail(r);
       final saved = prefs.getString('challenge:$code');
       final c = Challenge(asMap(jsonDecode(utf8.decode(r.bodyBytes))));
@@ -262,12 +301,19 @@ class ChallengeRepository {
   Future<Challenge> score(String code, int score, int seconds) async {
     final http.Response r;
     try {
-      r = await send('POST', Uri.parse('$challengeWorkerUrl/v1/challenges/$code/score'), _headers(),
-          jsonEncode({'score': score, 'seconds': seconds}));
+      r = await send(
+        'POST',
+        Uri.parse('$challengeWorkerUrl/v1/challenges/$code/score'),
+        _headers(),
+        jsonEncode({'score': score, 'seconds': seconds}),
+      );
     } on ChallengeException {
       rethrow;
     } catch (_) {
-      await prefs.setString('challenge_pending_score:$code', jsonEncode({'score': score, 'seconds': seconds}));
+      await prefs.setString(
+        'challenge_pending_score:$code',
+        jsonEncode({'score': score, 'seconds': seconds}),
+      );
       throw const ChallengeException('offline');
     }
     if (r.statusCode == 410) {
@@ -276,7 +322,10 @@ class ChallengeRepository {
     if (r.statusCode != 200) _fail(r);
     await prefs.remove('challenge_pending_score:$code');
     final saved = asMap(jsonDecode(prefs.getString('challenge:$code') ?? '{}'));
-    final c = Challenge({...asMap(jsonDecode(utf8.decode(r.bodyBytes))), 'questions': saved['questions']});
+    final c = Challenge({
+      ...asMap(jsonDecode(utf8.decode(r.bodyBytes))),
+      'questions': saved['questions'],
+    });
     await _keep(c);
     return c;
   }

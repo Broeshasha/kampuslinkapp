@@ -141,14 +141,13 @@ class _PaperCard extends ConsumerWidget {
     WidgetRef ref,
     String attemptId, {
     bool correction = false,
-  }) =>
-      Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute<void>(
-          builder: (_) => !correction && isStepAttempt(ref, attemptId)
-              ? ExamStepPage(paperId: header.id, attemptId: attemptId)
-              : ExamPage(paperId: header.id, attemptId: attemptId),
-        ),
-      );
+  }) => Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(
+      builder: (_) => !correction && isStepAttempt(ref, attemptId)
+          ? ExamStepPage(paperId: header.id, attemptId: attemptId)
+          : ExamPage(paperId: header.id, attemptId: attemptId),
+    ),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

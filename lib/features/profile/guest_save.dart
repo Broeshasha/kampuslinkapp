@@ -15,8 +15,7 @@ import 'account_actions.dart';
 Future<bool> saveGuestWithGoogle(BuildContext context, WidgetRef ref) async {
   final s = FhemtStrings.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  void say(String t) =>
-      messenger.showSnackBar(SnackBar(content: Text(t)));
+  void say(String t) => messenger.showSnackBar(SnackBar(content: Text(t)));
   try {
     final r = await ref.read(authRepositoryProvider).linkGoogle();
     switch (r) {

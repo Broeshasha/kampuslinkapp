@@ -58,12 +58,11 @@ class FhemtStrings {
 
   // -------------------------------------------------------------- Streak
   // "N days in a row"
-  String daysInRow(int n) =>
-      _t(
-        '${arDays(n)} متتالية',
-        n == 1 ? '1 jour de suite' : '$n jours de suite',
-        n == 1 ? '1 day in a row' : '$n days in a row',
-      );
+  String daysInRow(int n) => _t(
+    '${arDays(n)} متتالية',
+    n == 1 ? '1 jour de suite' : '$n jours de suite',
+    n == 1 ? '1 day in a row' : '$n days in a row',
+  );
   // "Today: 3/5 answers"
   String todayProgress(int done, int goal) => _t(
     'اليوم: $done/$goal إجابات',
@@ -578,6 +577,30 @@ class FhemtStrings {
   String get streamM =>
       _t('بكالوريا · رياضيات', 'Bac · Mathématiques', 'Bac · Mathematics');
   String get streamUni => _t('الجامعة', 'Université', 'University');
+  // "Bac · Technical mathematics" (TM, kl_bac_streams MTM)
+  String get streamTM => _t(
+    'بكالوريا · تقني رياضي',
+    'Bac · Techniques mathématiques',
+    'Bac · Technical mathematics',
+  );
+  // "Other streams · soon" (Management-Economics, Letters-Philosophy, Foreign languages)
+  String get otherStreams => _t(
+    'شعب أخرى · قريبًا',
+    'Autres filières · bientôt',
+    'Other streams · soon',
+  );
+  // "Not open yet" (sheet title)
+  String get otherStreamsTitle =>
+      _t('لم تُفتح بعد', 'Pas encore ouvertes', 'Not open yet');
+  // "Your bac papers are different. We will open your stream when its first subject is ready."
+  String get otherStreamsLine => _t(
+    'مواضيع البكالوريا في شعبتك مختلفة. سنفتح شعبتك عندما تجهز أول مادة.',
+    "Tes épreuves du bac sont différentes. On ouvre ta filière quand sa première matière est prête.",
+    'Your bac papers are different. We will open your stream when its first subject is ready.',
+  );
+  // "We'll let you know" (after Notify me)
+  String get notifyMeDone =>
+      _t('سنُعلمك', 'On te prévient', "We'll let you know");
   // "Choose a username"
   String get pickUsername =>
       _t('اختر اسم مستخدم', "Choisis un nom d'utilisateur", 'Pick a username');
@@ -815,11 +838,17 @@ class FhemtStrings {
       _t('ربط حساب Google', 'Relier Google', 'Link Google');
   // ---------------------------------------------------------- unlock as you go (job 7)
   // "New: subject channels"
-  String get newChannels =>
-      _t('جديد: قنوات المواد', 'Nouveau : les chaînes', 'New: subject channels');
+  String get newChannels => _t(
+    'جديد: قنوات المواد',
+    'Nouveau : les chaînes',
+    'New: subject channels',
+  );
   // "New: challenge a friend"
-  String get newChallenge =>
-      _t('جديد: تحدَّ صديقًا', 'Nouveau : défie un ami', 'New: challenge a friend');
+  String get newChallenge => _t(
+    'جديد: تحدَّ صديقًا',
+    'Nouveau : défie un ami',
+    'New: challenge a friend',
+  );
 
   // ---------------------------------------------------------- challenge a friend (job 6)
   // تحدَّ صديقًا = "Challenge a friend"
@@ -889,11 +918,8 @@ class FhemtStrings {
       _t('افتح التحدي', 'Ouvrir le défi', 'Open the challenge');
 
   // ابدأ بدون حساب = "Start without an account" (guest)
-  String get startAsGuest => _t(
-    'ابدأ بدون حساب',
-    'Commencer sans compte',
-    'Start without an account',
-  );
+  String get startAsGuest =>
+      _t('ابدأ بدون حساب', 'Commencer sans compte', 'Start without an account');
   // "Connect to the internet once to start."
   String get connectOnce => _t(
     'اتصل بالإنترنت مرة واحدة للبدء.',

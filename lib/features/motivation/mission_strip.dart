@@ -94,13 +94,16 @@ class _MissionSheet extends ConsumerWidget {
     final m = ref.watch(missionProvider).value;
     final why = ref.watch(myWhyProvider).value ?? const MyWhy();
     final countdown = ref.watch(bacCountdownProvider);
-    final readiness = ref.watch(bacReadinessProvider).value ?? const <SubjectReadiness>[];
-    final frozen = ref.watch(walletControllerProvider)?.frozenWeeks ?? const <String>{};
+    final readiness =
+        ref.watch(bacReadinessProvider).value ?? const <SubjectReadiness>[];
+    final frozen =
+        ref.watch(walletControllerProvider)?.frozenWeeks ?? const <String>{};
     final lastWeekFrozen = frozen.contains(
       dayKey(m?.weekStart.subtract(const Duration(days: 7)) ?? DateTime(2000)),
     );
     if (m == null) return const SizedBox(height: 120);
-    final nothing = m.cardsTarget == 0 && m.lesson == null && m.quizLesson == null;
+    final nothing =
+        m.cardsTarget == 0 && m.lesson == null && m.quizLesson == null;
 
     Widget step({
       required bool ok,
@@ -135,74 +138,94 @@ class _MissionSheet extends ConsumerWidget {
 
     return SingleChildScrollView(
       child: Padding(
-      padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.md, KSpace.lg, KSpace.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            l10n.missionTitle,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          if (countdown != null) ...[
-            const SizedBox(height: 2),
+        padding: const EdgeInsets.fromLTRB(
+          KSpace.lg,
+          KSpace.md,
+          KSpace.lg,
+          KSpace.xl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Text(
-              countdown.days
-                  ? l10n.bacCountdownDays(countdown.value)
-                  : l10n.bacCountdownWeeks(countdown.value),
-              style: TextStyle(color: kc.accentText, fontWeight: FontWeight.w700),
+              l10n.missionTitle,
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
-          ],
-          const SizedBox(height: KSpace.xs),
-          _WeekDots(mission: m),
-          const SizedBox(height: KSpace.xs),
-          Text(
-            l10n.weekGoalLabel(m.weekDays, m.weekGoal),
-            style: TextStyle(color: kc.textSecondary),
-          ),
-          if (message != null) ...[
-            const SizedBox(height: KSpace.sm),
-            Text(message, style: TextStyle(color: kc.accentText, fontWeight: FontWeight.w600)),
-          ],
-          if (m.weekDays == 0 && !why.isEmpty) ...[
-            const SizedBox(height: KSpace.sm),
-            _WhyCard(why: why),
-          ],
-          const SizedBox(height: KSpace.md),
-          if (nothing)
-            Text(l10n.missionNothing, style: TextStyle(color: kc.textSecondary))
-          else ...[
-            if (m.cardsTarget > 0)
-              step(
-                ok: m.cardsOk,
-                title: l10n.missionCards(m.cardsTarget),
-                subtitle: l10n.missionCardsProgress(
-                  m.cardsDone > m.cardsTarget ? m.cardsTarget : m.cardsDone,
-                  m.cardsTarget,
+            if (countdown != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                countdown.days
+                    ? l10n.bacCountdownDays(countdown.value)
+                    : l10n.bacCountdownWeeks(countdown.value),
+                style: TextStyle(
+                  color: kc.accentText,
+                  fontWeight: FontWeight.w700,
                 ),
-                onGo: onCards,
               ),
-            if (m.lesson != null || m.lessonDone)
-              step(
-                ok: m.lessonOk,
-                title: l10n.missionLesson,
-                subtitle: m.lesson == null ? null : lessonHeadline(m.lesson!, lang).title,
-                onGo: m.lesson == null ? null : () => onLesson(m.lesson!),
+            ],
+            const SizedBox(height: KSpace.xs),
+            _WeekDots(mission: m),
+            const SizedBox(height: KSpace.xs),
+            Text(
+              l10n.weekGoalLabel(m.weekDays, m.weekGoal),
+              style: TextStyle(color: kc.textSecondary),
+            ),
+            if (message != null) ...[
+              const SizedBox(height: KSpace.sm),
+              Text(
+                message,
+                style: TextStyle(
+                  color: kc.accentText,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            if (m.quizLesson != null)
-              step(
-                ok: m.quizOk,
-                title: l10n.missionQuiz,
-                subtitle: lessonHeadline(m.quizLesson!, lang).title,
-                onGo: () => onQuiz(m.quizLesson!),
-              ),
-          ],
-          if (readiness.isNotEmpty) ...[
+            ],
+            if (m.weekDays == 0 && !why.isEmpty) ...[
+              const SizedBox(height: KSpace.sm),
+              _WhyCard(why: why),
+            ],
             const SizedBox(height: KSpace.md),
-            _Readiness(items: readiness),
+            if (nothing)
+              Text(
+                l10n.missionNothing,
+                style: TextStyle(color: kc.textSecondary),
+              )
+            else ...[
+              if (m.cardsTarget > 0)
+                step(
+                  ok: m.cardsOk,
+                  title: l10n.missionCards(m.cardsTarget),
+                  subtitle: l10n.missionCardsProgress(
+                    m.cardsDone > m.cardsTarget ? m.cardsTarget : m.cardsDone,
+                    m.cardsTarget,
+                  ),
+                  onGo: onCards,
+                ),
+              if (m.lesson != null || m.lessonDone)
+                step(
+                  ok: m.lessonOk,
+                  title: l10n.missionLesson,
+                  subtitle: m.lesson == null
+                      ? null
+                      : lessonHeadline(m.lesson!, lang).title,
+                  onGo: m.lesson == null ? null : () => onLesson(m.lesson!),
+                ),
+              if (m.quizLesson != null)
+                step(
+                  ok: m.quizOk,
+                  title: l10n.missionQuiz,
+                  subtitle: lessonHeadline(m.quizLesson!, lang).title,
+                  onGo: () => onQuiz(m.quizLesson!),
+                ),
+            ],
+            if (readiness.isNotEmpty) ...[
+              const SizedBox(height: KSpace.md),
+              _Readiness(items: readiness),
+            ],
           ],
-        ],
-      ),
+        ),
       ),
     );
   }
@@ -226,8 +249,14 @@ class _Readiness extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.bacReadinessTitle, style: const TextStyle(fontWeight: FontWeight.w800)),
-        Text(l10n.bacReadinessHint, style: TextStyle(color: kc.textSecondary, fontSize: 12)),
+        Text(
+          l10n.bacReadinessTitle,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        Text(
+          l10n.bacReadinessHint,
+          style: TextStyle(color: kc.textSecondary, fontSize: 12),
+        ),
         const SizedBox(height: KSpace.xs),
         for (final r in items)
           Padding(
@@ -281,7 +310,10 @@ class _WeekDots extends StatelessWidget {
               final key =
                   '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
               final on = mission.missionDays.contains(key);
-              final isToday = d.year == today.year && d.month == today.month && d.day == today.day;
+              final isToday =
+                  d.year == today.year &&
+                  d.month == today.month &&
+                  d.day == today.day;
               return Expanded(
                 child: Column(
                   children: [
@@ -292,11 +324,19 @@ class _WeekDots extends StatelessWidget {
                         shape: BoxShape.circle,
                         color: on ? kc.success : null,
                         border: Border.all(
-                          color: on ? kc.success : (isToday ? kc.accent : kc.border),
+                          color: on
+                              ? kc.success
+                              : (isToday ? kc.accent : kc.border),
                           width: isToday ? 2 : 1,
                         ),
                       ),
-                      child: on ? const Icon(Icons.check_rounded, size: 16, color: Colors.white) : null,
+                      child: on
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            )
+                          : null,
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -323,7 +363,9 @@ class _WhyCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
     final labels = [for (final v in why.values) whyLabel(l10n, v)];
-    final text = why.text.trim().isNotEmpty ? why.text.trim() : labels.join(' · ');
+    final text = why.text.trim().isNotEmpty
+        ? why.text.trim()
+        : labels.join(' · ');
     return Container(
       padding: const EdgeInsets.all(KSpace.md),
       decoration: BoxDecoration(
@@ -333,7 +375,10 @@ class _WhyCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.whyShownTitle, style: TextStyle(color: kc.accentText, fontWeight: FontWeight.w800)),
+          Text(
+            l10n.whyShownTitle,
+            style: TextStyle(color: kc.accentText, fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 2),
           Text(text),
         ],

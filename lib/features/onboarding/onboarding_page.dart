@@ -44,7 +44,14 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     Analytics.log('onboarding_start');
   }
 
-  static const _stepNames = ['welcome', 'sign_in', 'studies', 'reminders', 'motivation', 'download'];
+  static const _stepNames = [
+    'welcome',
+    'sign_in',
+    'studies',
+    'reminders',
+    'motivation',
+    'download',
+  ];
 
   void _go(int step) {
     setState(() => _step = step);
@@ -70,7 +77,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     });
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     // 1.5.0 (app_config p2_onboarding): stream -> username -> first match.
-    if (_step >= 2 && !_university && ref.watch(phase2FlagsProvider).onboarding) {
+    if (_step >= 2 &&
+        !_university &&
+        ref.watch(phase2FlagsProvider).onboarding) {
       return FhemtOnboardingFlow(
         onFinish: _finish,
         onUniversity: () => setState(() => _university = true),

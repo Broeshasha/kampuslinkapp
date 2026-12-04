@@ -117,7 +117,8 @@ class UnlockController extends Notifier<UnlockState> {
   /// Debug-only time travel (days added to "now") for the stage walk.
   static int debugDaysOffset = 0;
 
-  DateTime _now() => DateTime.now().add(Duration(days: kDebugMode ? debugDaysOffset : 0));
+  DateTime _now() =>
+      DateTime.now().add(Duration(days: kDebugMode ? debugDaysOffset : 0));
 
   static String _day(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -131,7 +132,8 @@ class UnlockController extends Notifier<UnlockState> {
     }
   }
 
-  Future<void> _save(Map<String, dynamic> m) => _prefs.setString(unlockKey, jsonEncode(m));
+  Future<void> _save(Map<String, dynamic> m) =>
+      _prefs.setString(unlockKey, jsonEncode(m));
 
   @override
   UnlockState build() {
@@ -154,7 +156,10 @@ class UnlockController extends Notifier<UnlockState> {
   /// A study day (an answer, a lesson, a Daily 5): counted once per day.
   Future<void> studied() async {
     final m = _saved();
-    final days = {...((m['study_days'] as List?) ?? const []).map((e) => '$e'), _day(_now())};
+    final days = {
+      ...((m['study_days'] as List?) ?? const []).map((e) => '$e'),
+      _day(_now()),
+    };
     m['study_days'] = days.toList()..sort();
     await _save(m);
     await evaluate();
@@ -190,7 +195,11 @@ class UnlockController extends Notifier<UnlockState> {
       'by': byAction >= byTime ? 'action' : 'time',
     });
     if (ref.mounted) {
-      state = UnlockState(stage: next, everything: state.everything, newStage: next);
+      state = UnlockState(
+        stage: next,
+        everything: state.everything,
+        newStage: next,
+      );
     }
   }
 
@@ -207,4 +216,6 @@ class UnlockController extends Notifier<UnlockState> {
   }
 }
 
-final unlockProvider = NotifierProvider<UnlockController, UnlockState>(UnlockController.new);
+final unlockProvider = NotifierProvider<UnlockController, UnlockState>(
+  UnlockController.new,
+);

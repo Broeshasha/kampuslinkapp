@@ -24,7 +24,9 @@ const _waitlistNotificationId = 7200;
 bool waitlistNowOffered(OnboardingOffers offers, WaitlistEntry? entry) =>
     entry != null &&
     entry.specialityId != null &&
-    offers.offers(entry.specialityId, entry.year);
+    (offers.offers(entry.specialityId, entry.year) ||
+        // a bac stream (GE, LP, LE): opened = its first subject is published
+        offers.bacStreams.any((b) => b.id == entry.specialityId && b.active));
 
 ({String title, String body}) waitlistTexts(
   String lang,

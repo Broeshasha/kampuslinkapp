@@ -19,13 +19,12 @@ const channelsWorkerUrl = 'https://kl-channels.chidafarai06.workers.dev';
 /// phone that goes offline still gets tomorrow's posts at their time).
 const channelBackDays = 7;
 
-typedef ChannelHttp =
-    Future<http.Response> Function(
-      String method,
-      Uri url,
-      Map<String, String> headers, [
-      String? body,
-    ]);
+typedef ChannelHttp = Future<http.Response> Function(
+  String method,
+  Uri url,
+  Map<String, String> headers, [
+  String? body,
+]);
 
 Future<http.Response> _http(
   String method,
@@ -109,7 +108,10 @@ class ChannelsRepository {
   }
 
   /// Worker counts for these posts; null = offline / signed out.
-  Future<Map<String, dynamic>?> counts(String channel, List<String> posts) async {
+  Future<Map<String, dynamic>?> counts(
+    String channel,
+    List<String> posts,
+  ) async {
     if (posts.isEmpty || token() == null) return null;
     try {
       final ids = posts.take(60).map(Uri.encodeComponent).join(',');
@@ -171,7 +173,12 @@ class ChannelsRepository {
     Object? value,
   ]) async {
     await _saveLocal(post, action, value);
-    final a = {'channel': channel, 'post': post, 'action': action, 'value': value};
+    final a = {
+      'channel': channel,
+      'post': post,
+      'action': action,
+      'value': value,
+    };
     final r = await _send(a);
     if (r == null) {
       await prefs.setString(_pendingKey, jsonEncode([..._pending(), a]));
@@ -188,7 +195,8 @@ class ChannelsRepository {
         _auth(),
         jsonEncode(a),
       );
-      if (r.statusCode == 400) return const {}; // refused for good: never resend
+      if (r.statusCode == 400)
+        return const {}; // refused for good: never resend
       if (r.statusCode != 200) return null;
       final v = jsonDecode(utf8.decode(r.bodyBytes));
       return v is Map<String, dynamic> ? asMap(v['post']) : const {};
@@ -264,7 +272,9 @@ class MyChannelsController extends Notifier<Map<String, bool>> {
     unawaited(Future.microtask(refresh));
     try {
       final v = jsonDecode(_prefs.getString(myChannelsKey) ?? '{}');
-      return v is Map ? {for (final e in v.entries) '${e.key}': e.value == true} : {};
+      return v is Map
+          ? {for (final e in v.entries) '${e.key}': e.value == true}
+          : {};
     } catch (_) {
       return {};
     }

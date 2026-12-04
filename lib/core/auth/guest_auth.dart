@@ -99,7 +99,10 @@ class _TurnstileSheetState extends State<_TurnstileSheet> {
           m.message.startsWith('ok:') ? m.message.substring(3) : null,
         ),
       )
-      ..loadHtmlString(turnstileHtml(turnstileSiteKey), baseUrl: turnstileOrigin);
+      ..loadHtmlString(
+        turnstileHtml(turnstileSiteKey),
+        baseUrl: turnstileOrigin,
+      );
     _timeout = Timer(const Duration(seconds: 40), () => _finish(null));
   }
 

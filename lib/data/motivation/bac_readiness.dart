@@ -9,7 +9,11 @@ import '../db/app_database.dart';
 /// done; chapters without cards use lessons only. Every chapter counts the
 /// same, also across the modules of one bar (PHY + CHEM = one bar).
 class BacSubject {
-  const BacSubject({required this.key, required this.modules, required this.coef});
+  const BacSubject({
+    required this.key,
+    required this.modules,
+    required this.coef,
+  });
 
   final String key;
   final List<int> modules;
@@ -23,7 +27,8 @@ class BacSubject {
       for (final e in stream) {
         if (e is! Map) continue;
         final modules = [
-          for (final m in e['modules'] is List ? e['modules'] as List : const [])
+          for (final m
+              in e['modules'] is List ? e['modules'] as List : const [])
             if (m is num) m.toInt(),
         ];
         if (modules.isEmpty || !modules.any(visible.contains)) continue;
@@ -72,14 +77,22 @@ Future<List<SubjectReadiness>> bacReadiness(
 ) async {
   if (subjects.isEmpty) return const [];
   final ids = {for (final s in subjects) ...s.modules}.toList();
-  final lessons = await (db.select(db.lessons)..where((t) => t.moduleId.isIn(ids))).get();
+  final lessons = await (db.select(
+    db.lessons,
+  )..where((t) => t.moduleId.isIn(ids))).get();
   final done = {
-    for (final p in await (db.select(db.lessonProgress)..where((t) => t.completed.equals(true))).get())
+    for (final p in await (db.select(
+      db.lessonProgress,
+    )..where((t) => t.completed.equals(true))).get())
       p.lessonId,
   };
-  final cards = await (db.select(db.cards)..where((t) => t.moduleId.isIn(ids))).get();
+  final cards = await (db.select(
+    db.cards,
+  )..where((t) => t.moduleId.isIn(ids))).get();
   final known = {
-    for (final p in await (db.select(db.cardProgress)..where((t) => t.box.isBiggerOrEqualValue(3))).get())
+    for (final p in await (db.select(
+      db.cardProgress,
+    )..where((t) => t.box.isBiggerOrEqualValue(3))).get())
       p.cardId,
   };
   final chapterOf = {for (final l in lessons) l.id: _chapterKey(l)};
@@ -110,7 +123,9 @@ Future<List<SubjectReadiness>> bacReadiness(
           for (final e in stats.entries)
             if (sub.modules.any((m) => e.key.startsWith('$m:'))) score(e.value),
         ];
-        final v = chapters.isEmpty ? 0.0 : chapters.reduce((a, b) => a + b) / chapters.length;
+        final v = chapters.isEmpty
+            ? 0.0
+            : chapters.reduce((a, b) => a + b) / chapters.length;
         return SubjectReadiness(sub, v.clamp(0.0, 1.0));
       }(),
   ];
@@ -118,7 +133,11 @@ Future<List<SubjectReadiness>> bacReadiness(
 
 /// Countdown: exact days only once the date is confirmed (app_config
 /// bac_date_confirmed), else whole weeks. null = no date / already passed.
-({int value, bool days})? bacCountdown(Object? date, Object? confirmed, DateTime now) {
+({int value, bool days})? bacCountdown(
+  Object? date,
+  Object? confirmed,
+  DateTime now,
+) {
   final at = DateTime.tryParse('${date ?? ''}');
   if (at == null) return null;
   final left = at.toUtc().difference(now.toUtc());

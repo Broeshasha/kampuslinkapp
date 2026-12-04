@@ -331,7 +331,11 @@ class _CalloutState extends State<_Callout> {
 }
 
 class _BulletList extends StatelessWidget {
-  const _BulletList({required this.items, required this.style, this.title = ''});
+  const _BulletList({
+    required this.items,
+    required this.style,
+    this.title = '',
+  });
 
   final List<Object?> items;
   final BlockStyle style;

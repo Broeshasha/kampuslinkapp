@@ -25,14 +25,15 @@ class HomeData {
   final DateTime? savedAt;
 }
 
-typedef HomeFetch =
-    Future<http.Response> Function(Uri url, Map<String, String> headers);
+typedef HomeFetch = Future<http.Response> Function(
+  Uri url,
+  Map<String, String> headers,
+);
 
 final homeFetchProvider = Provider<HomeFetch>(
   (ref) =>
-      (url, headers) => http
-          .get(url, headers: headers)
-          .timeout(const Duration(seconds: 10)),
+      (url, headers) =>
+          http.get(url, headers: headers).timeout(const Duration(seconds: 10)),
 );
 
 /// The login token for the Worker (null = signed out).

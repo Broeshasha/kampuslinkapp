@@ -181,6 +181,18 @@ void main() {
   final screens = <String, Screen>{
     // onboarding
     'stream_pick': Screen((_) => const StreamPickView()),
+    'other_streams': Screen((_) => Align(
+      alignment: Alignment.bottomCenter,
+      child: OtherStreamsSheet(
+        streams: const [
+          (id: 77, label: 'تسيير واقتصاد · Gestion et économie'),
+          (id: 78, label: 'آداب وفلسفة · Lettres et philosophie'),
+          (id: 79, label: 'لغات أجنبية · Langues étrangères'),
+        ],
+        waitingFor: 78,
+        onNotify: (_) async => true,
+      ),
+    )),
     'username': Screen((_) => const UsernameView(suggestions: ['swift_comet42', 'calm_prism07', 'bold_atom11'])),
     'match_question': Screen((lang) => QuizGameView(mode: GameMode.firstMatch, autoAdvance: false,
         questions: daily5FromJson(starter, lang))),

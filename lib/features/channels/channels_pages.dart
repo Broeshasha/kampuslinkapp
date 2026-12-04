@@ -61,7 +61,9 @@ class _ChannelsPageState extends ConsumerState<ChannelsPage> {
             final loading = snap.connectionState != ConnectionState.done;
             final index = snap.data;
             return ChannelListView(
-              channels: index == null ? const [] : channelsFor(index, mine, stream, s.lang),
+              channels: index == null
+                  ? const []
+                  : channelsFor(index, mine, stream, s.lang),
               now: DateTime.now(),
               load: loading
                   ? FLoad.loading
@@ -73,7 +75,8 @@ class _ChannelsPageState extends ConsumerState<ChannelsPage> {
                 Analytics.log('channel_join');
                 ref.read(myChannelsProvider.notifier).join(c.id);
               },
-              onPush: (c, on) => ref.read(myChannelsProvider.notifier).setPush(c.id, on),
+              onPush: (c, on) =>
+                  ref.read(myChannelsProvider.notifier).setPush(c.id, on),
               onRetry: () => setState(() => _index = _load()),
             );
           },
@@ -155,8 +158,11 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
     final posts = [
       for (final p in _posts ?? const <Map<String, dynamic>>[])
         ?ChannelPost.fromJson(
-          mergePost(p, _counts['${p['id']}'] as Map<String, dynamic>?,
-              local['${p['id']}'] as Map<String, dynamic>?),
+          mergePost(
+            p,
+            _counts['${p['id']}'] as Map<String, dynamic>?,
+            local['${p['id']}'] as Map<String, dynamic>?,
+          ),
         ),
     ];
     return FhemtFrame(
@@ -170,7 +176,8 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
             load: _load,
             onBack: () => Navigator.of(context).maybePop(),
             onRetry: _refresh,
-            onBell: (on) => ref.read(myChannelsProvider.notifier).setPush(id, on),
+            onBell: (on) =>
+                ref.read(myChannelsProvider.notifier).setPush(id, on),
             onLeave: () {
               ref.read(myChannelsProvider.notifier).leave(id);
               Navigator.of(context).maybePop();
@@ -189,7 +196,9 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.of(d).pop(false),
-                      child: Text(MaterialLocalizations.of(d).cancelButtonLabel),
+                      child: Text(
+                        MaterialLocalizations.of(d).cancelButtonLabel,
+                      ),
                     ),
                     FilledButton(
                       onPressed: () => Navigator.of(d).pop(true),

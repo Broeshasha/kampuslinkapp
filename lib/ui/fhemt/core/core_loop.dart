@@ -1248,9 +1248,13 @@ class StreamPickView extends StatelessWidget {
     this.onPick,
     this.onLanguage,
     this.soon = const {},
+    this.onOtherStreams,
   });
 
   final ValueChanged<String>? onPick;
+
+  /// "Other streams · soon" (GE, LP, LE: a sheet with "Notify me").
+  final VoidCallback? onOtherStreams;
 
   /// 'ar' / 'fr' / 'en' from the small switch (null = look only).
   final ValueChanged<String>? onLanguage;
@@ -1371,11 +1375,22 @@ class StreamPickView extends StatelessWidget {
                       nameWidth(box.maxWidth),
                     ),
                     option(
+                      'mtm',
+                      s.streamTM,
+                      Icons.precision_manufacturing_rounded,
+                      FSubject.physics.color,
+                      nameWidth(box.maxWidth),
+                    ),
+                    option(
                       'uni',
                       s.streamUni,
                       Icons.account_balance_rounded,
                       fc.brand,
                       nameWidth(box.maxWidth),
+                    ),
+                    TextButton(
+                      onPressed: onOtherStreams,
+                      child: Text(s.otherStreams, textAlign: TextAlign.center),
                     ),
                     const Spacer(),
                   ],
@@ -1721,5 +1736,137 @@ class WholeWordsText extends StatelessWidget {
         ? (size * maxWidth / widest * 0.98).clamp(size * 0.6, size)
         : size;
     return Text(text, style: style.copyWith(fontSize: fit.toDouble()));
+  }
+}
+
+/// One stream of the "Other streams" sheet.
+typedef OtherStream = ({int id, String label});
+
+/// "Not open yet": Management-Economics, Letters-Philosophy, Foreign
+/// languages. Honest: their bac papers differ from ours, so they are not
+/// open; "Notify me" joins the waitlist (one stream per student).
+class OtherStreamsSheet extends StatefulWidget {
+  const OtherStreamsSheet({
+    super.key,
+    required this.streams,
+    this.onNotify,
+    this.waitingFor,
+  });
+
+  final List<OtherStream> streams;
+
+  /// true = saved. Null = look only.
+  final Future<bool> Function(OtherStream stream)? onNotify;
+
+  /// The stream this phone already asked about.
+  final int? waitingFor;
+
+  @override
+  State<OtherStreamsSheet> createState() => _OtherStreamsSheetState();
+}
+
+class _OtherStreamsSheetState extends State<OtherStreamsSheet> {
+  late int? _waiting = widget.waitingFor;
+  int? _busy;
+  bool _failed = false;
+
+  Future<void> _notify(OtherStream st) async {
+    final f = widget.onNotify;
+    if (f == null) return;
+    setState(() {
+      _busy = st.id;
+      _failed = false;
+    });
+    final ok = await f(st);
+    if (!mounted) return;
+    setState(() {
+      _busy = null;
+      if (ok) _waiting = st.id;
+      _failed = !ok;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    return Material(
+      color: fc.surface,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(KRadius.sheet),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(KSpace.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                s.otherStreamsTitle,
+                style: FType.title.copyWith(color: fc.text),
+              ),
+              const SizedBox(height: KSpace.sm),
+              Text(
+                s.otherStreamsLine,
+                style: FType.body.copyWith(color: fc.textSoft),
+              ),
+              const SizedBox(height: KSpace.lg),
+              for (final st in widget.streams)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: KSpace.sm),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          st.label,
+                          style: FType.bodyStrong.copyWith(color: fc.text),
+                        ),
+                      ),
+                      const SizedBox(width: KSpace.sm),
+                      if (_waiting == st.id)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.notifications_active_rounded,
+                              size: 18,
+                              color: fc.brandText,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              s.notifyMeDone,
+                              style: FType.label.copyWith(color: fc.brandText),
+                            ),
+                          ],
+                        )
+                      else
+                        OutlinedButton(
+                          onPressed: _busy != null || widget.onNotify == null
+                              ? null
+                              : () => _notify(st),
+                          child: _busy == st.id
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(s.notifyMe),
+                        ),
+                    ],
+                  ),
+                ),
+              if (_failed)
+                Text(
+                  s.tryAgainError,
+                  style: FType.small.copyWith(color: fc.danger),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

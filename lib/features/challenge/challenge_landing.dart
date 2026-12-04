@@ -37,7 +37,11 @@ class _ChallengeLandingPageState extends State<ChallengeLandingPage> {
   Future<Map<String, dynamic>?> _load() async {
     try {
       final r = await http
-          .get(Uri.parse('$challengeWorkerUrl/v1/challenges/${widget.code}/preview'))
+          .get(
+            Uri.parse(
+              '$challengeWorkerUrl/v1/challenges/${widget.code}/preview',
+            ),
+          )
           .timeout(const Duration(seconds: 10));
       return r.statusCode == 200 ? asMap(jsonDecode(r.body)) : null;
     } catch (_) {
@@ -89,7 +93,9 @@ class _ChallengeLandingPageState extends State<ChallengeLandingPage> {
                               style: FType.headline.copyWith(color: fc.text),
                             ),
                             Text(
-                              s.questionsCount(p['size'] is int ? p['size'] as int : 5),
+                              s.questionsCount(
+                                p['size'] is int ? p['size'] as int : 5,
+                              ),
                               textAlign: TextAlign.center,
                               style: FType.body.copyWith(color: fc.textSoft),
                             ),

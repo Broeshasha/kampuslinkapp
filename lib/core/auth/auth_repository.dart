@@ -120,14 +120,9 @@ class AuthRepository {
     if (auth == null) return;
     // MOT-3: this phone stops getting pushes for the account that leaves.
     if (auth.currentSession != null) {
-      await dropPushToken(
-        (token) async {
-          await _client!.rpc(
-            'unregister_push_token',
-            params: {'p_token': token},
-          );
-        },
-      );
+      await dropPushToken((token) async {
+        await _client!.rpc('unregister_push_token', params: {'p_token': token});
+      });
     }
     try {
       await auth.signOut();

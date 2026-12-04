@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../data/learning/learning_providers.dart' show quizRepositoryProvider;
+import '../../data/learning/learning_providers.dart'
+    show quizRepositoryProvider;
 import '../../data/learning/quiz_repository.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import 'fhemt_frame.dart';
@@ -68,7 +69,9 @@ class _QuestionPageState extends ConsumerState<QuestionPage> {
               onAnswer: (_, choice) {
                 // time up = no answer to send
                 if (choice >= 0) {
-                  ref.read(quizRepositoryProvider).answer(found.lessonId, q, choice);
+                  ref
+                      .read(quizRepositoryProvider)
+                      .answer(found.lessonId, q, choice);
                 }
               },
               onAnswers: (_, _) => _home(),

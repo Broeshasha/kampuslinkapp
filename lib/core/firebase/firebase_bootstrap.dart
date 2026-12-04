@@ -50,10 +50,16 @@ const _webApiKey = String.fromEnvironment('FB_WEB_API_KEY');
 const _webAppId = String.fromEnvironment('FB_WEB_APP_ID');
 const _webProjectId = String.fromEnvironment('FB_PROJECT_ID');
 const _webMeasurementId = String.fromEnvironment('FB_WEB_MEASUREMENT_ID');
-const _webSenderId = String.fromEnvironment('FB_SENDER_ID', defaultValue: '649045631810');
+const _webSenderId = String.fromEnvironment(
+  'FB_SENDER_ID',
+  defaultValue: '649045631810',
+);
 
 Future<void> _initWeb() async {
-  if (_webApiKey.isEmpty || _webAppId.isEmpty || _webProjectId.isEmpty || _webMeasurementId.isEmpty) {
+  if (_webApiKey.isEmpty ||
+      _webAppId.isEmpty ||
+      _webProjectId.isEmpty ||
+      _webMeasurementId.isEmpty) {
     appLog.info('firebase: web config missing - analytics off on web');
     return;
   }

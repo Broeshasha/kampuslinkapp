@@ -33,7 +33,8 @@ var _openWired = false;
 
 /// Call from widgets: `ref.read(pushTokenSyncProvider)()`.
 final pushTokenSyncProvider = Provider<Future<void> Function()>(
-  (ref) => () => syncPushToken(ref),
+  (ref) =>
+      () => syncPushToken(ref),
 );
 
 Future<void> syncPushToken(Ref ref) async {
@@ -50,10 +51,17 @@ Future<void> syncPushToken(Ref ref) async {
   final saved = ref.read(reminderControllerProvider);
   final bool? active = saved != null
       ? saved.active
-      : (await ref.read(reminderNotifierProvider).enabled().catchError((_) => false) ? true : null);
+      : (await ref
+                .read(reminderNotifierProvider)
+                .enabled()
+                .catchError((_) => false)
+            ? true
+            : null);
   final r = await guard(() async {
     if (active == null) return;
-    final token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 10));
+    final token = await FirebaseMessaging.instance.getToken().timeout(
+      const Duration(seconds: 10),
+    );
     if (token == null) return;
     if (!active) {
       if (prefs.getString(_sentKey) != null) {
@@ -136,13 +144,18 @@ final pendingPushRoute = ValueNotifier<String?>(null);
 /// reminders off), then asks kl-push to send a test push to the testers'
 /// phones. Returns a short line for the screen; never a token.
 Future<String> sendTestPush(WidgetRef ref) async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return 'Android only';
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android)
+    return 'Android only';
   final api = ref.read(kampusApiProvider);
   final jwt = ref.read(authRepositoryProvider).session?.accessToken;
   if (api == null || jwt == null) return 'Sign in first';
   try {
-    final allowed = await ref.read(reminderNotifierProvider).requestPermission();
-    final token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 10));
+    final allowed = await ref
+        .read(reminderNotifierProvider)
+        .requestPermission();
+    final token = await FirebaseMessaging.instance.getToken().timeout(
+      const Duration(seconds: 10),
+    );
     if (token == null) return 'No Firebase token on this phone';
     await api.registerPushToken(token);
     final res = await http
@@ -153,7 +166,9 @@ Future<String> sendTestPush(WidgetRef ref) async {
     final line = map['ok'] == true
         ? 'Sent to ${map['sent']} phone(s). It should arrive in a few seconds.'
         : 'Not sent: ${map['error'] ?? res.statusCode} ${(map['errors'] as List?)?.join(', ') ?? ''}';
-    return allowed ? line : '$line\nNotifications are OFF for KampusLink in Android settings.';
+    return allowed
+        ? line
+        : '$line\nNotifications are OFF for KampusLink in Android settings.';
   } catch (error) {
     appLog.warn('test push: $error');
     return 'Error: ${error.runtimeType}';
@@ -162,12 +177,19 @@ Future<String> sendTestPush(WidgetRef ref) async {
 
 /// Before sign-out (still signed in): this phone stops getting pushes for
 /// the account that leaves. Never blocks the sign-out.
-Future<void> dropPushToken(Future<void> Function(String token) unregister) async {
+Future<void> dropPushToken(
+  Future<void> Function(String token) unregister,
+) async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
   try {
-    final token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 5));
-    if (token != null) await unregister(token).timeout(const Duration(seconds: 5));
-    await FirebaseMessaging.instance.deleteToken().timeout(const Duration(seconds: 5));
+    final token = await FirebaseMessaging.instance.getToken().timeout(
+      const Duration(seconds: 5),
+    );
+    if (token != null)
+      await unregister(token).timeout(const Duration(seconds: 5));
+    await FirebaseMessaging.instance.deleteToken().timeout(
+      const Duration(seconds: 5),
+    );
   } catch (error) {
     appLog.warn('push token drop: $error');
   }

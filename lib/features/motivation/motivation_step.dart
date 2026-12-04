@@ -45,7 +45,8 @@ class _MotivationStepState extends ConsumerState<MotivationStep> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
-    final title = Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800);
+    final title = Theme.of(context).textTheme.headlineSmall
+        ?.copyWith(fontWeight: FontWeight.w800);
     if (_page == 0) {
       return OnboardingStepLayout(
         items: [
@@ -54,7 +55,11 @@ class _MotivationStepState extends ConsumerState<MotivationStep> {
           const SizedBox(height: KSpace.lg),
           Text(l10n.whyTitle, textAlign: TextAlign.center, style: title),
           const SizedBox(height: KSpace.sm),
-          Text(l10n.whyBody, textAlign: TextAlign.center, style: TextStyle(color: kc.textSecondary)),
+          Text(
+            l10n.whyBody,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: kc.textSecondary),
+          ),
           const SizedBox(height: KSpace.lg),
           Wrap(
             alignment: WrapAlignment.center,
@@ -108,7 +113,11 @@ class _MotivationStepState extends ConsumerState<MotivationStep> {
     return OnboardingStepLayout(
       items: [
         const SizedBox(height: KSpace.lg),
-        Text(l10n.howTitle, textAlign: TextAlign.center, style: TextStyle(color: kc.textSecondary)),
+        Text(
+          l10n.howTitle,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: kc.textSecondary),
+        ),
         const SizedBox(height: KSpace.xl),
         Icon(icon, size: 72, color: kc.accentText),
         const SizedBox(height: KSpace.lg),

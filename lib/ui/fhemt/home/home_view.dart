@@ -146,21 +146,21 @@ class FhemtHomeView extends StatelessWidget {
     }
     if (showDaily5) {
       slivers.add(
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.only(top: KSpace.sm),
-          child: Daily5Card(
-            state: load == FLoad.loading && feed == null
-                ? Daily5State.loading
-                : daily5,
-            done: daily5Done,
-            streak: streak,
-            offline: load == FLoad.offline,
-            onStart: onDaily5,
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: KSpace.sm),
+            child: Daily5Card(
+              state: load == FLoad.loading && feed == null
+                  ? Daily5State.loading
+                  : daily5,
+              done: daily5Done,
+              streak: streak,
+              offline: load == FLoad.offline,
+              onStart: onDaily5,
+            ),
           ),
         ),
-      ),
-    );
+      );
     }
     if (afterDaily5 != null) {
       slivers.add(SliverToBoxAdapter(child: afterDaily5));

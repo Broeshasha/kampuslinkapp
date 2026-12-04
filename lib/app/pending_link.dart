@@ -18,6 +18,7 @@ String? takePendingLink() {
 
 /// Play install referrer "challenge=ABCD23" -> "/c/ABCD23" (null = none).
 String? linkFromReferrer(String? referrer) {
-  final m = RegExp(r'(?:^|&)challenge=([A-Za-z0-9]{6})(?:&|$)').firstMatch(referrer ?? '');
+  final m = RegExp(r'(?:^|&)challenge=([A-Za-z0-9]{6})(?:&|$)')
+      .firstMatch(referrer ?? '');
   return m == null ? null : '/c/${m.group(1)!.toUpperCase()}';
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,9 @@ import '../../data/catalog/catalog.dart';
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/profile/offers.dart';
 import '../../data/profile/study_level.dart';
+import '../../data/profile/waitlist_check.dart';
+import '../../features/daily5/fhemt_frame.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
 import '../../data/providers.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/look.dart';
@@ -64,6 +68,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
       ref.read(coreLoopRepositoryProvider).prefetchFirstMatch(const [
         'se',
         'm',
+        'mtm',
       ]),
     );
     Analytics.log('onboarding_step', {'step': 0, 'name': 'p2_stream'});
@@ -85,6 +90,56 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   }
 
   Set<String> _soonStreams() => soonStreams(_offers?.bacStreams);
+
+  /// "Other streams · soon": GE, LP, LE with "Notify me" (the waitlist; the
+  /// phone's daily check tells the student when the stream opens).
+  void _openOtherStreams() {
+    final s = FhemtStrings.of(context);
+    final lang = s.lang;
+    final streams = [
+      for (final b in _offers?.bacStreams ?? const <BacStream>[])
+        if (otherStreamCodes.contains(b.code) && !b.active)
+          (id: b.id, label: b.label(lang)),
+    ];
+    final prefs = ref.read(sharedPrefsProvider);
+    Analytics.log('onboarding_other_streams', {'n': streams.length});
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => FhemtFrame(
+        child: OtherStreamsSheet(
+          streams: streams.isEmpty
+              ? const [] // offline: nothing to join, the line still explains
+              : streams,
+          waitingFor: readWaitlist(prefs)?.specialityId,
+          onNotify: (st) async {
+            final api = ref.read(studiesApiProvider);
+            if (api == null) return false;
+            final year = _offers?.bacYears.firstOrNull?.year ?? '3AS';
+            final r = await guard(
+              () => api.joinWaitlist(specialityId: st.id, year: year),
+            );
+            if (r is! Ok) return false;
+            await prefs.setString(
+              waitlistKey,
+              jsonEncode(
+                WaitlistEntry(
+                  specialityId: st.id,
+                  year: year,
+                  name: st.label,
+                ).toJson(),
+              ),
+            );
+            await prefs.remove(waitlistNotifiedKey);
+            unawaited(syncWaitlistCheck(prefs));
+            Analytics.log('waitlist_join', {'kind': 'bac'});
+            return true;
+          },
+        ),
+      ),
+    );
+  }
 
   void _go(_Step s) {
     setState(() => _step = s);
@@ -243,6 +298,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
     final Widget body = switch (_step) {
       _Step.stream => StreamPickView(
         soon: _soonStreams(),
+        onOtherStreams: _openOtherStreams,
         onLanguage: (code) =>
             ref.read(localeControllerProvider.notifier).setLanguage(code),
         onPick: (id) {
@@ -322,13 +378,17 @@ String serverStreamCode(String id) => id.toUpperCase();
 /// Streams shown as "Soon": the ones the server does not offer yet. Options
 /// not loaded (offline) -> only SE is pickable.
 Set<String> soonStreams(List<BacStream>? streams) {
-  if (streams == null) return const {'m'};
+  if (streams == null) return const {'m', 'mtm'};
   final open = {
     for (final s in streams)
       if (s.active) s.code.toLowerCase(),
   };
   return {
-    for (final id in const ['se', 'm'])
+    for (final id in const ['se', 'm', 'mtm'])
       if (!open.contains(id)) id,
   };
 }
+
+/// Streams our lessons do not cover yet (different bac papers): shown only
+/// as "Not open yet · Notify me".
+const otherStreamCodes = {'GE', 'LP', 'LE'};

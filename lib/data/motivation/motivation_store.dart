@@ -18,7 +18,14 @@ String _targetKey(String day) => 'mot_target:$day';
 
 /// Study anchors (implementation intention). Times are local wall clock;
 /// all are before the 22:00 quiet hours.
-enum StudyAnchor { afterSchool, afterMaghrib, afterIsha, afterDinner, beforeSleep, custom }
+enum StudyAnchor {
+  afterSchool,
+  afterMaghrib,
+  afterIsha,
+  afterDinner,
+  beforeSleep,
+  custom,
+}
 
 /// The reminder time of an anchor on [day] ("HH:mm"), null for custom.
 String? anchorTime(StudyAnchor a, DateTime day) {
@@ -32,7 +39,9 @@ String? anchorTime(StudyAnchor a, DateTime day) {
   final p = prayerTimes(day);
   return switch (a) {
     StudyAnchor.afterSchool => '17:00',
-    StudyAnchor.afterMaghrib => fmt(cap(p.maghrib.add(const Duration(minutes: 20)))),
+    StudyAnchor.afterMaghrib => fmt(
+      cap(p.maghrib.add(const Duration(minutes: 20))),
+    ),
     StudyAnchor.afterIsha => fmt(cap(p.isha.add(const Duration(minutes: 20)))),
     StudyAnchor.afterDinner => '20:30',
     StudyAnchor.beforeSleep => '21:30',
@@ -41,7 +50,14 @@ String? anchorTime(StudyAnchor a, DateTime day) {
 }
 
 /// Values the student can pick (1-2), shown back later. Codes only.
-const whyValues = ['family', 'future_job', 'faith', 'prove_myself', 'scholarship', 'other'];
+const whyValues = [
+  'family',
+  'future_job',
+  'faith',
+  'prove_myself',
+  'scholarship',
+  'other',
+];
 
 class MyWhy {
   const MyWhy({this.values = const [], this.text = ''});
@@ -173,7 +189,10 @@ class MotivationStore {
       final v = jsonDecode(raw);
       if (v is! Map) return const MyWhy();
       return MyWhy(
-        values: [for (final x in v['values'] is List ? v['values'] as List : const []) '$x'],
+        values: [
+          for (final x in v['values'] is List ? v['values'] as List : const [])
+            '$x',
+        ],
         text: '${v['text'] ?? ''}',
       );
     } on FormatException {
@@ -185,7 +204,9 @@ class MotivationStore {
     _whyKey,
     jsonEncode({
       'values': why.values.where(whyValues.contains).take(2).toList(),
-      'text': why.text.trim().length > 200 ? why.text.trim().substring(0, 200) : why.text.trim(),
+      'text': why.text.trim().length > 200
+          ? why.text.trim().substring(0, 200)
+          : why.text.trim(),
     }),
   );
 
@@ -235,12 +256,12 @@ class MotivationStore {
       final due = moduleIds.isEmpty
           ? 0
           : await (_db.selectOnly(_db.cardProgress).join([
-                  innerJoin(
-                    _db.cards,
-                    _db.cards.id.equalsExp(_db.cardProgress.cardId),
-                    useColumns: false,
-                  ),
-                ])
+                    innerJoin(
+                      _db.cards,
+                      _db.cards.id.equalsExp(_db.cardProgress.cardId),
+                      useColumns: false,
+                    ),
+                  ])
                   ..addColumns([_db.cardProgress.cardId.count()])
                   ..where(
                     _db.cards.moduleId.isIn(moduleIds) &
@@ -252,11 +273,14 @@ class MotivationStore {
       if (cardCount < target) target = cardCount;
       await _set(_targetKey(day), '$target');
     }
-    final cardsDone = await (_db.selectOnly(_db.cardProgress)
-          ..addColumns([_db.cardProgress.cardId.count()])
-          ..where(_db.cardProgress.lastReviewedAt.isBiggerOrEqualValue(start)))
-        .map((r) => r.read(_db.cardProgress.cardId.count()) ?? 0)
-        .getSingle();
+    final cardsDone =
+        await (_db.selectOnly(_db.cardProgress)
+              ..addColumns([_db.cardProgress.cardId.count()])
+              ..where(
+                _db.cardProgress.lastReviewedAt.isBiggerOrEqualValue(start),
+              ))
+            .map((r) => r.read(_db.cardProgress.cardId.count()) ?? 0)
+            .getSingle();
 
     // Lesson: first lesson not completed, modules in catalog order.
     final completed = {
@@ -268,10 +292,14 @@ class MotivationStore {
     DateTime? lastDoneAt;
     final lessonsByModule = <int, List<LessonRow>>{};
     if (moduleIds.isNotEmpty) {
-      for (final l in await (_db.select(_db.lessons)
-            ..where((t) => t.moduleId.isIn(moduleIds))
-            ..orderBy([(t) => OrderingTerm.asc(t.position), (t) => OrderingTerm.asc(t.id)]))
-          .get()) {
+      for (final l
+          in await (_db.select(_db.lessons)
+                ..where((t) => t.moduleId.isIn(moduleIds))
+                ..orderBy([
+                  (t) => OrderingTerm.asc(t.position),
+                  (t) => OrderingTerm.asc(t.id),
+                ]))
+              .get()) {
         lessonsByModule.putIfAbsent(l.moduleId, () => []).add(l);
       }
     }
@@ -280,17 +308,24 @@ class MotivationStore {
         final p = completed[l.id];
         if (p == null) {
           next ??= l;
-        } else if (lastDoneAt == null || (p.completedAt ?? start).isAfter(lastDoneAt)) {
+        } else if (lastDoneAt == null ||
+            (p.completedAt ?? start).isAfter(lastDoneAt)) {
           lastDone = l;
           lastDoneAt = p.completedAt ?? start;
         }
       }
     }
-    final readToday = await (_db.select(_db.readingPositions)
-          ..where((t) => t.updatedAt.isBiggerOrEqualValue(start) & t.progress.isBiggerOrEqualValue(0.5)))
-        .get();
+    final readToday =
+        await (_db.select(_db.readingPositions)..where(
+              (t) =>
+                  t.updatedAt.isBiggerOrEqualValue(start) &
+                  t.progress.isBiggerOrEqualValue(0.5),
+            ))
+            .get();
     final lessonDone =
-        completed.values.any((p) => p.completedAt != null && !p.completedAt!.isBefore(start)) ||
+        completed.values.any(
+          (p) => p.completedAt != null && !p.completedAt!.isBefore(start),
+        ) ||
         readToday.isNotEmpty;
 
     // Quiz: the last finished lesson with questions, else the next one.
@@ -329,7 +364,17 @@ class MotivationStore {
     if (status.done && !days.contains(day) && moduleIds.isNotEmpty) {
       newlyDone = true;
       days.add(day);
-      final keep = days.where((d) => d.compareTo(dayKey(now.subtract(const Duration(days: 400)))) >= 0).toList()..sort();
+      final keep =
+          days
+              .where(
+                (d) =>
+                    d.compareTo(
+                      dayKey(now.subtract(const Duration(days: 400))),
+                    ) >=
+                    0,
+              )
+              .toList()
+            ..sort();
       await _set(_daysKey, jsonEncode(keep));
     }
     var inWeek = 0;
@@ -338,7 +383,8 @@ class MotivationStore {
     }
     if (newlyDone) {
       Analytics.log('mission_done', {'week_days': inWeek});
-      if (inWeek == weekGoal) Analytics.log('week_goal_reached', {'goal': weekGoal});
+      if (inWeek == weekGoal)
+        Analytics.log('week_goal_reached', {'goal': weekGoal});
     }
     status = MissionStatus(
       day: day,

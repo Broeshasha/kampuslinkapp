@@ -112,7 +112,8 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
   /// when its switch is on).
   Widget? _belowDaily5() {
     final channels = _channelsCard();
-    final challenge = ref.watch(phase2FlagsProvider).challenge &&
+    final challenge =
+        ref.watch(phase2FlagsProvider).challenge &&
         ref.watch(unlockProvider).has(3);
     if (channels == null && !challenge) return null;
     return Column(
@@ -132,13 +133,13 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
   }
 
   Widget? _channelsCard() {
-    if (!ref.watch(phase2FlagsProvider).channels || !ref.watch(unlockProvider).has(2)) {
+    if (!ref.watch(phase2FlagsProvider).channels ||
+        !ref.watch(unlockProvider).has(2)) {
       return null;
     }
     final joinedAny = ref.watch(myChannelsProvider).isNotEmpty;
-    _suggestChannels ??= ChannelsSuggestRule(
-      ref.read(sharedPrefsProvider),
-    ).showToday(joinedAny: joinedAny);
+    _suggestChannels ??= ChannelsSuggestRule(ref.read(sharedPrefsProvider))
+        .showToday(joinedAny: joinedAny);
     if (joinedAny || !_suggestChannels!) return null;
     return ChannelsSuggestCard(onOpen: () => context.push('/channels'));
   }
@@ -159,7 +160,8 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
       ref.read(unlockProvider.notifier).newShown();
       if (text == null || _newShownThisSession) return;
       _newShownThisSession = true;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(text)));
     });
   }
 
@@ -196,7 +198,8 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                   : home?.load ?? FLoad.loading,
               savedAt: home?.savedAt,
               newStudent: home?.feed?.newStudent ?? false,
-              onRetry: () => ref.read(homeProvider.notifier).refresh(lang: lang),
+              onRetry: () =>
+                  ref.read(homeProvider.notifier).refresh(lang: lang),
               onSpotAction: (slide) {
                 final a = slide.action;
                 // only the app's own screens; anything else is ignored
@@ -205,7 +208,8 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                 }
               },
               now: DateTime.now(),
-              onChannels: ref.watch(phase2FlagsProvider).channels &&
+              onChannels:
+                  ref.watch(phase2FlagsProvider).channels &&
                       ref.watch(unlockProvider).has(2)
                   ? () => context.push('/channels')
                   : null,
