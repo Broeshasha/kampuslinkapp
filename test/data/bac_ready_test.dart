@@ -9,6 +9,7 @@ import 'package:kampuslink/render/figure_block.dart';
 import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:kampuslink/render/block_style.dart';
+import 'package:kampuslink/data/content/lang_filter.dart';
 
 String _img(String type, int chars) =>
     '<image href="data:image/$type;base64,${'A' * chars}" width="10" height="10"/>';
@@ -84,6 +85,41 @@ void main() {
     expect(style('fr').direction, TextDirection.ltr);
     expect(style('ar').direction, TextDirection.rtl);
   });
+
+  test(
+    'French subject is downloaded in French for an Arabic-language bac student',
+    () {
+      final wanted = contentLanguagesFor(ui: 'ar', bac: true); // ['ar']
+      final french = [
+        {
+          'id': 1,
+          'langs': ['en', 'fr'],
+        },
+        {
+          'id': 2,
+          'langs': ['en', 'fr'],
+        },
+      ];
+      expect(withLessonLanguages(wanted, french), ['ar', 'fr']);
+      // science subjects (ar + en): nothing extra, nothing downloaded again
+      expect(
+        withLessonLanguages(wanted, [
+          {
+            'id': 3,
+            'langs': ['ar', 'en'],
+          },
+        ]),
+        ['ar'],
+      );
+      // old manifests without "langs": unchanged
+      expect(
+        withLessonLanguages(wanted, [
+          {'id': 4},
+        ]),
+        ['ar'],
+      );
+    },
+  );
 
   test('B17: photos inside SVG within the caps', () {
     expect(isSafeSvg(_svg(_img('png', 1000))), isTrue);

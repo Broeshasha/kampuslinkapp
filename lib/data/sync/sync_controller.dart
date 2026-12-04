@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../content/lang_filter.dart' show withLessonLanguages;
 import '../../core/analytics/analytics.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/connectivity/connectivity.dart';
@@ -686,12 +687,15 @@ class SyncController extends Notifier<SyncState> {
         final manifest =
             manifests[ModuleDownloader.manifestKey(m.id, langs)] ??
             await source.fetchManifest(m.id, langs);
+        final use = withLessonLanguages(
+          langs,
+          _lessonList(manifest['lessons']),
+        );
         final complete = await store.applyManifest(
           m.id,
           manifest,
-          fetchPractice: (chapter) =>
-              source.fetchPractice(m.id, chapter, langs),
-          fetchPaper: (id) => source.fetchPaper(id, langs),
+          fetchPractice: (chapter) => source.fetchPractice(m.id, chapter, use),
+          fetchPaper: (id) => source.fetchPaper(id, use),
         );
         await store.mergeServerAttempts(await api.getMyExamAttempts(m.id));
         return complete;
@@ -743,3 +747,5 @@ class SyncController extends Notifier<SyncState> {
 final syncControllerProvider = NotifierProvider<SyncController, SyncState>(
   SyncController.new,
 );
+
+List<Object?> _lessonList(Object? v) => v is List ? v : const [];
