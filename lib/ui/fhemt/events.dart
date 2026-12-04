@@ -81,4 +81,38 @@ abstract final class P2Events {
 
   static Future<void> spotlightTap(String slideType) =>
       Analytics.log('spotlight_tap', {'slide_type': slideType});
+
+  // ------------------------------------------------ games (numbers / codes)
+  /// [mode] = LevelMode name; [level] 1-10 of its world.
+  static Future<void> levelStarted(String subject, int level, String mode) =>
+      Analytics.log('level_started', {'subject': subject, 'level': level, 'mode': mode});
+
+  /// [stars] 0-3 now; [won]: 1 win, 0 loss, -1 draw / no bot.
+  static Future<void> levelFinished(String subject, int level, int right, int total, int stars, int won) =>
+      Analytics.log('level_finished', {
+        'subject': subject,
+        'level': level,
+        'right': right,
+        'total': total,
+        'stars': stars,
+        'won': won,
+      });
+
+  /// A level got more stars than before.
+  static Future<void> levelUp(String subject, int level, int stars) =>
+      Analytics.log('level_up', {'subject': subject, 'level': level, 'stars': stars});
+
+  /// [mode] = LevelMode name, [length] = questions drawn, [botLevel] 1-100.
+  static Future<void> modePlayed(String mode, int length, int botLevel) =>
+      Analytics.log('mode_played', {'mode': mode, 'length': length, 'bot_level': botLevel});
+
+  static Future<void> episodeCardsOpened(String subject, int cards) =>
+      Analytics.log('episode_cards_opened', {'subject': subject, 'cards': cards});
+
+  static Future<void> episodeGamePlayed(String subject, int right, int total) =>
+      Analytics.log('episode_game_played', {'subject': subject, 'right': right, 'total': total});
+
+  /// [reaction] = index in the fixed list (no free text); [where] = 'level'.
+  static Future<void> reactionSent(String where, int reaction) =>
+      Analytics.log('reaction_sent', {'where': where, 'reaction': reaction});
 }

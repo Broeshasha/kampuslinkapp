@@ -29,6 +29,10 @@ import '../../data/unlock/unlock_stages.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../cases/report_sheet.dart';
 import '../challenge/challenge_pages.dart' show challengeRouteFor;
+import '../daily5/fhemt_frame.dart';
+import '../games/games_pages.dart';
+import '../../data/catalog/catalog.dart' show isBacProvider;
+import '../../ui/fhemt/games/episode_widgets.dart' show TestYourselfButton;
 import '../home/study_activity.dart';
 
 /// The lesson reader: header, blocks, resume (MASTER_PLAN 7.7), text size,
@@ -236,6 +240,8 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
       _ => false,
     };
     final accent = moduleAccent(widget.moduleId);
+    final episode =
+        ref.watch(phase2FlagsProvider).episodeCards && ref.watch(isBacProvider);
     final resumeIndex = _resumeId == null
         ? -1
         : blocks.indexWhere((b) => '${b['id']}' == _resumeId);
@@ -307,7 +313,20 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                 targetId: blockId,
                 lessonId: widget.lessonId,
               ),
-              header: _LessonHeader(content: content, accent: accent),
+              header: episode
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Games C (switch p2_episode_cards)
+                        EpisodeTopCardFor(
+                          moduleId: widget.moduleId,
+                          lessonId: widget.lessonId,
+                          questions: _questions,
+                        ),
+                        _LessonHeader(content: content, accent: accent),
+                      ],
+                    )
+                  : _LessonHeader(content: content, accent: accent),
               footer: _LessonFooter(
                 done: done,
                 hasNext: _next != null,
@@ -320,6 +339,9 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                 onChallenge: ref.watch(phase2FlagsProvider).challenge &&
                         ref.watch(unlockProvider).has(3)
                     ? () => context.push(challengeRouteFor(widget.moduleId, row.unitJson))
+                    : null,
+                onTestYourself: episode && _questions >= 3
+                    ? () => startEpisodeGame(context, ref, widget.moduleId, widget.lessonId)
                     : null,
               ),
             ),
@@ -428,6 +450,7 @@ class _LessonFooter extends StatelessWidget {
     required this.onQuiz,
     required this.onNext,
     this.onChallenge,
+    this.onTestYourself,
   });
 
   final bool done;
@@ -439,6 +462,9 @@ class _LessonFooter extends StatelessWidget {
   final VoidCallback onNext;
   final VoidCallback? onChallenge;
 
+  /// Games C: «Test yourself now» (the episode game).
+  final VoidCallback? onTestYourself;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -447,6 +473,12 @@ class _LessonFooter extends StatelessWidget {
       padding: const EdgeInsets.only(top: KSpace.xl),
       child: Column(
         children: [
+          if (onTestYourself != null) ...[
+            FhemtFrame(
+              child: TestYourselfButton(accent: accent, onTap: onTestYourself!),
+            ),
+            const SizedBox(height: KSpace.md),
+          ],
           if (!done && hasQuiz) ...[
             SizedBox(
               width: double.infinity,

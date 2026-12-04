@@ -25,6 +25,11 @@ class Phase2Flags {
     this.challenge = false,
     this.nightBattle = false,
     this.exactReminders = false,
+    this.worldMap = false,
+    this.episodeCards = false,
+    this.gameModes = false,
+    this.smartTimers = false,
+    this.botPersonality = false,
   });
 
   factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
@@ -39,6 +44,11 @@ class Phase2Flags {
       challenge: on('p2_challenge'),
       nightBattle: on('p2_night_battle'),
       exactReminders: on('p2_exact_reminders'),
+      worldMap: on('p2_world_map'),
+      episodeCards: on('p2_episode_cards'),
+      gameModes: on('p2_game_modes'),
+      smartTimers: on('p2_smart_timers'),
+      botPersonality: on('p2_bot_personality'),
     );
   }
 
@@ -57,6 +67,27 @@ class Phase2Flags {
   /// Daily 5 reminder at the exact slot time with the quiet rule (off =
   /// the reminders work exactly as before).
   final bool exactReminders;
+
+  /// Games A-C: world map per subject (Study -> subject -> Play), level
+  /// games vs the labelled bot, the Home "Continue" card.
+  final bool worldMap;
+
+  /// Games C: top card of each lesson (its flash cards + a 5-question game)
+  /// and «Test yourself now» at the end of the lesson.
+  final bool episodeCards;
+
+  /// Games F: the level modes (speed true/false, survival, time attack,
+  /// find the mistake, boss) and the lengths (5 / 10 / 15 / bac exercise).
+  /// Off = every level is a classic 10-question game.
+  final bool gameModes;
+
+  /// Games G: per-question timers from kind + reading time + figure, and
+  /// the «no timer» option. Off = the pool's own timer per question.
+  final bool smartTimers;
+
+  /// Games D: the bot's short lines, reactions and the «quiet bot» setting.
+  /// Off = the bot is only its label and its score.
+  final bool botPersonality;
 }
 
 /// true, or a list that contains [userId] or its fingerprint
