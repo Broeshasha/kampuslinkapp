@@ -312,19 +312,23 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
             icon: const Icon(Icons.close_rounded),
             onPressed: _quit,
           ),
-          title: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.timer_outlined, color: urgent ? kc.danger : kc.textPrimary),
-              const SizedBox(width: KSpace.xs),
-              Text(
-                _clock(left),
-                style: TextStyle(
-                  color: urgent ? kc.danger : kc.textPrimary,
-                  fontWeight: FontWeight.w800,
+          // Small phone + big text: the clock gets a bit smaller, never cut.
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.timer_outlined, color: urgent ? kc.danger : kc.textPrimary),
+                const SizedBox(width: KSpace.xs),
+                Text(
+                  _clock(left),
+                  style: TextStyle(
+                    color: urgent ? kc.danger : kc.textPrimary,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           actions: [
             Center(
@@ -418,15 +422,22 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
             padding: const EdgeInsets.all(KSpace.md),
             child: Row(
               children: [
-                TextButton(
-                  onPressed: () => _advance(paper, steps, skip: true),
-                  child: Text(l10n.examSkip),
+                // Flexible: on a small phone with big text a label wraps
+                // instead of pushing the buttons off the screen.
+                Flexible(
+                  child: TextButton(
+                    onPressed: () => _advance(paper, steps, skip: true),
+                    child: Text(l10n.examSkip, textAlign: TextAlign.center),
+                  ),
                 ),
                 const Spacer(),
-                FilledButton.icon(
-                  onPressed: () => _advance(paper, steps),
-                  icon: Icon(last ? Icons.flag_rounded : Icons.arrow_forward_rounded),
-                  label: Text(last ? l10n.examFinish : l10n.examNext),
+                Flexible(
+                  flex: 3,
+                  child: FilledButton.icon(
+                    onPressed: () => _advance(paper, steps),
+                    icon: Icon(last ? Icons.flag_rounded : Icons.arrow_forward_rounded),
+                    label: Text(last ? l10n.examFinish : l10n.examNext, textAlign: TextAlign.center),
+                  ),
                 ),
               ],
             ),
