@@ -1492,81 +1492,97 @@ class _UsernameViewState extends State<UsernameView> {
     return ColoredBox(
       color: fc.bg,
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(KSpace.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: KSpace.xl),
-              Text(s.pickUsername, style: FType.title.copyWith(color: fc.text)),
-              const SizedBox(height: KSpace.lg),
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: TextField(
-                  controller: _ctrl,
-                  enabled: !_busy,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  maxLength: 20,
-                  // no autocorrect, latin keyboard
-                  keyboardType: TextInputType.visiblePassword,
-                  onChanged: (_) {
-                    if (_problem != null) setState(() => _problem = null);
-                  },
-                  onSubmitted: (_) => _submit(),
-                  style: FType.headline.copyWith(color: fc.text),
-                  decoration: InputDecoration(
-                    filled: true,
-                    counterText: '',
-                    fillColor: fc.surfaceSunken,
-                    prefixText: '@',
-                    errorText: _problem == null ? null : _problemText(s),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(KRadius.button),
-                      borderSide: BorderSide.none,
+        // small phones / large text: scrolls, the button stays at the bottom when there is room
+        child: CustomScrollView(
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: const EdgeInsets.all(KSpace.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: KSpace.xl),
+                    Text(
+                      s.pickUsername,
+                      style: FType.title.copyWith(color: fc.text),
                     ),
-                  ),
+                    const SizedBox(height: KSpace.lg),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: TextField(
+                        controller: _ctrl,
+                        enabled: !_busy,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        maxLength: 20,
+                        // no autocorrect, latin keyboard
+                        keyboardType: TextInputType.visiblePassword,
+                        onChanged: (_) {
+                          if (_problem != null) setState(() => _problem = null);
+                        },
+                        onSubmitted: (_) => _submit(),
+                        style: FType.headline.copyWith(color: fc.text),
+                        decoration: InputDecoration(
+                          filled: true,
+                          counterText: '',
+                          fillColor: fc.surfaceSunken,
+                          prefixText: '@',
+                          errorText: _problem == null ? null : _problemText(s),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(KRadius.button),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: KSpace.xs),
+                    Text(
+                      s.usernameHint,
+                      style: FType.small.copyWith(color: fc.textSoft),
+                    ),
+                    const SizedBox(height: KSpace.lg),
+                    Wrap(
+                      spacing: KSpace.sm,
+                      runSpacing: KSpace.sm,
+                      children: [
+                        for (final u in _names)
+                          ActionChip(
+                            label: Text(
+                              '@$u',
+                              textDirection: TextDirection.ltr,
+                            ),
+                            onPressed: _busy
+                                ? null
+                                : () => setState(() {
+                                    _ctrl.text = u;
+                                    _problem = null;
+                                  }),
+                          ),
+                        ActionChip(
+                          avatar: const Icon(Icons.casino_outlined, size: 18),
+                          label: Text(s.anotherOne),
+                          onPressed: _busy ? null : _reroll,
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                          ? const SizedBox.square(
+                              dimension: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                              ),
+                            )
+                          : Text(s.start),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: KSpace.xs),
-              Text(
-                s.usernameHint,
-                style: FType.small.copyWith(color: fc.textSoft),
-              ),
-              const SizedBox(height: KSpace.lg),
-              Wrap(
-                spacing: KSpace.sm,
-                runSpacing: KSpace.sm,
-                children: [
-                  for (final u in _names)
-                    ActionChip(
-                      label: Text('@$u', textDirection: TextDirection.ltr),
-                      onPressed: _busy
-                          ? null
-                          : () => setState(() {
-                              _ctrl.text = u;
-                              _problem = null;
-                            }),
-                    ),
-                  ActionChip(
-                    avatar: const Icon(Icons.casino_outlined, size: 18),
-                    label: Text(s.anotherOne),
-                    onPressed: _busy ? null : _reroll,
-                  ),
-                ],
-              ),
-              const Spacer(),
-              FilledButton(
-                onPressed: _busy ? null : _submit,
-                child: _busy
-                    ? const SizedBox.square(
-                        dimension: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      )
-                    : Text(s.start),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

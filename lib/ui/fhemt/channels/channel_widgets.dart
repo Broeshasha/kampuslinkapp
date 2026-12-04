@@ -127,8 +127,6 @@ class ChannelTile extends StatelessWidget {
                       Flexible(
                         child: Text(
                           ch.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: FType.bodyStrong.copyWith(color: fc.text),
                         ),
                       ),
@@ -264,8 +262,6 @@ class ChannelBubble extends StatelessWidget {
                 Expanded(
                   child: Text(
                     ch.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: FType.label.copyWith(color: fc.text),
                   ),
                 ),
@@ -344,28 +340,36 @@ class _ReactionBarState extends State<ReactionBar> {
                 setState(() => _mine = _mine == e ? null : e);
                 widget.onChanged?.call(_mine);
               },
+              // tap area 48x48 (Android rule), the pill itself stays small
               child: Container(
-                constraints: const BoxConstraints(minHeight: 36, minWidth: 44),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: _mine == e
-                      ? fc.tint(fc.brand, 0.28)
-                      : fc.surfaceSunken,
-                  borderRadius: BorderRadius.circular(FRadius.pill),
-                  border: _mine == e ? Border.all(color: fc.brand) : null,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(e, style: const TextStyle(fontSize: 16)),
-                    if (_count(e) case final n? when n > 0) ...[
-                      const SizedBox(width: 4),
-                      Text(
-                        fNum(n),
-                        style: FType.number(13, color: fc.textSoft),
-                      ),
+                constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                alignment: Alignment.center,
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minHeight: 36,
+                    minWidth: 44,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: _mine == e
+                        ? fc.tint(fc.brand, 0.28)
+                        : fc.surfaceSunken,
+                    borderRadius: BorderRadius.circular(FRadius.pill),
+                    border: _mine == e ? Border.all(color: fc.brand) : null,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(e, style: const TextStyle(fontSize: 16)),
+                      if (_count(e) case final n? when n > 0) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          fNum(n),
+                          style: FType.number(13, color: fc.textSoft),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),

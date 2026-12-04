@@ -1,25 +1,54 @@
-// Responsive check of the Phase 2 screens: small phone, normal phone, big phone, tablet; normal and larger text;
-// Arabic and French. Real fonts (like the phone). Every layout overflow is collected and printed; the test fails
-// when there is one.
+// Responsive check of every new (Phase 2) screen, pages with their real code and fake servers:
+//   sizes: 360x640 small, 320x568 (= 360 wide with Android "display size: large"), 390x844 normal,
+//          430x932 large, 344x882 foldable closed, 673x841 foldable open, 800x1280 tablet,
+//          1280x800 tablet landscape, 844x390 phone landscape
+//   text:  Android font scale 1.0, 1.3, 1.6
+//   language: ar (right to left), fr, en (left to right)
+// Collected and printed at the end (the test fails if any is found):
+//   - OVERFLOW: a layout overflow (the yellow/black stripes) or any other layout error
+//   - CUT: a text cut with "..." because it did not fit (some are on purpose; listed to decide)
+//   - TAP: a button smaller than 48 dp (Android's rule), checked on 360x640 at text 1.0
 //
 //   flutter test test_screens/responsive_test.dart
-//   flutter test test_screens/responsive_test.dart --update-goldens   (also writes docs/claude/screens/resp_*.png)
+//   flutter test test_screens/responsive_test.dart --update-goldens
+//     also writes docs/claude/screens/resp_<screen>_<size>_x<text>_<lang>.png for
+//     {small, large, tablet} x {1.0, 1.6} x {ar, fr}
 
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:kampuslink/core/config/phase2_flags.dart';
+import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/data/challenge/challenge_repository.dart';
+import 'package:kampuslink/data/channels/channels_repository.dart';
+import 'package:kampuslink/data/core_loop/core_loop_repository.dart';
+import 'package:kampuslink/data/core_loop/daily5_progress.dart';
+import 'package:kampuslink/data/core_loop/streak_info.dart';
+import 'package:kampuslink/data/db/app_database.dart';
+import 'package:kampuslink/data/home/home_repository.dart';
+import 'package:kampuslink/data/learning/progress_repository.dart';
+import 'package:kampuslink/data/learning/quiz_repository.dart';
+import 'package:kampuslink/data/sync/outbox_repository.dart';
+import 'package:kampuslink/data/unlock/unlock_stages.dart';
+import 'package:kampuslink/features/challenge/challenge_landing.dart';
 import 'package:kampuslink/features/challenge/challenge_pages.dart';
+import 'package:kampuslink/features/channels/channels_pages.dart';
+import 'package:kampuslink/features/daily5/daily5_page.dart';
 import 'package:kampuslink/features/daily5/fhemt_frame.dart';
+import 'package:kampuslink/features/daily5/fhemt_home_page.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:kampuslink/ui/fhemt/channels/channel_screens.dart';
 import 'package:kampuslink/ui/fhemt/core/core_loop.dart';
-import 'package:kampuslink/ui/fhemt/home/home_view.dart';
 import 'package:kampuslink/ui/fhemt/models.dart';
 import 'package:kampuslink/ui/fhemt/streak.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _font(String family, List<String> assets) async {
   final loader = FontLoader(family);
@@ -37,10 +66,13 @@ Future<void> _loadFonts() async {
   await _font('MaterialIcons', ['fonts/MaterialIcons-Regular.otf']);
   const k = 'packages/flutter_math_fork/lib/katex_fonts/fonts';
   for (final (fam, files) in [
-    ('KaTeX_Main', ['Regular', 'Bold', 'Italic']),
-    ('KaTeX_Math', ['Italic']),
+    ('KaTeX_Main', ['Regular', 'Bold', 'Italic', 'BoldItalic']),
+    ('KaTeX_Math', ['Italic', 'BoldItalic']),
+    ('KaTeX_AMS', ['Regular']),
     ('KaTeX_Size1', ['Regular']),
     ('KaTeX_Size2', ['Regular']),
+    ('KaTeX_Size3', ['Regular']),
+    ('KaTeX_Size4', ['Regular']),
   ]) {
     await _font('packages/flutter_math_fork/$fam', [for (final f in files) '$k/$fam-$f.ttf']);
   }
@@ -54,116 +86,263 @@ Future<void> _loadFonts() async {
 }
 
 const sizes = {
-  'small': Size(320, 568),
-  'phone': Size(360, 780),
-  'big': Size(412, 915),
+  'small': Size(360, 640),
+  'display_large': Size(320, 568),
+  'normal': Size(390, 844),
+  'large': Size(430, 932),
+  'fold_closed': Size(344, 882),
+  'fold_open': Size(673, 841),
   'tablet': Size(800, 1280),
+  'tablet_land': Size(1280, 800),
+  'phone_land': Size(844, 390),
 };
-const scales = [1.0, 1.3];
+const scales = [1.0, 1.3, 1.6];
+const pictureSizes = {'small', 'large', 'tablet'};
+final pictureScales = [1.0, 1.6];
+
+class _Outbox implements OutboxRepository {
+  @override
+  Future<String> enqueue(String kind, Map<String, Object?> payload, {String? replaceKey}) async => 'op';
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Stage extends UnlockController {
+  _Stage(this.n);
+  final int n;
+  @override
+  UnlockState build() => UnlockState(stage: n);
+}
+
+class _Streak extends StreakController {
+  @override
+  Future<StreakInfo?> build() async => StreakInfo.fromJson({
+    'rule': 'qualify',
+    'current': 6,
+    'today': {'answers': 3, 'need_answers': 5, 'done': false},
+    'freezes': 2,
+    'next_milestone': 7,
+    'week': [
+      for (final s in ['done', 'freeze', 'today', 'future', 'future', 'future', 'future']) {'state': s},
+    ],
+  });
+
+  @override
+  Future<void> refresh() async {}
+}
+
+/// One screen of the check: how to build it, and what the fake phone/server has.
+class Screen {
+  const Screen(this.build, {this.prefs = const {}, this.challenge = const {}, this.page = false, this.wait = 4});
+  final Widget Function(String lang) build;
+  final Map<String, Object> prefs;
+
+  /// What the fake kl-challenge Worker answers.
+  final Map<String, Object?> challenge;
+
+  /// A whole page (own Scaffold); otherwise a view put in FhemtFrame + Scaffold.
+  final bool page;
+
+  /// Frames (100 ms) to let it load.
+  final int wait;
+}
 
 void main() {
   setUpAll(_loadFonts);
-  final starter = jsonDecode(File('test_screens/fixtures/starter_se.json').readAsStringSync()) as Map<String, dynamic>;
-  final feed = jsonDecode(File('test_screens/fixtures/feed_se_physics.json').readAsStringSync()) as Map;
-  final index = jsonDecode(File('test_screens/fixtures/channels_index.json').readAsStringSync()) as Map;
+  final starterBytes = File('test_screens/fixtures/starter_se.json').readAsBytesSync();
+  final starter = jsonDecode(utf8.decode(starterBytes)) as Map<String, dynamic>;
+  final feedText = File('test_screens/fixtures/feed_se_physics.json').readAsStringSync();
+  final indexText = File('test_screens/fixtures/channels_index.json').readAsStringSync();
+  final feed = jsonDecode(feedText) as Map;
+  final index = jsonDecode(indexText) as Map;
+  final qs = [
+    for (final q in (starter['questions'] as List).cast<Map<String, dynamic>>()) {...q, 'id': q['id'] ?? 1},
+  ];
+  Map<String, Object?> challenge({required bool played}) => {
+    'code': 'ABCD23', 'title': 'beat_me', 'subject': 'physics', 'size': 5, 'expired': false,
+    'creator': {'name': 'swift_comet42', 'score': 4},
+    'results': [
+      {'name': 'swift_comet42', 'score': 4, 'me': false},
+      if (played) {'name': 'calm_prism07', 'score': 5, 'me': true},
+    ],
+    'questions': qs,
+  };
+  // SAMPLE counts for the check (the app shows only what the Worker sends)
+  final counts = jsonEncode({
+    for (final p in asMaps(feed['posts']))
+      '${p['id']}': {
+        'reactions': {'👍': 14, '💡': 6},
+        if (p['type'] == 'poll') ...{'my_choice': 1, 'poll_counts': [9, 21, 6, 4]},
+      },
+  });
+  const day = '2026-12-15';
 
-  Map<String, Widget Function(String lang)> screens() => {
-    'stream_pick': (_) => const StreamPickView(),
-    'username': (_) => const UsernameView(suggestions: ['swift_comet42', 'calm_prism07', 'bold_atom11']),
-    'quiz_answered': (lang) => QuizGameView(
-      mode: GameMode.daily5,
-      autoAdvance: false,
-      questions: daily5FromJson(starter, lang),
-      startIndex: 2,
-      initialAnswers: const [0, 1, 0],
-      showFeedbackNow: true,
-    ),
-    'match_result': (_) => const MatchResultView(you: 4, bot: 3),
-    'daily5_done': (_) => const Daily5DoneView(score: 4, streakBefore: 6, surprise: true),
-    'reminder': (_) => const SingleChildScrollView(child: ReminderPromptView()),
-    'home': (_) => FhemtHomeView(feed: null, now: DateTime(2026, 12, 15, 18), streak: 12, streakToday: 0.6,
-        onChannels: () {}, afterDaily5: OutlinedButton(onPressed: () {}, child: const Text('Défie un ami'))),
-    'streak_sheet': (_) => const SingleChildScrollView(
-      child: StreakSheetPreview(
-        streak: 12,
-        answersToday: 3,
-        freezes: 2,
-        week: [StreakDay.done, StreakDay.freeze, StreakDay.done, StreakDay.today, StreakDay.empty,
+  final screens = <String, Screen>{
+    // onboarding
+    'stream_pick': Screen((_) => const StreamPickView()),
+    'username': Screen((_) => const UsernameView(suggestions: ['swift_comet42', 'calm_prism07', 'bold_atom11'])),
+    'match_question': Screen((lang) => QuizGameView(mode: GameMode.firstMatch, autoAdvance: false,
+        questions: daily5FromJson(starter, lang))),
+    'match_result': Screen((_) => const MatchResultView(you: 4, bot: 3)),
+    'reminder': Screen((_) => const SingleChildScrollView(child: ReminderPromptView())),
+    // home (stage 1 = first day, stage 3 = channels + challenge shown)
+    'home_stage1': Screen((_) => const FhemtHomePage(), page: true),
+    'home_stage3': Screen((_) => const FhemtHomePage(), page: true),
+    'streak_sheet': Screen((lang) => SingleChildScrollView(
+      child: StreakSheetPreview(streak: 12, answersToday: 3, freezes: 2,
+        week: const [StreakDay.done, StreakDay.freeze, StreakDay.done, StreakDay.today, StreakDay.empty,
                StreakDay.empty, StreakDay.empty],
-        weekLabels: ['L', 'M', 'M', 'J', 'V', 'S', 'D'],
-      ),
-    ),
-    'join_channels': (lang) => JoinChannelsView(channels: [
+        weekLabels: weekLabelsMonFirst(lang)),
+    )),
+    'milestone': Screen((_) => Center(child: Dialog(child: MilestoneCelebration(milestone: 7, onContinue: () {})))),
+    // daily 5
+    'daily5_question': Screen((_) => const Daily5Page(), page: true,
+        prefs: {daily5ProgressKey: jsonEncode({'day': day, 'answers': [0, 1]})}),
+    'daily5_answered': Screen((lang) => QuizGameView(mode: GameMode.daily5, autoAdvance: false,
+        questions: daily5FromJson(starter, lang), startIndex: 2, initialAnswers: const [0, 1, 0],
+        showFeedbackNow: true)),
+    'daily5_done': Screen((_) => const Daily5Page(), page: true, wait: 18, prefs: {
+      daily5ProgressKey: jsonEncode({'day': day, 'answers': [0, 0, 0, 0, 1], 'done': true, 'score': 4}),
+    }),
+    // channels
+    'join_channels': Screen((lang) => JoinChannelsView(channels: [
       for (final c in asMaps(index['channels']))
         if (c['kind'] == 'subject') FhemtChannel.fromJson(c, lang),
-    ]),
-    'channel_list': (lang) => ChannelListView(now: DateTime(2026, 12, 15, 18), channels: [
-      for (final c in asMaps(index['channels'])) FhemtChannel.fromJson({...c, 'joined': c['id'] == 'se-physics'}, lang),
-    ]),
-    'channel_feed': (lang) => ChannelFeedView(
-      channel: FhemtChannel.fromJson({...asMaps(index['channels'])[3], 'joined': true}, lang),
-      now: DateTime(2026, 12, 14, 22),
-      posts: [
-        for (final p in asMaps(feed['posts']))
-          ?ChannelPost.fromJson({...p, 'reactions': {'👍': 14, '💡': 6}, 'my_choice': 1, 'counts': [9, 21, 6]}),
-      ],
-    ),
-    'challenge_result': (_) => ChallengeResultView(challenge: Challenge({
-      'code': 'ABCD23', 'title': 'chapter_check', 'subject': 'physics', 'size': 10,
-      'results': [
-        {'name': 'swift_comet42', 'score': 8, 'me': false},
-        {'name': 'calm_prism07', 'score': 10, 'me': true},
-      ],
-    }), onRematch: () {}),
-    'challenge_card': (_) => ChallengeShareView(challenge: Challenge({'code': 'ABCD23', 'title': 'revision_duel',
-      'subject': 'maths', 'size': 10}), score: 9),
+    ])),
+    'channel_list': Screen((_) => const ChannelsPage(), page: true,
+        prefs: {myChannelsKey: jsonEncode({'se-physics': false})}),
+    'channel_feed': Screen((_) => const ChannelFeedPage(channelId: 'se-physics'), page: true, wait: 8,
+        prefs: {myChannelsKey: jsonEncode({'se-physics': true})}),
+    // challenge a friend
+    'challenge_new': Screen((_) => const ChallengeCreatePage(), page: true),
+    'challenge_card': Screen((_) => ChallengeShareView(challenge: Challenge(challenge(played: false)), score: 4)),
+    'challenge_open': Screen((_) => const ChallengePlayPage(code: 'ABCD23'), page: true,
+        challenge: challenge(played: false)),
+    'challenge_result': Screen((_) => const ChallengePlayPage(code: 'ABCD23'), page: true,
+        challenge: challenge(played: true)),
+    'challenge_web': Screen((_) => ChallengeLandingPage(code: 'ABCD23',
+        load: () async => {...challenge(played: false)}..remove('questions')), page: true),
   };
 
   final problems = <String>[];
+  final cut = <String>{};
+  final tap = <String>{};
 
-  for (final lang in ['ar', 'fr']) {
-    for (final entry in screens().entries) {
+  Future<void> pumpScreen(WidgetTester t, String name, Screen sc, String lang, double scale) async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues(sc.prefs);
+    final p = await SharedPreferences.getInstance();
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final outbox = _Outbox();
+    final body = sc.page ? sc.build(lang) : FhemtFrame(child: Scaffold(body: sc.build(lang)));
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPrefsProvider.overrideWithValue(p),
+          bacStreamProvider.overrideWithValue('se'),
+          streakProvider.overrideWith(_Streak.new),
+          unlockProvider.overrideWith(() => _Stage(name == 'home_stage1' ? 1 : 3)),
+          phase2FlagsProvider.overrideWithValue(const Phase2Flags(homeV2: true, channels: true, challenge: true)),
+          homeFetchProvider.overrideWithValue((u, h) async => throw Exception('offline')),
+          coreLoopRepositoryProvider.overrideWithValue(CoreLoopRepository(
+            outbox: outbox,
+            now: () => DateTime.utc(2026, 12, 15, 17),
+            fetch: (_) async => starterBytes,
+          )),
+          channelsRepositoryProvider.overrideWithValue(ChannelsRepository(
+            prefs: p,
+            now: () => DateTime.parse('2026-12-14T22:00:00+01:00'),
+            token: () => 'tok',
+            http: (method, url, headers, [b]) async => http.Response.bytes(
+              utf8.encode(url.path.endsWith('index.json')
+                  ? indexText
+                  : url.path.endsWith('feed.json')
+                  ? feedText
+                  : counts),
+              200,
+            ),
+          )),
+          challengeRepositoryProvider.overrideWithValue(ChallengeRepository(
+            db: db,
+            quiz: QuizRepository(db, OutboxRepository(db), ProgressRepository(db, OutboxRepository(db))),
+            prefs: p,
+            token: () => 'tok',
+            send: (m, u, h, [b]) async => http.Response.bytes(utf8.encode(jsonEncode(sc.challenge)), 200),
+          )),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          locale: Locale(lang),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: body,
+        ),
+      ),
+    );
+    for (var i = 0; i < sc.wait; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  for (final lang in ['ar', 'fr', 'en']) {
+    for (final entry in screens.entries) {
       testWidgets('responsive ${entry.key} $lang', (t) async {
+        addTearDown(t.view.reset);
         for (final size in sizes.entries) {
           for (final scale in scales) {
             t.view.physicalSize = size.value * 2;
             t.view.devicePixelRatio = 2;
-            await t.pumpWidget(
-              MaterialApp(
-                debugShowCheckedModeBanner: false,
-                locale: Locale(lang),
-                localizationsDelegates: AppLocalizations.localizationsDelegates,
-                supportedLocales: AppLocalizations.supportedLocales,
-                builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-                  child: child!,
-                ),
-                home: FhemtFrame(child: Scaffold(body: entry.value(lang))),
-              ),
-            );
-            await t.pump(const Duration(milliseconds: 400));
-            final e = t.takeException();
-            if (e != null) {
-              final msg = '$e'.split('\n').first;
-              problems.add('${entry.key} $lang ${size.key} x$scale: $msg');
+            final where = '${entry.key} $lang ${size.key} x$scale';
+            await pumpScreen(t, entry.key, entry.value, lang, scale);
+            for (var e = t.takeException(); e != null; e = t.takeException()) {
+              problems.add('$where: ${'$e'.split('\n').first}');
             }
-            if (autoUpdateGoldenFiles && scale == 1.3 && (size.key == 'small' || size.key == 'tablet')) {
+            // text cut with "..." (only what is on screen)
+            for (final r in t.renderObjectList<RenderParagraph>(find.byType(RichText))) {
+              if (r.attached && r.didExceedMaxLines && r.hasSize) {
+                final text = r.text.toPlainText().replaceAll('\n', ' ');
+                final key = '${entry.key} $lang: "${text.length > 40 ? '${text.substring(0, 40)}…' : text}"';
+                if (!cut.any((c) => c.startsWith(key))) cut.add('$key (first at ${size.key} x$scale)');
+              }
+            }
+            if (size.key == 'small' && scale == 1.0) {
+              final h = t.ensureSemantics();
+              final ev = await androidTapTargetGuideline.evaluate(t);
+              if (!ev.passed) {
+                for (final line in ev.reason!.split('\n').where((l) => l.trim().isNotEmpty)) {
+                  tap.add('${entry.key} $lang: ${line.trim()}');
+                }
+              }
+              h.dispose();
+            }
+            if (autoUpdateGoldenFiles && lang != 'en' && pictureSizes.contains(size.key) &&
+                pictureScales.contains(scale)) {
               await expectLater(
                 find.byType(MaterialApp),
-                matchesGoldenFile('../docs/claude/screens/resp_${entry.key}_${size.key}_$lang.png'),
+                matchesGoldenFile('../docs/claude/screens/resp_${entry.key}_${size.key}_x${scale}_$lang.png'),
               );
             }
             await t.pumpWidget(const SizedBox()); // stop timers
-            await t.pump(const Duration(seconds: 2));
+            await t.pump(const Duration(seconds: 3));
+            t.takeException();
           }
         }
-        addTearDown(t.view.reset);
       });
     }
   }
 
   tearDownAll(() {
+    String part(String title, Iterable<String> xs) =>
+        xs.isEmpty ? '$title: none' : '$title (${xs.length}):\n  ${xs.join('\n  ')}';
     // ignore: avoid_print
-    print(problems.isEmpty ? 'RESPONSIVE: no overflow' : 'RESPONSIVE PROBLEMS:\n${problems.join('\n')}');
+    print('RESPONSIVE REPORT\n${part('OVERFLOW', problems)}\n${part('CUT', cut)}\n${part('TAP', tap)}');
   });
+
+  test('no overflow on any screen', () => expect(problems, isEmpty));
 }

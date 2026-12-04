@@ -149,7 +149,8 @@ class _ChannelListViewState extends State<ChannelListView> {
                 value: c.push,
                 onChanged: (v) => setState(() {
                   _list = [
-                    for (final x in _list) x.id == c.id ? x.copyWith(push: v) : x,
+                    for (final x in _list)
+                      x.id == c.id ? x.copyWith(push: v) : x,
                   ];
                   widget.onPush?.call(c, v);
                 }),
@@ -285,8 +286,6 @@ class ChannelFeedView extends StatelessWidget {
                   children: [
                     Text(
                       channel.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: FType.bodyStrong.copyWith(color: fc.text),
                     ),
                     Text(
@@ -299,7 +298,9 @@ class ChannelFeedView extends StatelessWidget {
               if (channel.joined)
                 IconButton(
                   tooltip: s.notifyMe,
-                  onPressed: onBell == null ? null : () => onBell!(!channel.push),
+                  onPressed: onBell == null
+                      ? null
+                      : () => onBell!(!channel.push),
                   icon: Icon(
                     channel.push
                         ? Icons.notifications_active_rounded

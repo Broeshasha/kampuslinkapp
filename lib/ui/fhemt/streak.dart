@@ -449,8 +449,9 @@ class _MilestoneCelebrationState extends State<MilestoneCelebration>
                       ),
                     ),
                   ),
+                // small phones, landscape, large text: scrolls
                 Center(
-                  child: Padding(
+                  child: SingleChildScrollView(
                     padding: const EdgeInsets.all(KSpace.xl),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

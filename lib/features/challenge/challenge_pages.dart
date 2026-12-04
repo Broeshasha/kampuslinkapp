@@ -48,7 +48,8 @@ class ChallengeCreatePage extends ConsumerStatefulWidget {
   final int? chapter;
 
   @override
-  ConsumerState<ChallengeCreatePage> createState() => _ChallengeCreatePageState();
+  ConsumerState<ChallengeCreatePage> createState() =>
+      _ChallengeCreatePageState();
 }
 
 class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
@@ -80,7 +81,10 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
     setState(() {
       _chapters = list;
       _chapter = list
-          .where((c) => c.subject.name == widget.subject && c.number == widget.chapter)
+          .where(
+            (c) =>
+                c.subject.name == widget.subject && c.number == widget.chapter,
+          )
           .firstOrNull;
     });
   }
@@ -114,7 +118,9 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
         if (answers[i] == games[i].correct) 1,
     ].length;
     // the answers count like any other (streak, review)
-    unawaited(ref.read(coreLoopRepositoryProvider).recordAnswers(games, answers));
+    unawaited(
+      ref.read(coreLoopRepositoryProvider).recordAnswers(games, answers),
+    );
     await _send();
   }
 
@@ -216,7 +222,11 @@ class _Setup extends StatelessWidget {
       children: [
         Text(s.pickChapter, style: FType.headline.copyWith(color: fc.text)),
         const SizedBox(height: KSpace.sm),
-        if (list.isEmpty) Text(s.challengeNoQuestions, style: FType.body.copyWith(color: fc.textSoft)),
+        if (list.isEmpty)
+          Text(
+            s.challengeNoQuestions,
+            style: FType.body.copyWith(color: fc.textSoft),
+          ),
         for (final c in list)
           ListTile(
             selected: identical(c, chapter),
@@ -226,7 +236,9 @@ class _Setup extends StatelessWidget {
                 ? Icon(Icons.check_circle_rounded, color: fc.brand)
                 : null,
             title: Text(
-              pickText(c.title, s.lang).isEmpty ? '${c.number}' : '${c.number}. ${pickText(c.title, s.lang)}',
+              pickText(c.title, s.lang).isEmpty
+                  ? '${c.number}'
+                  : '${c.number}. ${pickText(c.title, s.lang)}',
               style: FType.body.copyWith(color: fc.text),
             ),
           ),
@@ -293,7 +305,11 @@ class _Message extends StatelessWidget {
 /// The card a student sends: title, subject, score, Fhemt - no wilaya, no
 /// school. Drawn here and sent as a picture with the link.
 class ChallengeCard extends StatelessWidget {
-  const ChallengeCard({super.key, required this.challenge, required this.score});
+  const ChallengeCard({
+    super.key,
+    required this.challenge,
+    required this.score,
+  });
   final Challenge challenge;
   final int score;
 
@@ -330,7 +346,9 @@ class ChallengeCard extends StatelessWidget {
           const SizedBox(height: KSpace.sm),
           Text(
             'فهمت · Fhemt',
-            style: FType.label.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+            style: FType.label.copyWith(
+              color: Colors.white.withValues(alpha: 0.85),
+            ),
           ),
         ],
       ),
@@ -339,7 +357,11 @@ class ChallengeCard extends StatelessWidget {
 }
 
 class ChallengeShareView extends ConsumerStatefulWidget {
-  const ChallengeShareView({super.key, required this.challenge, required this.score});
+  const ChallengeShareView({
+    super.key,
+    required this.challenge,
+    required this.score,
+  });
   final Challenge challenge;
   final int score;
 
@@ -355,7 +377,8 @@ class _ChallengeShareViewState extends ConsumerState<ChallengeShareView> {
     final url = 'https://kampus-link.com/c/${widget.challenge.code}';
     List<int>? png;
     try {
-      final boundary = _card.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      final boundary =
+          _card.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       final image = await boundary?.toImage(pixelRatio: 3);
       final data = await image?.toByteData(format: ui.ImageByteFormat.png);
       png = data?.buffer.asUint8List();
@@ -376,13 +399,22 @@ class _ChallengeShareViewState extends ConsumerState<ChallengeShareView> {
         Center(
           child: RepaintBoundary(
             key: _card,
-            child: ChallengeCard(challenge: widget.challenge, score: widget.score),
+            child: ChallengeCard(
+              challenge: widget.challenge,
+              score: widget.score,
+            ),
           ),
         ),
         const SizedBox(height: KSpace.lg),
-        SelectableText(
-          'kampus-link.com/c/${widget.challenge.code}',
-          textAlign: TextAlign.center,
+        // 48 dp high: easy to long-press and copy
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            child: SelectableText(
+              'kampus-link.com/c/${widget.challenge.code}',
+              textAlign: TextAlign.center,
+            ),
+          ),
         ),
         const SizedBox(height: KSpace.lg),
         FilledButton.icon(
@@ -433,7 +465,11 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
     }
   }
 
-  Future<void> _done(Challenge c, List<GameQuestion> qs, List<int> answers) async {
+  Future<void> _done(
+    Challenge c,
+    List<GameQuestion> qs,
+    List<int> answers,
+  ) async {
     _clock.stop();
     final score = [
       for (var i = 0; i < answers.length && i < qs.length; i++)
@@ -469,10 +505,16 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
     if (c == null) {
       body = _error == null
           ? const Center(child: CircularProgressIndicator())
-          : _Message(text: _err(s, _error!), action: (s.tryAgainError, () {
-              setState(() => _error = null);
-              _load();
-            }));
+          : _Message(
+              text: _err(s, _error!),
+              action: (
+                s.tryAgainError,
+                () {
+                  setState(() => _error = null);
+                  _load();
+                },
+              ),
+            );
     } else if (_playing) {
       final qs = c.questions(s.lang);
       body = QuizGameView(
@@ -496,7 +538,8 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
                 });
               }
             : null,
-        onRematch: () => context.push('/challenge/new?subject=${c.subject.name}'),
+        onRematch: () =>
+            context.push('/challenge/new?subject=${c.subject.name}'),
       );
     }
     return FhemtFrame(
@@ -529,7 +572,10 @@ class ChallengeResultView extends StatelessWidget {
     final s = FhemtStrings.of(context);
     final fc = context.fc;
     final results = [...challenge.results]
-      ..sort((a, b) => ((b['score'] as int?) ?? 0).compareTo((a['score'] as int?) ?? 0));
+      ..sort(
+        (a, b) =>
+            ((b['score'] as int?) ?? 0).compareTo((a['score'] as int?) ?? 0),
+      );
     return ListView(
       padding: const EdgeInsets.all(KSpace.xl),
       children: [
@@ -577,18 +623,34 @@ class ChallengeResultView extends StatelessWidget {
             ),
           ),
         if (challenge.mine != null && challenge.results.length == 1)
-          Text(s.waitingFriend, textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.textSoft)),
+          Text(
+            s.waitingFriend,
+            textAlign: TextAlign.center,
+            style: FType.body.copyWith(color: fc.textSoft),
+          ),
         if (challenge.expired && challenge.mine == null)
-          Text(s.challengeEnded, textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.textSoft)),
+          Text(
+            s.challengeEnded,
+            textAlign: TextAlign.center,
+            style: FType.body.copyWith(color: fc.textSoft),
+          ),
         if (note != null) ...[
           const SizedBox(height: KSpace.sm),
-          Text(note!, textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.textSoft)),
+          Text(
+            note!,
+            textAlign: TextAlign.center,
+            style: FType.body.copyWith(color: fc.textSoft),
+          ),
         ],
         const SizedBox(height: KSpace.xl),
-        if (onPlay != null) FilledButton(onPressed: onPlay, child: Text(s.start)),
+        if (onPlay != null)
+          FilledButton(onPressed: onPlay, child: Text(s.start)),
         if (onPlay == null && onRematch != null)
           FilledButton.tonal(onPressed: onRematch, child: Text(s.rematch)),
-        TextButton(onPressed: () => context.go('/home'), child: Text(s.backHome)),
+        TextButton(
+          onPressed: () => context.go('/home'),
+          child: Text(s.backHome),
+        ),
       ],
     );
   }
