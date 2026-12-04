@@ -180,8 +180,12 @@ class ArmTest(unittest.TestCase):
 
     def test_switch_off_arms_nothing(self):
         import arm_nb
-        self.assertFalse(REAL.get('enabled'))
-        self.assertEqual(arm_nb.main(['--out', 'does-not-matter']), 0)
+        import tempfile
+        off = dict(REAL, enabled=False)  # its own copy: the real switch may be on
+        with tempfile.TemporaryDirectory() as d:
+            sched = Path(d) / 'nb_schedule.json'
+            sched.write_text(json.dumps(off), encoding='utf-8')
+            self.assertEqual(arm_nb.main(['--out', 'does-not-matter', '--schedule', str(sched)]), 0)
 
 
 class ChangedTest(unittest.TestCase):
