@@ -32,6 +32,10 @@ class Analytics {
     'first_match_finished',
     'first_match_skipped',
     'reminder_prompt',
+    // exact reminders + Night Battle (codes / times only)
+    'reminder_scheduled',
+    'reminder_fired',
+    'nb_joined',
     // guest mode (no ids)
     'guest_created',
     // core loop (numbers only)

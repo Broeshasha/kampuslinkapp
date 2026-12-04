@@ -12,6 +12,7 @@ import 'core/l10n/locale_controller.dart';
 import 'core/logging/logger.dart';
 import 'core/logging/startup_trace.dart';
 import 'core/supabase/supabase_bootstrap.dart';
+import 'data/reminders/exact_reminders.dart' show registerNbPushHandler;
 import 'data/unlock/unlock_stages.dart';
 import 'core/theme/font_licenses.dart';
 import 'data/providers.dart';
@@ -46,7 +47,10 @@ void main() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       startupTrace.mark('first frame');
       unawaited(
-        initFirebase().then((_) => startupTrace.mark('firebase ready')),
+        initFirebase().then((_) {
+          startupTrace.mark('firebase ready');
+          registerNbPushHandler(); // Night Battle FCM backup (data message)
+        }),
       );
     });
     runApp(
