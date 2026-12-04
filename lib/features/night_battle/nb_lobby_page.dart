@@ -10,6 +10,7 @@ import '../../ui/fhemt/look.dart';
 import '../../ui/fhemt/nb_strings.dart';
 import '../../ui/fhemt/tokens.dart';
 import '../daily5/fhemt_frame.dart';
+import '../reminders/exact_ask.dart' show askExactInContext;
 import 'nb_events.dart';
 import 'nb_models.dart';
 import 'nb_reminder_pref.dart';
@@ -76,10 +77,16 @@ class _NbLobbyPageState extends ConsumerState<NbLobbyPage> {
                     tonight: tonight ?? NbTonight(status: NbStatus.offline, day: algiersDay(now)),
                     now: now,
                     remind: remind,
-                    onRemindTonight: (v) => ref
-                        .read(nbReminderPrefsProvider.notifier)
-                        .setTonight(tonight?.day ?? algiersDay(now), v),
-                    onEveryNight: (v) => ref.read(nbReminderPrefsProvider.notifier).setEveryNight(v),
+                    onRemindTonight: (v) async {
+                      await ref
+                          .read(nbReminderPrefsProvider.notifier)
+                          .setTonight(tonight?.day ?? algiersDay(now), v);
+                      if (v && context.mounted) await askExactInContext(context, ref, time: '20:20');
+                    },
+                    onEveryNight: (v) async {
+                      await ref.read(nbReminderPrefsProvider.notifier).setEveryNight(v);
+                      if (v && context.mounted) await askExactInContext(context, ref, time: '20:20');
+                    },
                     onEnter: (g) => context.push('/nb/play/${g.id}'),
                     onReplay: (g) => context.push('/nb/replay/${g.id}'),
                     onRetry: () => ref.invalidate(nbTonightProvider),
