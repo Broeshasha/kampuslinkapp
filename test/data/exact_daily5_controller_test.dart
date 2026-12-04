@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/core/config/phase2_flags.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/data/catalog/catalog.dart' show isBacProvider;
-import 'package:kampuslink/data/catalog/catalog.dart' show isBacProvider;
 import 'package:kampuslink/data/db/app_database.dart';
 import 'package:kampuslink/data/profile/study_level.dart';
 import 'package:kampuslink/data/providers.dart';
