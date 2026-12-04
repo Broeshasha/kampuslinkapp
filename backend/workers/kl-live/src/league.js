@@ -1,5 +1,12 @@
 // Divisions + weekly groups + seasons (LIVE_DESIGN 13, 13.8, 14). Pure rules, unit-tested.
-export const DIVS = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'legend'];
+// Founder 5 Dec: exactly 5 divisions, Bronze, Silver, Gold, Diamond, Bac Legend ('legend'). The app shows the names.
+export const DIVS = ['bronze', 'silver', 'gold', 'diamond', 'legend'];
+
+// Index of a stored division. 'platinum' (removed 5 Dec) counts as gold, never drops to bronze; unknown -> bronze.
+export function divIndex(div) {
+  const d = DIVS.indexOf(div === 'platinum' ? 'gold' : div);
+  return Math.max(0, d);
+}
 export const GROUP_MAX = 30;
 export const GROUP_MIN = 10;
 const ALGIERS_OFFSET_MS = 60 * 60 * 1000; // UTC+1, no DST
@@ -36,7 +43,7 @@ function shuffle(a, rnd) {
 // for this week (members keep their own division for promotion/demotion).
 export function makeGroups(players, rnd = Math.random) {
   const byDiv = DIVS.map(() => []);
-  for (const p of players) byDiv[Math.max(0, DIVS.indexOf(p.div))].push(p.uid);
+  for (const p of players) byDiv[divIndex(p.div)].push(p.uid);
   for (let d = DIVS.length - 1; d > 0; d--) {
     if (byDiv[d].length && byDiv[d].length < GROUP_MIN) { byDiv[d - 1].push(...byDiv[d]); byDiv[d] = []; }
   }
@@ -53,7 +60,7 @@ export function settleGroup(rows) {
   const sorted = [...rows].sort((a, b) => (b.pts - a.pts) || (b.correct - a.correct) || (a.ms - b.ms) || (a.uid < b.uid ? -1 : 1));
   const { up, down } = moveCounts(sorted.length);
   return sorted.map((r, i) => {
-    const d = Math.max(0, DIVS.indexOf(r.div));
+    const d = divIndex(r.div);
     let move = 0;
     if (i < up && r.games > 0 && d < DIVS.length - 1) move = 1;
     else if (i >= sorted.length - down && r.games > 0 && d > 0) move = -1;
@@ -62,10 +69,10 @@ export function settleGroup(rows) {
 }
 
 export function seasonReset(div) {
-  const d = Math.max(0, DIVS.indexOf(div));
+  const d = divIndex(div);
   return DIVS[Math.max(0, d - 1)];
 }
 
 export function higher(a, b) {
-  return DIVS.indexOf(a) >= DIVS.indexOf(b) ? a : b;
+  return divIndex(a) >= divIndex(b) ? a : b;
 }
