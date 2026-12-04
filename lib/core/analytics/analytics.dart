@@ -59,6 +59,13 @@ class Analytics {
     'answer_reveal',
     'content_fallback',
     'sync_error',
+    // Night Battle (numbers / codes only)
+    'nb_lobby_view',
+    'nb_joined',
+    'nb_answer',
+    'nb_reaction_sent',
+    'nb_game_end',
+    'nb_replay_started',
   };
 
   static const userProps = {'track', 'stream', 'year', 'ui_lang'};
