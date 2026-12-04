@@ -168,5 +168,14 @@ class ArmTest(unittest.TestCase):
         self.assertEqual(arm_nb.main(['--out', 'does-not-matter']), 0)
 
 
+class ChangedTest(unittest.TestCase):
+    def test_generated_at_ignored(self):
+        import changed_days
+        a = {'day': 'd', 'games': [1], 'generated_at': 'x'}
+        self.assertTrue(changed_days.same(a, dict(a, generated_at='y')))
+        self.assertFalse(changed_days.same(a, dict(a, games=[2])))
+        self.assertFalse(changed_days.same(a, None))
+
+
 if __name__ == '__main__':
     unittest.main()

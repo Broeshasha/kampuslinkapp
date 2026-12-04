@@ -69,10 +69,16 @@ jobs:
             npx --yes wrangler@4 r2 object put "$1/$2" --remote --file "$3" \
               --content-type "application/json; charset=utf-8" --cache-control "public, max-age=$4"
           }
-          # private first: a day must never be public before its game exists
-          for f in _nb/private/live/games/*.json; do put kl-live-private "${f#_nb/private/}" "$f" 0; done
+          # private first: a day must never be public before its game exists. Switch off: no game files (nobody can
+          # play), only the (empty) schedule - that also proves the private bucket can be written.
+          if [ "${{ steps.sw.outputs.on }}" = "true" ]; then
+            for f in _nb/private/live/games/*.json; do put kl-live-private "${f#_nb/private/}" "$f" 0; done
+          fi
           put kl-live-private live/schedule.json _nb/private/live/schedule.json 0
-          for f in _nb/public/v1/nb/2*.json; do put kampuslink-uploads "${f#_nb/public/}" "$f" 300; done
+          # public day files: only those that differ from the CDN (one upload is ~5 s)
+          python tools/nb/changed_days.py _nb/public > _changed.txt
+          echo "public day files to upload: $(wc -l < _changed.txt)"
+          while read -r f; do put kampuslink-uploads "${f#_nb/public/}" "$f" 300; done < _changed.txt
           # the index freezes the published days: only once the switch is on (while off, every run rebuilds them,
           # so builder fixes made before the launch still apply)
           if [ "${{ steps.sw.outputs.on }}" = "true" ]; then
