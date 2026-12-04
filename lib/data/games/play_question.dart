@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../db/app_database.dart';
+import '../lessons/figures.dart' show figureMap, pickFigure;
 import '../lessons/lesson_content.dart' show pickLanguage;
+import 'figure_check.dart';
 import 'duel_pool.dart';
 
 /// One real question of a game level, in one language. Built from a
@@ -23,6 +25,8 @@ class PlayQuestion {
     this.lessonTitle,
     this.bacYear,
     this.hasFigure = false,
+    this.figure,
+    this.optionFigures = false,
     this.points = 100,
     this.poolTimer = 30,
     this.concept,
@@ -44,6 +48,13 @@ class PlayQuestion {
   /// Year of the real bac exam (null = not a bac item).
   final int? bacYear;
   final bool hasFigure;
+
+  /// The question's figure (shape of lib/data/lessons/figures.dart), drawn
+  /// on top of the question when [figureReadable] says it reads on 360x640.
+  final Map<String, dynamic>? figure;
+
+  /// Figures inside the options: never in games (too small to read).
+  final bool optionFigures;
   final int points, poolTimer;
 
   /// Concept tag of the content (same concept in several forms).
@@ -61,7 +72,12 @@ int wordCount(String s) =>
 /// The checks of tools/daily5/pick_daily5.py `check()`: a question that
 /// fails one is never shown.
 bool playable(PlayQuestion q) {
-  if (q.hasFigure) return false; // figures are not drawn in games yet
+  // founder rule: only figures readable on a 360x640 phone (one check)
+  if (q.optionFigures) return false;
+  if (q.hasFigure && !figureReadable(q.figure)) return false;
+  // the game draws SVG figures (CompactFigure); a readable raster photo
+  // stays in the lesson until the game can draw it
+  if (q.hasFigure && figureHeightAt(q.figure, figureDrawWidth) == null) return false;
   final opts = q.options;
   if (opts.length < 2 || opts.length > 6) return false;
   if (q.correct < 0 || q.correct >= opts.length) return false;
@@ -207,6 +223,7 @@ class PoolResolver {
         '$o',
     ];
     final optFigures = t['option_figures'] ?? shared['option_figures'];
+    final figureMap = pickFigure(text: t, shared: shared['figure']);
     final figure =
         t['figure'] != null ||
         shared['figure'] != null ||
@@ -225,6 +242,8 @@ class PoolResolver {
       lessonTitle: lessonTitle(row.lessonId, lang),
       bacYear: entry?.bac,
       hasFigure: figure,
+      figure: figureMap,
+      optionFigures: optFigures is List && optFigures.any((f) => f != null),
       points: entry?.points ?? 100,
       poolTimer: entry?.timer ?? 30,
       concept: shared['concept'] is String ? shared['concept'] as String : null,
@@ -266,6 +285,7 @@ class PoolResolver {
       lessonTitle: lessonId == null ? _textIn(set['title'], lang) : lessonTitle(lessonId, lang),
       bacYear: e.bac,
       hasFigure: slide['figure'] != null,
+      figure: figureMap(slide['figure']),
       points: e.points,
       poolTimer: e.timer,
       concept: set['concept'] is String ? set['concept'] as String : null,
@@ -301,6 +321,7 @@ class PoolResolver {
       lessonTitle: lessonTitle(main.lessonId, lang),
       bacYear: e.bac,
       hasFigure: t['figure'] != null || shared['figure'] != null,
+      figure: pickFigure(text: t, shared: shared['figure']),
       points: e.points,
       poolTimer: e.timer,
       concept: shared['concept'] is String ? shared['concept'] as String : null,

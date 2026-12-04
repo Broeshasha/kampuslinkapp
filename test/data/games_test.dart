@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/data/games/duel_pool.dart';
+import 'package:kampuslink/data/games/figure_check.dart';
 import 'package:kampuslink/data/games/game_bot.dart';
 import 'package:kampuslink/data/games/game_progress.dart';
 import 'package:kampuslink/data/games/game_session.dart';
@@ -226,6 +227,55 @@ void main() {
     });
   });
 
+  group('figures (readable on 360x640)', () {
+    Map<String, dynamic> svg(String s) => {'asset': {'type': 'svg', 'svg': s}};
+    const ok = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 120'><text font-size='11'>t (s)</text></svg>";
+
+    test('svg: fonts scaled by 328/W >= 10 dp and height <= 300 dp', () {
+      // 11 * 328/240 = 15.0 dp; 120 * 328/240 = 164 dp
+      expect(figureReadable(svg(ok)), isTrue);
+      // 7 * 328/240 = 9.6 dp: too small
+      expect(figureReadable(svg(ok.replaceAll("font-size='11'", "font-size='7'"))), isFalse);
+      // CSS style too
+      expect(figureReadable(svg("<svg viewBox='0 0 240 120'><text style='font-size:6px'>x</text></svg>")), isFalse);
+      // 240 x 240 -> 328 dp high: too tall
+      expect(figureReadable(svg(ok.replaceAll('0 0 240 120', '0 0 240 240'))), isFalse);
+      // no text at all: only the height counts
+      expect(figureReadable(svg("<svg viewBox='0 0 400 200'><path d='M0 0L10 10'/></svg>")), isTrue);
+      // width/height attributes when there is no viewBox
+      expect(figureReadable(svg("<svg width='240' height='120'><text font-size='12'>a</text></svg>")), isTrue);
+    });
+
+    test('cannot be measured = not readable', () {
+      expect(figureReadable(svg("<svg><text font-size='12'>a</text></svg>")), isFalse); // no size
+      expect(figureReadable(svg("<svg viewBox='0 0 240 120'><text>a</text></svg>")), isFalse); // text, no font size
+      expect(figureReadable(svg("<svg viewBox='0 0 240 120'><text font-size='1.2em'>a</text></svg>")), isFalse);
+      expect(figureReadable(null), isFalse);
+      expect(figureReadable(const {'asset': {'type': 'gif'}}), isFalse);
+    });
+
+    test('raster: width >= 600 px and height/width <= 0.92', () {
+      Map<String, dynamic> png(num w, num h) => {'asset': {'type': 'png', 'width': w, 'height': h}};
+      expect(figureReadable(png(800, 600)), isTrue);
+      expect(figureReadable(png(500, 300)), isFalse);
+      expect(figureReadable(png(800, 800)), isFalse);
+      expect(figureReadable(const {'asset': {'type': 'webp'}}), isFalse);
+    });
+
+    test('games keep readable SVG figures, drop the others and option figures', () {
+      PlayQuestion q(Map<String, dynamic>? f, {bool opt = false}) => PlayQuestion(
+        id: 'f', kind: 'concept', level: 2, prompt: 'Read the graph', options: const ['a', 'b'],
+        correct: 0, hasFigure: f != null || opt, figure: f, optionFigures: opt,
+      );
+      expect(playable(q(svg(ok))), isTrue);
+      expect(playable(q(svg(ok.replaceAll("font-size='11'", "font-size='5'")))), isFalse);
+      expect(playable(q(null, opt: true)), isFalse);
+      // readable photo, but the game draws SVG only for now
+      expect(playable(q(const {'asset': {'type': 'png', 'width': 900, 'height': 600}})), isFalse);
+      expect(figureHeightAt(svg(ok), 328), closeTo(164, 0.01));
+    });
+  });
+
   group('timers', () {
     const short = PlayQuestion(id: 'a', kind: 'recall', level: 1, prompt: 'Where?', options: ['here', 'there'], correct: 0, poolTimer: 10);
     final long = PlayQuestion(
@@ -239,6 +289,7 @@ void main() {
       expect(a, greaterThanOrEqualTo(GameTimers.minSeconds));
       expect(b, greaterThan(a));
       expect(b, 30 + (63 / 2.5).ceil() + GameTimers.figureExtra);
+      expect(GameTimers.figureExtra, 5); // founder rule: +5 s with a figure
     });
 
     test('speed true/false 10 s; switch off = the pool timer; learnt table wins', () {

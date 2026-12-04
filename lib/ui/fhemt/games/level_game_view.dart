@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
+import '../../../data/games/figure_check.dart';
 import '../../../data/games/game_session.dart';
 import '../../../data/games/game_timers.dart';
 import '../../../data/games/world_builder.dart';
+import '../../../render/compact_figure.dart';
 import '../../../render/math_text.dart';
 import '../core/core_loop.dart' show GameFeedback, contentDirection;
 import '../fhemt_strings.dart';
@@ -223,6 +225,18 @@ class _LevelGameViewState extends State<LevelGameView> {
                   ],
                 ),
                 const SizedBox(height: KSpace.sm),
+                // founder rule: figure on top, question below, tap = zoom
+                // (pinch); only figures that passed figureReadable()
+                if (item.source.figure != null) ...[
+                  LayoutBuilder(
+                    builder: (context, box) => CompactFigure(
+                      figure: item.source.figure!,
+                      language: contentDirection(item.prompt) == TextDirection.rtl ? 'ar' : 'en',
+                      height: (figureHeightAt(item.source.figure, box.maxWidth) ?? 180).clamp(80.0, figureMaxHeight),
+                    ),
+                  ),
+                  const SizedBox(height: KSpace.sm),
+                ],
                 Directionality(
                   textDirection: contentDirection(item.prompt),
                   child: MathText(item.prompt, shrinkMath: true, style: FType.headline.copyWith(color: fc.text)),

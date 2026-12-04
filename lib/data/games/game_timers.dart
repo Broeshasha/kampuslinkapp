@@ -29,7 +29,8 @@ abstract final class GameTimers {
   /// Reading speed for the timer: slow on purpose (a 3AS student reading
   /// maths in Arabic), 2.5 words a second.
   static const wordsPerSecond = 2.5;
-  static const figureExtra = 10;
+  /// Founder rule: +5 s for a question with a figure.
+  static const figureExtra = 5;
   static const minSeconds = 10, maxSeconds = 120;
 
   /// Seconds for [q] in [mode]. [smart] = switch p2_smart_timers; off =
