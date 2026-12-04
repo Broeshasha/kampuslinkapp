@@ -6,6 +6,7 @@ import 'package:kampuslink/data/games/game_progress.dart';
 import 'package:kampuslink/data/games/game_session.dart';
 import 'package:kampuslink/data/games/play_question.dart';
 import 'package:kampuslink/data/games/world_builder.dart';
+import 'package:kampuslink/render/compact_figure.dart';
 import 'package:kampuslink/ui/fhemt/games/episode_widgets.dart';
 import 'package:kampuslink/ui/fhemt/games/level_game_view.dart';
 import 'package:kampuslink/ui/fhemt/games/level_sheets.dart';
@@ -98,6 +99,25 @@ void main() {
     await t.tap(find.text('See the result'));
     await t.pump();
     expect(done?.right, 1);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a readable figure is drawn on top of the question', (t) async {
+    const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 120'><text x='10' y='20' font-size='12'>u (V)</text></svg>";
+    final q = PlayQuestion(
+      id: 'fig', kind: 'concept', level: 2, prompt: 'Read the graph', options: const ['a', 'b', 'c'], correct: 0,
+      hasFigure: true, figure: const {'asset': {'type': 'svg', 'svg': svg}},
+    );
+    expect(playable(q), isTrue);
+    final items = itemsFor([q], LevelMode.classic, 1);
+    await t.pumpWidget(_wrap(LevelGameView(
+      session: GameSession(mode: LevelMode.classic, items: items, timers: const [0], target: 1),
+      accent: Colors.green,
+      onFinished: (_) {},
+    )));
+    expect(find.byType(CompactFigure), findsOneWidget);
+    final fig = t.getTopLeft(find.byType(CompactFigure)).dy;
+    expect(fig, lessThan(t.getTopLeft(find.text('Read the graph')).dy));
     await t.pumpWidget(const SizedBox());
   });
 
