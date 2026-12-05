@@ -109,7 +109,9 @@ export function findProblems(now, facts) {
     if (minute >= hm(22) && tg.poll && !tg.solution) p.push({ key: 'tg_solution', text: 'Telegram: the 21:30 solution was not posted. Students who answered the poll did not get the answer. Tell Claude tomorrow.' });
   }
   const w = facts.watch;
-  if (w && minute >= hm(21)) {
+  // SQL 121: on a Ramadan day the reminder pushes come after 22:00 (after tarawih), after the last hourly check:
+  // no "no push today" alert then.
+  if (w && minute >= hm(21) && !w.ramadan_today) {
     const avg = Number(w.pushes_7d_avg || 0);
     if (avg >= 5 && Number(w.pushes_today || 0) === 0 && w.config?.push_daily5_enabled !== false) {
       p.push({ key: 'pushes_zero', text: `No reminder push was sent today (usual: about ${avg} a day). Pushes may be broken. Tell Claude.` });

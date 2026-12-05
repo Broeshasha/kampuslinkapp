@@ -25,7 +25,9 @@ import 'exact_plan.dart';
 import 'nb_alarms.dart';
 import 'nb_reminder_runner.dart';
 import 'quiet_rule.dart';
+import 'ramadan.dart';
 import 'reminder_controller.dart';
+import 'reminder_state.dart' show algiersToUtc, algiersWall;
 
 /// EXACT-TIME REMINDERS (founder decisions A-I, Dec 2026).
 ///  - Night Battle (switch p2_night_battle): local reminder at 20:20 on the
@@ -209,6 +211,9 @@ class ExactRemindersController extends Notifier<ExactStatus> {
         return;
       }
       await _prefs.reload();
+      // SQL 121: keep app_config 'ramadan' on the phone (background runs and the quiet rule read it)
+      final config = ref.read(catalogValueProvider)?.config;
+      if (config != null) await RamadanConfig.save(_prefs, config['ramadan']);
       final flags = _flags();
       // the stream is unknown for a moment (catalog refresh): keep the last one
       final stream = _stream() ?? readExactContext(_prefs).stream;
@@ -231,7 +236,7 @@ class ExactRemindersController extends Notifier<ExactStatus> {
           prefs: _prefs,
           alarms: ref.read(nbAlarmsProvider),
           files: NbFiles(_prefs, ref.read(nbFetchProvider), _now),
-          quiet: await QuietRule.load(),
+          quiet: await QuietRule.load(null, RamadanConfig.read(_prefs)),
           now: _now,
           // Firebase not started yet: topics on the next run (firebaseReady)
           topics: topics is FcmNbTopics && !firebaseUp() ? null : topics,
@@ -284,11 +289,12 @@ class ExactRemindersController extends Notifier<ExactStatus> {
   Future<List<DateTime>> adjustDaily5(List<DateTime> plan, DateTime now) async {
     final out = adjustDaily5Plan(
       plan,
-      quiet: await QuietRule.load(),
+      quiet: await QuietRule.load(null, RamadanConfig.read(_prefs)),
       now: now,
       daily5DoneToday: daily5DoneIn(_prefs, algiersDayKey(now)),
       nbNight: _last.clashNight,
       nbStartMinute: _last.schedule.startMinute,
+      todaySlot: _todaySlot(now),
     );
     final logged = (_prefs.getStringList(_scheduledLoggedKey) ?? const [])
         .toSet();
@@ -310,6 +316,20 @@ class ExactRemindersController extends Notifier<ExactStatus> {
       );
     }
     return out;
+  }
+
+  /// Today's reminder at the student's own time (UTC), even if passed (Ramadan
+  /// moves slot times later), null = no reminder today.
+  DateTime? _todaySlot(DateTime now) {
+    try {
+      final st = ref.read(reminderControllerProvider);
+      if (st == null || !st.active) return null;
+      final w = algiersWall(now);
+      if (!st.studyDays.contains(w.weekday)) return null;
+      return algiersToUtc(w.year, w.month, w.day, st.hour, st.minute);
+    } catch (_) {
+      return null;
+    }
   }
 
   String _stamp() {
@@ -374,7 +394,7 @@ class ExactRemindersController extends Notifier<ExactStatus> {
           m.data,
           prefs: _prefs,
           alarms: ref.read(nbAlarmsProvider),
-          quiet: await QuietRule.load(),
+          quiet: await QuietRule.load(null, RamadanConfig.read(_prefs)),
           now: DateTime.now(),
         );
         if (shown) _logFired();
@@ -467,7 +487,7 @@ Future<void> runExactRemindersTask() async {
       prefs: prefs,
       alarms: LocalNbAlarms(),
       files: NbFiles(prefs, cdnJson, DateTime.now),
-      quiet: await QuietRule.load(),
+      quiet: await QuietRule.load(null, RamadanConfig.read(prefs)),
       now: DateTime.now,
     );
     await runner.run(
@@ -492,7 +512,7 @@ Future<void> nbPushBackgroundHandler(RemoteMessage message) async {
       message.data,
       prefs: prefs,
       alarms: LocalNbAlarms(),
-      quiet: await QuietRule.load(),
+      quiet: await QuietRule.load(null, RamadanConfig.read(prefs)),
       now: DateTime.now(),
     );
   } catch (_) {}

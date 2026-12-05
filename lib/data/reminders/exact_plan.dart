@@ -13,6 +13,10 @@ import 'reminder_state.dart' show algiersToUtc, algiersWall;
 ///    ring within 10 minutes of the game start (the 20:30 clash).
 ///  - Night Battle reminder: [reminderMinutesBefore] before the start
 ///    (20:20), same quiet rule, never at or after the start.
+///  - Ramadan (app_config 'ramadan' inside the [QuietRule]): a reminder at a
+///    slot time (18:30 / 20:30 / 21:30) rings at the slot's Ramadan time
+///    (21:15 / 22:15 / 22:45), the evening ends at 23:30, the Night Battle
+///    clash is checked against the Ramadan start (21:45).
 
 /// 'YYYY-MM-DD' of the Algiers day of [t].
 String algiersDayKey(DateTime t) => QuietRule.isoDay(algiersWall(t));
@@ -199,9 +203,12 @@ DateTime? planNbReminder(
 const nbClashMinutes = 10;
 
 /// The Daily 5 reminder plan (UTC times from planReminders) made exact:
-/// quiet rule, Daily 5 done today, the Night Battle clash.
+/// quiet rule, Daily 5 done today, the Night Battle clash, Ramadan times.
 /// [nbNight] = the Night Battle reminder is on AND there is a game for the
 /// student that Algiers day ('YYYY-MM-DD').
+/// [todaySlot] = today's reminder at the student's normal time (UTC) even
+/// if that time has passed: in Ramadan its later time may still be ahead
+/// (planReminders only keeps future times).
 List<DateTime> adjustDaily5Plan(
   List<DateTime> plan, {
   required QuietRule quiet,
@@ -209,19 +216,30 @@ List<DateTime> adjustDaily5Plan(
   required bool daily5DoneToday,
   required bool Function(String day) nbNight,
   int nbStartMinute = 20 * 60 + 30,
+  DateTime? todaySlot,
 }) {
   final today = algiersDayKey(now);
   final out = <DateTime>[];
-  for (final at in plan) {
+  final all = [
+    if (todaySlot != null &&
+        !plan.any((p) => algiersDayKey(p) == algiersDayKey(todaySlot)))
+      todaySlot,
+    ...plan,
+  ];
+  for (final at in all) {
     final w = algiersWall(at);
     final key = QuietRule.isoDay(w);
     if (daily5DoneToday && key == today) continue;
-    final minute = quiet.nextAllowed(
-      DateTime(w.year, w.month, w.day),
-      w.hour * 60 + w.minute,
-    );
+    final day = DateTime(w.year, w.month, w.day);
+    final ramadan = quiet.ramadanOn(day);
+    final hm =
+        '${w.hour.toString().padLeft(2, '0')}:'
+        '${w.minute.toString().padLeft(2, '0')}';
+    final wanted = ramadan?.slotMinuteFor(hm) ?? w.hour * 60 + w.minute;
+    final minute = quiet.nextAllowed(day, wanted);
     if (minute == null) continue;
-    if (nbNight(key) && (minute - nbStartMinute).abs() <= nbClashMinutes) {
+    final start = ramadan?.nbStart ?? nbStartMinute;
+    if (nbNight(key) && (minute - start).abs() <= nbClashMinutes) {
       continue;
     }
     final moved = algiersToUtc(

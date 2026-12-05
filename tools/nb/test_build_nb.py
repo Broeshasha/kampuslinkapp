@@ -168,7 +168,86 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(g['figs'], [i for i, q in enumerate(g['questions']) if q.get('fig')])
 
 
+class RamadanTest(unittest.TestCase):
+    """Ramadan: 21:45 from the Ramadan config; a published day is re-timed (same questions) when the dates move."""
+
+    def setUp(self):
+        self.saved = b.day_sim.RAMADAN
+        self.tmp = Path(tempfile.mkdtemp())
+        self.cdn = self.tmp / 'cdn'
+        self.src = self.tmp / 'sources.json'
+        self.src.write_text(json.dumps(make_cdn(self.cdn)), encoding='utf-8')
+        sched = dict(REAL)
+        sched['subjects'] = dict(REAL['subjects'], physics={'src': 'phys', 'modules': [9003, 9013]},
+                                 chemistry={'src': 'phys', 'modules': [9004, 9014]})
+        self.sched = self.tmp / 'nb.json'
+        self.sched.write_text(json.dumps(sched), encoding='utf-8')
+
+    def tearDown(self):
+        b.day_sim.RAMADAN = self.saved
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def build(self, out, cdn, now_ms=None):
+        args = ['--sources-json', str(self.src), '--local-cdn', str(cdn), '--out', str(out),
+                '--start', '2027-02-06', '--days', '4', '--schedule', str(self.sched)]
+        b.main(args + (['--now-ms', str(now_ms)] if now_ms is not None else []))
+
+    @staticmethod
+    def at(y, mo, d, h, mi):
+        return int(dt.datetime(y, mo, d, h, mi, tzinfo=b.ALGIERS).timestamp() * 1000)
+
+    def test_ramadan_start_and_retime(self):
+        b.day_sim.RAMADAN = dict(self.saved, **{'from': '2027-02-08', 'to': '2027-03-09'})
+        out = self.tmp / 'o1'
+        self.build(out, self.cdn, now_ms=self.at(2027, 2, 1, 9, 0))
+        day = lambda o, d: json.loads((o / f'public/v1/nb/{d}.json').read_text(encoding='utf-8'))  # noqa: E731
+        self.assertTrue(all(g['starts_at'] == self.at(2027, 2, 6, 20, 30) for g in day(out, '2027-02-06')['games']))
+        mon = day(out, '2027-02-08')['games']                                   # 1 Ramadan (estimate)
+        self.assertTrue(mon and all(g['starts_at'] == self.at(2027, 2, 8, 21, 45) for g in mon))
+        self.assertTrue(all(g['replay_until'] == g['starts_at'] + 24 * 3600000 for g in mon))
+        game = json.loads((out / f'private/live/games/{mon[0]["id"]}.json').read_text(encoding='utf-8'))
+        self.assertEqual(game['starts_at'], self.at(2027, 2, 8, 21, 45))
+        sched = json.loads((out / 'private/live/schedule.json').read_text(encoding='utf-8'))
+        self.assertIn(self.at(2027, 2, 8, 21, 45), {g['starts_at'] for g in sched['games']})
+
+        # published; then the moon sighting moves 1 Ramadan to 9 Feb -> 8 Feb back to 20:30, 9 Feb at 21:45
+        cdn2 = self.tmp / 'cdn2'
+        shutil.copytree(self.cdn, cdn2)
+        shutil.copytree(out / 'public/v1/nb', cdn2 / 'v1/nb')
+        b.day_sim.RAMADAN = dict(self.saved, **{'from': '2027-02-09', 'to': '2027-03-10'})
+        out2 = self.tmp / 'o2'
+        self.build(out2, cdn2, now_ms=self.at(2027, 2, 7, 21, 0))
+        mon2 = day(out2, '2027-02-08')['games']
+        self.assertEqual([g['id'] for g in mon2], [g['id'] for g in mon])        # same games, same questions
+        self.assertTrue(all(g['starts_at'] == self.at(2027, 2, 8, 20, 30) for g in mon2))
+        self.assertIn('2027-02-08', (out2 / 'report.md').read_text(encoding='utf-8'))
+        idx = json.loads((out2 / 'public/v1/nb/index.json').read_text(encoding='utf-8'))
+        idx1 = json.loads((out / 'public/v1/nb/index.json').read_text(encoding='utf-8'))
+        self.assertEqual(idx['days']['2027-02-08'], idx1['days']['2027-02-08'])
+        sched2 = json.loads((out2 / 'private/live/schedule.json').read_text(encoding='utf-8'))
+        self.assertIn(self.at(2027, 2, 8, 20, 30), {g['starts_at'] for g in sched2['games']})
+        self.assertIn(self.at(2027, 2, 9, 21, 45), {g['starts_at'] for g in sched2['games']})
+
+        # a game that starts within 15 min is never re-timed
+        out3 = self.tmp / 'o3'
+        b.day_sim.RAMADAN = dict(self.saved, **{'from': '2027-02-08', 'to': '2027-03-09'})
+        cdn3 = self.tmp / 'cdn3'
+        shutil.copytree(self.cdn, cdn3)
+        shutil.copytree(out2 / 'public/v1/nb', cdn3 / 'v1/nb')
+        self.build(out3, cdn3, now_ms=self.at(2027, 2, 8, 20, 20))
+        self.assertFalse((out3 / 'public/v1/nb/2027-02-08.json').exists())
+
+
 class ArmTest(unittest.TestCase):
+    def test_rearm_only_when_the_time_moved(self):
+        import arm_nb
+        g = {'id': 'nb-x', 'starts_at': 2000}
+        self.assertTrue(arm_nb.needs_arm({}, g))                                         # not armed
+        self.assertFalse(arm_nb.needs_arm({'id': 'nb-x', 'steps': 40}, g))               # old kl-live: no starts_at
+        self.assertFalse(arm_nb.needs_arm({'id': 'nb-x', 'steps': 40, 'starts_at': 2000, 'step': 0}, g))
+        self.assertTrue(arm_nb.needs_arm({'id': 'nb-x', 'steps': 40, 'starts_at': 1000, 'step': 0}, g))
+        self.assertFalse(arm_nb.needs_arm({'id': 'nb-x', 'steps': 40, 'starts_at': 1000, 'step': 3}, g))  # running
+
     def test_due_window(self):
         import arm_nb
         now = 1_000_000_000_000

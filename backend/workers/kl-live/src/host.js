@@ -6,6 +6,7 @@ import {
   figuresOf, neighbours, pointsParts, revealDist, showCount, wilayaBattle,
 } from './scoring.js';
 import { nbReminderDue, sendNbReminder } from './nb_push.js';
+import { armStatus } from './schedule.js';
 
 const LOBBY_OPEN_MS = 10 * 60 * 1000;
 const LOBBY_TICK_MS = 2000;
@@ -45,8 +46,7 @@ export class LiveHost extends DurableObject {
   }
 
   async status() {
-    return { id: this.game?.id, step: this.step, steps: this.tl?.length, players: this.players.size,
-      connected: this.connected(), ended: !!this.ended };
+    return armStatus(this.game, this.step, this.tl, this.players.size, this.connected(), this.ended);
   }
 
   // ---------- shards ----------

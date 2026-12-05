@@ -3,16 +3,21 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/data/reminders/quiet_rule.dart';
+import 'package:kampuslink/data/reminders/ramadan.dart';
 
 Map<String, dynamic> _json(String path) =>
     (jsonDecode(File(path).readAsStringSync()) as Map).cast<String, dynamic>();
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // The same Ramadan setting as the Python dump (= app_config 'ramadan', SQL 121).
+  final ramadan = RamadanConfig.fromJson(
+    _json('tools/autopilot/data/ramadan.json'),
+  );
   final rule = QuietRule.fromJson(
     _json(quietCalendarAsset),
     _json(quietMaghribAsset),
-  );
+  ).withRamadan(ramadan);
 
   test('Dart quiet rule == day_sim.py on every dumped case', () {
     final cases =
@@ -58,6 +63,30 @@ void main() {
     final loaded = await QuietRule.load();
     expect(loaded.maghrib(DateTime(2026, 12, 13)), isNotNull);
     expect(loaded.freeDay(DateTime(2026, 12, 21)), isTrue);
+  });
+
+  test('Ramadan: night quiet from 23:30, iftar window, school unchanged', () {
+    final d = DateTime(
+      2027,
+      2,
+      15,
+    ); // Monday in Ramadan (estimate 8 Feb - 9 Mar)
+    expect(rule.reason(d, 22 * 60), isNull);
+    expect(rule.reason(d, 23 * 60 + 29), isNull);
+    expect(rule.reason(d, 23 * 60 + 30), 'night');
+    expect(rule.reason(d, 10 * 60), 'school');
+    final m = rule.maghrib(d)!;
+    expect(rule.reason(d, m), 'maghrib');
+    expect(rule.reason(d, m + 29), 'maghrib');
+    expect(rule.reason(d, m + 30), isNull);
+    expect(rule.reason(d, m - 30), 'maghrib');
+    expect(rule.nextAllowed(d, 23 * 60 + 20), 23 * 60 + 20);
+    expect(rule.nextAllowed(d, 23 * 60 + 30), isNull);
+    // the days around: normal rule
+    expect(rule.reason(DateTime(2027, 2, 7), 22 * 60), 'night');
+    expect(rule.reason(DateTime(2027, 3, 10), 22 * 60), 'night');
+    // without the setting: 22:00 is night again
+    expect(rule.withRamadan(null).reason(d, 22 * 60), 'night');
   });
 
   test('fallback without files: night + school by weekday, no Maghrib', () {

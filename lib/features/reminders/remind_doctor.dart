@@ -9,12 +9,17 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/config/founder.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
+import '../../core/supabase/supabase_bootstrap.dart'
+    show supabaseClientProvider;
+import '../../data/push/channel_push_test.dart';
 import '../../data/push/push_registration.dart' show sendTestPush;
 import '../../data/reminders/exact_plan.dart' show nbFirstId, nbIdSpan;
 import '../../data/reminders/exact_reminders.dart';
 import '../../data/reminders/nb_alarms.dart';
 import '../../data/reminders/nb_reminder_runner.dart';
 import '../../data/reminders/phone_power.dart';
+import '../../data/reminders/ramadan.dart';
+import '../../data/reminders/reminder_state.dart' show algiersWall;
 import '../../data/reminders/reminder_controller.dart';
 import '../../features/night_battle/nb_reminder_pref.dart';
 
@@ -116,12 +121,23 @@ Future<List<String>> remindDiagnostics({
     return 'nb switch ${c.nb ? 'on' : 'OFF'}; stream ${c.stream ?? 'NONE'}; lang ${c.lang}';
   });
   await add('Last run', () async => prefs.getString(nbLastRunKey) ?? '-');
+  await add('Ramadan', () async {
+    final r = RamadanConfig.read(prefs);
+    if (r == null) return 'not set on the server (SQL 121)';
+    final today = r.on(algiersWall(DateTime.now()));
+    return '${r.from} .. ${r.to}${r.estimated ? ' (estimated)' : ''}'
+        '${r.enabled ? '' : ' SWITCHED OFF'}; today: '
+        '${today == null ? 'no' : 'YES (night quiet ${_hm(today.nightFrom)}, Night Battle ${_hm(today.nbStart)})'}';
+  });
   await add('NB pushes received', () async {
     final log = prefs.getStringList(nbPushLogKey) ?? const [];
     return log.isEmpty ? 'none yet' : log.join(' | ');
   });
   return out;
 }
+
+String _hm(int m) =>
+    '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
 class RemindDoctorTile extends ConsumerStatefulWidget {
   const RemindDoctorTile({super.key});
@@ -195,6 +211,34 @@ class _RemindDoctorTileState extends ConsumerState<RemindDoctorTile> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// SQL 121: the server checks the founder, answers what a real channel
+  /// push would do now, and queues one channel push to this phone (sent at
+  /// the next 15-minute server run).
+  Future<void> _channelTest() async {
+    setState(() {
+      _busy = true;
+      _status = 'Channel push test...';
+    });
+    String? token;
+    try {
+      if (firebaseUp()) {
+        token = await FirebaseMessaging.instance.getToken().timeout(
+          const Duration(seconds: 10),
+        );
+      }
+    } catch (_) {}
+    final lines = await channelPushTest(
+      ref.read(supabaseClientProvider),
+      token: token,
+    );
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _status = lines.join('\n');
+      });
+    }
+  }
+
   Future<void> _fcmTest() async {
     setState(() => _status = 'FCM test...');
     final line = await sendTestPush(ref);
@@ -222,6 +266,13 @@ class _RemindDoctorTileState extends ConsumerState<RemindDoctorTile> {
               onPressed: _busy ? null : _testNow,
               icon: const Icon(Icons.notifications_active_outlined),
               label: const Text('Test reminder now'),
+            ),
+            const SizedBox(height: 4),
+            OutlinedButton.icon(
+              key: const Key('remind_test_channel'),
+              onPressed: _busy ? null : _channelTest,
+              icon: const Icon(Icons.campaign_outlined),
+              label: const Text('Test channel push'),
             ),
             const SizedBox(height: 4),
             Row(

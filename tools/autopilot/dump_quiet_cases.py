@@ -3,7 +3,8 @@ quiet rule (lib/data/reminders/quiet_rule.dart). The Dart test asserts Dart == P
 
   python tools/autopilot/dump_quiet_cases.py      # writes test/data/fixtures/quiet_rule_cases.json
 
-Run it again after a change to day_sim.quiet_reason or to the calendar / Maghrib files, then run the Dart test.
+Run it again after a change to day_sim.quiet_reason or to the calendar / Maghrib / ramadan files, then run the
+Dart test (it reads the same ramadan.json).
 """
 from __future__ import annotations
 
@@ -31,6 +32,11 @@ def cases() -> list[dict]:
         m = day_sim.maghrib(day)
         if m is not None and day.toordinal() % 2 == 0:
             minutes |= {m - 31, m - 30, m + 29, m + 30}
+        if day_sim.ramadan(day) or day in (dt.date(2027, 2, 7), dt.date(2027, 3, 10)):
+            # Ramadan (data/ramadan.json): night from 23:30, iftar window, every day + the day before / after
+            minutes |= {1259, 1260, 1319, 1320, 1350, 1380, 1409, 1410, 1439}
+            if m is not None:
+                minutes |= {m - 31, m - 30, m - 1, m, m + 29, m + 30}
         for minute in sorted(minutes):
             out.append({'day': day.isoformat(), 'minute': minute,
                         'reason': day_sim.quiet_reason(day, minute),
@@ -42,7 +48,8 @@ def cases() -> list[dict]:
 def main() -> int:
     c = cases()
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({'source': 'tools/autopilot/day_sim.py quiet_reason + next_allowed', 'cases': c},
+    OUT.write_text(json.dumps({'source': 'tools/autopilot/day_sim.py quiet_reason + next_allowed',
+                               'ramadan': 'tools/autopilot/data/ramadan.json', 'cases': c},
                               separators=(',', ':')) + '\n', encoding='utf-8')
     print(f'{len(c)} cases -> {OUT}')
     return 0

@@ -11,7 +11,7 @@
   "telegram": {"poll": "13:00", "card": "20:00", "solution": "21:30"},
   "reminder_slots": {"after_school": "18:30", "after_dinner": "20:30", "late_evening": "21:30"},
   "server_nudge": {"after_slot_minutes": 60, "latest": "21:30", "no_slot": "20:00"},
-  "channel_pushes": {"from": "13:05", "to": "21:59", "enabled": false},
+  "channel_pushes": {"from": "13:05", "to": "21:59", "enabled": true},
   "comeback_days": [2, 4, 7, 14, 30],
   "maghrib_window_minutes": 30
 }

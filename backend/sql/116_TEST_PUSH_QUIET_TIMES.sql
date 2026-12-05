@@ -31,7 +31,9 @@ begin
   v_ok := v_ok + 1;
 
   -- T4: push_batch uses the rule; right now it gives nothing during a quiet time
-  if position('_push_quiet_reason(now_dz)' in (select prosrc from pg_proc where proname = 'push_batch')) = 0 then
+  -- (after 121 the rule lives in _push_batch_at, which push_batch calls)
+  if position('_push_quiet_reason(now_dz)' in (select string_agg(prosrc, ' ') from pg_proc
+                                               where proname in ('push_batch', '_push_batch_at'))) = 0 then
     raise exception 'QUIET TIMES TEST T4 FAILED: push_batch does not use the rule'; end if;
   r := public._push_quiet_reason((now() at time zone 'Africa/Algiers')::timestamp);
   if r is not null and jsonb_array_length(coalesce(to_jsonb(public.push_batch(50)), '[]'::jsonb)) > 0 then
