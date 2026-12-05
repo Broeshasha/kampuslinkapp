@@ -23,7 +23,7 @@ void main() {
   }
 
   testWidgets('RTL: a plain chemical formula is isolated left-to-right', (t) async {
-    expect(await drawn(t, TextDirection.rtl), '⁦H3N+-CH(CH2-SH)-COO-⁩');
+    expect(await drawn(t, TextDirection.rtl), '\u2066H3N+-CH(CH2-SH)-COO-\u2069');
   });
 
   testWidgets('LTR: plain text unchanged', (t) async {
