@@ -300,8 +300,13 @@ class MathText extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = wrapBareMath(normalizeLatexEscapes(text));
     if (!mayContainMath(t) && highlights.isEmpty) {
+      // RTL: the plain-text exceptions of bidi_math (e.g. a chemical
+      // formula ending in a charge sign) apply here too.
+      final rtlHere =
+          (textDirection ?? Directionality.maybeOf(context)) ==
+          TextDirection.rtl;
       return Text(
-        t,
+        rtlHere ? isolateMathRuns(t) : t,
         style: style,
         maxLines: maxLines,
         overflow: _overflow,

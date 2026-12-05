@@ -245,7 +245,7 @@
   "savedCards": "البطاقات المحفوظة",
   "savedCardsEmpty": "المس علامة الحفظ على بطاقة لتحتفظ بها هنا.",
   "allSynced": "كل شيء متزامن",
-  "pendingSync": "{count} تغييرات بانتظار المزامنة",
+  "pendingSync": "{count, plural, =1{تغيير واحد بانتظار المزامنة} =2{تغييران بانتظار المزامنة} few{{count} تغييرات بانتظار المزامنة} many{{count} تغييرًا بانتظار المزامنة} other{{count} تغيير بانتظار المزامنة}}",
   "aboutTitle": "حول التطبيق",
   "sendFeedback": "أرسل ملاحظاتك",
   "appVersion": "الإصدار {version}",

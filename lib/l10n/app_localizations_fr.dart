@@ -874,7 +874,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String pendingSync(int count) {
-    return '$count changements en attente de synchronisation';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changements en attente de synchronisation',
+      one: '1 changement en attente de synchronisation',
+    );
+    return '$_temp0';
   }
 
   @override

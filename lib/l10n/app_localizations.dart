@@ -1573,7 +1573,7 @@ abstract class AppLocalizations {
   /// No description provided for @pendingSync.
   ///
   /// In en, this message translates to:
-  /// **'{count} changes waiting to sync'**
+  /// **'{count, plural, =1{1 change waiting to sync} other{{count} changes waiting to sync}}'**
   String pendingSync(int count);
 
   /// No description provided for @aboutTitle.

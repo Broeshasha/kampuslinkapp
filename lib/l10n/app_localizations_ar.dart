@@ -861,7 +861,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String pendingSync(int count) {
-    return '$count تغييرات بانتظار المزامنة';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count تغيير بانتظار المزامنة',
+      many: '$count تغييرًا بانتظار المزامنة',
+      few: '$count تغييرات بانتظار المزامنة',
+      two: 'تغييران بانتظار المزامنة',
+      one: 'تغيير واحد بانتظار المزامنة',
+    );
+    return '$_temp0';
   }
 
   @override

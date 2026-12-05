@@ -579,7 +579,7 @@ class StreakShareCard extends StatelessWidget {
             Icon(Icons.local_fire_department_rounded, size: 72, color: colour),
             Text(fNum(streak), style: FType.number(56, color: fc.text)),
             Text(
-              s.daysInRow(streak),
+              s.daysInRowLabel(streak),
               style: FType.headline.copyWith(color: fc.text),
             ),
             if (level != null)

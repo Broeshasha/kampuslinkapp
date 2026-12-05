@@ -245,7 +245,7 @@
   "savedCards": "Cartes enregistrées",
   "savedCardsEmpty": "Touche le signet d'une carte pour la garder ici.",
   "allSynced": "Tout est synchronisé",
-  "pendingSync": "{count} changements en attente de synchronisation",
+  "pendingSync": "{count, plural, =1{1 changement en attente de synchronisation} other{{count} changements en attente de synchronisation}}",
   "aboutTitle": "À propos",
   "sendFeedback": "Envoyer un avis",
   "appVersion": "Version {version}",

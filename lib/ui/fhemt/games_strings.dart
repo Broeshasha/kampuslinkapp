@@ -361,7 +361,7 @@ class GamesStrings {
   // NEEDS NATIVE CHECK: تحقق من فهمك الآن = "check your understanding now"
   String get testYourself => _t('تحقق من فهمك الآن', 'Teste-toi maintenant', 'Test yourself now');
   // NEEDS NATIVE CHECK: "Tap to see the answer" (founder's words, build 15)
-  String get tapToFlip => _t('المس لترى الجواب', 'Touche pour voir la réponse', 'Tap to see the answer');
+  String get tapToFlip => _t('المس لرؤية الإجابة', 'Touche pour voir la réponse', 'Tap to see the answer');
   // NEEDS NATIVE CHECK: "Card N of M"
   String cardOf(int n, int m) => _t('البطاقة $n من $m', 'Carte $n sur $m', 'Card $n of $m');
   // NEEDS NATIVE CHECK: "Done"

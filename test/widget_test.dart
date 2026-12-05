@@ -18,6 +18,9 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.byIcon(Icons.account_circle_outlined));
     await tester.pumpAndSettle();
+    // new Me (5 Dec): the language picker is in Settings, behind the gear
+    await tester.tap(find.byKey(const ValueKey('me-settings-icon')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('\u0627\u0644\u0639\u0631\u0628\u064a\u0629'));
     await tester.pumpAndSettle();
     final dir = Directionality.of(tester.element(find.byType(LanguagePicker)));

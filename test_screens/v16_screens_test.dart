@@ -13,7 +13,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value;
@@ -472,6 +471,7 @@ void main() {
       final now = DateTime.now();
       final hang = Completer<Uint8List>();
       final db = (await t.runAsync(_db))!;
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({
         'ui_language': lang,
         // the student acted on tonight's slide: the Night Battle Home card
@@ -655,6 +655,13 @@ void main() {
       for (final e in errors.toSet()) {
         debugPrint('14 profile $lang: $e');
       }
+      await close(t, db: db, hang: hang);
+    });
+
+    testWidgets('18 me settings $lang', (t) async {
+      final (db, hang) = await app(t, start: '/profile/settings');
+      await _settle(t, n: 6);
+      await shot(t, '18_me_settings');
       await close(t, db: db, hang: hang);
     });
 

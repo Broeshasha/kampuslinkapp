@@ -190,6 +190,8 @@ class _NoExact implements NbAlarms {
   @override
   Future<bool?> exactAllowed() async => false;
   @override
+  Future<bool> isShowing(int id) async => false;
+  @override
   Future<void> cancel(int id) async {}
   @override
   Future<void> schedule(int id, DateTime at, String title, String body, String payload,

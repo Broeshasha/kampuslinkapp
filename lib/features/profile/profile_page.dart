@@ -492,7 +492,7 @@ class _StreakCard extends ConsumerWidget {
               const SizedBox(width: KSpace.sm),
               Expanded(
                 child: Text(
-                  s.daysInRow(streak),
+                  s.daysInRowLabel(streak),
                   style: FType.bodyStrong.copyWith(color: fc.text),
                 ),
               ),

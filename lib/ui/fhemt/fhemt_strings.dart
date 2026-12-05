@@ -63,6 +63,19 @@ class FhemtStrings {
     n == 1 ? '1 jour de suite' : '$n jours de suite',
     n == 1 ? '1 day in a row' : '$n days in a row',
   );
+  // The same label WITHOUT the number, for cards that already show the
+  // number big next to it ("6" + "days in a row").
+  // أيام متتالية = "days in a row"; يومًا متتاليًا = same, 11+ form.
+  String daysInRowLabel(int n) => _t(
+    switch (n) {
+      1 => 'يوم',
+      2 => 'يومان',
+      >= 3 && <= 10 => 'أيام متتالية',
+      _ => 'يومًا متتاليًا',
+    },
+    n == 1 ? 'jour de suite' : 'jours de suite',
+    n == 1 ? 'day in a row' : 'days in a row',
+  );
   // "Today: 3/5 answers"
   String todayProgress(int done, int goal) => _t(
     'اليوم: $done/$goal إجابات',

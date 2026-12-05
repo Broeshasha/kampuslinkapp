@@ -566,7 +566,7 @@
   "savedCards": "Saved cards",
   "savedCardsEmpty": "Tap the bookmark on a flashcard to keep it here.",
   "allSynced": "Everything is synced",
-  "pendingSync": "{count} changes waiting to sync",
+  "pendingSync": "{count, plural, =1{1 change waiting to sync} other{{count} changes waiting to sync}}",
   "@pendingSync": {
     "placeholders": {
       "count": {
