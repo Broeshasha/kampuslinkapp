@@ -8,7 +8,7 @@ import '../../data/catalog/catalog.dart';
 import '../auth/auth_controller.dart';
 
 /// Phase 2 switches from app_config (DESIGN_SPEC 12). All OFF unless the
-/// server says so. Each key can be:
+/// server says so (except the 3 game-detail keys, see fromConfig). Each key can be:
 ///   true            -> on for everyone
 ///   ["sha256:<hex>"] -> on only for these accounts (fingerprint of the
 ///                      user id; the founder first)
@@ -34,6 +34,12 @@ class Phase2Flags {
 
   factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
     bool on(String key) => flagOn(c?[key], userId);
+    // Game details (modes, timers, bot lines) only matter where the world
+    // map is open; they are ON in production (SQL 117). A config that
+    // does not have the key yet (old cached catalog on the phone) keeps
+    // them ON; only an explicit false / list turns one off.
+    bool onUnlessOff(String key) =>
+        c == null || !c.containsKey(key) ? true : flagOn(c[key], userId);
     return Phase2Flags(
       newLook: on('p2_new_look'),
       homeV2: on('p2_home_v2'),
@@ -46,9 +52,9 @@ class Phase2Flags {
       exactReminders: on('p2_exact_reminders'),
       worldMap: on('p2_world_map'),
       episodeCards: on('p2_episode_cards'),
-      gameModes: on('p2_game_modes'),
-      smartTimers: on('p2_smart_timers'),
-      botPersonality: on('p2_bot_personality'),
+      gameModes: onUnlessOff('p2_game_modes'),
+      smartTimers: onUnlessOff('p2_smart_timers'),
+      botPersonality: onUnlessOff('p2_bot_personality'),
     );
   }
 
