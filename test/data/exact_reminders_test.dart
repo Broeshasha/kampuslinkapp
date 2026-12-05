@@ -18,6 +18,13 @@ class FakeAlarms implements NbAlarms {
   final shown = <int, String>{};
   final cancelled = <int>[];
 
+  /// Notifications in the tray (the local reminder rang).
+  final inTray = <int>{};
+
+  @override
+  Future<bool> isShowing(int id) async =>
+      inTray.contains(id) || shown.containsKey(id);
+
   @override
   Future<bool?> exactAllowed() async => false;
 
@@ -51,9 +58,15 @@ class FakeAlarms implements NbAlarms {
 
 class FakeTopics implements NbTopics {
   final subs = <String>{};
+  final calls = <String>[];
+  bool fail = false;
 
   @override
-  Future<void> subscribe(String topic) async => subs.add(topic);
+  Future<void> subscribe(String topic) async {
+    if (fail) throw Exception('offline');
+    calls.add(topic);
+    subs.add(topic);
+  }
 
   @override
   Future<void> unsubscribe(String topic) async => subs.remove(topic);
@@ -260,10 +273,39 @@ void main() {
       await prefs.setBool(nbRemindEveryNightKey, true);
     });
 
-    test('local reminder planned: the push shows nothing', () async {
+    test('local reminder rang (in the tray): the push shows nothing', () async {
       await run();
+      final id = nbNotificationId('nb-2026-12-13-se');
+      alarms.inTray.add(id);
       expect(await push(), isFalse);
       expect(alarms.shown, isEmpty);
+      expect(
+        prefs.getStringList(nbPushLogKey)!.single,
+        endsWith('-> skip:local_in_tray'),
+      );
+    });
+
+    test('local reminder planned but held by the phone: the push shows it and '
+        'cancels the late local one (fix 5 Dec)', () async {
+      await run();
+      final id = nbNotificationId('nb-2026-12-13-se');
+      expect(alarms.scheduled.keys, contains(id));
+      expect(await push(), isTrue);
+      expect(alarms.shown.keys, [id]);
+      expect(alarms.scheduled.keys, isNot(contains(id))); // cancelled
+      expect(
+        readNbPlan(prefs).where((e) => e.gameId == 'nb-2026-12-13-se').length,
+        1,
+      );
+      // the app's next run does not plan it again
+      alarms.cancelled.clear();
+      now = _sun(20, 21);
+      await run();
+      expect(alarms.scheduled.keys, isNot(contains(id)));
+      expect(
+        prefs.getStringList(nbPushLogKey)!.single,
+        '13 20:20 nb-2026-12-13-se -> shown',
+      );
     });
 
     test('no local reminder (app not opened): shown once, same id', () async {
@@ -317,6 +359,37 @@ void main() {
       );
       expect(await push(), isTrue);
       expect(alarms.shown.values.single, isNot(contains('défi')));
+    });
+  });
+
+  group('FCM topics', () {
+    test('subscribed again once a day even if the record says done', () async {
+      await prefs.setBool(nbRemindEveryNightKey, true);
+      await run();
+      expect(topics.calls, ['nb_se', 'nb_shared']);
+      await run();
+      expect(topics.calls.length, 2); // same day: nothing new
+      now = now.add(const Duration(days: 1));
+      await run();
+      expect(topics.calls.length, 4); // new day: both again (idempotent)
+    });
+
+    test('a failed subscribe is not recorded: tried again next run', () async {
+      await prefs.setBool(nbRemindEveryNightKey, true);
+      topics.fail = true;
+      await run();
+      expect(prefs.getStringList(nbTopicsKey), isEmpty);
+      expect(prefs.getString(nbTopicsDayKey), isNull);
+      topics.fail = false;
+      await run();
+      expect(prefs.getStringList(nbTopicsKey), ['nb_se', 'nb_shared']);
+      expect(prefs.getString(nbTopicsDayKey), '2026-12-13');
+    });
+
+    test('topic names match kl-live (nb_<stream>, nb_shared)', () async {
+      await prefs.setBool(nbRemindEveryNightKey, true);
+      await run(stream: 'mtm');
+      expect(topics.subs, {'nb_mtm', 'nb_shared'});
     });
   });
 

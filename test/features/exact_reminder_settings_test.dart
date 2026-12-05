@@ -23,6 +23,9 @@ class _Alarms implements NbAlarms {
   Future<void> cancel(int id) async {}
 
   @override
+  Future<bool> isShowing(int id) async => false;
+
+  @override
   Future<void> schedule(
     int id,
     DateTime at,

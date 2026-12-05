@@ -1,0 +1,257 @@
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+import '../../core/config/founder.dart';
+import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
+import '../../data/push/push_registration.dart' show sendTestPush;
+import '../../data/reminders/exact_plan.dart' show nbFirstId, nbIdSpan;
+import '../../data/reminders/exact_reminders.dart';
+import '../../data/reminders/nb_alarms.dart';
+import '../../data/reminders/nb_reminder_runner.dart';
+import '../../data/reminders/phone_power.dart';
+import '../../data/reminders/reminder_controller.dart';
+import '../../features/night_battle/nb_reminder_pref.dart';
+
+/// Founder-only "Test reminder now" (founder 5 Dec, after the missed Night Battle reminder). Hidden: only when
+/// founderToolsProvider is true (debug builds or the founder's account). Students never see it. No secrets shown
+/// (no token, no user id): only yes / no and counts.
+const remindTestNowId = 7900;
+const remindTestLaterId = 7901;
+const remindTestDelay = Duration(seconds: 60);
+
+/// One diagnostics line per fact. Never throws.
+Future<List<String>> remindDiagnostics({
+  required SharedPreferences prefs,
+  required PhonePower power,
+  required NbAlarms alarms,
+}) async {
+  final out = <String>[];
+  Future<void> add(String label, Future<String> Function() read) async {
+    try {
+      out.add('$label: ${await read().timeout(const Duration(seconds: 12))}');
+    } catch (e) {
+      out.add('$label: ? (${e.runtimeType})');
+    }
+  }
+
+  String yn(bool? v, [String yes = 'yes', String no = 'NO']) =>
+      v == null ? '?' : (v ? yes : no);
+  final android = FlutterLocalNotificationsPlugin()
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  await add(
+    'Notifications',
+    () async => yn(await power.notificationsAllowed(), 'allowed', 'BLOCKED'),
+  );
+  await add('NB channel', () async {
+    final list = await android?.getNotificationChannels();
+    final c = list?.where((c) => c.id == nbChannelId).firstOrNull;
+    if (c == null) {
+      return 'not created yet (created by the first NB notification)';
+    }
+    return c.importance == Importance.none
+        ? 'BLOCKED by the student'
+        : 'on (importance ${c.importance.value})';
+  });
+  await add(
+    'Exact alarms',
+    () async => yn(
+      await alarms.exactAllowed(),
+      'allowed',
+      'REFUSED (inexact, may be late)',
+    ),
+  );
+  await add('Battery', () async {
+    final s = await power.status();
+    if (s == null) return '?';
+    final opt = yn(
+      s.optimised,
+      'OPTIMISED (alarms/pushes may be held)',
+      'not optimised',
+    );
+    return '$opt; brand ${s.brand.isEmpty ? '?' : s.brand}; Android SDK ${s.sdk}'
+        '${needsAutoStart(s.brand) ? '; check Auto-start' : ''}';
+  });
+  await add('FCM token', () async {
+    if (!firebaseUp()) return 'Firebase not started';
+    final t = await FirebaseMessaging.instance.getToken();
+    return t == null || t.isEmpty ? 'MISSING' : 'present';
+  });
+  await add('Topics (recorded)', () async {
+    final t = prefs.getStringList(nbTopicsKey) ?? const [];
+    final day = prefs.getString(nbTopicsDayKey) ?? '-';
+    return '${t.isEmpty ? 'NONE' : t.join(', ')} (last full subscribe $day)';
+  });
+  await add(
+    'tz.local',
+    () async => '${tz.local.name} (reminders use Africa/Algiers explicitly)',
+  );
+  await add('Pending scheduled', () async {
+    final p = await FlutterLocalNotificationsPlugin()
+        .pendingNotificationRequests();
+    final nb = p
+        .where((r) => r.id >= nbFirstId && r.id < nbFirstId + nbIdSpan)
+        .length;
+    return '${p.length} (Night Battle: $nb)';
+  });
+  await add('NB plan', () async {
+    final plan = readNbPlan(prefs);
+    if (plan.isEmpty) return 'nothing planned';
+    return plan.map((e) => '${e.gameId} at ${algiersHm(e.at)}').join(', ');
+  });
+  await add('NB choice', () async {
+    final c = NbReminderPrefs.read(prefs);
+    return 'every night ${c.everyNight ? 'on' : 'off'}; tonight days ${c.tonightDays.isEmpty ? '-' : (c.tonightDays.toList()..sort()).join(', ')}';
+  });
+  await add('Context', () async {
+    final c = readExactContext(prefs);
+    return 'nb switch ${c.nb ? 'on' : 'OFF'}; stream ${c.stream ?? 'NONE'}; lang ${c.lang}';
+  });
+  await add('Last run', () async => prefs.getString(nbLastRunKey) ?? '-');
+  await add('NB pushes received', () async {
+    final log = prefs.getStringList(nbPushLogKey) ?? const [];
+    return log.isEmpty ? 'none yet' : log.join(' | ');
+  });
+  return out;
+}
+
+class RemindDoctorTile extends ConsumerStatefulWidget {
+  const RemindDoctorTile({super.key});
+
+  @override
+  ConsumerState<RemindDoctorTile> createState() => _RemindDoctorTileState();
+}
+
+class _RemindDoctorTileState extends ConsumerState<RemindDoctorTile> {
+  List<String> _lines = const [];
+  String _status = '';
+  bool _busy = false;
+
+  bool _founder() {
+    try {
+      return ref.watch(founderToolsProvider);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _diagnose() async {
+    final lines = await remindDiagnostics(
+      prefs: ref.read(sharedPrefsProvider),
+      power: ref.read(phonePowerProvider),
+      alarms: ref.read(nbAlarmsProvider),
+    );
+    if (mounted) setState(() => _lines = lines);
+  }
+
+  /// (a) one notification now, (b) one in 60 s through the Night Battle reminder's own scheduling code
+  /// (LocalNbAlarms.schedule -> zonedScheduleSafe: exact when allowed, else inexact), (c) the diagnostics.
+  Future<void> _testNow() async {
+    setState(() {
+      _busy = true;
+      _status = 'Testing...';
+    });
+    try {
+      // the app's plugin start (its tap handler) + Android 13+ permission
+      await ref.read(reminderControllerProvider.notifier).permissionGranted();
+      await ref.read(phonePowerProvider).ensureNotifications();
+      final alarms = ref.read(nbAlarmsProvider);
+      const channel = 'Night Battle';
+      const description = 'Reminder before the Night Battle starts';
+      await alarms.showNow(
+        remindTestNowId,
+        'Test 1/2: now',
+        'If you see this, notifications work.',
+        'nb:test',
+        channelName: channel,
+        channelDescription: description,
+      );
+      final at = DateTime.now().add(remindTestDelay);
+      await alarms.schedule(
+        remindTestLaterId,
+        at,
+        'Test 2/2: planned ${algiersHm(at)}',
+        'Planned 60 s ago, like the Night Battle reminder.',
+        'nb:test',
+        channelName: channel,
+        channelDescription: description,
+      );
+      final exact = await alarms.exactAllowed();
+      _status =
+          'Planned for ${algiersHm(at)} (${exact == false ? 'INEXACT: may be late' : 'exact'}). '
+          'Now close the app (swipe it away) and lock the phone.';
+    } catch (e) {
+      _status = 'Error: ${e.runtimeType}';
+    }
+    await _diagnose();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _fcmTest() async {
+    setState(() => _status = 'FCM test...');
+    final line = await sendTestPush(ref);
+    if (mounted) setState(() => _status = line);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_founder()) return const SizedBox.shrink();
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Card(
+      margin: const EdgeInsets.only(top: 24),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Founder only: reminder test',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              key: const Key('remind_test_now'),
+              onPressed: _busy ? null : _testNow,
+              icon: const Icon(Icons.notifications_active_outlined),
+              label: const Text('Test reminder now'),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _busy ? null : _fcmTest,
+                    child: const Text('Send me an FCM test'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _busy ? null : _diagnose,
+                    child: const Text('Diagnostics'),
+                  ),
+                ),
+              ],
+            ),
+            if (_status.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(_status),
+            ],
+            if (_lines.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              SelectableText(_lines.join('\n'), style: small),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

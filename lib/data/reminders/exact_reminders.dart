@@ -16,6 +16,7 @@ import '../../core/l10n/locale_controller.dart'
 import '../../core/logging/logger.dart';
 import '../../features/night_battle/nb_reminder_pref.dart';
 import '../../ui/fhemt/events.dart';
+import '../catalog/catalog.dart' show catalogValueProvider;
 import '../core_loop/daily5_progress.dart'
     show daily5ProgressProvider, bacStreamProvider;
 import '../profile/waitlist_check.dart' show waitlistCallbackDispatcher;
@@ -60,15 +61,36 @@ class FcmNbTopics implements NbTopics {
 
 bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-/// null = no topics (web, tests, Firebase not started yet).
+/// null = no topics (web, tests). Firebase may not be started yet: that is
+/// checked at EACH run ([firebaseUp]), never cached here (fix 5 Dec: the
+/// first run after a cold start came before Firebase on slow phones, and a
+/// cached null meant the topics were never subscribed in that session).
 final nbTopicsProvider = Provider<NbTopics?>((ref) {
   if (!_android) return null;
+  return FcmNbTopics();
+});
+
+bool firebaseUp() {
   try {
-    return Firebase.apps.isEmpty ? null : FcmNbTopics();
+    return Firebase.apps.isNotEmpty;
   } catch (_) {
-    return null;
+    return false;
+  }
+}
+
+/// The student's catalog (switches + bac stream) is loaded. Until then the
+/// switches read "off" and the stream "none": planning then would cancel
+/// the reminders and drop the topics (fix 5 Dec), so nothing is touched.
+final exactCatalogReadyProvider = Provider<bool>((ref) {
+  try {
+    return ref.watch(catalogValueProvider) != null;
+  } catch (_) {
+    return true; // tests without a catalog: the overridden switches count
   }
 });
+
+/// What the last planning run did (founder diagnostics), one line.
+const nbLastRunKey = 'nb_last_run_v1';
 
 final nbFetchProvider = Provider<NbFetch>((ref) => cdnJson);
 
@@ -99,6 +121,7 @@ class ExactRemindersController extends Notifier<ExactStatus> {
   NbRunResult _last = const NbRunResult();
   bool _started = false;
   bool _fcmWired = false;
+  Future<void> _queue = Future.value();
 
   @override
   ExactStatus build() => const ExactStatus();
@@ -153,12 +176,42 @@ class ExactRemindersController extends Notifier<ExactStatus> {
     await ref.read(reminderControllerProvider.notifier).refreshPlan();
   }
 
-  /// Plans the Night Battle reminders + topics, remembers the clash nights.
-  Future<void> refresh() async {
+  /// main.dart: Firebase just started. Topics + FCM wiring that were
+  /// skipped by an earlier run are done now (only after start()).
+  Future<void> firebaseReady() async {
+    if (_started) await refresh();
+  }
+
+  bool _catalogReady() {
     try {
+      return ref.read(exactCatalogReadyProvider);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Plans the Night Battle reminders + topics, remembers the clash nights.
+  /// Runs one at a time (two overlapping runs could undo each other's
+  /// topics / alarms).
+  Future<void> refresh() {
+    final next = _queue.then((_) => _refresh());
+    _queue = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _refresh() async {
+    try {
+      if (!_catalogReady()) {
+        await _prefs.setString(
+          nbLastRunKey,
+          '${_stamp()} waiting for the catalog',
+        );
+        return;
+      }
       await _prefs.reload();
       final flags = _flags();
-      final stream = _stream();
+      // the stream is unknown for a moment (catalog refresh): keep the last one
+      final stream = _stream() ?? readExactContext(_prefs).stream;
       final lang = _lang();
       await writeExactContext(_prefs, (
         nb: flags.nightBattle,
@@ -173,13 +226,15 @@ class ExactRemindersController extends Notifier<ExactStatus> {
       if (!idle) {
         // (the app's plugin start: its tap handler must stay)
         await ref.read(reminderControllerProvider.notifier).permissionGranted();
+        final topics = ref.read(nbTopicsProvider);
         final runner = NbReminderRunner(
           prefs: _prefs,
           alarms: ref.read(nbAlarmsProvider),
           files: NbFiles(_prefs, ref.read(nbFetchProvider), _now),
           quiet: await QuietRule.load(),
           now: _now,
-          topics: ref.read(nbTopicsProvider),
+          // Firebase not started yet: topics on the next run (firebaseReady)
+          topics: topics is FcmNbTopics && !firebaseUp() ? null : topics,
           onScheduled: _logScheduled,
         );
         _last = await runner.run(
@@ -189,6 +244,15 @@ class ExactRemindersController extends Notifier<ExactStatus> {
           daily5DoneToday: daily5DoneIn(_prefs, algiersDayKey(_now())),
         );
       }
+      final plan = readNbPlan(_prefs)
+          .where((e) => e.at.isAfter(_now()))
+          .map((e) => algiersHm(e.at));
+      await _prefs.setString(
+        nbLastRunKey,
+        '${_stamp()} nb=${flags.nightBattle ? 1 : 0} stream=${stream ?? '-'} '
+        'planned=${plan.isEmpty ? '-' : plan.join(',')} '
+        'firebase=${firebaseUp() ? 1 : 0}',
+      );
       _wireFcm(flags.nightBattle);
       await _syncTask(flags.nightBattle && _last.choice.any);
       if (flags.nightBattle || flags.exactReminders) await checkExact();
@@ -246,6 +310,11 @@ class ExactRemindersController extends Notifier<ExactStatus> {
       );
     }
     return out;
+  }
+
+  String _stamp() {
+    final t = _now();
+    return '${algiersDayKey(t).substring(5)} ${algiersHm(t)}';
   }
 
   void _logScheduled(String kind, String at) =>
@@ -379,6 +448,10 @@ void listenExactReminderTriggers(WidgetRef ref) {
       if (prev != next) again();
     },
   );
+  // the catalog arrived: the run that waited for it plans now
+  ref.listen(exactCatalogReadyProvider, (prev, next) {
+    if (next && prev != true) again();
+  });
 }
 
 /// WorkManager background isolate: re-plans the Night Battle reminders
