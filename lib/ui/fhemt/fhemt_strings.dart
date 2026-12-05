@@ -701,6 +701,11 @@ class FhemtStrings {
   // "Remind you tomorrow?"
   String get remindTomorrow =>
       _t('نذكّرك غدًا؟', 'On te le rappelle demain ?', 'Remind you tomorrow?');
+  // Home «تحدي اليوم» card: "Reminder: 18:30" / "Set a reminder time"
+  String reminderAt(String hhmm) =>
+      _t('التذكير: $hhmm', 'Rappel : $hhmm', 'Reminder: $hhmm');
+  String get setReminderTime =>
+      _t('اختر وقت التذكير', 'Choisir l’heure du rappel', 'Set a reminder time');
   // "When do you usually study?"
   String get whenStudy => _t(
     'متى تدرس عادةً؟',

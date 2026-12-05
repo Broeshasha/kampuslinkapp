@@ -1007,17 +1007,28 @@ const reminderSlotTimes = {
 /// After the first Daily 5: "Remind you tomorrow? When do you study?".
 /// Never after 22:00; the phone's permission dialog comes after a choice.
 class ReminderPromptView extends StatefulWidget {
-  const ReminderPromptView({super.key, this.onChoose});
+  const ReminderPromptView({
+    super.key,
+    this.onChoose,
+    this.title,
+    this.initial,
+  });
 
   /// 'after_school' / 'after_dinner' / 'late_evening', or null = not now.
   final ValueChanged<String?>? onChoose;
+
+  /// Title instead of «نذكّرك غدًا؟» (Home: "Reminder time").
+  final String? title;
+
+  /// The slot already chosen (Home: the current reminder time).
+  final String? initial;
 
   @override
   State<ReminderPromptView> createState() => _ReminderPromptViewState();
 }
 
 class _ReminderPromptViewState extends State<ReminderPromptView> {
-  String? _slot;
+  late String? _slot = widget.initial;
 
   @override
   Widget build(BuildContext context) {
@@ -1058,7 +1069,7 @@ class _ReminderPromptViewState extends State<ReminderPromptView> {
           Icon(Icons.notifications_active_rounded, size: 40, color: fc.flame),
           const SizedBox(height: KSpace.sm),
           Text(
-            s.remindTomorrow,
+            widget.title ?? s.remindTomorrow,
             textAlign: TextAlign.center,
             style: FType.title.copyWith(color: fc.text),
           ),
@@ -1137,12 +1148,20 @@ class Daily5Card extends StatelessWidget {
     this.streak = 0,
     this.offline = false,
     this.onStart,
+    this.reminderTime,
+    this.onReminder,
   });
 
   final Daily5State state;
   final int done, streak;
   final bool offline;
   final VoidCallback? onStart;
+
+  /// "HH:MM" of the study reminder when it is on, null = off.
+  final String? reminderTime;
+
+  /// Opens the reminder-time choice; null = no reminder action.
+  final VoidCallback? onReminder;
 
   @override
   Widget build(BuildContext context) {
@@ -1235,6 +1254,34 @@ class Daily5Card extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          if (onReminder != null)
+            Padding(
+              padding: EdgeInsets.only(top: finished ? 0 : KSpace.xs),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const ValueKey('daily5-reminder'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: fc.text,
+                    minimumSize: const Size(48, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+                  ),
+                  onPressed: onReminder,
+                  icon: Icon(
+                    reminderTime == null
+                        ? Icons.notifications_none_rounded
+                        : Icons.notifications_active_rounded,
+                    size: 20,
+                  ),
+                  label: Text(
+                    reminderTime == null
+                        ? s.setReminderTime
+                        : s.reminderAt(reminderTime!),
+                    style: FType.small.copyWith(color: fc.text),
+                  ),
+                ),
+              ),
             ),
         ],
       ),

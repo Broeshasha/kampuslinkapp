@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../../data/reminders/reminder_controller.dart';
 import '../../data/reminders/reminder_state.dart';
 import '../../ui/fhemt/core/core_loop.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
 import 'exact_ask.dart';
 
 /// The student's choice in «ذكّرني غدًا؟»: [slot] = after_school /
@@ -45,6 +46,44 @@ Future<void> askReminderSlot(BuildContext context, WidgetRef ref) async {
   if (slot == null) return; // closed without a choice: ask again another day
   await applyReminderSlot(ref, slot.isEmpty ? null : slot);
   final time = slot.isEmpty ? null : reminderSlotTimes[slot];
+  if (time != null && context.mounted) {
+    await askExactInContext(context, ref, time: time);
+  }
+}
+
+/// The slot whose time is [time] ("18:30" -> 'after_school'), or null.
+String? slotForTime(String? time) {
+  for (final e in reminderSlotTimes.entries) {
+    if (e.value == time) return e.key;
+  }
+  return null;
+}
+
+/// The same choice from the Home «تحدي اليوم» card ("Reminder: 18:30" /
+/// "Set a reminder time"): the current slot is pre-selected; a choice is
+/// saved exactly like after the first Daily 5 ([applyReminderSlot], then
+/// the exact-alarm ask once); "Not now" or closing changes nothing.
+Future<void> changeReminderSlot(BuildContext context, WidgetRef ref) async {
+  final now = ref.read(reminderControllerProvider);
+  final current = now != null && now.enabled
+      ? slotForTime(now.studyTime)
+      : null;
+  final title = FhemtStrings.of(context).reminderTime;
+  final slot = await showModalBottomSheet<String?>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheet) => SingleChildScrollView(
+      child: ReminderPromptView(
+        title: title,
+        initial: current,
+        onChoose: (s) => Navigator.of(sheet).pop(s ?? ''),
+      ),
+    ),
+  );
+  if (slot == null || slot.isEmpty) return;
+  await applyReminderSlot(ref, slot);
+  final time = reminderSlotTimes[slot];
   if (time != null && context.mounted) {
     await askExactInContext(context, ref, time: time);
   }
