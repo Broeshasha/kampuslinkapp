@@ -16,6 +16,7 @@ import '../../data/games/game_timers.dart';
 import '../../data/games/games_providers.dart';
 import '../../data/games/play_question.dart';
 import '../../data/games/world_builder.dart';
+import '../../ui/fhemt/nav_bar.dart' show NavSubjectScope;
 import '../../ui/fhemt/events.dart';
 import '../../ui/fhemt/games/episode_widgets.dart';
 import '../../ui/fhemt/games/level_game_view.dart';
@@ -134,16 +135,23 @@ class _GamesComingSoonState extends ConsumerState<GamesComingSoon> {
     final fc = context.fc;
     final s = ShellStrings.of(context);
     final asked = ref.watch(sharedPrefsProvider).getBool(_key) ?? false;
+    final subject = subjectForModule(widget.moduleId);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.sports_esports_outlined, size: 56, color: fc.textSoft),
-            const SizedBox(height: 12),
-            Text(s.gamesSoon, textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.text)),
-            const SizedBox(height: 12),
+            // generous empty state: the subject's colour, one line, one action
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(color: fc.subjectTint(subject), shape: BoxShape.circle),
+              child: Icon(Icons.sports_esports_rounded, size: 44, color: fc.subject(subject)),
+            ),
+            const SizedBox(height: 16),
+            Text(s.gamesSoon, textAlign: TextAlign.center, style: FType.bodyStrong.copyWith(color: fc.text)),
+            const SizedBox(height: 16),
             if (asked)
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -240,7 +248,7 @@ Future<void> startLevel(BuildContext context, WidgetRef ref, GameModule module, 
       ? GameLength.quick
       : GameLength.normal;
   final subject = subjectForModule(module.moduleId);
-  final accent = chapterAccent(subject, world.number - 1);
+  final accent = context.fc.chapter(subject, world.number - 1);
   final choice = await showModalBottomSheet<LevelChoice>(
     context: context,
     isScrollControlled: true,
@@ -504,7 +512,7 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
   Widget build(BuildContext context) {
     final g = GamesStrings.of(context);
     final world = widget.world;
-    final accent = world == null ? _subject.color : chapterAccent(_subject, world.number - 1);
+    final accent = world == null ? context.fc.subject(_subject) : context.fc.chapter(_subject, world.number - 1);
     final respectful = respectfulSubject(_subject);
     final botName = g.botName(widget.choice.botLevel);
     final r = _result;
@@ -557,7 +565,10 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
         onMap: () => Navigator.of(context).pop(),
       );
     }
-    return FhemtFrame(child: Scaffold(body: body));
+    return NavSubjectScope(
+      subject: _subject,
+      child: FhemtFrame(child: Scaffold(body: body)),
+    );
   }
 }
 
@@ -580,7 +591,7 @@ class EpisodeCardsPage extends ConsumerWidget {
         body: switch (async) {
           AsyncData() when cards != null && cards.isNotEmpty => EpisodeCardsView(
             cards: cards,
-            accent: subject.color,
+            accent: context.fc.subject(subject),
             onDone: () => Navigator.of(context).pop(),
             onReport: (i) => showReportMistake(
               context,
@@ -613,7 +624,7 @@ class EpisodeTopCardFor extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 16),
       child: FhemtFrame(
         child: EpisodeTopCard(
-          accent: subject.color,
+          accent: context.fc.subject(subject),
           cardCount: cards,
           onOpenCards: cards == 0
               ? null

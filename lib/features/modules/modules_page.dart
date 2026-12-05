@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/fhemt/tokens.dart' show FType, FhemtThemeX;
 import '../../core/auth/auth_repository.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/failure_mapper.dart';
@@ -30,7 +31,11 @@ class ModulesPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         // same name as its tab in the nav bar
-        title: Text(FhemtStrings.of(context).tabStudy),
+        // a tab root: the same title style as Me and Reels (FType.title)
+        title: Text(
+          FhemtStrings.of(context).tabStudy,
+          style: FType.title.copyWith(color: context.fc.text),
+        ),
         actions: const [SyncChip()],
       ),
       body: signedIn ? const _ModulesBody() : const _SignInPrompt(),

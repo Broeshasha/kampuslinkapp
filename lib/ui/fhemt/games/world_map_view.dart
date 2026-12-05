@@ -261,7 +261,7 @@ class _WorldMapViewState extends State<WorldMapView> {
             end: KSpace.lg,
             child: WorldTitleBar(
               data: widget.worlds[shown],
-              accent: chapterAccent(widget.subject, widget.worlds[shown].world.number - 1),
+              accent: context.fc.chapter(widget.subject, widget.worlds[shown].world.number - 1),
             ),
           ),
       ],
@@ -345,7 +345,7 @@ class _WorldSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final g = GamesStrings.of(context);
-    final accent = chapterAccent(subject, data.world.number - 1);
+    final accent = fc.chapter(subject, data.world.number - 1);
     final levels = data.world.levels;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return Opacity(
@@ -659,7 +659,6 @@ class _WorldBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fc = context.fc;
     final g = GamesStrings.of(context);
     final w = data.world;
     final on = FhemtColors.onColor(accent);
@@ -668,11 +667,16 @@ class _WorldBanner extends StatelessWidget {
       padding: const EdgeInsets.all(KSpace.md),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(KRadius.card),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [accent, Color.lerp(accent, fc.bg, 0.35)!],
-        ),
+        // lite: flat. Else a soft shade that moves AWAY from the text
+        // colour, so the text keeps its contrast across the whole banner.
+        color: accent,
+        gradient: FhemtLook.of(context).lite
+            ? null
+            : LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: [accent, Color.lerp(accent, on == Colors.white ? Colors.black : Colors.white, 0.14)!],
+              ),
       ),
       child: Row(
         children: [

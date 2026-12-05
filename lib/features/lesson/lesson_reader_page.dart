@@ -8,6 +8,7 @@ import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../ui/fhemt/tokens.dart' show FhemtThemeX;
 import '../../data/db/app_database.dart';
 import '../../data/learning/learning_providers.dart';
 import '../../data/learning/progress_repository.dart';
@@ -239,7 +240,7 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
       AsyncData(:final value) => value,
       _ => false,
     };
-    final accent = moduleAccent(widget.moduleId);
+    final accent = context.fc.module(widget.moduleId);
     final episode =
         ref.watch(phase2FlagsProvider).episodeCards && ref.watch(isBacProvider);
     final resumeIndex = _resumeId == null

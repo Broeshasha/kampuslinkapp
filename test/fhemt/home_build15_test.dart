@@ -362,7 +362,7 @@ void main() {
           .getSize(find.byKey(const ValueKey('continue-playing')))
           .height;
       expect(h, inInclusiveRange(56, 64));
-      expect(find.text(' · Level 4'), findsOneWidget);
+      expect(find.text('Continue · Level 4'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('continue-playing')));
       expect(taps, 1);
     });

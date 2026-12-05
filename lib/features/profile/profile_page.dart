@@ -771,7 +771,7 @@ class _BacJourney extends ConsumerWidget {
                               Icon(
                                 sub.icon,
                                 size: 16,
-                                color: fc.readable(sub.color),
+                                color: fc.subject(sub),
                               ),
                               const SizedBox(width: KSpace.xs + 2),
                               Expanded(
@@ -793,7 +793,7 @@ class _BacJourney extends ConsumerWidget {
                               value: r.value,
                               minHeight: 8,
                               backgroundColor: fc.surfaceSunken,
-                              color: sub.color,
+                              color: fc.subject(sub),
                             ),
                           ),
                         ],

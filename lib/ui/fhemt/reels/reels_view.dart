@@ -133,7 +133,7 @@ class _ReelFrame extends StatelessWidget {
     final s = FhemtStrings.of(context);
     final mq = MediaQuery.paddingOf(context);
     return AccentWash(
-      accent: item.subject.color,
+      accent: fc.subject(item.subject),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           KSpace.lg,
@@ -149,7 +149,7 @@ class _ReelFrame extends StatelessWidget {
                 Icon(
                   item.subject.icon,
                   size: 16,
-                  color: fc.readable(item.subject.color),
+                  color: fc.subject(item.subject),
                 ),
                 const SizedBox(width: 6),
                 if (item.weakSpot)
@@ -221,7 +221,7 @@ class _ReelQuizCardState extends State<ReelQuizCard> {
           Text(
             s.afterVideoQuiz,
             style: FType.label.copyWith(
-              color: fc.readable(widget.item.subject.color),
+              color: fc.subject(widget.item.subject),
             ),
           ),
         if (answered && right && widget.combo >= 3)
@@ -317,7 +317,7 @@ class _ReelFlashCardState extends State<ReelFlashCard> {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
     final look = FhemtLook.of(context);
-    final a = widget.item.subject.color;
+    final a = fc.subject(widget.item.subject);
     final text = _t(widget.item.data, _back ? 'back' : 'front', s.lang);
     return GestureDetector(
       onTap: () {
@@ -392,7 +392,7 @@ class _ReelCarouselState extends State<ReelCarousel> {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
-    final a = widget.item.subject.color;
+    final a = fc.subject(widget.item.subject);
     final slides = [
       for (final x in (widget.item.data['slides'] as List? ?? const []))
         pickText(x, s.lang),
@@ -464,7 +464,7 @@ class ReelFactCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
-    final a = item.subject.color;
+    final a = fc.subject(item.subject);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -523,7 +523,7 @@ class _ReelVideoState extends State<ReelVideo> {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
     final d = widget.item.data;
-    final a = widget.item.subject.color;
+    final a = fc.subject(widget.item.subject);
     final stalled = widget.look == VideoLook.stalled;
     final predict = widget.look == VideoLook.predict && d['style'] == 'predict';
     if (stalled) return _ReadInstead(item: widget.item);
@@ -774,7 +774,7 @@ class _ReadInstead extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
-    final a = item.subject.color;
+    final a = fc.subject(item.subject);
     final script = [
       for (final x in (item.data['script'] as List? ?? const []))
         pickText(x, s.lang),

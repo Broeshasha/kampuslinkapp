@@ -91,7 +91,7 @@ Widget gamesLevel(String lang, LevelMode mode, {bool answered = false}) {
   }
   return LevelGameView(
     session: s,
-    accent: chapterAccent(FSubject.svt, 1),
+    accent: FhemtColors.light.chapter(FSubject.svt, 1),
     botName: g.botName(24),
     botLevel: 24,
     botLine: g.botHello(GameBot.tier(24), respectful: false),
@@ -110,7 +110,7 @@ Widget gamesStart(String lang) {
       lengths: GameLength.values,
       initialLength: GameLength.normal,
       suggestedBot: 24,
-      accent: chapterAccent(FSubject.svt, 1),
+      accent: FhemtColors.light.chapter(FSubject.svt, 1),
       showPersonality: true,
       showNoTimer: true,
       onPlay: (_) {},
@@ -126,7 +126,7 @@ Widget gamesResult(String lang, {bool won = true}) {
     right: won ? 9 : 6,
     total: 10,
     points: won ? 1150 : 600,
-    accent: chapterAccent(FSubject.svt, 1),
+    accent: FhemtColors.light.chapter(FSubject.svt, 1),
     botName: g.botName(24),
     botLevel: 24,
     botScore: won ? 6 : 7,
