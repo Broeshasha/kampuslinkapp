@@ -39,8 +39,14 @@ class EpisodeTopCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.only(start: KSpace.xs, bottom: KSpace.xs),
-            child: Text(g.thisEpisode, style: FType.label.copyWith(color: fc.readable(accent))),
+            padding: const EdgeInsetsDirectional.only(
+              start: KSpace.xs,
+              bottom: KSpace.xs,
+            ),
+            child: Text(
+              g.thisEpisode,
+              style: FType.label.copyWith(color: fc.readable(accent)),
+            ),
           ),
           if (onOpenCards != null)
             _Action(
@@ -50,7 +56,8 @@ class EpisodeTopCard extends StatelessWidget {
               accent: accent,
               onTap: onOpenCards!,
             ),
-          if (onOpenCards != null && onPlay != null) const SizedBox(height: KSpace.xs),
+          if (onOpenCards != null && onPlay != null)
+            const SizedBox(height: KSpace.xs),
           if (onPlay != null)
             _Action(
               icon: Icons.sports_esports_rounded,
@@ -66,7 +73,13 @@ class EpisodeTopCard extends StatelessWidget {
 }
 
 class _Action extends StatelessWidget {
-  const _Action({required this.icon, required this.title, required this.sub, required this.accent, required this.onTap});
+  const _Action({
+    required this.icon,
+    required this.title,
+    required this.sub,
+    required this.accent,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String title, sub;
@@ -86,7 +99,10 @@ class _Action extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.sm),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.md,
+              vertical: KSpace.sm,
+            ),
             child: Row(
               children: [
                 Icon(icon, color: fc.readable(accent)),
@@ -95,12 +111,23 @@ class _Action extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: FType.bodyStrong.copyWith(color: fc.text)),
-                      Text(sub, style: FType.caption.copyWith(color: fc.textSoft)),
+                      Text(
+                        title,
+                        style: FType.bodyStrong.copyWith(color: fc.text),
+                      ),
+                      Text(
+                        sub,
+                        style: FType.caption.copyWith(color: fc.textSoft),
+                      ),
                     ],
                   ),
                 ),
-                Icon(rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: fc.textSoft),
+                Icon(
+                  rtl
+                      ? Icons.chevron_left_rounded
+                      : Icons.chevron_right_rounded,
+                  color: fc.textSoft,
+                ),
               ],
             ),
           ),
@@ -112,7 +139,11 @@ class _Action extends StatelessWidget {
 
 /// End of a lesson: «Test yourself now» (the episode game).
 class TestYourselfButton extends StatelessWidget {
-  const TestYourselfButton({super.key, required this.accent, required this.onTap});
+  const TestYourselfButton({
+    super.key,
+    required this.accent,
+    required this.onTap,
+  });
 
   final Color accent;
   final VoidCallback onTap;
@@ -138,7 +169,12 @@ class TestYourselfButton extends StatelessWidget {
 
 /// The flash cards of one episode: tap to flip, swipe for the next.
 class EpisodeCardsView extends StatefulWidget {
-  const EpisodeCardsView({super.key, required this.cards, required this.accent, required this.onDone});
+  const EpisodeCardsView({
+    super.key,
+    required this.cards,
+    required this.accent,
+    required this.onDone,
+  });
 
   final List<({String front, String back})> cards;
   final Color accent;
@@ -169,9 +205,12 @@ class _EpisodeCardsViewState extends State<EpisodeCardsView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.lg, vertical: KSpace.sm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: KSpace.lg,
+            vertical: KSpace.sm,
+          ),
           child: Text(
-            '${g.cardOf(_index + 1, n)} · ${g.tapToFlip}',
+            g.cardOf(_index + 1, n),
             textAlign: TextAlign.center,
             style: FType.caption.copyWith(color: fc.textSoft),
           ),
@@ -182,19 +221,31 @@ class _EpisodeCardsViewState extends State<EpisodeCardsView> {
             itemCount: n,
             onPageChanged: (i) => setState(() => _index = i),
             itemBuilder: (context, i) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: KSpace.lg, vertical: KSpace.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: KSpace.lg,
+                vertical: KSpace.sm,
+              ),
               child: _FlipCard(
                 front: widget.cards[i].front,
                 back: widget.cards[i].back,
                 accent: widget.accent,
                 flipped: _flipped.contains(i),
-                onTap: () => setState(() => _flipped.contains(i) ? _flipped.remove(i) : _flipped.add(i)),
+                onTap: () => setState(
+                  () => _flipped.contains(i)
+                      ? _flipped.remove(i)
+                      : _flipped.add(i),
+                ),
               ),
             ),
           ),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, KSpace.lg + MediaQuery.paddingOf(context).bottom),
+          padding: EdgeInsets.fromLTRB(
+            KSpace.lg,
+            KSpace.sm,
+            KSpace.lg,
+            KSpace.lg + MediaQuery.paddingOf(context).bottom,
+          ),
           child: FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: widget.accent,
@@ -203,7 +254,10 @@ class _EpisodeCardsViewState extends State<EpisodeCardsView> {
             ),
             onPressed: last
                 ? widget.onDone
-                : () => _pages.nextPage(duration: FhemtLook.of(context).d(FMotion.normal), curve: FMotion.curveIn),
+                : () => _pages.nextPage(
+                    duration: FhemtLook.of(context).d(FMotion.normal),
+                    curve: FMotion.curveIn,
+                  ),
             child: Text(last ? g.done : g.next),
           ),
         ),
@@ -212,51 +266,109 @@ class _EpisodeCardsViewState extends State<EpisodeCardsView> {
   }
 }
 
+/// One flash card. Front: the question + «Tap to see the answer»; tap ->
+/// a visible 3D flip (0.5 s; instant with reduce motion) -> back: "Answer"
+/// + the answer + «Tap to flip back»; tap again flips it back.
 class _FlipCard extends StatelessWidget {
-  const _FlipCard({required this.front, required this.back, required this.accent, required this.flipped, required this.onTap});
+  const _FlipCard({
+    required this.front,
+    required this.back,
+    required this.accent,
+    required this.flipped,
+    required this.onTap,
+  });
 
   final String front, back;
   final Color accent;
   final bool flipped;
   final VoidCallback onTap;
 
+  static const flipTime = Duration(milliseconds: 500);
+
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
+    final g = GamesStrings.of(context);
     final look = FhemtLook.of(context);
+    final ink = fc.readable(accent);
     return Semantics(
       button: true,
+      label: flipped ? g.tapToFlipBack : g.tapToFlip,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: flipped ? 1 : 0),
-          duration: look.d(FMotion.slow),
+          duration: look.d(flipTime),
+          curve: Curves.easeInOutCubic,
           builder: (context, t, child) {
             final angle = t * math.pi;
             final showBack = t >= 0.5;
+            final hint = showBack ? g.tapToFlipBack : g.tapToFlip;
             return Transform(
               alignment: Alignment.center,
               transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.001)
+                ..setEntry(3, 2, 0.0012)
                 ..rotateY(showBack ? angle - math.pi : angle),
               child: Container(
+                key: ValueKey(showBack ? 'card-back' : 'card-front'),
                 padding: const EdgeInsets.all(KSpace.lg),
                 decoration: BoxDecoration(
                   color: showBack ? fc.tint(accent, 0.16) : fc.surface,
                   borderRadius: BorderRadius.circular(KRadius.card),
-                  border: Border.all(color: accent.withValues(alpha: 0.5), width: 2),
+                  border: Border.all(
+                    color: accent.withValues(alpha: 0.5),
+                    width: 2,
+                  ),
                 ),
-                child: Center(
-                  child: SingleChildScrollView(
-                    child: Directionality(
-                      textDirection: contentDirection(front),
-                      child: MathText(
-                        showBack ? back : front,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (showBack)
+                      Text(
+                        g.answer,
                         textAlign: TextAlign.center,
-                        style: (showBack ? FType.body : FType.headline).copyWith(color: fc.text),
+                        style: FType.label.copyWith(color: ink),
+                      ),
+                    Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          child: Directionality(
+                            textDirection: contentDirection(
+                              showBack ? back : front,
+                            ),
+                            child: MathText(
+                              showBack ? back : front,
+                              textAlign: TextAlign.center,
+                              style: (showBack ? FType.body : FType.headline)
+                                  .copyWith(color: fc.text),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: KSpace.sm),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          showBack
+                              ? Icons.flip_rounded
+                              : Icons.touch_app_rounded,
+                          size: 20,
+                          color: ink,
+                        ),
+                        const SizedBox(width: KSpace.xs),
+                        Flexible(
+                          child: Text(
+                            hint,
+                            textAlign: TextAlign.center,
+                            style: FType.bodyStrong.copyWith(color: ink),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             );
@@ -267,7 +379,8 @@ class _FlipCard extends StatelessWidget {
   }
 }
 
-/// Home (switch p2_world_map): ONE card back to the last level played.
+/// Home (switch p2_world_map): ONE slim row back to the last level played
+/// (founder, build 15): icon · "Continue: (world) · Level N" · chevron.
 class ContinuePlayingCard extends StatelessWidget {
   const ContinuePlayingCard({
     super.key,
@@ -288,46 +401,64 @@ class ContinuePlayingCard extends StatelessWidget {
     final fc = context.fc;
     final g = GamesStrings.of(context);
     final a = subject.color;
-    return Material(
-      color: fc.surface,
-      borderRadius: BorderRadius.circular(KRadius.card),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(KRadius.card),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(KSpace.md),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(KRadius.card),
-            border: Border.all(color: a.withValues(alpha: 0.45)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(color: a, shape: BoxShape.circle),
-                child: Icon(subject.icon, color: FhemtColors.onColor(a)),
-              ),
-              const SizedBox(width: KSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(g.continuePlaying, style: FType.bodyStrong.copyWith(color: fc.text)),
-                    Text(
-                      g.worldLevel(worldNumber, level),
-                      style: FType.caption.copyWith(color: fc.textSoft),
-                    ),
-                    if (worldTitle.isNotEmpty)
-                      MathText(
-                        worldTitle,
-                        style: FType.caption.copyWith(color: fc.textSoft),
-                      ),
-                  ],
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final world = worldTitle.isEmpty ? g.world(worldNumber) : worldTitle;
+    final style = FType.bodyStrong.copyWith(color: fc.text);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+      child: Material(
+        color: fc.surface,
+        borderRadius: BorderRadius.circular(KRadius.chip),
+        child: InkWell(
+          key: const ValueKey('continue-playing'),
+          borderRadius: BorderRadius.circular(KRadius.chip),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.md,
+              vertical: KSpace.xs,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(KRadius.chip),
+              border: Border.all(color: a.withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(color: a, shape: BoxShape.circle),
+                  child: Icon(
+                    Icons.play_arrow_rounded,
+                    size: 20,
+                    color: FhemtColors.onColor(a),
+                  ),
                 ),
-              ),
-              Icon(Icons.play_circle_fill_rounded, size: 36, color: a),
-            ],
+                const SizedBox(width: KSpace.md),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: MathText(
+                          '${g.continueShort}: $world',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: style,
+                        ),
+                      ),
+                      Text(' · ${g.level(level)}', maxLines: 1, style: style),
+                    ],
+                  ),
+                ),
+                Icon(
+                  rtl
+                      ? Icons.chevron_left_rounded
+                      : Icons.chevron_right_rounded,
+                  color: fc.textSoft,
+                ),
+              ],
+            ),
           ),
         ),
       ),

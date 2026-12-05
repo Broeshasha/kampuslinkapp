@@ -197,9 +197,9 @@ void main() {
     ])));
     await t.tap(find.text('Open the cards for this episode'));
     await t.tap(find.text('Play this episode'));
-    await t.tap(find.text('Continue playing'));
+    await t.tap(find.text('Continue: RC'));
     expect((opened, played, cont), (1, 1, 1));
-    expect(find.text('World 2 · Level 4'), findsOneWidget);
+    expect(find.text(' · Level 4'), findsOneWidget);
   });
 
   testWidgets('episode cards flip', (t) async {

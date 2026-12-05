@@ -20,8 +20,14 @@ import '../../data/home/home_repository.dart';
 import '../../data/home/spot_acted.dart';
 import '../../ui/fhemt/home/game_spots.dart';
 import '../../ui/fhemt/nb_strings.dart';
+import '../night_battle/nb_models.dart' show algiersDay;
+import '../night_battle/nb_remind.dart';
+import '../night_battle/nb_reminder_pref.dart';
 import '../night_battle/nb_repository.dart' show nbTonightProvider;
-import '../../ui/fhemt/home/spotlight.dart' show SpotSlide, SpotType;
+import '../reminders/reminder_slot_prompt.dart' show changeReminderSlot;
+import '../../data/reminders/reminder_controller.dart';
+import '../../ui/fhemt/home/spotlight.dart'
+    show SpotSideButton, SpotSlide, SpotType;
 import '../../ui/fhemt/games/episode_widgets.dart' show ContinuePlayingCard;
 import '../../ui/fhemt/tokens.dart' show FSubject, subjectForModule;
 import '../games/games_pages.dart' show GamesMapPage;
@@ -123,12 +129,14 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
   /// when its switch is on).
   Widget? _belowDaily5() {
     final channels = _channelsCard();
-    final challenge = ref.watch(phase2FlagsProvider).challenge &&
+    final challenge =
+        ref.watch(phase2FlagsProvider).challenge &&
         ref.watch(unlockProvider).has(3);
     // Night Battle: one card, only when tonight has a game (or a replay)
     // (not twice: while tonight's game is a spotlight slide, no card)
     final nb = _nbSpot();
-    final nightBattle = ref.watch(phase2FlagsProvider).nightBattle &&
+    final nightBattle =
+        ref.watch(phase2FlagsProvider).nightBattle &&
         ref.watch(bacStreamProvider) != null &&
         (nb == null ||
             ref.watch(spotActedProvider).contains(nbSpotId(nb.gameId)) ||
@@ -225,7 +233,9 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     if (!ref.watch(phase2FlagsProvider).nightBattle) return null;
     final g = ref.watch(nbTonightProvider).value?.game;
     if (g == null) return null;
-    final subject = g.subject == 'hg' ? FSubject.historyGeo : FSubject.parse(g.subject);
+    final subject = g.subject == 'hg'
+        ? FSubject.historyGeo
+        : FSubject.parse(g.subject);
     return NbSpot(
       gameId: g.id,
       subject: subject,
@@ -236,6 +246,38 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     );
   }
 
+  /// Night Battle slide before the game: «Remind me» right on the slide
+  /// (the lobby's own code path); then «Reminder set 20:20 ✓» (tap = off).
+  Widget? Function(SpotSlide)? _spotExtra() {
+    if (!ref.watch(phase2FlagsProvider).nightBattle) return null;
+    final tonight = ref.watch(nbTonightProvider).value;
+    final game = tonight?.game;
+    if (game == null) return null;
+    final day = (tonight?.day ?? '').isEmpty
+        ? algiersDay(DateTime.now())
+        : tonight!.day;
+    final on = ref.watch(nbReminderPrefsProvider).remindOn(day);
+    final time = nbReminderTime(game);
+    final s = NbStrings.of(context);
+    return (slide) {
+      if (slide.type != SpotType.nightBattle &&
+          slide.type != SpotType.bacNight) {
+        return null;
+      }
+      final start = slide.startsAt;
+      if (start == null || !DateTime.now().isBefore(start)) return null;
+      return SpotSideButton(
+        key: ValueKey(on ? 'spot-nb-reminded' : 'spot-nb-remind'),
+        icon: on
+            ? Icons.notifications_active_rounded
+            : Icons.notifications_none_rounded,
+        label: on ? '${s.reminderSet(time)} ✓' : s.remindMe,
+        onPressed: () =>
+            setNbRemindTonight(context, ref, day: day, on: !on, time: time),
+      );
+    };
+  }
+
   void _onSpot(SpotSlide slide) {
     Analytics.log('spot_tap', {'type': slide.type.name});
     unawaited(ref.read(spotActedProvider.notifier).add(slide.id));
@@ -243,9 +285,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     if ((slide.type == SpotType.playBot || slide.type == SpotType.newWorld) &&
         module is int) {
       Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute<void>(
-          builder: (_) => GamesMapPage(moduleId: module),
-        ),
+        MaterialPageRoute<void>(builder: (_) => GamesMapPage(moduleId: module)),
       );
       return;
     }
@@ -258,13 +298,13 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
   }
 
   Widget? _channelsCard() {
-    if (!ref.watch(phase2FlagsProvider).channels || !ref.watch(unlockProvider).has(2)) {
+    if (!ref.watch(phase2FlagsProvider).channels ||
+        !ref.watch(unlockProvider).has(2)) {
       return null;
     }
     final joinedAny = ref.watch(myChannelsProvider).isNotEmpty;
-    _suggestChannels ??= ChannelsSuggestRule(
-      ref.read(sharedPrefsProvider),
-    ).showToday(joinedAny: joinedAny);
+    _suggestChannels ??= ChannelsSuggestRule(ref.read(sharedPrefsProvider))
+        .showToday(joinedAny: joinedAny);
     if (joinedAny || !_suggestChannels!) return null;
     return ChannelsSuggestCard(onOpen: () => context.push('/channels'));
   }
@@ -285,7 +325,8 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
       ref.read(unlockProvider.notifier).newShown();
       if (text == null || _newShownThisSession) return;
       _newShownThisSession = true;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(text)));
     });
   }
 
@@ -300,6 +341,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     final lang = FhemtStrings.of(context).lang;
     final progress = ref.watch(daily5ProgressProvider);
     final isBac = ref.watch(bacStreamProvider) != null;
+    final reminder = ref.watch(reminderControllerProvider);
     _maybeCelebrate(info);
     final Daily5State daily5 = progress.done || (info?.daily5Today ?? false)
         ? Daily5State.done
@@ -322,12 +364,15 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                   : home?.load ?? FLoad.loading,
               savedAt: home?.savedAt,
               newStudent: home?.feed?.newStudent ?? false,
-              onRetry: () => ref.read(homeProvider.notifier).refresh(lang: lang),
+              onRetry: () =>
+                  ref.read(homeProvider.notifier).refresh(lang: lang),
               onSpotAction: _onSpot,
               gameSlides: _gameSlides(lang),
+              spotExtra: _spotExtra(),
               actedOn: ref.watch(spotActedProvider),
               now: DateTime.now(),
-              onChannels: ref.watch(phase2FlagsProvider).channels &&
+              onChannels:
+                  ref.watch(phase2FlagsProvider).channels &&
                       ref.watch(unlockProvider).has(2)
                   ? () => context.push('/channels')
                   : null,
@@ -343,6 +388,12 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                   ? 5
                   : progress.answers.length.clamp(0, 5),
               onDaily5: isBac ? () => context.push('/daily5') : null,
+              daily5ReminderTime: reminder != null && reminder.active
+                  ? reminder.studyTime
+                  : null,
+              onDaily5Reminder: isBac
+                  ? () => changeReminderSlot(context, ref)
+                  : null,
             ),
           ),
         ),

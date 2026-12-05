@@ -69,6 +69,11 @@ class NbStrings {
   );
   // ذكّرني الليلة = "remind me tonight"
   String get remindTonight => _t('ذكّرني الليلة', 'Me rappeler ce soir', 'Remind me tonight');
+  // ذكّرني = "remind me" (Home card / spotlight: tonight's game)
+  String get remindMe => _t('ذكّرني', 'Me rappeler', 'Remind me');
+  // التذكير على 20:20 = "the reminder at 20:20" (it is on)
+  String reminderSet(String hhmm) =>
+      _t('التذكير على $hhmm', 'Rappel à $hhmm', 'Reminder set $hhmm');
   // كل ليلة = "every night"
   String get remindEveryNight => _t('ذكّرني كل ليلة', 'Me rappeler chaque soir', 'Remind me every night');
   String get remindHint => _t(

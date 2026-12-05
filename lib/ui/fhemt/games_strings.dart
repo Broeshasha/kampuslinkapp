@@ -360,8 +360,8 @@ class GamesStrings {
   String cards(int n) => _t('$n بطاقات', '$n cartes', '$n cards');
   // NEEDS NATIVE CHECK: تحقق من فهمك الآن = "check your understanding now"
   String get testYourself => _t('تحقق من فهمك الآن', 'Teste-toi maintenant', 'Test yourself now');
-  // NEEDS NATIVE CHECK: "Tap the card to see the answer"
-  String get tapToFlip => _t('المس البطاقة لترى الجواب', 'Touche la carte pour voir la réponse', 'Tap the card to see the answer');
+  // NEEDS NATIVE CHECK: "Tap to see the answer" (founder's words, build 15)
+  String get tapToFlip => _t('المس لترى الجواب', 'Touche pour voir la réponse', 'Tap to see the answer');
   // NEEDS NATIVE CHECK: "Card N of M"
   String cardOf(int n, int m) => _t('البطاقة $n من $m', 'Carte $n sur $m', 'Card $n of $m');
   // NEEDS NATIVE CHECK: "Done"
@@ -378,6 +378,12 @@ class GamesStrings {
   // ----------------------------------------------------------------- Home
   // NEEDS NATIVE CHECK: "Continue" + "Subject · World 2 · Level 3"
   String get continuePlaying => _t('واصل اللعب', 'Continuer à jouer', 'Continue playing');
+  // NEEDS NATIVE CHECK: "Continue" (Home slim row: "Continue: World 2 · Level 3")
+  String get continueShort => _t('واصل', 'Continuer', 'Continue');
+  // NEEDS NATIVE CHECK: "Tap to flip back" (back of a flash card)
+  String get tapToFlipBack => _t('المس للرجوع إلى السؤال', 'Touche pour revenir à la question', 'Tap to flip back');
+  // NEEDS NATIVE CHECK: "Answer" (label on the back of a flash card)
+  String get answer => _t('الجواب', 'Réponse', 'Answer');
 
   // ------------------------------------------------------ Home spotlight
   // NEEDS NATIVE CHECK: "Play against the bot"
