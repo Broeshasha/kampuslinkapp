@@ -1195,7 +1195,11 @@ class ReminderPromptView extends StatefulWidget {
     this.onChoose,
     this.title,
     this.initial,
+    this.times,
   });
+
+  /// Slot -> time shown (Ramadan: the later times); null = the normal ones.
+  final Map<String, String>? times;
 
   /// 'after_school' / 'after_dinner' / 'late_evening', or null = not now.
   final ValueChanged<String?>? onChoose;
@@ -1221,19 +1225,19 @@ class _ReminderPromptViewState extends State<ReminderPromptView> {
       (
         'after_school',
         s.slotAfterSchool,
-        reminderSlotTimes['after_school']!,
+        widget.times?['after_school'] ?? reminderSlotTimes['after_school']!,
         Icons.backpack_outlined,
       ),
       (
         'after_dinner',
         s.slotAfterDinner,
-        reminderSlotTimes['after_dinner']!,
+        widget.times?['after_dinner'] ?? reminderSlotTimes['after_dinner']!,
         Icons.dinner_dining_outlined,
       ),
       (
         'late_evening',
         s.slotLate,
-        reminderSlotTimes['late_evening']!,
+        widget.times?['late_evening'] ?? reminderSlotTimes['late_evening']!,
         Icons.nightlight_outlined,
       ),
     ];

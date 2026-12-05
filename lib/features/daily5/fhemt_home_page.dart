@@ -27,6 +27,7 @@ import '../night_battle/nb_remind.dart';
 import '../night_battle/nb_reminder_pref.dart';
 import '../night_battle/nb_repository.dart' show nbTonightProvider;
 import '../reminders/reminder_slot_prompt.dart' show changeReminderSlot;
+import '../../data/reminders/ramadan.dart' show shownReminderTime;
 import '../../data/reminders/reminder_controller.dart';
 import '../../ui/fhemt/home/spotlight.dart'
     show SpotSideButton, SpotSlide, SpotType;
@@ -419,7 +420,11 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                     : progress.answers.length.clamp(0, 5),
                 onDaily5: isBac ? () => context.push('/daily5') : null,
                 daily5ReminderTime: reminder != null && reminder.active
-                    ? reminder.studyTime
+                    ? shownReminderTime(
+                        reminder.studyTime,
+                        ref.watch(sharedPrefsProvider),
+                        DateTime.now(),
+                      )
                     : null,
                 onDaily5Reminder: isBac
                     ? () => changeReminderSlot(context, ref)

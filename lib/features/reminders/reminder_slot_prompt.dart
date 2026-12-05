@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/analytics/analytics.dart';
 import '../../core/errors/result.dart';
+import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../data/providers.dart';
+import '../../data/reminders/ramadan.dart';
 import '../../data/reminders/reminder_controller.dart';
 import '../../data/reminders/reminder_state.dart';
 import '../../ui/fhemt/core/core_loop.dart';
@@ -39,6 +41,7 @@ Future<void> askReminderSlot(BuildContext context, WidgetRef ref) async {
     backgroundColor: Colors.transparent,
     builder: (sheet) => SingleChildScrollView(
       child: ReminderPromptView(
+        times: shownSlotTimes(ref.read(sharedPrefsProvider), DateTime.now()),
         onChoose: (s) => Navigator.of(sheet).pop(s ?? ''),
       ),
     ),
@@ -47,7 +50,11 @@ Future<void> askReminderSlot(BuildContext context, WidgetRef ref) async {
   await applyReminderSlot(ref, slot.isEmpty ? null : slot);
   final time = slot.isEmpty ? null : reminderSlotTimes[slot];
   if (time != null && context.mounted) {
-    await askExactInContext(context, ref, time: time);
+    await askExactInContext(
+      context,
+      ref,
+      time: shownReminderTime(time, ref.read(sharedPrefsProvider), DateTime.now()),
+    );
   }
 }
 
@@ -77,6 +84,7 @@ Future<void> changeReminderSlot(BuildContext context, WidgetRef ref) async {
       child: ReminderPromptView(
         title: title,
         initial: current,
+        times: shownSlotTimes(ref.read(sharedPrefsProvider), DateTime.now()),
         onChoose: (s) => Navigator.of(sheet).pop(s ?? ''),
       ),
     ),
@@ -85,6 +93,10 @@ Future<void> changeReminderSlot(BuildContext context, WidgetRef ref) async {
   await applyReminderSlot(ref, slot);
   final time = reminderSlotTimes[slot];
   if (time != null && context.mounted) {
-    await askExactInContext(context, ref, time: time);
+    await askExactInContext(
+      context,
+      ref,
+      time: shownReminderTime(time, ref.read(sharedPrefsProvider), DateTime.now()),
+    );
   }
 }

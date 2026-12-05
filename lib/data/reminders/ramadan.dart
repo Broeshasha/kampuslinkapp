@@ -143,3 +143,21 @@ class RamadanConfig {
     } catch (_) {}
   }
 }
+
+String _hm(int m) =>
+    '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+
+/// What the student SEES for a reminder time on [now]'s day: a slot time
+/// ("20:30") shows its Ramadan time ("22:15") on a Ramadan day; a student's
+/// own time is shown as it is. The saved setting never changes (the plan
+/// moves the slot the same way), so after Ramadan the normal time is back.
+String shownReminderTime(String hhmm, SharedPreferences prefs, DateTime now) {
+  final m = RamadanConfig.read(prefs)?.on(now)?.slotMinuteFor(hhmm);
+  return m == null ? hhmm : _hm(m);
+}
+
+/// The three slot times as shown on [now]'s day (see [shownReminderTime]).
+Map<String, String> shownSlotTimes(SharedPreferences prefs, DateTime now) => {
+  for (final e in normalSlotTimes.entries)
+    e.key: shownReminderTime(e.value, prefs, now),
+};

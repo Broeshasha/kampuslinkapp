@@ -63,4 +63,20 @@ void main() {
     await prefs.setString(ramadanCacheKey, '{broken');
     expect(RamadanConfig.read(prefs), isNull);
   });
+
+  test('shown reminder times: slot times move on a Ramadan day only', () async {
+    SharedPreferences.setMockInitialValues({ramadanCacheKey: jsonEncode(file)});
+    final prefs = await SharedPreferences.getInstance();
+    final ramadan = DateTime(2027, 2, 10, 12);
+    final normal = DateTime(2027, 4, 1, 12);
+    expect(shownReminderTime('20:30', prefs, ramadan), '22:15');
+    expect(shownReminderTime('19:00', prefs, ramadan), '19:00');
+    expect(shownReminderTime('20:30', prefs, normal), '20:30');
+    expect(shownSlotTimes(prefs, ramadan), {
+      'after_school': '21:15',
+      'after_dinner': '22:15',
+      'late_evening': '22:45',
+    });
+    expect(shownSlotTimes(prefs, normal), reminderSlotTimes);
+  });
 }
