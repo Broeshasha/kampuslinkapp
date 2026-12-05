@@ -10,9 +10,9 @@ import '../../core/theme/tokens.dart';
 import '../../data/profile/study_level.dart' show visibleModulesProvider;
 import '../../data/reels/reel_answers.dart';
 import '../../data/reels/reels_source.dart';
-import '../../l10n/app_localizations.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/look.dart';
+import '../../ui/fhemt/report_button.dart';
 import '../../ui/fhemt/shell_strings.dart';
 import '../../ui/fhemt/skeleton.dart';
 import '../../ui/fhemt/tokens.dart';
@@ -253,7 +253,6 @@ class _ReelFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
-    final l10n = AppLocalizations.of(context);
     final top = MediaQuery.paddingOf(context).top;
     return AccentWash(
       accent: accent,
@@ -279,11 +278,10 @@ class _ReelFrame extends StatelessWidget {
                     ),
                   ),
                   if (onReport != null)
-                    IconButton(
+                    // the app's one «⋯ → Report a mistake» entry
+                    KeyedSubtree(
                       key: const ValueKey('reel-report'),
-                      tooltip: l10n.reportMistake,
-                      onPressed: onReport,
-                      icon: Icon(Icons.flag_outlined, color: fc.textSoft),
+                      child: ReportMistakeButton(onReport: onReport!),
                     ),
                 ],
               ),

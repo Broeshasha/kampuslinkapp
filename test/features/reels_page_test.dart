@@ -233,6 +233,8 @@ void main() {
     expect(find.byKey(const ValueKey('reel-report')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('reel-report')));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Report a mistake').last);
+    await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
