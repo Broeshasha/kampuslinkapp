@@ -259,6 +259,10 @@ class FigureBlock extends StatelessWidget {
           child: Image.network(
             url,
             height: 200 * style.scale,
+            // decoded at the shown height (aspect kept), not full size
+            cacheHeight:
+                (200 * style.scale * MediaQuery.devicePixelRatioOf(context))
+                    .round(),
             fit: BoxFit.contain,
             semanticLabel: caption,
             errorBuilder: (context, error, stack) => const SizedBox.shrink(),

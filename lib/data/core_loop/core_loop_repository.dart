@@ -30,6 +30,32 @@ class PrefsCoreLoopCache implements CoreLoopCache {
   @override
   Future<void> write(String path, String json) =>
       prefs.setString('$_prefix$path', json);
+
+  /// Drops the copies of past days (one Daily 5 file per day was kept
+  /// forever). Android rewrites the WHOLE settings file on every save and
+  /// waits for it when the app goes to the background: a settings file
+  /// that only grows is a classic "app not responding" on slow phones.
+  /// Returns how many copies were dropped.
+  static Future<int> prune(SharedPreferences prefs, DateTime now) async {
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final day = RegExp(r'/(\d{4})-(\d{2})-(\d{2})\.json$');
+    var dropped = 0;
+    for (final k in prefs.getKeys().toList()) {
+      if (!k.startsWith('${_prefix}v1/daily5/')) continue;
+      final m = day.firstMatch(k);
+      if (m == null) continue;
+      final d = DateTime.utc(
+        int.parse(m.group(1)!),
+        int.parse(m.group(2)!),
+        int.parse(m.group(3)!),
+      );
+      if (today.difference(d).inDays > 2) {
+        await prefs.remove(k);
+        dropped++;
+      }
+    }
+    return dropped;
+  }
 }
 
 /// The core loop's data: the first match (1.5.0) and, later, «تحدي اليوم».

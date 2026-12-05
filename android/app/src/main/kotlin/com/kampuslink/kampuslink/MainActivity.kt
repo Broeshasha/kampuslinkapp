@@ -1,5 +1,7 @@
 package com.kampuslink.kampuslink
 
+import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -15,6 +17,30 @@ class MainActivity : FlutterActivity() {
     // some brands). No REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission: nothing to declare in Play Console.
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Low-end detection for the lite look: total RAM + Android's own
+        // "low RAM device" flag. Read only, nothing personal, no permission.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fhemt/device")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "memory") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                try {
+                    val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                    val info = ActivityManager.MemoryInfo()
+                    am.getMemoryInfo(info)
+                    result.success(
+                        mapOf(
+                            "totalMem" to info.totalMem,
+                            "lowRam" to am.isLowRamDevice,
+                            "memoryClass" to am.memoryClass,
+                            "cores" to Runtime.getRuntime().availableProcessors(),
+                        )
+                    )
+                } catch (e: Exception) {
+                    result.error("device", e.message, null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fhemt/power").setMethodCallHandler { call, result ->
             when (call.method) {
                 "status" -> {

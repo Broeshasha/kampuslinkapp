@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/theme/tokens.dart';
+import 'fhemt/look.dart';
 
 /// A small one-shot confetti burst (no package). Ignores touches, and
 /// shows nothing when the phone asks to reduce motion.
@@ -34,7 +35,7 @@ class _ConfettiBurstState extends State<ConfettiBurst>
     vsync: this,
     duration: const Duration(milliseconds: 1800),
   )..forward();
-  late final List<_Piece> _pieces = List.generate(70, (_) => _Piece(_random));
+  List<_Piece>? _pieces;
   late final math.Random _random = math.Random(widget.seed);
 
   @override
@@ -46,12 +47,17 @@ class _ConfettiBurstState extends State<ConfettiBurst>
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) return const SizedBox.shrink();
+    // lite (weak phone): half the pieces
+    final pieces = _pieces ??= List.generate(
+      FhemtLook.of(context).lite ? 30 : 70,
+      (_) => _Piece(_random),
+    );
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) => CustomPaint(
           size: Size.infinite,
-          painter: _ConfettiPainter(_pieces, _controller.value),
+          painter: _ConfettiPainter(pieces, _controller.value),
         ),
       ),
     );

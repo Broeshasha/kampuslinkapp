@@ -6,12 +6,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
 import 'app/install_referrer.dart';
+import 'core/auth/auth_controller.dart';
+import 'core/device/device_class.dart';
+import 'core/errors/crash_context.dart';
 import 'core/errors/error_handlers.dart';
 import 'core/firebase/firebase_bootstrap.dart';
 import 'core/l10n/locale_controller.dart';
 import 'core/logging/logger.dart';
 import 'core/logging/startup_trace.dart';
+import 'core/net/http_timeouts.dart';
 import 'core/supabase/supabase_bootstrap.dart';
+import 'data/core_loop/core_loop_repository.dart' show PrefsCoreLoopCache;
 import 'data/reminders/exact_reminders.dart'
     show exactRemindersProvider, registerNbPushHandler;
 import 'data/unlock/unlock_stages.dart';
@@ -27,6 +32,7 @@ void main() {
     startupTrace.mark('main');
     WidgetsFlutterBinding.ensureInitialized();
     installErrorHandlers();
+    installHttpTimeouts(); // connect <= 8 s on poor networks
     registerFontLicenses();
     final prefs = await SharedPreferences.getInstance();
     await initUnlock(prefs); // job 7: before any sign-in
@@ -35,6 +41,9 @@ void main() {
       overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
     );
     container.read(backendStartingProvider.notifier).set(true);
+    // weak phone -> lite look (last run's answer is used at once; the
+    // fresh one replaces it in a few ms)
+    unawaited(container.read(deviceLowEndProvider.notifier).detect());
     unawaited(
       container
           .read(appDatabaseProvider)
@@ -47,6 +56,21 @@ void main() {
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       startupTrace.mark('first frame');
+      // crash reports carry the Supabase uid only (never a name/email)
+      container.listen(
+        authControllerProvider.select((a) => a.userId),
+        (_, id) => CrashContext.setUser(id),
+        fireImmediately: true,
+      );
+      // housekeeping a few seconds after Home is up
+      Timer(const Duration(seconds: 6), () {
+        unawaited(
+          PrefsCoreLoopCache.prune(
+            prefs,
+            DateTime.now(),
+          ).catchError((Object _) => 0),
+        );
+      });
       unawaited(
         initFirebase().then((_) {
           startupTrace.mark('firebase ready');
