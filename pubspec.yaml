@@ -36,6 +36,8 @@ dependencies:
   firebase_messaging: ^16.7.1
   audioplayers: ^6.8.1
   webview_flutter: ^4.14.1
+  # Android-only switch for Turnstile: third-party cookies (guest start)
+  webview_flutter_android: ^4.14.1
   share_plus: ^13.3.1
   play_install_referrer: ^0.6.0
 dev_dependencies:

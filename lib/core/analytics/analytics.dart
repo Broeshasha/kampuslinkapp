@@ -38,6 +38,7 @@ class Analytics {
     'nb_joined',
     // guest mode (no ids)
     'guest_created',
+    'guest_failed', // param code only (e.g. cf_timeout, captcha_failed)
     // core loop (numbers only)
     'daily5_started',
     'daily5_finished',
@@ -136,7 +137,9 @@ class Analytics {
       if (p.endsWith('/practice')) return 'practice_list';
       if (p.endsWith('/exams')) return 'exam_list';
       if (p.endsWith('/chat')) return 'module_chat';
-      return p.split('/').where((s) => s.isNotEmpty).length >= 2 ? 'module' : 'modules';
+      return p.split('/').where((s) => s.isNotEmpty).length >= 2
+          ? 'module'
+          : 'modules';
     }
     if (p.startsWith('/profile')) {
       final rest = p.substring('/profile'.length).replaceAll('/', '');

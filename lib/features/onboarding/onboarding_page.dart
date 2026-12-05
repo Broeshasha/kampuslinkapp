@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/brand_logo.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/legal_links.dart';
 import '../auth/google_sign_in_button.dart';
 import '../auth/guest_start_button.dart';
@@ -21,9 +22,12 @@ import 'onboarding_status.dart';
 import 'step_layout.dart';
 import 'studies_step.dart';
 
-/// 5 steps: welcome (+ language) -> Google -> studies -> study reminders
-/// -> download.
+/// First screen: welcome (+ language) with «ابدأ» Start (= guest, no Google)
+/// and one small link "Already have an account? Sign in" -> step 1 (Google,
+/// for 1.4.0 students). Then studies (or the 1.5.0 flow when p2_onboarding).
 /// Already signed in (old accounts) -> starts at studies. Back always works.
+/// An existing account signed in from step 1 whose profile is complete goes
+/// straight to Home with its progress (no onboarding again).
 class OnboardingPage extends ConsumerStatefulWidget {
   const OnboardingPage({super.key});
 
@@ -37,6 +41,10 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   /// 1.5.0 flow: the student picked University -> the existing studies form.
   bool _university = false;
 
+  /// Signed in from the "Already have an account?" screen: wait for the
+  /// profile, then Home (complete) or the onboarding (new / unfinished).
+  bool _returning = false;
+
   @override
   void initState() {
     super.initState();
@@ -44,7 +52,14 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     Analytics.log('onboarding_start');
   }
 
-  static const _stepNames = ['welcome', 'sign_in', 'studies', 'reminders', 'motivation', 'download'];
+  static const _stepNames = [
+    'welcome',
+    'sign_in',
+    'studies',
+    'reminders',
+    'motivation',
+    'download',
+  ];
 
   void _go(int step) {
     setState(() => _step = step);
@@ -66,11 +81,29 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen<bool>(isSignedInProvider, (previous, next) {
-      if (next && _step < 2) _go(2);
+      if (next && _step < 2) {
+        _returning = _step == 1;
+        _go(2);
+      }
     });
+    if (_returning) {
+      final status = ref.watch(onboardingStatusProvider);
+      if (status == OnboardingStatus.done) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) context.go('/home');
+        });
+      } else if (status == OnboardingStatus.needed) {
+        _returning = false; // new or unfinished account: the onboarding
+      }
+      if (_returning) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+    }
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     // 1.5.0 (app_config p2_onboarding): stream -> username -> first match.
-    if (_step >= 2 && !_university && ref.watch(phase2FlagsProvider).onboarding) {
+    if (_step >= 2 &&
+        !_university &&
+        ref.watch(phase2FlagsProvider).onboarding) {
       return FhemtOnboardingFlow(
         onFinish: _finish,
         onUniversity: () => setState(() => _university = true),
@@ -78,7 +111,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     }
     final Widget body = switch (_step) {
       0 => _WelcomeStep(
-        onNext: () => _go(ref.read(isSignedInProvider) ? 2 : 1),
+        onSignIn: () => _go(1),
+        // back from studies while signed in: never a second (guest) account
+        onContinue: ref.read(isSignedInProvider) ? () => _go(2) : null,
       ),
       1 => const _SignInStep(),
       2 => StudiesStep(onDone: () => _go(3)),
@@ -167,13 +202,17 @@ class _StepDots extends StatelessWidget {
 }
 
 class _WelcomeStep extends StatelessWidget {
-  const _WelcomeStep({required this.onNext});
+  const _WelcomeStep({required this.onSignIn, this.onContinue});
 
-  final VoidCallback onNext;
+  final VoidCallback onSignIn;
+
+  /// Already signed in: «ابدأ» just continues (no guest, no link).
+  final VoidCallback? onContinue;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final s = FhemtStrings.of(context);
     final kc = context.kc;
     final theme = Theme.of(context).textTheme;
     return OnboardingStepLayout(
@@ -195,18 +234,39 @@ class _WelcomeStep extends StatelessWidget {
         Text(l10n.languageLabel, style: TextStyle(color: kc.textSecondary)),
         const SizedBox(height: KSpace.sm),
         const LanguagePicker(),
+        const SizedBox(height: KSpace.xl),
+        const LegalLinksLine(),
       ],
-      action: FilledButton(onPressed: onNext, child: Text(l10n.onboardingNext)),
+      // «ابدأ» = a guest account; the only other way in is the small link
+      action: onContinue != null
+          ? FilledButton(onPressed: onContinue, child: Text(s.startNow))
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const GuestStartButton(),
+                TextButton(
+                  onPressed: onSignIn,
+                  style: TextButton.styleFrom(
+                    textStyle: theme.bodySmall,
+                    foregroundColor: kc.textSecondary,
+                  ),
+                  child: Text(s.haveAccountSignIn, textAlign: TextAlign.center),
+                ),
+              ],
+            ),
     );
   }
 }
 
+/// "Already have an account? Sign in": for students of 1.4.0 and earlier
+/// (Google is the only sign-in the app has; no e-mail sign-in exists).
 class _SignInStep extends StatelessWidget {
   const _SignInStep();
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final s = FhemtStrings.of(context);
     final kc = context.kc;
     return OnboardingStepLayout(
       items: [
@@ -214,25 +274,21 @@ class _SignInStep extends StatelessWidget {
         Icon(Icons.cloud_sync_rounded, size: 72, color: kc.accentText),
         const SizedBox(height: KSpace.xl),
         Text(
-          l10n.onboardingSignInTitle,
+          s.welcomeBack,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineSmall
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: KSpace.md),
         Text(
-          l10n.onboardingSignInBody,
+          s.signInBackBody,
           textAlign: TextAlign.center,
           style: TextStyle(color: kc.textSecondary),
         ),
         const SizedBox(height: KSpace.xl),
         const LegalLinksLine(),
       ],
-      action: const Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [GoogleSignInButton(), GuestStartButton()],
-      ),
+      action: const GoogleSignInButton(),
     );
   }
 }
