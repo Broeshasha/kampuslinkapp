@@ -56,6 +56,33 @@ class LessonViewState extends State<LessonView> {
   final _keys = <int, GlobalKey>{};
   String? _currentId;
 
+  /// Blocks built so far. A long lesson (100+ blocks with formulas and
+  /// figures) is built a few blocks per frame instead of all in the first
+  /// one: on a 2 GB phone the old single first frame took seconds ("app
+  /// not responding"). The top of the lesson shows at once.
+  static const firstBlocks = 12;
+  static const blocksPerFrame = 6;
+  late int _built;
+  bool _growing = false;
+
+  bool get _allBuilt => _built >= widget.blocks.length;
+
+  void _grow() {
+    if (_growing || _allBuilt) return;
+    _growing = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _growing = false;
+      if (!mounted || _allBuilt) return;
+      setState(() {
+        _built = (_built + blocksPerFrame).clamp(0, widget.blocks.length);
+      });
+      _grow();
+    });
+  }
+
+  int _indexOf(String? id) =>
+      id == null ? -1 : widget.blocks.indexWhere((b) => '${b['id']}' == id);
+
   /// The block at the top of the screen (null until the first scroll/jump).
   String? get currentBlockId => _currentId;
 
@@ -71,6 +98,11 @@ class LessonViewState extends State<LessonView> {
       ),
     );
     final id = widget.initialBlockId;
+    // the resume block (and a screen below it) is in the first frame
+    _built = (_indexOf(id) + 4)
+        .clamp(firstBlocks, firstBlocks + widget.blocks.length)
+        .clamp(0, widget.blocks.length);
+    _grow();
     if (id != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => jumpToBlock(id));
     }
@@ -79,6 +111,8 @@ class LessonViewState extends State<LessonView> {
   @override
   void didUpdateWidget(LessonView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_built > widget.blocks.length) _built = widget.blocks.length;
+    _grow();
     final id = _currentId;
     if (id != null &&
         (oldWidget.language != widget.language ||
@@ -99,6 +133,14 @@ class LessonViewState extends State<LessonView> {
   void jumpToBlock(String id, [int tries = 0]) {
     if (!mounted) return;
     final index = widget.blocks.indexWhere((b) => '${b['id']}' == id);
+    if (index >= _built) {
+      // not built yet: build up to it, then jump
+      setState(() => _built = (index + 4).clamp(0, widget.blocks.length));
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => jumpToBlock(id, tries),
+      );
+      return;
+    }
     final target = index < 0 ? null : _keys[index]?.currentContext;
     if (target == null) return;
     // Crash fix ("RenderBox was not laid out"): wait until the block and
@@ -179,7 +221,7 @@ class LessonViewState extends State<LessonView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (header != null) MaxWidth(child: header),
-                  for (var i = 0; i < widget.blocks.length; i++) ...[
+                  for (var i = 0; i < _built; i++) ...[
                     KeyedSubtree(
                       key: _keyFor(i),
                       child: MaxWidth(
@@ -210,7 +252,7 @@ class LessonViewState extends State<LessonView> {
                         ),
                       ),
                   ],
-                  if (footer != null) MaxWidth(child: footer),
+                  if (footer != null && _allBuilt) MaxWidth(child: footer),
                 ],
               ),
             ),

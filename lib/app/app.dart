@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/app_config.dart';
+import '../core/device/device_class.dart';
 import '../core/l10n/locale_controller.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
 import '../data/shop/shop_providers.dart';
 import '../l10n/app_localizations.dart';
+import '../ui/fhemt/look.dart';
 import 'router.dart';
 import 'sync_triggers.dart';
 
@@ -28,8 +30,13 @@ class KampusLinkApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       localeListResolutionCallback: resolveLocale,
-      builder: (context, child) => SyncTriggers(
-        child: UpdateGate(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => Consumer(
+        builder: (context, ref, _) => FhemtDeviceLite(
+          lite: ref.watch(liteLookProvider),
+          child: SyncTriggers(
+            child: UpdateGate(child: child ?? const SizedBox.shrink()),
+          ),
+        ),
       ),
     );
   }

@@ -24,12 +24,29 @@ class FhemtLook extends InheritedWidget {
     final reduce =
         (w?.forceReduceMotion ?? false) ||
         MediaQuery.maybeDisableAnimationsOf(context) == true;
-    return FhemtLookData(lite: w?.lite ?? false, reduceMotion: reduce);
+    final lite = (w?.lite ?? false) || FhemtDeviceLite.of(context);
+    return FhemtLookData(lite: lite, reduceMotion: reduce);
   }
 
   @override
   bool updateShouldNotify(FhemtLook old) =>
       old.lite != lite || old.forceReduceMotion != forceReduceMotion;
+}
+
+/// The app-wide lite decision (weak phone, server switch or the student's
+/// choice: liteLookProvider), set once at the app root. Every FhemtLook
+/// below is lite when this is on, even one that does not ask for it.
+class FhemtDeviceLite extends InheritedWidget {
+  const FhemtDeviceLite({super.key, required this.lite, required super.child});
+
+  final bool lite;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FhemtDeviceLite>()?.lite ??
+      false;
+
+  @override
+  bool updateShouldNotify(FhemtDeviceLite old) => old.lite != lite;
 }
 
 @immutable
