@@ -16,7 +16,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.tap(find.byIcon(Icons.account_circle_outlined));
     await tester.pumpAndSettle();
     await tester.tap(find.text('\u0627\u0644\u0639\u0631\u0628\u064a\u0629'));
     await tester.pumpAndSettle();
