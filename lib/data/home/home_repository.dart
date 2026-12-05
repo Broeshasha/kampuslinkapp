@@ -1,0 +1,126 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+
+import '../../core/auth/auth_controller.dart';
+import '../../core/auth/auth_repository.dart' show authRepositoryProvider;
+import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
+import '../../ui/fhemt/channels/channel_screens.dart' show FLoad;
+import '../../ui/fhemt/models.dart';
+import '../../core/net/host_fallback.dart';
+
+/// The kl-home Worker (launch job 4): the student's home.json.
+/// Our domain first, workers.dev if it does not answer (host_fallback.dart).
+const homeUrl = 'https://home.kampus-link.com/v1/home';
+
+const homeCacheKey = 'home_json_cache';
+const homeCacheAtKey = 'home_json_saved_at';
+
+/// What Home shows: the feed (null = nothing yet), how it was loaded, and
+/// when the shown copy was saved (offline chip).
+class HomeData {
+  const HomeData({this.feed, this.load = FLoad.loading, this.savedAt});
+  final HomeFeed? feed;
+  final FLoad load;
+  final DateTime? savedAt;
+}
+
+typedef HomeFetch = Future<http.Response> Function(
+  Uri url,
+  Map<String, String> headers,
+);
+
+final homeFetchProvider = Provider<HomeFetch>(
+  (ref) =>
+      (url, headers) => HostFallback.send(
+        url,
+        (u) =>
+            http.get(u, headers: headers).timeout(const Duration(seconds: 10)),
+      ),
+);
+
+/// The login token for the Worker (null = signed out).
+final homeTokenProvider = Provider<String? Function()>(
+  (ref) =>
+      () => ref.read(authRepositoryProvider).session?.accessToken,
+);
+
+/// Shows the last saved copy at once (offline too), then asks the Worker.
+/// The Worker caches 15 min per student, so asking on every Home open costs
+/// Supabase nothing extra.
+class HomeController extends AsyncNotifier<HomeData> {
+  HomeFetch get _fetch => ref.read(homeFetchProvider);
+
+  HomeData _saved() {
+    final prefs = ref.read(sharedPrefsProvider);
+    try {
+      final raw = prefs.getString(homeCacheKey);
+      final v = raw == null ? null : jsonDecode(raw);
+      if (v is Map<String, dynamic>) {
+        return HomeData(
+          feed: HomeFeed.fromJson(v),
+          load: FLoad.offline,
+          savedAt: DateTime.tryParse(prefs.getString(homeCacheAtKey) ?? ''),
+        );
+      }
+    } catch (_) {}
+    return const HomeData(load: FLoad.loading);
+  }
+
+  @override
+  Future<HomeData> build() async {
+    ref.watch(authControllerProvider.select((a) => a.userId));
+    final saved = _saved();
+    unawaited(Future.microtask(refresh));
+    return saved;
+  }
+
+  Future<void> refresh({String lang = 'ar'}) async {
+    // The first refresh starts inside build(): wait for build's own result
+    // to land first, or a fast failure (no token, offline) is overwritten
+    // by build's "loading" and Home shows skeletons forever.
+    try {
+      await future;
+    } catch (_) {}
+    try {
+      // no login token yet (starting offline, backend not up): the saved
+      // Home, never an endless loading state
+      final token = ref.read(homeTokenProvider)();
+      if (token == null) throw StateError('no token');
+      final r = await _fetch(Uri.parse('$homeUrl?lang=$lang'), {
+        'authorization': 'Bearer $token',
+      });
+      if (r.statusCode != 200) throw StateError('home ${r.statusCode}');
+      final body = utf8.decode(r.bodyBytes);
+      final v = jsonDecode(body);
+      if (v is! Map<String, dynamic>) throw const FormatException('home');
+      final now = DateTime.now();
+      final prefs = ref.read(sharedPrefsProvider);
+      await prefs.setString(homeCacheKey, body);
+      await prefs.setString(homeCacheAtKey, now.toIso8601String());
+      if (ref.mounted) {
+        state = AsyncData(
+          HomeData(feed: HomeFeed.fromJson(v), load: FLoad.ready, savedAt: now),
+        );
+      }
+    } catch (_) {
+      // offline / Worker busy: keep the saved copy (marked offline / error)
+      final cur = state.value;
+      if (ref.mounted) {
+        state = AsyncData(
+          HomeData(
+            feed: cur?.feed,
+            load: cur?.feed == null ? FLoad.error : FLoad.offline,
+            savedAt: cur?.savedAt,
+          ),
+        );
+      }
+    }
+  }
+}
+
+final homeProvider = AsyncNotifierProvider<HomeController, HomeData>(
+  HomeController.new,
+);

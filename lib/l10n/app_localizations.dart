@@ -2607,6 +2607,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other streams are coming soon.'**
   String get bacOtherStreamsSoon;
+
+  /// No description provided for @examModeStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Question by question'**
+  String get examModeStep;
+
+  /// No description provided for @examModeStepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One question per screen, timed by its points. Time you save carries over.'**
+  String get examModeStepHint;
+
+  /// No description provided for @examModeFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full paper (real bac)'**
+  String get examModeFull;
+
+  /// No description provided for @examQuestionOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Question {n} of {total}'**
+  String examQuestionOf(int n, int total);
+
+  /// No description provided for @examExerciseText.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise text'**
+  String get examExerciseText;
+
+  /// No description provided for @examSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get examSkip;
+
+  /// No description provided for @examNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get examNext;
+
+  /// No description provided for @examQuestionTimeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Time\'s up for this question - next one.'**
+  String get examQuestionTimeUp;
+
+  /// No description provided for @examTimeSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'+{time} saved'**
+  String examTimeSaved(String time);
+
+  /// No description provided for @examTotalLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Total {time}'**
+  String examTotalLeft(String time);
+
+  /// No description provided for @examSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper finished'**
+  String get examSummaryTitle;
+
+  /// No description provided for @examSummaryLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} answered · {skipped} skipped · {late} out of time'**
+  String examSummaryLine(int done, int skipped, int late);
+
+  /// No description provided for @examCorrectNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct my answers'**
+  String get examCorrectNow;
 }
 
 class _AppLocalizationsDelegate

@@ -17,6 +17,9 @@ import '../../ui/states.dart';
 /// year come from catalog.levels (no list in the app); Save ->
 /// set_study_level, queued when offline (lead WP17/18-2).
 Future<void> showStudyLevelSheet(BuildContext context, WidgetRef ref) async {
+  // Crash fix: the page can be closed while the sheet is open; a WidgetRef
+  // is dead then. The container lives as long as the app.
+  final container = ProviderScope.containerOf(context, listen: false);
   final level = ref.read(studyLevelProvider);
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -37,10 +40,10 @@ Future<void> showStudyLevelSheet(BuildContext context, WidgetRef ref) async {
     ),
   );
   if (choice == null) return;
-  final r = await ref
+  final r = await container
       .read(studyLevelProvider.notifier)
       .save(choice.$1, choice.$2);
-  final pending = ref.read(studyLevelProvider).pending;
+  final pending = container.read(studyLevelProvider).pending;
   messenger.showSnackBar(
     SnackBar(
       content: Text(switch (r) {

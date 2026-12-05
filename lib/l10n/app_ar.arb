@@ -427,5 +427,18 @@
   "weekFreezeUsed": "حافظ تجميد الأسبوع على أسابيعك المتتالية.",
   "blockAnswer": "الإجابة",
   "showAnswer": "أظهر الإجابة",
-  "bacOtherStreamsSoon": "الشعب الأخرى قريبًا."
+  "bacOtherStreamsSoon": "الشعب الأخرى قريبًا.",
+  "examModeStep": "سؤالًا بسؤال",
+  "examModeStepHint": "سؤال واحد في كل شاشة، بوقت حسب نقاطه. الوقت الذي توفّره يُضاف إلى الأسئلة التالية.",
+  "examModeFull": "الموضوع كاملًا (مثل البكالوريا)",
+  "examQuestionOf": "السؤال {n} من {total}",
+  "examExerciseText": "نص التمرين",
+  "examSkip": "تخطّ",
+  "examNext": "التالي",
+  "examQuestionTimeUp": "انتهى وقت هذا السؤال - ننتقل إلى التالي.",
+  "examTimeSaved": "+{time} موفَّر",
+  "examTotalLeft": "المجموع {time}",
+  "examSummaryTitle": "انتهى الموضوع",
+  "examSummaryLine": "{done} مُجاب · {skipped} متخطّى · {late} انتهى وقته",
+  "examCorrectNow": "صحّح إجاباتي"
 }

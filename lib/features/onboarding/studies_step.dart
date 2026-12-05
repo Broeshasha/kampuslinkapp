@@ -153,6 +153,7 @@ class _StudiesStepState extends ConsumerState<StudiesStep> {
       return;
     }
     setState(() => _busy = true);
+    final container = ProviderScope.containerOf(context, listen: false);
     final result = await guard<void>(() async {
       await api.completeOnboarding(
         username: username,
@@ -164,10 +165,10 @@ class _StudiesStepState extends ConsumerState<StudiesStep> {
       await api.setStudyGoal(_goal);
     });
     if (result is Ok) {
-      await ref.read(studyLevelProvider.notifier).save(year, _semester);
-      await ref.read(sharedPrefsProvider).remove(waitlistKey);
+      await container.read(studyLevelProvider.notifier).save(year, _semester);
+      await container.read(sharedPrefsProvider).remove(waitlistKey);
       await cancelWaitlistCheck();
-      ref.invalidate(catalogProvider);
+      container.invalidate(catalogProvider);
     }
     if (!mounted) {
       return;

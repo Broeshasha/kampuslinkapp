@@ -1,0 +1,336 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/tokens.dart';
+import '../../../render/math_text.dart';
+import '../core/core_loop.dart' show contentDirection;
+import '../games_strings.dart';
+import '../look.dart';
+import '../tokens.dart';
+
+/// Top of a lesson (switch p2_episode_cards): its flash cards + a
+/// 5-question game that earns stars on its map level.
+class EpisodeTopCard extends StatelessWidget {
+  const EpisodeTopCard({
+    super.key,
+    required this.accent,
+    required this.cardCount,
+    this.onOpenCards,
+    this.onPlay,
+  });
+
+  final Color accent;
+  final int cardCount;
+  final VoidCallback? onOpenCards, onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final g = GamesStrings.of(context);
+    return Container(
+      padding: const EdgeInsets.all(KSpace.sm),
+      decoration: BoxDecoration(
+        color: fc.tint(accent, 0.12),
+        borderRadius: BorderRadius.circular(KRadius.card),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: KSpace.xs, bottom: KSpace.xs),
+            child: Text(g.thisEpisode, style: FType.label.copyWith(color: fc.readable(accent))),
+          ),
+          if (onOpenCards != null)
+            _Action(
+              icon: Icons.style_rounded,
+              title: g.openCards,
+              sub: g.cards(cardCount),
+              accent: accent,
+              onTap: onOpenCards!,
+            ),
+          if (onOpenCards != null && onPlay != null) const SizedBox(height: KSpace.xs),
+          if (onPlay != null)
+            _Action(
+              icon: Icons.sports_esports_rounded,
+              title: g.playEpisode,
+              sub: g.playEpisodeSub,
+              accent: accent,
+              onTap: onPlay!,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Action extends StatelessWidget {
+  const _Action({required this.icon, required this.title, required this.sub, required this.accent, required this.onTap});
+
+  final IconData icon;
+  final String title, sub;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Material(
+      color: fc.surface,
+      borderRadius: BorderRadius.circular(KRadius.chip),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(KRadius.chip),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.sm),
+            child: Row(
+              children: [
+                Icon(icon, color: fc.readable(accent)),
+                const SizedBox(width: KSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: FType.bodyStrong.copyWith(color: fc.text)),
+                      Text(sub, style: FType.caption.copyWith(color: fc.textSoft)),
+                    ],
+                  ),
+                ),
+                Icon(rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: fc.textSoft),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// End of a lesson: «Test yourself now» (the episode game).
+class TestYourselfButton extends StatelessWidget {
+  const TestYourselfButton({super.key, required this.accent, required this.onTap});
+
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GamesStrings.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: accent,
+          side: BorderSide(color: accent),
+          minimumSize: const Size.fromHeight(48),
+        ),
+        onPressed: onTap,
+        icon: const Icon(Icons.sports_esports_rounded),
+        label: Text(g.testYourself),
+      ),
+    );
+  }
+}
+
+/// The flash cards of one episode: tap to flip, swipe for the next.
+class EpisodeCardsView extends StatefulWidget {
+  const EpisodeCardsView({super.key, required this.cards, required this.accent, required this.onDone});
+
+  final List<({String front, String back})> cards;
+  final Color accent;
+  final VoidCallback onDone;
+
+  @override
+  State<EpisodeCardsView> createState() => _EpisodeCardsViewState();
+}
+
+class _EpisodeCardsViewState extends State<EpisodeCardsView> {
+  final _pages = PageController();
+  int _index = 0;
+  final _flipped = <int>{};
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final g = GamesStrings.of(context);
+    final n = widget.cards.length;
+    final last = _index >= n - 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.lg, vertical: KSpace.sm),
+          child: Text(
+            '${g.cardOf(_index + 1, n)} · ${g.tapToFlip}',
+            textAlign: TextAlign.center,
+            style: FType.caption.copyWith(color: fc.textSoft),
+          ),
+        ),
+        Expanded(
+          child: PageView.builder(
+            controller: _pages,
+            itemCount: n,
+            onPageChanged: (i) => setState(() => _index = i),
+            itemBuilder: (context, i) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.lg, vertical: KSpace.sm),
+              child: _FlipCard(
+                front: widget.cards[i].front,
+                back: widget.cards[i].back,
+                accent: widget.accent,
+                flipped: _flipped.contains(i),
+                onTap: () => setState(() => _flipped.contains(i) ? _flipped.remove(i) : _flipped.add(i)),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, KSpace.lg + MediaQuery.paddingOf(context).bottom),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: widget.accent,
+              foregroundColor: FhemtColors.onColor(widget.accent),
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: last
+                ? widget.onDone
+                : () => _pages.nextPage(duration: FhemtLook.of(context).d(FMotion.normal), curve: FMotion.curveIn),
+            child: Text(last ? g.done : g.next),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FlipCard extends StatelessWidget {
+  const _FlipCard({required this.front, required this.back, required this.accent, required this.flipped, required this.onTap});
+
+  final String front, back;
+  final Color accent;
+  final bool flipped;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final look = FhemtLook.of(context);
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: flipped ? 1 : 0),
+          duration: look.d(FMotion.slow),
+          builder: (context, t, child) {
+            final angle = t * math.pi;
+            final showBack = t >= 0.5;
+            return Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.001)
+                ..rotateY(showBack ? angle - math.pi : angle),
+              child: Container(
+                padding: const EdgeInsets.all(KSpace.lg),
+                decoration: BoxDecoration(
+                  color: showBack ? fc.tint(accent, 0.16) : fc.surface,
+                  borderRadius: BorderRadius.circular(KRadius.card),
+                  border: Border.all(color: accent.withValues(alpha: 0.5), width: 2),
+                ),
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: Directionality(
+                      textDirection: contentDirection(front),
+                      child: MathText(
+                        showBack ? back : front,
+                        textAlign: TextAlign.center,
+                        style: (showBack ? FType.body : FType.headline).copyWith(color: fc.text),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Home (switch p2_world_map): ONE card back to the last level played.
+class ContinuePlayingCard extends StatelessWidget {
+  const ContinuePlayingCard({
+    super.key,
+    required this.subject,
+    required this.worldNumber,
+    required this.worldTitle,
+    required this.level,
+    required this.onTap,
+  });
+
+  final FSubject subject;
+  final int worldNumber, level;
+  final String worldTitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final g = GamesStrings.of(context);
+    final a = subject.color;
+    return Material(
+      color: fc.surface,
+      borderRadius: BorderRadius.circular(KRadius.card),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(KRadius.card),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(KSpace.md),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(KRadius.card),
+            border: Border.all(color: a.withValues(alpha: 0.45)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: a, shape: BoxShape.circle),
+                child: Icon(subject.icon, color: FhemtColors.onColor(a)),
+              ),
+              const SizedBox(width: KSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(g.continuePlaying, style: FType.bodyStrong.copyWith(color: fc.text)),
+                    Text(
+                      g.worldLevel(worldNumber, level),
+                      style: FType.caption.copyWith(color: fc.textSoft),
+                    ),
+                    if (worldTitle.isNotEmpty)
+                      MathText(
+                        worldTitle,
+                        style: FType.caption.copyWith(color: fc.textSoft),
+                      ),
+                  ],
+                ),
+              ),
+              Icon(Icons.play_circle_fill_rounded, size: 36, color: a),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

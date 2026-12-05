@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../db/app_database.dart';
 import '../learning/feed_repository.dart' show dayKey;
 import 'prayer_times.dart';
@@ -324,7 +325,9 @@ class MotivationStore {
       weeksInRow: weeksInRow(days, now, weekGoal, frozen: frozenWeeks),
     );
     // A finished mission marks the day (kept for a year).
+    var newlyDone = false;
     if (status.done && !days.contains(day) && moduleIds.isNotEmpty) {
+      newlyDone = true;
       days.add(day);
       final keep = days.where((d) => d.compareTo(dayKey(now.subtract(const Duration(days: 400)))) >= 0).toList()..sort();
       await _set(_daysKey, jsonEncode(keep));
@@ -332,6 +335,10 @@ class MotivationStore {
     var inWeek = 0;
     for (var i = 0; i < 7; i++) {
       if (days.contains(dayKey(week.add(Duration(days: i))))) inWeek++;
+    }
+    if (newlyDone) {
+      Analytics.log('mission_done', {'week_days': inWeek});
+      if (inWeek == weekGoal) Analytics.log('week_goal_reached', {'goal': weekGoal});
     }
     status = MissionStatus(
       day: day,

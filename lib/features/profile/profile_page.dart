@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_repository.dart';
+import '../../core/config/phase2_flags.dart';
 import '../../core/logging/logger.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_mode_controller.dart';
@@ -15,19 +16,24 @@ import '../../data/learning/learning_providers.dart';
 import '../../data/providers.dart';
 import '../../data/shop/shop_providers.dart';
 import '../../data/motivation/motivation_providers.dart';
+import '../../data/push/push_registration.dart' show sendTestPush;
 import '../../data/catalog/catalog.dart' show isBacProvider;
 import '../../l10n/app_localizations.dart';
 import '../../render/reader_settings.dart';
 import '../../ui/legal_links.dart';
+import '../../ui/fhemt/sounds.dart';
 import '../../ui/max_width.dart';
 import '../../ui/states.dart';
 import '../auth/google_sign_in_button.dart';
 import '../preview/preview_page.dart';
 import '../reminders/reminders_page.dart';
+import '../../data/unlock/unlock_stages.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
 import 'share_app.dart';
 import 'study_profile_page.dart';
 import 'account_actions.dart';
 import 'language_picker.dart';
+import 'guest_save.dart';
 import 'semester_sheet.dart';
 
 /// Where feedback goes. Change it here only.
@@ -59,6 +65,7 @@ class ProfilePage extends ConsumerWidget {
       if (signedIn) ...[
         const _AccountHeader(),
         const SizedBox(height: KSpace.lg),
+        const GuestSaveCard(),
         const _StatsGrid(),
         const SizedBox(height: KSpace.lg),
         const _SavedCardsRow(),
@@ -67,6 +74,15 @@ class ProfilePage extends ConsumerWidget {
       const SizedBox(height: KSpace.xl),
       _SectionTitle(l10n.settingsTitle),
       const _SettingsCard(),
+      // Phase 2 (only behind p2_new_look): game sounds on/off.
+      if (ref.watch(phase2FlagsProvider).newLook) const GameSoundsTile(),
+      // job 7: never forced step by step
+      if (ref.watch(phase2FlagsProvider).homeV2)
+        SwitchListTile(
+          value: ref.watch(unlockProvider).everything,
+          onChanged: (v) => ref.read(unlockProvider.notifier).showEverything(v),
+          title: Text(FhemtStrings.of(context).showEverything),
+        ),
       // Bac students have no semesters (3AS, one year).
       if (signedIn && !ref.watch(isBacProvider)) ...[
         const SizedBox(height: KSpace.md),
@@ -86,6 +102,18 @@ class ProfilePage extends ConsumerWidget {
       ],
       if (kDebugMode) ...[
         const SizedBox(height: KSpace.lg),
+        // job 7 test: walk the stages in a simulated week
+        TextButton(
+          onPressed: () {
+            UnlockController.debugDaysOffset++;
+            ref.read(unlockProvider.notifier).evaluate();
+          },
+          child: Text('Unlock: +1 day (now +${UnlockController.debugDaysOffset}, stage ${ref.watch(unlockProvider).stage}) (debug)'),
+        ),
+        TextButton(
+          onPressed: () => context.go('/design'),
+          child: const Text('Design gallery, Phase 2 (debug)'),
+        ),
         TextButton(
           onPressed: () => context.go('/profile/states'),
           child: const Text('UI states (debug)'),
@@ -243,13 +271,27 @@ class _AccountHeader extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w800),
-                ),
+                // A username is short and has no spaces: on a small phone
+                // with big text it gets a bit smaller instead of "...".
+                if (username.isNotEmpty)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  )
+                else
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
                 if (details.isNotEmpty)
                   Text(
                     details,
@@ -328,7 +370,14 @@ class _StatsGrid extends ConsumerWidget {
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final perRow = constraints.maxWidth >= 520 ? 4 : 2;
+        // Big text on a small phone: one tile per row, so the labels
+        // ("Leçons terminées") are not cut.
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final perRow = constraints.maxWidth >= 520
+            ? 4
+            : constraints.maxWidth / textScale >= 220
+            ? 2
+            : 1;
         final width =
             (constraints.maxWidth - KSpace.sm * (perRow - 1)) / perRow;
         return Wrap(
@@ -379,9 +428,10 @@ class _StatTile extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
+                // Two lines: "Leçons terminées" was cut at text x1.3.
                 Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: kc.textSecondary, fontSize: 12),
                 ),
@@ -565,6 +615,17 @@ class _SyncRow extends ConsumerWidget {
 class _AboutCard extends ConsumerWidget {
   const _AboutCard();
 
+  Future<void> _testPush(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(const SnackBar(content: Text('Test push...')));
+    final line = await sendTestPush(ref);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(line), duration: const Duration(seconds: 8)),
+      );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -616,6 +677,9 @@ class _AboutCard extends ConsumerWidget {
         ListTile(
           leading: Icon(Icons.info_outline_rounded, color: kc.textSecondary),
           title: Text(l10n.appVersion(version.isEmpty ? '-' : version)),
+          // Founder only (server list, SQL 66): long press = test push.
+          // Everybody else gets "Not sent: not_tester" and nothing happens.
+          onLongPress: () => _testPush(context, ref),
         ),
       ],
     );
@@ -653,7 +717,7 @@ class _AccountActions extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         OutlinedButton.icon(
-          onPressed: () => signOutEverywhere(ref),
+          onPressed: () => signOutWithGuestCheck(context, ref),
           icon: const Icon(Icons.logout_rounded),
           label: Text(l10n.signOut),
         ),
@@ -721,7 +785,6 @@ class _DeleteDialogState extends State<_DeleteDialog> {
   }
 }
 
-
 /// Bac: "My studies" = the stream, no universities or semesters.
 class _BacStudiesTile extends ConsumerWidget {
   const _BacStudiesTile();
@@ -737,7 +800,11 @@ class _BacStudiesTile extends ConsumerWidget {
       leading: Icon(Icons.school_outlined, color: kc.accentText),
       title: Text(l10n.myStudiesTitle),
       subtitle: Text(
-        [l10n.trackBac, stream, year].where((v) => v.isNotEmpty).join(' \u00b7 '),
+        [
+          l10n.trackBac,
+          stream,
+          year,
+        ].where((v) => v.isNotEmpty).join(' \u00b7 '),
       ),
     );
   }
