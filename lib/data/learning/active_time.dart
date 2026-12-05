@@ -14,10 +14,12 @@ class ActiveTimeCounter {
 
   DateTime? _lastTouch;
   DateTime? _lastTick;
-  int _pending = 0;
+  // Milliseconds: a 1 s timer often fires after 0.99 s, and
+  // Duration.inSeconds made that 0, so a lot of real study was lost.
+  int _pendingMs = 0;
   bool _foreground = true;
 
-  int get pending => _pending;
+  int get pending => _pendingMs ~/ 1000;
 
   void touch(DateTime now) => _lastTouch = now;
 
@@ -28,8 +30,8 @@ class ActiveTimeCounter {
     if (!_foreground || last == null || touched == null) return;
     if (now.difference(touched) > idle) return;
     // A long gap (phone asleep) never counts as study.
-    _pending += now.difference(last).inSeconds.clamp(0, 5);
-    if (_pending >= flushEvery) flush();
+    _pendingMs += now.difference(last).inMilliseconds.clamp(0, 5000);
+    if (pending >= flushEvery) flush();
   }
 
   void setForeground(bool value) {
@@ -39,9 +41,9 @@ class ActiveTimeCounter {
   }
 
   void flush() {
-    if (_pending <= 0) return;
-    final seconds = _pending;
-    _pending = 0;
+    final seconds = pending;
+    if (seconds <= 0) return;
+    _pendingMs -= seconds * 1000;
     onFlush(seconds);
   }
 }
