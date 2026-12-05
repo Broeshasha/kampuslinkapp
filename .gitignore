@@ -69,3 +69,8 @@ docs/claude/audit_cf.log
 docs/claude/audit_cf_tail.tmp
 tools/push/*.log
 backend/sql/local_test/*.log
+
+# signing keys: never commit
+**/*.jks
+**/*.keystore
+**/key.properties
