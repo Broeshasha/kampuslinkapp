@@ -54,6 +54,7 @@ class Analytics {
     // unlock as you go (numbers only)
     'stage_reached',
     'guest_linked',
+    'games_notify_me',
     'guest_link_taken',
     'guest_signout_warned',
     'mission_done',
@@ -126,6 +127,7 @@ class Analytics {
     if (p == '/splash' || p.isEmpty) return null;
     if (p.startsWith('/onboarding')) return 'onboarding';
     if (p.startsWith('/home')) return 'home';
+    if (p.startsWith('/reels')) return 'reels';
     if (p.startsWith('/review')) return 'review_session';
     if (p.startsWith('/shop')) return 'shop';
     if (p.startsWith('/case/')) return 'case_set';

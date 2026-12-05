@@ -9,6 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../../ui/fhemt/look.dart';
 import '../../ui/fhemt/nb_strings.dart';
 import '../../ui/fhemt/tokens.dart';
+import '../../ui/states.dart';
 import '../daily5/fhemt_frame.dart';
 import 'nb_events.dart';
 import 'nb_models.dart';
@@ -70,7 +71,7 @@ class _NbLobbyPageState extends ConsumerState<NbLobbyPage> {
           child: !on || (tonight == null && !async.isLoading && !async.hasError)
               ? NbLobbyView.unavailable()
               : async.isLoading && tonight == null
-              ? const Center(child: CircularProgressIndicator())
+              ? LoadingView(onRetry: () => ref.invalidate(nbTonightProvider))
               : RefreshIndicator(
                   onRefresh: () => ref.refresh(nbTonightProvider.future),
                   child: NbLobbyView(

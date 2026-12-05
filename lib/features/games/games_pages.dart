@@ -4,6 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/analytics/analytics.dart';
+import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
+
 import '../../core/config/phase2_flags.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../data/games/game_bot.dart';
@@ -19,9 +22,11 @@ import '../../ui/fhemt/games/level_game_view.dart';
 import '../../ui/fhemt/games/level_sheets.dart';
 import '../../ui/fhemt/games/world_map_view.dart';
 import '../../ui/fhemt/games_strings.dart';
+import '../../ui/fhemt/shell_strings.dart';
 import '../../ui/fhemt/tokens.dart';
 import '../../ui/states.dart';
 import '../daily5/fhemt_frame.dart';
+import '../home/study_activity.dart';
 
 /// Language of the game texts: bac content is ar + en; the phone picks
 /// the UI language when the item has it, else Arabic (pickLanguage).
@@ -58,26 +63,94 @@ class GamesPlayTab extends ConsumerWidget {
       child: Material(
         type: MaterialType.transparency,
         child: switch (async) {
-          AsyncData(:final value) when !value.isEmpty => WorldMapView(
+          // a reload (new pools in the background) keeps the map on screen
+          AsyncValue(:final value?) when !value.isEmpty => WorldMapView(
             subject: subject,
             modesOn: flags.gameModes,
             worlds: mapWorlds(value, progress),
             onPlay: (w, n) => startLevel(context, ref, value, w, n),
           ),
-          AsyncData(:final value) => _Empty(
-            text: value.resolver.lessons.isEmpty
-                ? g.needLessons
-                : ref.watch(isOnlineProvider)
-                ? g.comingSoon
-                : g.needOnline,
-            onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
-          ),
-          AsyncError() => _Empty(
+          AsyncValue(:final value?) => value.resolver.lessons.isEmpty
+              ? _Empty(
+                  text: g.needLessons,
+                  onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
+                )
+              : !ref.watch(isOnlineProvider) && !value.poolsStored
+              ? _Empty(
+                  text: g.needOnline,
+                  onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
+                )
+              : GamesComingSoon(moduleId: moduleId),
+          // also an error Riverpod is still retrying (AsyncLoading + error):
+          // say so at once instead of spinning
+          AsyncValue(hasError: true) => _Empty(
             text: g.needOnline,
             onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
           ),
-          _ => const LoadingView(),
+          // nothing spins for more than 5 s (founder, build 15)
+          _ => LoadingView(
+            onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
+          ),
         },
+      ),
+    );
+  }
+}
+
+/// A subject whose games are not ready: says so + «Notify me» (kept on
+/// the phone and logged; no new backend). Never an endless spinner.
+class GamesComingSoon extends ConsumerStatefulWidget {
+  const GamesComingSoon({super.key, required this.moduleId});
+
+  final int moduleId;
+
+  @override
+  ConsumerState<GamesComingSoon> createState() => _GamesComingSoonState();
+}
+
+class _GamesComingSoonState extends ConsumerState<GamesComingSoon> {
+  String get _key => 'games_notify_${widget.moduleId}';
+
+  Future<void> _notify() async {
+    await ref.read(sharedPrefsProvider).setBool(_key, true);
+    Analytics.log('games_notify_me', {'module': widget.moduleId});
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = ShellStrings.of(context);
+    final asked = ref.watch(sharedPrefsProvider).getBool(_key) ?? false;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.sports_esports_outlined, size: 56, color: fc.textSoft),
+            const SizedBox(height: 12),
+            Text(s.gamesSoon, textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.text)),
+            const SizedBox(height: 12),
+            if (asked)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.check_circle_rounded, color: fc.success, size: 20),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(s.notifyDone, style: FType.label.copyWith(color: fc.textSoft)),
+                  ),
+                ],
+              )
+            else
+              FilledButton.tonalIcon(
+                onPressed: _notify,
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: Text(s.notifyMe),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -175,7 +248,10 @@ Future<void> startLevel(BuildContext context, WidgetRef ref, GameModule module, 
   if (!context.mounted) return;
   final r = await Navigator.of(context, rootNavigator: true).push<String>(
     MaterialPageRoute(
-      builder: (_) => LevelPlayPage(module: module, world: world, spec: spec, choice: choice),
+      // game time counts as study time (Profile «Minutes studied»)
+      builder: (_) => StudyActivity(
+        child: LevelPlayPage(module: module, world: world, spec: spec, choice: choice),
+      ),
     ),
   );
   if (!context.mounted) return;
@@ -225,7 +301,7 @@ Future<void> startEpisodeGame(BuildContext context, WidgetRef ref, int moduleId,
   if (!context.mounted) return;
   await Navigator.of(context, rootNavigator: true).push<String>(
     MaterialPageRoute(
-      builder: (_) => LevelPlayPage(
+      builder: (_) => StudyActivity(child: LevelPlayPage(
         module: module,
         world: world,
         spec: spec,
@@ -236,7 +312,7 @@ Future<void> startEpisodeGame(BuildContext context, WidgetRef ref, int moduleId,
           quietBot: progress.quietBot,
           noTimer: progress.noTimer,
         ),
-      ),
+      )),
     ),
   );
 }

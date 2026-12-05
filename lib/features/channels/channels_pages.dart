@@ -10,6 +10,7 @@ import '../../data/core_loop/daily5_progress.dart' show bacStreamProvider;
 import '../../ui/fhemt/channels/channel_screens.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/models.dart';
+import '../../ui/states.dart';
 import '../daily5/fhemt_frame.dart';
 
 /// The channels a student sees: the official ones, their stream's subject
@@ -60,7 +61,7 @@ class _ChannelsPageState extends ConsumerState<ChannelsPage> {
           builder: (context, snap) {
             final loading = snap.connectionState != ConnectionState.done;
             final index = snap.data;
-            return ChannelListView(
+            final view = ChannelListView(
               channels: index == null ? const [] : channelsFor(index, mine, stream, s.lang),
               now: DateTime.now(),
               load: loading
@@ -76,6 +77,13 @@ class _ChannelsPageState extends ConsumerState<ChannelsPage> {
               onPush: (c, on) => ref.read(myChannelsProvider.notifier).setPush(c.id, on),
               onRetry: () => setState(() => _index = _load()),
             );
+            // nothing spins for more than 5 s (founder, build 15)
+            return loading
+                ? SlowGuard(
+                    onRetry: () => setState(() => _index = _load()),
+                    child: view,
+                  )
+                : view;
           },
         ),
       ),
@@ -161,7 +169,7 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
     ];
     return FhemtFrame(
       child: Scaffold(
-        body: RefreshIndicator(
+        body: _slowGuard(RefreshIndicator(
           onRefresh: _refresh,
           child: ChannelFeedView(
             channel: channel,
@@ -205,8 +213,13 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
               if (m is int && l is int) context.push('/modules/$m/lesson/$l');
             },
           ),
-        ),
+        )),
       ),
     );
   }
+
+  /// The first load obeys the 5 s rule (founder, build 15).
+  Widget _slowGuard(Widget child) => _load == FLoad.loading
+      ? SlowGuard(onRetry: _refresh, backBar: true, child: child)
+      : child;
 }

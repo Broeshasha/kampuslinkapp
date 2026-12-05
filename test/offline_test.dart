@@ -23,7 +23,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpApp(tester, online: false);
     expect(find.text(_offlineText), findsOneWidget);
-    for (final icon in [Icons.grid_view_outlined, Icons.person_outline]) {
+    for (final icon in [Icons.menu_book_outlined, Icons.account_circle_outlined]) {
       await tester.tap(find.byIcon(icon));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

@@ -36,6 +36,7 @@ import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/home/home_view.dart';
 import '../../ui/fhemt/streak.dart';
+import '../../ui/states.dart';
 import 'fhemt_frame.dart';
 
 /// Week strip labels, Monday first (the server's week: freezes, surprise).
@@ -356,44 +357,51 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
               ref.read(streakProvider.notifier).refresh(),
               ref.read(homeProvider.notifier).refresh(lang: lang),
             ]),
-            child: FhemtHomeView(
-              feed: home?.feed,
-              // a failed Home is shown as such, never as endless skeletons
-              load: homeAsync.hasError && home == null
-                  ? FLoad.error
-                  : home?.load ?? FLoad.loading,
-              savedAt: home?.savedAt,
-              newStudent: home?.feed?.newStudent ?? false,
+            // nothing spins for more than 5 s (shared rule, ui/states.dart)
+            child: SlowSwitch(
+              waiting:
+                  !homeAsync.hasError &&
+                  (home?.load ?? FLoad.loading) == FLoad.loading,
               onRetry: () =>
                   ref.read(homeProvider.notifier).refresh(lang: lang),
-              onSpotAction: _onSpot,
-              gameSlides: _gameSlides(lang),
-              spotExtra: _spotExtra(),
-              actedOn: ref.watch(spotActedProvider),
-              now: DateTime.now(),
-              onChannels:
-                  ref.watch(phase2FlagsProvider).channels &&
-                      ref.watch(unlockProvider).has(2)
-                  ? () => context.push('/channels')
-                  : null,
-              maxSlides: ref.watch(unlockProvider).has(2) ? 5 : 2,
-              afterDaily5: _belowDaily5(),
-              streak: info?.current ?? 0,
-              streakToday: info?.todayProgress ?? 0,
-              streakDone: info?.todayDone ?? false,
-              onStreakTap: info == null ? null : () => _openSheet(info),
-              showDaily5: isBac,
-              daily5: daily5,
-              daily5Done: progress.done
-                  ? 5
-                  : progress.answers.length.clamp(0, 5),
-              onDaily5: isBac ? () => context.push('/daily5') : null,
-              daily5ReminderTime: reminder != null && reminder.active
-                  ? reminder.studyTime
-                  : null,
-              onDaily5Reminder: isBac
-                  ? () => changeReminderSlot(context, ref)
-                  : null,
+              builder: (context, slow, retry) => FhemtHomeView(
+                feed: home?.feed,
+                // a failed Home is shown as such, never as endless skeletons
+                load: slow || (homeAsync.hasError && home == null)
+                    ? FLoad.error
+                    : home?.load ?? FLoad.loading,
+                savedAt: home?.savedAt,
+                newStudent: home?.feed?.newStudent ?? false,
+                onRetry: retry,
+                onSpotAction: _onSpot,
+                gameSlides: _gameSlides(lang),
+                spotExtra: _spotExtra(),
+                actedOn: ref.watch(spotActedProvider),
+                now: DateTime.now(),
+                onChannels:
+                    ref.watch(phase2FlagsProvider).channels &&
+                        ref.watch(unlockProvider).has(2)
+                    ? () => context.push('/channels')
+                    : null,
+                maxSlides: ref.watch(unlockProvider).has(2) ? 5 : 2,
+                afterDaily5: _belowDaily5(),
+                streak: info?.current ?? 0,
+                streakToday: info?.todayProgress ?? 0,
+                streakDone: info?.todayDone ?? false,
+                onStreakTap: info == null ? null : () => _openSheet(info),
+                showDaily5: isBac,
+                daily5: daily5,
+                daily5Done: progress.done
+                    ? 5
+                    : progress.answers.length.clamp(0, 5),
+                onDaily5: isBac ? () => context.push('/daily5') : null,
+                daily5ReminderTime: reminder != null && reminder.active
+                    ? reminder.studyTime
+                    : null,
+                onDaily5Reminder: isBac
+                    ? () => changeReminderSlot(context, ref)
+                    : null,
+              ),
             ),
           ),
         ),

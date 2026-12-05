@@ -47,7 +47,12 @@ class ModulePage extends ConsumerWidget {
         appBar: AppBar(),
         body: ErrorView(failure: mapError(error)),
       ),
-      _ => const Scaffold(body: LoadingView()),
+      _ => Scaffold(
+        appBar: AppBar(),
+        body: LoadingView(
+          onRetry: () => ref.invalidate(moduleProvider(moduleId)),
+        ),
+      ),
     };
   }
 }
@@ -189,7 +194,9 @@ class _LessonsTab extends ConsumerWidget {
         onDownload: download,
       ),
       AsyncError(:final error) => ErrorView(failure: mapError(error)),
-      _ => const LoadingView(),
+      _ => LoadingView(
+        onRetry: () => ref.invalidate(lessonsProvider(module.id)),
+      ),
     };
   }
 }

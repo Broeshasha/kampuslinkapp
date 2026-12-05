@@ -21,6 +21,7 @@ class ServerProgress {
     this.likes = const {},
     this.saves = const {},
     this.sets = const [],
+    this.studyDays = const [],
   });
 
   /// learn_card_progress: card_id, box, due_at, last_reviewed_at
@@ -39,6 +40,10 @@ class ServerProgress {
   /// learn_set_progress: set_id, reached, guess, correct, completed
   /// (empty when the server does not have the table yet).
   final List<Map<String, dynamic>> sets;
+
+  /// study_daily: day (YYYY-MM-DD, Algiers), active_seconds. Without it a
+  /// reinstalled phone showed "0 minutes studied" next to its lessons done.
+  final List<Map<String, dynamic>> studyDays;
 }
 
 class MergeReport {
@@ -287,6 +292,26 @@ class ServerMerge {
               name: Value(key),
               value: Value(jsonEncode(merged.toJson())),
             ),
+          );
+      flags++;
+    }
+
+    // Study time per day: the bigger of phone and server (the phone may
+    // hold seconds not sent yet; the server holds other phones' time).
+    for (final r in server.studyDays) {
+      final day = '${r['day'] ?? ''}';
+      if (day.length < 10) continue;
+      final key = day.substring(0, 10);
+      final serverSeconds = _int(r['active_seconds']);
+      if (serverSeconds <= 0) continue;
+      final local = await (_db.select(
+        _db.studyDays,
+      )..where((t) => t.day.equals(key))).getSingleOrNull();
+      if ((local?.seconds ?? 0) >= serverSeconds) continue;
+      await _db
+          .into(_db.studyDays)
+          .insertOnConflictUpdate(
+            StudyDaysCompanion(day: Value(key), seconds: Value(serverSeconds)),
           );
       flags++;
     }

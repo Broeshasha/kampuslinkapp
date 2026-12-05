@@ -746,7 +746,7 @@ class _FeedState extends ConsumerState<_Feed> {
           onRetry: () => ref.invalidate(feedQueueProvider),
         );
       }
-      return const LoadingView();
+      return LoadingView(onRetry: () => ref.invalidate(feedQueueProvider));
     }
     final value = queue.requireValue;
     startupTrace.mark('home feed ready', '${value.length} posts');

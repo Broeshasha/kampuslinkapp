@@ -500,7 +500,16 @@ class KampusApi {
     } on PostgrestException {
       sets = const [];
     }
+    // study_daily (own rows, RLS "daily own read"): minutes studied after a
+    // reinstall / on a second phone. Never blocks the rest of the merge.
+    var studyDays = const <Map<String, dynamic>>[];
+    try {
+      studyDays = await _all('study_daily', 'day, active_seconds', 'day');
+    } on PostgrestException {
+      studyDays = const [];
+    }
     return ServerProgress(
+      studyDays: studyDays,
       sets: sets,
       cards: cards,
       lessons: lessons,

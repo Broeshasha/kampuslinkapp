@@ -29,6 +29,8 @@ import '../features/profile/math_audit_page.dart';
 import '../features/profile/saved_cards_page.dart';
 import '../features/profile/states_demo_page.dart';
 import '../features/profile/study_profile_page.dart';
+import '../features/home/study_activity.dart';
+import '../features/reels/reels_page.dart';
 import '../ui/fhemt/gallery/design_gallery_page.dart';
 import '../core/config/phase2_flags.dart';
 import '../data/push/push_registration.dart' show pendingPushRoute;
@@ -49,10 +51,12 @@ import 'splash_page.dart';
 int _id(GoRouterState state, String name) =>
     int.tryParse(state.pathParameters[name] ?? '') ?? 0;
 
-/// 3 tab branches + onboarding gate. The gate only ever sends you INTO
-/// onboarding (or splash while checking); onboarding leaves by itself.
+/// 4 tab branches (Home / Study / Reels / Me) + onboarding gate. The gate
+/// only ever sends you INTO onboarding (or splash while checking); onboarding leaves by itself.
 final routerProvider = Provider<GoRouter>((ref) {
   final rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+  // one page-depth observer per tab: the nav bar only on a tab's first page
+  final shellObservers = ShellObservers();
   final refresh = ValueNotifier<int>(0);
   ref.listen<OnboardingStatus>(
     onboardingStatusProvider,
@@ -107,12 +111,18 @@ final routerProvider = Provider<GoRouter>((ref) {
             CasePage(setId: state.pathParameters['setId'] ?? ''),
       ),
       // «تحدي اليوم» (Home card, push taps)
-      GoRoute(path: '/daily5', builder: (_, _) => const Daily5Page()),
+      // (study time counts here too: Profile «Minutes studied»)
+      GoRoute(
+        path: '/daily5',
+        builder: (_, _) => const StudyActivity(child: Daily5Page()),
+      ),
       // Night Battle (switch p2_night_battle; Home card)
       GoRoute(path: '/nb', builder: (_, _) => const NbLobbyPage()),
       GoRoute(
         path: '/nb/play/:id',
-        builder: (_, state) => NbGamePage(gameId: state.pathParameters['id'] ?? ''),
+        builder: (_, state) => StudyActivity(
+          child: NbGamePage(gameId: state.pathParameters['id'] ?? ''),
+        ),
       ),
       GoRoute(
         path: '/nb/report/:id',
@@ -153,9 +163,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => AppShell(navigationShell: shell),
+        builder: (context, state, shell) =>
+            AppShell(navigationShell: shell, observers: shellObservers),
         branches: [
           StatefulShellBranch(
+            observers: [shellObservers.tabs[ShellTab.home]],
             routes: [
               GoRoute(
                 path: '/home',
@@ -169,6 +181,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            observers: [shellObservers.tabs[ShellTab.study]],
             routes: [
               GoRoute(
                 path: '/modules',
@@ -230,7 +243,15 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          // Reels (Phase 2): real cards + questions until videos exist
           StatefulShellBranch(
+            observers: [shellObservers.tabs[ShellTab.reels]],
+            routes: [
+              GoRoute(path: '/reels', builder: (_, _) => const ReelsPage()),
+            ],
+          ),
+          StatefulShellBranch(
+            observers: [shellObservers.tabs[ShellTab.me]],
             routes: [
               GoRoute(
                 path: '/profile',

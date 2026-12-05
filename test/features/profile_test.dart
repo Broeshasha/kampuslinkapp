@@ -9,7 +9,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.tap(find.byIcon(Icons.account_circle_outlined));
     await tester.pumpAndSettle();
     expect(find.byType(LanguagePicker), findsOneWidget);
     expect(find.text('Continue with Google'), findsWidgets);
