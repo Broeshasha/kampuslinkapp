@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:go_router/go_router.dart';
 
@@ -26,23 +27,39 @@ abstract final class ShellTab {
 /// build 15). Popups (sheets, dialogs) do not count.
 class TabDepthObserver extends NavigatorObserver {
   final ValueNotifier<int> depth = ValueNotifier<int>(0);
+  final List<Route<dynamic>> _pages = [];
+  bool _scheduled = false;
 
-  bool _counts(Route<dynamic> r) => r is PageRoute;
-
-  @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (_counts(route)) depth.value++;
+  void _track(Route<dynamic>? add, Route<dynamic>? remove) {
+    if (remove != null) _pages.remove(remove);
+    if (add is PageRoute && !_pages.contains(add)) _pages.add(add);
+    // Navigator reports while it builds: publish after the frame
+    if (_scheduled) return;
+    _scheduled = true;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        _scheduled = false;
+        _pages.removeWhere((r) => !r.isActive);
+        depth.value = _pages.length;
+      })
+      ..ensureVisualUpdate();
   }
 
   @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (_counts(route) && depth.value > 0) depth.value--;
-  }
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _track(route, null);
 
   @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (_counts(route) && depth.value > 0) depth.value--;
-  }
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _track(null, route);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _track(null, route);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      _track(newRoute, oldRoute);
 }
 
 /// One observer per tab, kept for the life of the router.

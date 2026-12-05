@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kampuslink/app/app_shell.dart';
 import 'package:kampuslink/app/router.dart';
-import 'package:kampuslink/features/home/home_page.dart';
 import 'package:kampuslink/features/profile/profile_page.dart';
 import 'package:kampuslink/features/reels/reels_page.dart';
 import 'package:kampuslink/ui/fhemt/fhemt_strings.dart';
@@ -16,11 +15,19 @@ GoRouter _router(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
         .read(routerProvider);
 
+/// A phone (the default 800 dp test view gets the tablet rail).
+void _phone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(400, 840);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 void main() {
   testWidgets(
     'the shell has 4 tabs: Home / Study / Reels / Me (Phase 2 pill)',
     (tester) async {
-      await pumpApp(tester);
+      _phone(tester);
+    await pumpApp(tester);
       expect(find.byType(FhemtNavBar), findsOneWidget);
       expect(fhemtTabs(const FhemtStrings('en')).map((t) => t.label), [
         'Home',
@@ -53,6 +60,7 @@ void main() {
   testWidgets('Reels never shows an empty screen (no videos, nothing stored)', (
     tester,
   ) async {
+    _phone(tester);
     await pumpApp(tester);
     await tester.tap(find.byIcon(Icons.video_library_outlined));
     await tester.pumpAndSettle();
@@ -63,6 +71,7 @@ void main() {
   testWidgets('nav bar hidden inside a module (full screen, back arrow)', (
     tester,
   ) async {
+    _phone(tester);
     await pumpApp(tester);
     _router(tester).go('/modules/3001');
     await tester.pumpAndSettle();
@@ -74,12 +83,17 @@ void main() {
   });
 
   testWidgets('nav bar hidden on lesson and quiz routes', (tester) async {
+    _phone(tester);
     await pumpApp(tester);
     _router(tester).go('/modules/3001/lesson/5');
-    await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.byType(FhemtNavBar), findsNothing);
     _router(tester).go('/modules/3001/lesson/5/quiz');
-    await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.byType(FhemtNavBar), findsNothing);
     _router(tester).go('/home');
     await tester.pump(const Duration(seconds: 6));
@@ -88,6 +102,7 @@ void main() {
   testWidgets('nav bar hidden on a game level / map pushed by code', (
     tester,
   ) async {
+    _phone(tester);
     await pumpApp(tester);
     // the level game: pushed on the root navigator (startLevel)
     final rootNav = Navigator.of(
@@ -106,7 +121,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FhemtNavBar), findsOneWidget);
     // a map pushed on the Home tab's own navigator (GamesMapPage)
-    Navigator.of(tester.element(find.byType(HomePage))).push(
+    tester
+        .state<NavigatorState>(
+          find
+              .descendant(
+                of: find.byType(AppShell),
+                matching: find.byType(Navigator),
+              )
+              .first,
+        )
+        .push(
       MaterialPageRoute<void>(
         builder: (_) => const Scaffold(body: Text('map')),
       ),
@@ -119,20 +143,31 @@ void main() {
     expect(find.byType(FhemtNavBar), findsOneWidget);
   });
 
-  test('a tab counts its pages; popups do not count', () {
+  testWidgets('a tab counts its pages; popups do not count', (tester) async {
     final o = TabDepthObserver();
-    final page = MaterialPageRoute<void>(builder: (_) => const SizedBox());
-    final page2 = MaterialPageRoute<void>(builder: (_) => const SizedBox());
-    final sheet = RawDialogRoute<void>(
-      pageBuilder: (_, _, _) => const SizedBox(),
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: nav,
+        navigatorObservers: [o],
+        home: const Text('root'),
+      ),
     );
-    o.didPush(page, null);
+    await tester.pumpAndSettle();
     expect(o.depth.value, 1);
-    o.didPush(sheet, page);
+    showDialog<void>(
+      context: nav.currentContext!,
+      builder: (_) => const Text('popup'),
+    );
+    await tester.pumpAndSettle();
     expect(o.depth.value, 1);
-    o.didPush(page2, page);
+    nav.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => const Text('page')),
+    );
+    await tester.pumpAndSettle();
     expect(o.depth.value, 2);
-    o.didPop(page2, page);
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
     expect(o.depth.value, 1);
   });
 }

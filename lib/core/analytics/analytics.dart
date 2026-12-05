@@ -53,6 +53,7 @@ class Analytics {
     // unlock as you go (numbers only)
     'stage_reached',
     'guest_linked',
+    'games_notify_me',
     'guest_link_taken',
     'guest_signout_warned',
     'mission_done',
