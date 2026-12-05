@@ -929,6 +929,33 @@ class FhemtStrings {
     'Connecte-toi à internet une fois pour commencer.',
     'Connect to the internet once to start.',
   );
+  // ابدأ = "Start" (first screen, starts as a guest; no Google here)
+  String get startNow => _t('ابدأ', 'Commencer', 'Start');
+  // "Already have an account? Sign in" (small link, first screen)
+  String get haveAccountSignIn => _t(
+    'لديك حساب؟ سجّل الدخول',
+    'Déjà un compte ? Se connecter',
+    'Already have an account? Sign in',
+  );
+  // مرحبًا بعودتك = "Welcome back" (sign-in screen title)
+  String get welcomeBack => _t('مرحبًا بعودتك', 'Bon retour', 'Welcome back');
+  // "Sign in with the account you used before. Your progress comes back."
+  String get signInBackBody => _t(
+    'سجّل الدخول بالحساب الذي استعملته من قبل، وسيعود تقدّمك.',
+    'Connecte-toi avec le compte que tu utilisais avant : ta progression revient.',
+    'Sign in with the account you used before. Your progress comes back.',
+  );
+  // "We couldn't start right now. Check your internet and try again."
+  // (first screen; no Google mention)
+  String get startFailed => _t(
+    'تعذّر البدء الآن. تحقّق من الإنترنت وحاول مجددًا.',
+    'Impossible de commencer pour le moment. Vérifie ta connexion et réessaie.',
+    "We couldn't start right now. Check your internet and try again.",
+  );
+  // حاول مجددًا = "Try again"
+  String get tryAgain => _t('حاول مجددًا', 'Réessayer', 'Try again');
+  // "Code" (small grey error code under a failure, for support)
+  String errorCode(String code) => _t('رمز: $code', 'Code : $code', 'Code: $code');
   // "Couldn't start right now. Try again or use Google."
   String get guestFailed => _t(
     'تعذّر البدء الآن. حاول مجددًا أو استعمل Google.',
