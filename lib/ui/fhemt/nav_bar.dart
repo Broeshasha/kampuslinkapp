@@ -272,9 +272,12 @@ class _LiveSignalState extends State<LiveSignal>
   );
 
   void _sync() {
+    final look = FhemtLook.of(context);
+    // still dot in lite mode and with reduce motion
     final want =
         widget.state.kind == LiveSignalKind.live &&
-        FhemtLook.of(context).animate &&
+        look.animate &&
+        !look.lite &&
         TickerMode.valuesOf(context).enabled;
     if (want && !_pulse.isAnimating) {
       _pulse.repeat(reverse: true);

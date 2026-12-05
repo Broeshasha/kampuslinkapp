@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../../core/theme/tokens.dart';
-import '../core/core_loop.dart' show GameFeedback;
+import '../core/core_loop.dart' show GameFeedback, contentDirection;
 import '../fhemt_strings.dart';
 import '../look.dart';
 import '../models.dart' show pickText;
@@ -358,6 +358,7 @@ class _ReelFlashCardState extends State<ReelFlashCard> {
               Text(
                 text,
                 textAlign: TextAlign.center,
+                textDirection: contentDirection(text),
                 style: (_back ? FType.headline : FType.title).copyWith(
                   color: fc.text,
                 ),

@@ -78,4 +78,20 @@ class ShellStrings {
     'Tu as tout vu pour l’instant. La suite dans « Étudier ».',
     'You have seen everything for now. More in Study.',
   );
+
+  // NEEDS NATIVE CHECK: "Question" (label on a question reel)
+  String get reelQuestion => _t('سؤال', 'Question', 'Question');
+
+  // NEEDS NATIVE CHECK: "Start again" (end of the Reels feed)
+  String get reelsStartAgain =>
+      _t('ابدأ من جديد', 'Recommencer', 'Start again');
+
+  // NEEDS NATIVE CHECK: "Saved" (the answer is kept on the phone)
+  String get reelAnswerSaved => _t('تمّ الحفظ', 'Enregistré', 'Saved');
+
+  // NEEDS NATIVE CHECK: "Next" (button to the next reel)
+  String get reelNext => _t('التالي', 'Suivant', 'Next');
+
+  // NEEDS NATIVE CHECK: "Explanation"
+  String get reelExplanation => _t('الشرح', 'Explication', 'Explanation');
 }

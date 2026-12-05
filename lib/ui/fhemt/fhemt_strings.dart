@@ -767,7 +767,11 @@ class FhemtStrings {
   String get didYouKnow => _t('هل تعلم؟', 'Le savais-tu ?', 'Did you know?');
   // "Tap to flip"
   String get tapToFlip =>
-      _t('اضغط لقلب البطاقة', 'Touche pour retourner', 'Tap to flip');
+      _t(
+    'المس لرؤية الإجابة',
+    'Touche pour voir la réponse',
+    'Tap to see the answer',
+  ); // same words as the episode cards (l10n tapToFlip)
   // "Swipe up for the next one"
   String get swipeUp =>
       _t('اسحب للأعلى للتالي', 'Glisse vers le haut', 'Swipe up for the next');

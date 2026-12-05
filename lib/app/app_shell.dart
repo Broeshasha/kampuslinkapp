@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/config/app_config.dart';
@@ -11,6 +12,7 @@ import '../ui/fhemt/fhemt_strings.dart';
 import '../ui/fhemt/nav_bar.dart';
 import '../ui/offline_banner.dart';
 import '../ui/storage_banner.dart';
+import 'home_live_signal.dart';
 
 /// Tab order of the shell (router branches in the same order).
 abstract final class ShellTab {
@@ -193,7 +195,7 @@ class _AppShellState extends State<AppShell> {
 }
 
 /// The banners (offline, storage, update) above the Fhemt pill.
-class _BottomBar extends StatelessWidget {
+class _BottomBar extends ConsumerWidget {
   const _BottomBar({
     required this.hide,
     required this.selectedIndex,
@@ -205,7 +207,9 @@ class _BottomBar extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // tonight's real Night Battle: lobby open or live -> red dot on Home
+    final live = ref.watch(homeLiveSignalProvider);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -227,6 +231,7 @@ class _BottomBar extends StatelessWidget {
               selectedIndex: selectedIndex,
               onSelected: onSelected,
               hidden: hidden,
+              live: live,
             ),
           ),
         ),

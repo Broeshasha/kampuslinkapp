@@ -9,6 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../../data/learning/learning_providers.dart'
     show lessonsDoneProvider, serverStatsProvider, studyDaysProvider;
 import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/fhemt/tokens.dart';
 import 'account_actions.dart';
 
 /// Guest -> Google on the same account (nothing moves). Calm messages only.
@@ -81,38 +82,50 @@ class _GuestSaveCardState extends ConsumerState<GuestSaveCard> {
     )) {
       return const SizedBox.shrink();
     }
-    final kc = context.kc;
+    final fc = context.fc;
     final s = FhemtStrings.of(context);
+    // Text first, the button under it (full width): nothing squeezed at
+    // 320-360 dp or text x1.3 (the button used to sit in the same row).
     return Container(
+      key: const ValueKey('guest-save-card'),
       margin: const EdgeInsets.only(bottom: KSpace.lg),
-      padding: const EdgeInsets.all(KSpace.md),
+      padding: const EdgeInsets.all(KSpace.lg),
       decoration: BoxDecoration(
+        color: fc.tint(fc.brand, 0.14),
         borderRadius: BorderRadius.circular(KRadius.card),
-        border: Border.all(color: kc.accent.withValues(alpha: 0.35)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.cloud_done_outlined, color: kc.accentText, size: 30),
-          const SizedBox(width: KSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  s.saveProgress,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.cloud_done_outlined, color: fc.brandText, size: 28),
+              const SizedBox(width: KSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.saveProgress,
+                      style: FType.bodyStrong.copyWith(color: fc.text),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      streak >= 3
+                          ? s.saveStreakLine(streak)
+                          : s.saveProgressLine,
+                      style: FType.small.copyWith(color: fc.textSoft),
+                    ),
+                  ],
                 ),
-                Text(
-                  streak >= 3 ? s.saveStreakLine(streak) : s.saveProgressLine,
-                  style: TextStyle(color: kc.textSecondary),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(width: KSpace.sm),
+          const SizedBox(height: KSpace.md),
           FilledButton.tonal(
             onPressed: _busy ? null : _save,
-            child: Text(s.linkGoogle),
+            child: Text(s.linkGoogle, textAlign: TextAlign.center),
           ),
         ],
       ),
