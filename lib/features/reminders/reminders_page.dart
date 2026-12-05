@@ -18,6 +18,7 @@ import '../../ui/fhemt/reminder_strings.dart';
 import '../../ui/max_width.dart';
 import 'exact_reminder_settings.dart';
 import 'exact_ask.dart';
+import 'remind_doctor.dart';
 import 'reminder_form.dart';
 
 /// Test builds only: one reminder in a minute, outside the planned ids so
@@ -242,6 +243,8 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                 ],
                 // switches p2_night_battle / p2_exact_reminders (else empty)
                 const ExactReminderSettings(),
+                // founder only (hidden): «Test reminder now» + diagnostics
+                const RemindDoctorTile(),
                 if (_granted == false) ...[
                   const SizedBox(height: KSpace.lg),
                   Card(

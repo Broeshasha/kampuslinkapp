@@ -39,6 +39,9 @@ abstract interface class NbAlarms {
   });
 
   Future<void> cancel(int id);
+
+  /// Is notification [id] in the tray right now? (false = unknown)
+  Future<bool> isShowing(int id);
 }
 
 /// The Android "Alarms & reminders" setting of the app (Android 12+).
@@ -126,6 +129,9 @@ class LocalNbAlarms implements NbAlarms {
     if (_algiers != null) return true;
     tzdata.initializeTimeZones();
     _algiers = tz.getLocation('Africa/Algiers');
+    // Every time is converted with the explicit Algiers zone; tz.local is set
+    // too so no code path can fall back to UTC (diagnostics show it).
+    tz.setLocalLocation(_algiers!);
     if (initPlugin) {
       await _plugin.initialize(
         const InitializationSettings(
@@ -208,6 +214,17 @@ class LocalNbAlarms implements NbAlarms {
   Future<void> cancel(int id) async {
     if (!await _ready()) return;
     await _plugin.cancel(id);
+  }
+
+  @override
+  Future<bool> isShowing(int id) async {
+    if (!await _ready()) return false;
+    try {
+      final active = await _plugin.getActiveNotifications();
+      return active.any((n) => n.id == id);
+    } catch (_) {
+      return false;
+    }
   }
 }
 

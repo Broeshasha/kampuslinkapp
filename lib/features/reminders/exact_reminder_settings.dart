@@ -9,6 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../../data/reminders/exact_reminders.dart';
 import '../../data/reminders/nb_alarms.dart' show openExactAlarmSettings;
 import '../night_battle/nb_reminder_pref.dart';
+import 'exact_ask.dart' show askExactInContext;
 import '../../ui/fhemt/reminder_strings.dart';
 
 /// Profile > Reminders, below the study reminder (switches p2_night_battle /
@@ -37,6 +38,9 @@ class _ExactReminderSettingsState extends ConsumerState<ExactReminderSettings> {
   Future<void> _setNb(bool on) async {
     await ref.read(nbReminderPrefsProvider.notifier).setEveryNight(on);
     unawaited(ref.read(exactRemindersProvider.notifier).changed());
+    // same in-context check as the lobby / Home «Remind me» (permission,
+    // exact alarms, battery: each asked once)
+    if (on && mounted) await askExactInContext(context, ref, time: '20:20');
   }
 
   Future<void> _setNudges(bool on) async {

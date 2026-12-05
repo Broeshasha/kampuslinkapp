@@ -1,5 +1,56 @@
 package com.kampuslink.kampuslink
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    // Reminders (Night Battle / Daily 5): is the app "battery optimised" (Doze / budget phones may hold its alarms
+    // and pushes)? Read-only check + opens the app's own settings page (Battery -> Unrestricted, Auto-start on
+    // some brands). No REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission: nothing to declare in Play Console.
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fhemt/power").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "status" -> {
+                    val optimised: Boolean? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        val pm = getSystemService(POWER_SERVICE) as PowerManager?
+                        pm?.let { !it.isIgnoringBatteryOptimizations(packageName) }
+                    } else {
+                        null
+                    }
+                    result.success(
+                        mapOf(
+                            "optimised" to optimised,
+                            "brand" to (Build.BRAND ?: ""),
+                            "manufacturer" to (Build.MANUFACTURER ?: ""),
+                            "sdk" to Build.VERSION.SDK_INT,
+                        )
+                    )
+                }
+                "openAppSettings" -> result.success(openAppSettings())
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun openAppSettings(): Boolean = try {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        true
+    } catch (e: Exception) {
+        try {
+            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e2: Exception) {
+            false
+        }
+    }
+}
