@@ -1,6 +1,7 @@
 // Night Battle reminder BACKUP (founder decisions D + E, Dec 2026): when a game's lobby opens (10 min before the
-// start = 20:20), ONE FCM data message to the game's topic. The app shows it only if its own local 20:20 reminder was
-// not planned (same notification id), so a student never gets two. DATA ONLY (no notification block): Android never
+// start = 20:20), ONE FCM data message to the game's topic. The app shows it unless the student already has the
+// reminder in the tray (same notification id), so a student never gets two (fix 5 Dec: before, a merely PLANNED
+// local reminder silenced the backup, also when the phone held that alarm). DATA ONLY (no notification block): Android never
 // shows it by itself. Only phones whose student turned the Night Battle reminder on are subscribed to the topics.
 //   shared night (one game for every stream) -> topic nb_shared;  a stream game -> nb_<stream> (nb_se, nb_m, nb_mtm)
 // Secret FCM_SA = the Firebase service-account JSON (same as kl-push). Missing -> nothing is sent.
@@ -51,7 +52,8 @@ export function nbTopic(game) {
   return null;
 }
 
-// FCM HTTP v1 body: data only, strings only, high priority, gone after the start.
+// FCM HTTP v1 body: data only, strings only, high priority, gone after the start. analytics_label: the Firebase
+// console (Messaging > Reports) shows sent / delivered counts for 'nb_reminder', so a send can be proven.
 export function nbMessage(topic, game, now = Date.now()) {
   const ttl = Math.max(60, Math.min(1800, Math.round((game.starts_at - now) / 1000) + 300));
   return {
@@ -59,24 +61,45 @@ export function nbMessage(topic, game, now = Date.now()) {
       topic,
       data: { kind: 'nb', game_id: String(game.id), starts_at: String(game.starts_at) },
       android: { priority: 'high', ttl: `${ttl}s` },
+      fcm_options: { analytics_label: 'nb_reminder' },
     },
   };
 }
 
-// Send once when the lobby opens. Answers {sent: bool, reason}. Never throws, never logs the service account.
-export async function sendNbReminder(env, game, fetchImpl = fetch) {
+// FCM said "try again" (rate limit, server error): one more try after a short pause. Other errors are final.
+const retryable = (status) => status === 429 || status >= 500;
+
+// Send once when the lobby opens (one retry when FCM says "try again"). Answers {sent: bool, reason}. Never throws,
+// never logs the service account.
+export async function sendNbReminder(env, game, fetchImpl = fetch, retryDelayMs = 2000) {
   const topic = nbTopic(game);
   if (!topic) return { sent: false, reason: 'no_topic' };
   if (!env.FCM_SA) return { sent: false, reason: 'no_secret' };
   try {
     const sa = JSON.parse(env.FCM_SA);
-    const access = await googleToken(sa, fetchImpl);
-    const res = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' },
-      body: JSON.stringify(nbMessage(topic, game)),
-    });
-    if (!res.ok) return { sent: false, reason: `fcm ${res.status}` };
+    const send = async () => {
+      const access = await googleToken(sa, fetchImpl);
+      return fetchImpl(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' },
+        body: JSON.stringify(nbMessage(topic, game)),
+      });
+    };
+    let res;
+    try {
+      res = await send();
+    } catch {
+      res = null; // network: one more try below
+    }
+    if (!res || (!res.ok && retryable(res.status))) {
+      await new Promise((r) => setTimeout(r, retryDelayMs));
+      res = await send();
+    }
+    if (!res.ok) {
+      // FCM's error status text (e.g. INVALID_ARGUMENT, PERMISSION_DENIED): never contains the key or token
+      const why = await res.json().then((j) => j?.error?.status || '').catch(() => '');
+      return { sent: false, reason: `fcm ${res.status}${why ? ` ${why}` : ''}` };
+    }
     return { sent: true, topic };
   } catch (e) {
     return { sent: false, reason: String(e?.message || e).slice(0, 80) };
