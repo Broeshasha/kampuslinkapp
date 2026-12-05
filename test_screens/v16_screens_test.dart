@@ -1,5 +1,6 @@
 // Founder screenshots of the REAL app pages for build 16 (not the design
-// gallery), Arabic and French, 360x800 dp. The whole app (router, shell,
+// gallery), Arabic, French and English, 360x800 dp, text size 1.0; the main
+// screens again at text size 1.3 (<name>_<lang>_x13.png). The whole app (router, shell,
 // 4-tab bar) is pumped with a guest student on the bac SE track; the server,
 // the CDN and the Home Worker are faked (never the real network). Content:
 // the reviewed SVT chapter 2 items (fixtures/games_svt_ch2.json) and a
@@ -8,7 +9,7 @@
 //
 //   flutter test test_screens/v16_screens_test.dart --update-goldens
 //
-// Writes docs/claude/screens_v16/NN_<name>_<lang>.png.
+// Writes docs/claude/screens_v16/NN_<name>_<lang>[_x13].png.
 
 import 'dart:async';
 import 'dart:convert';
@@ -20,7 +21,8 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide testWidgets;
+import 'package:flutter_test/flutter_test.dart' as flutter_test show testWidgets;
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:kampuslink/app/app.dart';
@@ -58,6 +60,7 @@ import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'games_fixtures.dart';
+import 'nb_fixtures.dart' show nbScreens;
 
 // ------------------------------------------------------------------ fonts
 
@@ -436,11 +439,28 @@ Future<void> _settle(WidgetTester t, {int n = 15}) async {
   }
 }
 
+/// Text size of the current pass (1.0, or 1.3 for the _x13 shots).
+double _scale = 1;
+
 void _phone(WidgetTester t) {
   t.view.physicalSize = const Size(720, 1600);
   t.view.devicePixelRatio = 2;
+  t.platformDispatcher.textScaleFactorTestValue = _scale;
   addTearDown(t.view.reset);
+  addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
 }
+
+/// Screens shot again at text size 1.3 (founder 5 Dec).
+const _x13 = {
+  '03 home',
+  '09-10 bot game',
+  '11 result',
+  '13 nb lobby',
+  '14 profile',
+  '15 reels',
+  '18 me settings',
+  '19 nb board',
+};
 
 GoRouter _router(WidgetTester t) =>
     ProviderScope.containerOf(t.element(find.byType(Router<Object>).first)).read(routerProvider);
@@ -448,11 +468,26 @@ GoRouter _router(WidgetTester t) =>
 void main() {
   setUpAll(_loadFonts);
 
-  for (final lang in ['ar', 'fr']) {
+  for (final (x13, lang) in [
+    for (final x in [false, true])
+      for (final l in ['ar', 'fr', 'en']) (x, l),
+  ]) {
+    final sfx = x13 ? '_x13' : '';
     Future<void> shot(WidgetTester t, String name) => expectLater(
       find.byType(MaterialApp).first,
-      matchesGoldenFile('$_out/${name}_$lang.png'),
+      matchesGoldenFile('$_out/${name}_$lang$sfx.png'),
     );
+
+    /// One screen; in the 1.3 pass only the [_x13] screens.
+    void testWidgets(String name, Future<void> Function(WidgetTester) body) {
+      if (x13 && !_x13.contains(name.substring(0, name.lastIndexOf(' ')))) {
+        return;
+      }
+      flutter_test.testWidgets('$name${x13 ? ' x1.3' : ''}', (t) async {
+        _scale = x13 ? 1.3 : 1.0;
+        await body(t);
+      });
+    }
 
     Future<void> close(WidgetTester t, {AppDatabase? db, Completer<Uint8List>? hang}) async {
       await t.pumpWidget(const SizedBox());
@@ -698,7 +733,7 @@ void main() {
         game(
           LevelGameView(
             session: s,
-            accent: chapterAccent(FSubject.svt, 1),
+            accent: FhemtColors.light.chapter(FSubject.svt, 1),
             botName: g.botName(24),
             botLevel: 24,
             botLine: g.botHello(GameBot.tier(24), respectful: false),
@@ -715,7 +750,7 @@ void main() {
       await t.pump(Duration(milliseconds: (delay * 1000).round() + 100));
       expect(find.text(g.botAnswered), findsOneWidget);
       final wrong = (s.items[0].correct + 1) % s.items[0].options.length;
-      await t.tap(find.text(s.items[0].options[wrong]).first);
+      await t.tap(find.textContaining(s.items[0].options[wrong], findRichText: true).first);
       await t.pump(const Duration(milliseconds: 400));
       await shot(t, '10_bot_answered_line');
       await t.pumpWidget(const SizedBox());
@@ -729,6 +764,34 @@ void main() {
       await shot(t, '11_level_result');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 3));
+    });
+
+    // 19: the Night Battle board in game (a question, then the ranks after
+    // the reveal). SAMPLE session from nb_fixtures.dart (made-up names).
+    testWidgets('19 nb board $lang', (t) async {
+      _phone(t);
+      for (final (key, name) in [
+        ('nb_question', '19a_nb_board_question'),
+        ('nb_ranks', '19b_nb_board_ranks'),
+      ]) {
+        final (build, page, wait) = nbScreens[key]!;
+        await t.pumpWidget(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light,
+            locale: Locale(lang),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: page ? build(lang) : FhemtFrame(child: Scaffold(body: build(lang))),
+          ),
+        );
+        for (var i = 0; i < wait; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        await shot(t, name);
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 3));
+      }
     });
   }
 }

@@ -8,7 +8,7 @@ import '../../core/errors/failure_mapper.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../ui/fhemt/nav_bar.dart' show NavSubjectScope;
-import '../../ui/fhemt/tokens.dart' show FhemtThemeX, subjectForModule;
+import '../../ui/fhemt/tokens.dart' show FSubject, FhemtColors, FhemtThemeX, subjectForModule;
 import '../../data/catalog/catalog.dart';
 import '../../data/db/app_database.dart';
 import '../../data/lessons/lesson_content.dart';
@@ -386,7 +386,13 @@ class _ModuleHeader extends StatelessWidget {
                   color: accent,
                   borderRadius: BorderRadius.circular(KRadius.chip),
                 ),
-                child: const Icon(Icons.menu_book_rounded, color: Colors.white),
+                // bac: the subject's icon (same as the Study list)
+                child: Icon(
+                  subjectForModule(module.id) == FSubject.general
+                      ? Icons.menu_book_rounded
+                      : subjectForModule(module.id).icon,
+                  color: FhemtColors.onColor(accent),
+                ),
               ),
               const SizedBox(width: KSpace.md),
               Expanded(

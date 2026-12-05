@@ -428,10 +428,15 @@ class NbPlayerRow extends StatelessWidget {
             child: Text(
               player.name,
               textDirection: TextDirection.ltr,
-              textAlign: TextAlign.start,
+              // next to the avatar (the UI's start edge), not glued to the
+              // score in Arabic (UI review 6 Dec)
+              textAlign: Directionality.of(context) == TextDirection.rtl
+                  ? TextAlign.right
+                  : TextAlign.left,
               style: FType.bodyStrong.copyWith(color: fc.text),
             ),
           ),
+          const SizedBox(width: KSpace.sm),
           Text('${player.score}', style: FType.number(15, color: fc.text)),
         ],
       ),
