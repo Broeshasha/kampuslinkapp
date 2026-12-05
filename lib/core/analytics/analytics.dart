@@ -137,7 +137,9 @@ class Analytics {
       if (p.endsWith('/practice')) return 'practice_list';
       if (p.endsWith('/exams')) return 'exam_list';
       if (p.endsWith('/chat')) return 'module_chat';
-      return p.split('/').where((s) => s.isNotEmpty).length >= 2 ? 'module' : 'modules';
+      return p.split('/').where((s) => s.isNotEmpty).length >= 2
+          ? 'module'
+          : 'modules';
     }
     if (p.startsWith('/profile')) {
       final rest = p.substring('/profile'.length).replaceAll('/', '');
