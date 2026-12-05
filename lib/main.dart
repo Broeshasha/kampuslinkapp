@@ -5,12 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
+import 'app/install_referrer.dart';
 import 'core/errors/error_handlers.dart';
 import 'core/firebase/firebase_bootstrap.dart';
 import 'core/l10n/locale_controller.dart';
 import 'core/logging/logger.dart';
 import 'core/logging/startup_trace.dart';
 import 'core/supabase/supabase_bootstrap.dart';
+import 'data/reminders/exact_reminders.dart' show registerNbPushHandler;
+import 'data/unlock/unlock_stages.dart';
 import 'core/theme/font_licenses.dart';
 import 'data/providers.dart';
 
@@ -25,6 +28,7 @@ void main() {
     installErrorHandlers();
     registerFontLicenses();
     final prefs = await SharedPreferences.getInstance();
+    await initUnlock(prefs); // job 7: before any sign-in
     startupTrace.mark('settings read');
     final container = ProviderContainer(
       overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
@@ -43,7 +47,10 @@ void main() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       startupTrace.mark('first frame');
       unawaited(
-        initFirebase().then((_) => startupTrace.mark('firebase ready')),
+        initFirebase().then((_) {
+          startupTrace.mark('firebase ready');
+          registerNbPushHandler(); // Night Battle FCM backup (data message)
+        }),
       );
     });
     runApp(
@@ -54,6 +61,7 @@ void main() {
     );
     startupTrace.mark('runApp');
     unawaited(_startBackend(container));
+    unawaited(readInstallReferrer(prefs));
   }, (error, stack) => appLog.error(error, stack, fatal: true, reason: 'zone'));
 }
 

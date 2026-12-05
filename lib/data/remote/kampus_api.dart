@@ -65,11 +65,13 @@ class KampusApi {
   );
 
   /// File 50 (BAC-1): bac onboarding. Returns get_me().
-  /// Errors: invalid_stream, invalid_year, not_offered, invalid_wilaya.
+  /// Errors: invalid_stream, invalid_year, not_offered, invalid_wilaya,
+  /// invalid_username, username_taken, username_not_allowed (SQL 89).
+  /// SQL 89: [wilaya] null = not asked (1.5.0 onboarding; the old one stays).
   Future<Map<String, dynamic>> setBacProfile({
     required String stream,
     required String year,
-    required int wilaya,
+    required int? wilaya,
     required String language,
     String? username,
   }) async => _map(
@@ -86,6 +88,66 @@ class KampusApi {
         )
         .timeout(_timeout),
   );
+
+  /// SQL 89: 3 free, allowed usernames ("swift_comet42").
+  Future<List<String>> suggestUsernames() async {
+    final r = await _client.rpc('suggest_usernames').timeout(_timeout);
+    return [for (final x in (r as List? ?? const [])) '$x'];
+  }
+
+  /// SQL 89: {ok} or {ok: false, reason: format | taken | not_allowed}.
+  Future<Map<String, dynamic>> checkUsername(String name) async => _map(
+    await _client
+        .rpc('check_username', params: {'p_name': name})
+        .timeout(_timeout),
+  );
+
+  /// SQL 87: {done: false} or {done: true, stream, score, bot_score, day}.
+  Future<Map<String, dynamic>> getFirstMatch() async =>
+      _map(await _client.rpc('get_first_match').timeout(_timeout));
+
+  /// SQL 77/79/97: the streak sheet (current, today, freezes, week...).
+  Future<Map<String, dynamic>> getStreak() async =>
+      _map(await _client.rpc('get_streak').timeout(_timeout));
+
+  /// SQL 77: marks a milestone as celebrated (once, on every phone).
+  Future<bool> celebrateMilestone(int milestone) async =>
+      await _client
+          .rpc('celebrate_milestone', params: {'p_milestone': milestone})
+          .timeout(_timeout) ==
+      true;
+
+  /// SQL 103: join / leave a channel, its bell (pushes) as a second switch.
+  Future<Map<String, dynamic>> setChannel(
+    String channel, {
+    bool? join,
+    bool? push,
+  }) async => _map(
+    await _client
+        .rpc(
+          'set_channel',
+          params: {'p_channel': channel, 'p_join': join, 'p_push': push},
+        )
+        .timeout(_timeout),
+  );
+
+  /// SQL 103: [{channel, push}] of the joined channels.
+  Future<List<Map<String, dynamic>>> getMyChannels() async {
+    final r = await _client.rpc('get_my_channels').timeout(_timeout);
+    return [
+      if (r is List)
+        for (final x in r)
+          if (x is Map) x.cast<String, dynamic>(),
+    ];
+  }
+
+  /// SQL 81: 'after_school' / 'after_dinner' / 'late_evening', or null =
+  /// "not now" (the server remembers it and does not ask again soon).
+  Future<void> setReminderSlot(String? slot) async {
+    await _client
+        .rpc('set_reminder_slot', params: {'p_slot': slot})
+        .timeout(_timeout);
+  }
 
   /// File 46: me + wallet + catalog in ONE call when the app opens. The
   /// catalog is null when [catalogHash] is still the server's.
@@ -136,7 +198,10 @@ class KampusApi {
 
   Future<void> registerPushToken(String token) async {
     await _client
-        .rpc('register_push_token', params: {'p_token': token, 'p_platform': 'android'})
+        .rpc(
+          'register_push_token',
+          params: {'p_token': token, 'p_platform': 'android'},
+        )
         .timeout(_timeout);
   }
 

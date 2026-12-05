@@ -111,6 +111,19 @@ class StudyLevelController extends Notifier<StudyLevel> {
   /// Modules tab and the downloads switch now), sent to the server now or
   /// after the next sync when offline. A refused value (invalid_year...)
   /// is rolled back and returned as the failure.
+  /// Crash fix (CircularDependencyError): the feed watches the study level,
+  /// so invalidating it from inside this notifier while it rebuilds threw.
+  /// Do it on the next turn of the event loop, and never crash for it.
+  void _refreshFeed() {
+    Future<void>.microtask(() {
+      try {
+        ref.invalidate(feedQueueProvider);
+      } catch (_) {
+        // The feed rebuilds by itself from the new level anyway.
+      }
+    });
+  }
+
   Future<Result<void>> save(String year, int? semester) async {
     final prefs = ref.read(sharedPrefsProvider);
     final before = state;
@@ -122,13 +135,13 @@ class StudyLevelController extends Notifier<StudyLevel> {
     final changed = before.semester != semester || before.year != year;
     if (changed) {
       await guard(() => ref.read(feedSeenStoreProvider).setLastFirst(''));
-      ref.invalidate(feedQueueProvider);
+      _refreshFeed();
     }
     final r = await flushPending();
     if (r case Err(:final failure) when failure is! OfflineFailure) {
       await prefs.remove(_pendingKey);
       state = before;
-      ref.invalidate(feedQueueProvider);
+      _refreshFeed();
       return r;
     }
     if (changed) {

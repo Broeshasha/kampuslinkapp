@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../../core/logging/logger.dart';
 import 'lang_filter.dart';
 
@@ -172,6 +173,7 @@ class ContentSource {
 
   void _blame(Object error, String what) {
     appLog.warn('cdn: $what failed ($error) - Supabase used');
+    Analytics.log('content_fallback', {'what': what.split(' ').first});
     breaker.failure();
   }
 

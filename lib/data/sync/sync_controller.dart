@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../content/lang_filter.dart' show withLessonLanguages;
 import '../../core/analytics/analytics.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/connectivity/connectivity.dart';
@@ -380,6 +381,7 @@ class SyncController extends Notifier<SyncState> {
     } catch (error, stack) {
       // Never leave the sync stuck as "running": nothing would download again.
       appLog.error(error, stack, reason: 'syncNow crashed');
+      Analytics.log('sync_error', {'type': error.runtimeType.toString()});
       _runningSince = null;
       state = state.copyWith(running: false, failure: UnknownFailure(error));
     }
@@ -504,11 +506,24 @@ class SyncController extends Notifier<SyncState> {
     );
     if (!wiped || !ref.mounted) return;
     feedq.FeedQueueController.resetTrace();
-    ref.invalidate(learning.serverStatsProvider);
-    ref.invalidate(walletControllerProvider);
-    ref.invalidate(catalogProvider);
-    ref.invalidate(feedq.feedModuleProvider);
-    ref.invalidate(feedq.feedQueueProvider);
+    // Next turn of the event loop + never crash (a provider that is
+    // rebuilding right now cannot be invalidated from here).
+    Future<void>.microtask(() {
+      if (!ref.mounted) return;
+      for (final invalidate in <void Function()>[
+        () => ref.invalidate(learning.serverStatsProvider),
+        () => ref.invalidate(walletControllerProvider),
+        () => ref.invalidate(catalogProvider),
+        () => ref.invalidate(feedq.feedModuleProvider),
+        () => ref.invalidate(feedq.feedQueueProvider),
+      ]) {
+        try {
+          invalidate();
+        } catch (error) {
+          appLog.warn('invalidate after account switch: $error');
+        }
+      }
+    });
   }
 
   Future<void> _syncNow({bool force = false}) async {
@@ -672,12 +687,15 @@ class SyncController extends Notifier<SyncState> {
         final manifest =
             manifests[ModuleDownloader.manifestKey(m.id, langs)] ??
             await source.fetchManifest(m.id, langs);
+        final use = withLessonLanguages(
+          langs,
+          _lessonList(manifest['lessons']),
+        );
         final complete = await store.applyManifest(
           m.id,
           manifest,
-          fetchPractice: (chapter) =>
-              source.fetchPractice(m.id, chapter, langs),
-          fetchPaper: (id) => source.fetchPaper(id, langs),
+          fetchPractice: (chapter) => source.fetchPractice(m.id, chapter, use),
+          fetchPaper: (id) => source.fetchPaper(id, use),
         );
         await store.mergeServerAttempts(await api.getMyExamAttempts(m.id));
         return complete;
@@ -729,3 +747,5 @@ class SyncController extends Notifier<SyncState> {
 final syncControllerProvider = NotifierProvider<SyncController, SyncState>(
   SyncController.new,
 );
+
+List<Object?> _lessonList(Object? v) => v is List ? v : const [];

@@ -1442,4 +1442,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bacOtherStreamsSoon => 'Other streams are coming soon.';
+
+  @override
+  String get examModeStep => 'Question by question';
+
+  @override
+  String get examModeStepHint =>
+      'One question per screen, timed by its points. Time you save carries over.';
+
+  @override
+  String get examModeFull => 'Full paper (real bac)';
+
+  @override
+  String examQuestionOf(int n, int total) {
+    return 'Question $n of $total';
+  }
+
+  @override
+  String get examExerciseText => 'Exercise text';
+
+  @override
+  String get examSkip => 'Skip';
+
+  @override
+  String get examNext => 'Next';
+
+  @override
+  String get examQuestionTimeUp => 'Time\'s up for this question - next one.';
+
+  @override
+  String examTimeSaved(String time) {
+    return '+$time saved';
+  }
+
+  @override
+  String examTotalLeft(String time) {
+    return 'Total $time';
+  }
+
+  @override
+  String get examSummaryTitle => 'Paper finished';
+
+  @override
+  String examSummaryLine(int done, int skipped, int late) {
+    return '$done answered · $skipped skipped · $late out of time';
+  }
+
+  @override
+  String get examCorrectNow => 'Correct my answers';
 }

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../content/lang_filter.dart' show withLessonLanguages;
 import '../../core/logging/logger.dart';
 import '../bundle/bundle_importer.dart';
 import '../db/app_database.dart';
@@ -256,6 +257,9 @@ class ModuleDownloader {
     final lessons = _list(manifest['lessons']).map(_map).toList()
       ..sort((a, b) => _int(a['position']).compareTo(_int(b['position'])));
     final total = lessons.length;
+    // a language subject keeps its own language (French lessons for an
+    // Arabic-language student)
+    langs = withLessonLanguages(langs, lessons);
     final ids = {for (final l in lessons) _int(l['id'])};
     var localIds = <int>{};
 

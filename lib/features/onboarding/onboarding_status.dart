@@ -93,8 +93,13 @@ final onboardingStatusProvider = Provider<OnboardingStatus>((ref) {
 });
 
 Future<void> markOnboardingDone(WidgetRef ref, String? uid) async {
+  final prefs = ref.read(sharedPrefsProvider);
   if (uid != null) {
-    await ref.read(sharedPrefsProvider).setBool(_flagKey(uid), true);
+    await prefs.setBool(_flagKey(uid), true);
   }
-  ref.invalidate(onboardingStatusProvider);
+  try {
+    ref.invalidate(onboardingStatusProvider);
+  } on StateError {
+    // The onboarding page is already gone: the status is re-read anyway.
+  }
 }

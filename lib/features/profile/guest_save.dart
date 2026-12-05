@@ -1,0 +1,151 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/analytics/analytics.dart';
+import '../../core/auth/auth_repository.dart';
+import '../../core/logging/logger.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/tokens.dart';
+import '../../data/learning/learning_providers.dart' show serverStatsProvider;
+import '../../ui/fhemt/fhemt_strings.dart';
+import 'account_actions.dart';
+
+/// Guest -> Google on the same account (nothing moves). Calm messages only.
+/// Returns true when the progress is now saved.
+Future<bool> saveGuestWithGoogle(BuildContext context, WidgetRef ref) async {
+  final s = FhemtStrings.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  void say(String t) =>
+      messenger.showSnackBar(SnackBar(content: Text(t)));
+  try {
+    final r = await ref.read(authRepositoryProvider).linkGoogle();
+    switch (r) {
+      case LinkResult.linked:
+        Analytics.log('guest_linked');
+        say(s.progressSaved);
+        return true;
+      case LinkResult.googleTaken:
+        Analytics.log('guest_link_taken');
+        say(s.googleTaken);
+        return false;
+      case LinkResult.canceled:
+        return false;
+    }
+  } catch (error, stack) {
+    appLog.error(error, stack, reason: 'guest link google');
+    say(s.guestFailed);
+    return false;
+  }
+}
+
+/// Profile, guests only: «احفظ تقدّمك». No pop-up, no push: this card only.
+/// From a 3-day streak it names the streak.
+class GuestSaveCard extends ConsumerStatefulWidget {
+  const GuestSaveCard({super.key});
+
+  @override
+  ConsumerState<GuestSaveCard> createState() => _GuestSaveCardState();
+}
+
+class _GuestSaveCardState extends ConsumerState<GuestSaveCard> {
+  bool _busy = false;
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    await saveGuestWithGoogle(context, ref);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ref.watch(isGuestProvider)) return const SizedBox.shrink();
+    final kc = context.kc;
+    final s = FhemtStrings.of(context);
+    final stats = ref.watch(serverStatsProvider).value;
+    final streak = int.tryParse('${stats?['current_streak'] ?? 0}') ?? 0;
+    return Container(
+      margin: const EdgeInsets.only(bottom: KSpace.lg),
+      padding: const EdgeInsets.all(KSpace.md),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(KRadius.card),
+        border: Border.all(color: kc.accent.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_done_outlined, color: kc.accentText, size: 30),
+          const SizedBox(width: KSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.saveProgress,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  streak >= 3 ? s.saveStreakLine(streak) : s.saveProgressLine,
+                  style: TextStyle(color: kc.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: KSpace.sm),
+          FilledButton.tonal(
+            onPressed: _busy ? null : _save,
+            child: Text(s.linkGoogle),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sign out. A guest first sees a calm sheet: save with Google (main) or
+/// sign out anyway (second, red). Google accounts sign out as before.
+Future<void> signOutWithGuestCheck(BuildContext context, WidgetRef ref) async {
+  if (!ref.read(isGuestProvider)) {
+    await signOutEverywhere(ref);
+    return;
+  }
+  Analytics.log('guest_signout_warned');
+  final s = FhemtStrings.of(context);
+  final kc = context.kc;
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(KSpace.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              s.guestSignOutTitle,
+              textAlign: TextAlign.center,
+              style: Theme.of(sheet).textTheme.titleLarge,
+            ),
+            const SizedBox(height: KSpace.sm),
+            Text(s.guestSignOutBody, textAlign: TextAlign.center),
+            const SizedBox(height: KSpace.lg),
+            FilledButton(
+              onPressed: () => Navigator.of(sheet).pop('save'),
+              child: Text(s.saveWithGoogle),
+            ),
+            const SizedBox(height: KSpace.xs),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: kc.danger),
+              onPressed: () => Navigator.of(sheet).pop('out'),
+              child: Text(s.signOutAnyway),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (!context.mounted) return;
+  if (choice == 'save') {
+    await saveGuestWithGoogle(context, ref);
+  } else if (choice == 'out') {
+    await signOutEverywhere(ref);
+  }
+}

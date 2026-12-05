@@ -117,7 +117,9 @@ export function buildHome(state, config, now = Date.now()) {
     });
   }
   if (state?.new_student && cfg.channels_enabled) {
-    spotlight.push({ id: 'join_channels', type: 'join_channels', priority: 90, image: IMG('general_arches') });
+    spotlight.push({
+      id: 'join_channels', type: 'join_channels', priority: 90, action: '/channels', image: IMG('general_arches'),
+    });
   }
 
   const bac = state?.bac || {};

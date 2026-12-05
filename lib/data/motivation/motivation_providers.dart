@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/result.dart';
 import '../catalog/catalog.dart';
@@ -51,7 +52,8 @@ void _autoWeekFreeze(Ref ref, MissionStatus m) {
   if (wallet == null || wallet.weekFreezes <= 0) return;
   final last = m.weekStart.subtract(const Duration(days: 7));
   final monday = dayKey(last);
-  if (m.lastWeekDays >= m.weekGoal || wallet.frozenWeeks.contains(monday)) return;
+  if (m.lastWeekDays >= m.weekGoal || wallet.frozenWeeks.contains(monday))
+    return;
   // A run worth keeping: the week before last reached the goal (or was frozen).
   final runBefore = weeksInRow(
     m.missionDays,
@@ -67,7 +69,10 @@ void _autoWeekFreeze(Ref ref, MissionStatus m) {
   }
   unawaited(() async {
     final r = await guard(() => api.useWeekFreeze(monday));
-    if (r is Ok) await ref.read(walletControllerProvider.notifier).refresh();
+    if (r case Ok(:final value)) {
+      if (value['used'] == true) Analytics.log('week_freeze_used');
+      await ref.read(walletControllerProvider.notifier).refresh();
+    }
   }());
 }
 
@@ -75,16 +80,26 @@ void _autoWeekFreeze(Ref ref, MissionStatus m) {
 final bacCountdownProvider = Provider<({int value, bool days})?>((ref) {
   if (!ref.watch(isBacProvider)) return null;
   final config = ref.watch(catalogValueProvider)?.config ?? const {};
-  return bacCountdown(config['bac_date'], config['bac_date_confirmed'], DateTime.now());
+  return bacCountdown(
+    config['bac_date'],
+    config['bac_date_confirmed'],
+    DateTime.now(),
+  );
 });
 
 /// MOT-2: readiness bars of the bac subjects the student sees.
-final bacReadinessProvider = FutureProvider<List<SubjectReadiness>>((ref) async {
+final bacReadinessProvider = FutureProvider<List<SubjectReadiness>>((
+  ref,
+) async {
   ref.watch(pendingOpsProvider);
   if (!ref.watch(isBacProvider)) return const [];
   final modules = ref.watch(visibleModulesProvider).value ?? const [];
+  // only the student's own stream (TM has no verified coefficients: no bars)
+  final stream = '${ref.watch(catalogValueProvider)?.me['bac_stream'] ?? ''}'
+      .toLowerCase();
+  final all = ref.watch(catalogValueProvider)?.config['bac_subjects'];
   final subjects = BacSubject.listFrom(
-    ref.watch(catalogValueProvider)?.config['bac_subjects'],
+    all is Map ? {stream: all[stream]} : null,
     {for (final m in modules) m.id},
   );
   return bacReadiness(ref.read(appDatabaseProvider), subjects);

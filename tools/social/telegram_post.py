@@ -387,6 +387,9 @@ def _hm(m: int) -> str:
 
 
 def main(argv=None) -> int:
+    # Arabic in --dry-run output: a Windows console (cp1252) cannot print it otherwise.
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     ap = argparse.ArgumentParser()
     ap.add_argument('--kind', choices=['auto', 'poll', 'card', 'solution'], default='auto',
                     help='auto = what is due now (default); a kind = by hand, 07:00-22:00, once a day')
