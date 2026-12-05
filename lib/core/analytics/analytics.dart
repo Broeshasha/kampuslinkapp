@@ -38,6 +38,7 @@ class Analytics {
     'nb_joined',
     // guest mode (no ids)
     'guest_created',
+    'guest_failed', // param code only (e.g. cf_timeout, captcha_failed)
     // core loop (numbers only)
     'daily5_started',
     'daily5_finished',
