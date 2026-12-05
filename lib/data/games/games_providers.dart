@@ -53,9 +53,14 @@ class GameModule {
     required this.resolver,
     required this.studied,
     required this.lessonsByChapter,
+    this.poolsStored = false,
   });
 
   final int moduleId;
+
+  /// The phone has this module's duel pools (an empty map then means "no
+  /// game content yet", not "never downloaded").
+  final bool poolsStored;
 
   /// One world per chapter that has a reviewed pool, in chapter order.
   final List<World> worlds;
@@ -144,6 +149,7 @@ Future<GameModule> buildGameModule({
   worlds.sort((a, b) => a.number.compareTo(b.number));
   return GameModule(
     moduleId: moduleId,
+    poolsStored: !pools.isEmpty,
     worlds: worlds,
     resolver: resolver,
     studied: studied,
@@ -151,7 +157,10 @@ Future<GameModule> buildGameModule({
   );
 }
 
-final gameModuleProvider = FutureProvider.family<GameModule, (int, String)>((
+/// No silent automatic retry (Riverpod 3 retries a failed provider up to
+/// 10 times while the screen shows "loading"): a failure is shown at once
+/// with «Try again» (founder, build 15: the English Play tab only spun).
+final gameModuleProvider = FutureProvider.family<GameModule, (int, String)>(retry: (_, _) => null, (
   ref,
   key,
 ) async {
@@ -161,7 +170,12 @@ final gameModuleProvider = FutureProvider.family<GameModule, (int, String)>((
   final progress = ref.watch(gameProgressProvider);
   var pools = await store.cached(moduleId);
   if (pools.isEmpty) {
-    if (await store.refresh(moduleId)) pools = await store.cached(moduleId);
+    // never wait forever (founder, build 15): no answer in 20 s = no pools
+    // now; the Play tab says so and offers «Try again».
+    final got = await store
+        .refresh(moduleId)
+        .timeout(const Duration(seconds: 20), onTimeout: () => false);
+    if (got) pools = await store.cached(moduleId);
   } else {
     unawaited(
       store.refresh(moduleId).then((changed) {
