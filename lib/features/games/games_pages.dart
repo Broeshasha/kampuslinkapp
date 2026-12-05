@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -249,7 +250,11 @@ class LevelPlayPage extends ConsumerStatefulWidget {
     required this.spec,
     required this.choice,
     this.episodeLessonId,
+    this.random,
   });
+
+  /// Tests only: a seeded draw (the phone uses a fresh Random every play).
+  final math.Random? random;
 
   final GameModule module;
 
@@ -289,18 +294,23 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
     final p = _progress;
     _mode = _episode ? LevelMode.classic : playedMode(widget.spec.mode, modesOn: _flags.gameModes);
     final seen = p.seen(widget.module.moduleId);
-    final attempt = p.attempts(widget.module.moduleId, _chapter, widget.spec.number);
-    final seed = p.seed ^ stableHash('${widget.module.moduleId}|$_chapter|${widget.episodeLessonId ?? ''}');
+    // a NEW draw every play (founder test of build 15: «Play again» gave
+    // the same game): fresh random, and never the last set of this level
+    final random = widget.random ?? math.Random();
+    final setKey = _episode ? 'ep:${widget.episodeLessonId}' : '$_chapter:${widget.spec.number}';
     final length = widget.choice.length;
-    final qs = drawQuestions(
+    final qs = drawForPlay(
       widget.spec,
       questionCount(_mode, length),
       seen: seen,
-      seed: seed,
-      attempt: attempt,
+      lastSet: p.lastSet(widget.module.moduleId, setKey),
+      random: random,
       bacOnly: length == GameLength.bacExercise,
     );
-    final items = itemsFor(qs, _mode, seed + attempt);
+    // saved now: leaving mid-game also counts as «the last set»
+    unawaited(p.setLastSet(widget.module.moduleId, setKey, [for (final q in qs) q.id]));
+    final seed = random.nextInt(1 << 31);
+    final items = itemsFor(qs, _mode, seed);
     final noTimer = _flags.smartTimers && widget.choice.noTimer && _mode != LevelMode.speedTf;
     final timers = [
       for (final q in qs)
@@ -322,7 +332,7 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
         level: widget.choice.botLevel,
         levels: [for (final q in qs) q.level],
         timers: [for (var i = 0; i < qs.length; i++) timers[i] > 0 ? timers[i] : GameTimers.seconds(qs[i], _mode, smart: true)],
-        seed: seed ^ 0x5bd1e995 ^ attempt,
+        seed: seed ^ 0x5bd1e995,
       ),
     );
     unawaited(P2Events.levelStarted(_subject.name, widget.spec.number, _mode.name));
@@ -416,6 +426,8 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
           botName: botName,
           botLevel: widget.choice.botLevel,
           botLine: _botTalks ? g.botHello(GameBot.tier(widget.choice.botLevel), respectful: respectful) : null,
+          botTalks: _botTalks,
+          respectful: respectful,
           onLeave: _leave,
           onFinished: _finished,
         ),

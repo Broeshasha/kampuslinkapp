@@ -173,6 +173,14 @@ class GameProgress {
 
   int attempts(int moduleId, String chapterRef, int n) => level(moduleId, chapterRef, n).plays;
 
+  /// Question ids of the last game of one level ([key] = "chapter:level"
+  /// or "ep:LESSON_ID"), in the order played. Saved when the game STARTS,
+  /// so leaving in the middle also counts: the next play draws others.
+  List<String> lastSet(int moduleId, String key) =>
+      _p.getStringList('$_prefix:last_set:$moduleId:$key') ?? const [];
+  Future<void> setLastSet(int moduleId, String key, List<String> ids) =>
+      _p.setStringList('$_prefix:last_set:$moduleId:$key', ids);
+
   LastPlayed? get last => LastPlayed.fromJson(_read('$_prefix:last'));
 
   /// Recent share of right answers (0..1; 0.6 before any game).

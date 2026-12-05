@@ -231,7 +231,8 @@ int questionCount(LevelMode mode, GameLength length) => switch (mode) {
 
 /// Draws [n] questions from [level]'s pool: never-seen first (anti-
 /// cramming; the boss too), then seen ones in the seeded order.
-/// Deterministic for (seed, attempt).
+/// Deterministic for (seed, attempt). The game screens use [drawForPlay]
+/// (a fresh draw every play, never the last set again).
 List<PlayQuestion> drawQuestions(
   LevelSpec level,
   int n, {
@@ -249,6 +250,57 @@ List<PlayQuestion> drawQuestions(
   // same concept in several forms: spread one concept across the game
   // instead of two in a row
   return _spreadConcepts(picked);
+}
+
+/// The draw of ONE play on the phone (anti-cramming E, founder test of
+/// build 15: «Play again» must never give the same game). A fresh
+/// [random] every play (not a fixed seed), and the ids of the previous
+/// play of this level ([lastSet]) go last:
+///   1. never seen and not in the last game, 2. seen before but not in the
+///   last game, 3. the last game's questions (only when the pool is small).
+/// Each group is shuffled. Pool of 30, 10 drawn: two plays in a row share
+/// no question. Pool smaller than 2 x [n]: as few repeats as possible, and
+/// the order is never the same as last time.
+List<PlayQuestion> drawForPlay(
+  LevelSpec level,
+  int n, {
+  required Set<String> seen,
+  required List<String> lastSet,
+  required math.Random random,
+  bool bacOnly = false,
+}) {
+  var pool = bacOnly ? level.pool.where((q) => q.bacYear != null).toList() : level.pool;
+  if (pool.isEmpty) pool = level.pool;
+  final last = lastSet.toSet();
+  final fresh = <PlayQuestion>[], seenOnly = <PlayQuestion>[], again = <PlayQuestion>[];
+  for (final q in pool) {
+    if (last.contains(q.id)) {
+      again.add(q);
+    } else if (seen.contains(q.id)) {
+      seenOnly.add(q);
+    } else {
+      fresh.add(q);
+    }
+  }
+  final picked = [
+    ...(fresh..shuffle(random)),
+    ...(seenOnly..shuffle(random)),
+    ...(again..shuffle(random)),
+  ].take(n).toList();
+  var out = _spreadConcepts(picked);
+  // small pool: the same questions came back; at least never the same order
+  for (var i = 0; i < 6 && out.length > 1 && _sameOrder(out, lastSet); i++) {
+    out = _spreadConcepts(picked..shuffle(random));
+  }
+  return out;
+}
+
+bool _sameOrder(List<PlayQuestion> qs, List<String> ids) {
+  if (qs.length != ids.length) return false;
+  for (var i = 0; i < qs.length; i++) {
+    if (qs[i].id != ids[i]) return false;
+  }
+  return true;
 }
 
 List<PlayQuestion> _spreadConcepts(List<PlayQuestion> qs) {
