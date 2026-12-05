@@ -7,6 +7,7 @@ import '../../../render/math_text.dart';
 import '../core/core_loop.dart' show contentDirection;
 import '../games_strings.dart';
 import '../look.dart';
+import '../report_button.dart';
 import '../tokens.dart';
 
 /// Top of a lesson (switch p2_episode_cards): its flash cards + a
@@ -174,7 +175,11 @@ class EpisodeCardsView extends StatefulWidget {
     required this.cards,
     required this.accent,
     required this.onDone,
+    this.onReport,
   });
+
+  /// «⋯ / Report a mistake» on the card shown (its index; null = none).
+  final ValueChanged<int>? onReport;
 
   final List<({String front, String back})> cards;
   final Color accent;
@@ -209,10 +214,20 @@ class _EpisodeCardsViewState extends State<EpisodeCardsView> {
             horizontal: KSpace.lg,
             vertical: KSpace.sm,
           ),
-          child: Text(
-            g.cardOf(_index + 1, n),
-            textAlign: TextAlign.center,
-            style: FType.caption.copyWith(color: fc.textSoft),
+          child: Row(
+            children: [
+              // keeps the counter centred when the report entry shows
+              if (widget.onReport != null) const SizedBox(width: 48),
+              Expanded(
+                child: Text(
+                  g.cardOf(_index + 1, n),
+                  textAlign: TextAlign.center,
+                  style: FType.caption.copyWith(color: fc.textSoft),
+                ),
+              ),
+              if (widget.onReport != null)
+                ReportMistakeButton(onReport: () => widget.onReport!(_index)),
+            ],
           ),
         ),
         Expanded(
@@ -439,11 +454,15 @@ class ContinuePlayingCard extends StatelessWidget {
                 Expanded(
                   child: Row(
                     children: [
+                      Text('${g.continueShort}: ', maxLines: 1, style: style),
+                      // an Arabic world title in a fr/en UI keeps its
+                      // own right-to-left direction (and vice versa)
                       Flexible(
                         child: MathText(
-                          '${g.continueShort}: $world',
+                          world,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          textDirection: contentDirection(world),
                           style: style,
                         ),
                       ),

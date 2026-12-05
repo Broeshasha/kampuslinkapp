@@ -16,6 +16,7 @@ import '../../ui/fhemt/fhemt_strings.dart';
 import '../../data/unlock/unlock_stages.dart';
 import '../reminders/reminder_slot_prompt.dart';
 import 'fhemt_frame.dart';
+import '../cases/report_sheet.dart' show reportPlayedItem;
 
 /// «تحدي اليوم»: 5 questions, same for everyone in the stream today.
 /// Answers are saved one by one (a closed app resumes at the same place);
@@ -165,6 +166,13 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
                 onAnswer: (i, c) =>
                     ref.read(daily5ProgressProvider.notifier).answer(i, c),
                 onAnswers: (answers, _) => _finish(qs, answers),
+                onReport: (q) => reportPlayedItem(
+                  context,
+                  ref,
+                  poolId: q.poolId,
+                  questionId: q.questionId,
+                  lessonId: q.lessonId,
+                ),
               );
             },
           ),

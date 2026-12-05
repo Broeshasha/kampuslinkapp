@@ -165,6 +165,10 @@ class DuelPoolStore {
   final CdnGet _get;
   final String? Function(int moduleId) _path;
 
+  /// The phone knows where this module's published files are (app_open
+  /// "cdn"). false = not published on Cloudflare for this student yet.
+  bool hasPath(int moduleId) => _path(moduleId) != null;
+
   Future<ModulePools> cached(int moduleId) async {
     final row = await (_db.select(
       _db.keyValues,

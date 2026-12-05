@@ -179,6 +179,9 @@ FSubject subjectForModule(int moduleId) => switch (moduleId) {
   3005 => FSubject.historyGeo,
   3006 => FSubject.philosophy,
   3007 => FSubject.english,
+  // language subjects (SQL 109): their own colour + icon, not «general»
+  3008 => FSubject.arabic,
+  3009 => FSubject.french,
   _ => FSubject.general,
 };
 
