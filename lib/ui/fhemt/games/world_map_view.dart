@@ -6,6 +6,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../data/games/game_progress.dart';
 import '../../../data/games/world_builder.dart';
 import '../../../render/math_text.dart';
+import '../core/core_loop.dart' show contentDirection;
 import '../games_strings.dart';
 import '../look.dart';
 import '../tokens.dart';
@@ -20,19 +21,33 @@ class MapWorld {
   final Map<int, LevelRecord> records;
 
   int get stars => records.values.fold(0, (a, r) => a + r.stars);
-  bool levelOpen(int n) => unlocked && (n == 1 || (records[n - 1]?.stars ?? 0) > 0);
+
+  /// The highest level with a star (0 = none yet).
+  int get reached => records.entries
+      .where((e) => e.value.stars > 0)
+      .fold(0, (a, e) => e.key > a ? e.key : a);
+
+  /// Founder (5 Dec): every level already unlocked can be replayed at any
+  /// time. Open = level 1, any level up to one after the highest starred
+  /// level (a star from a lesson's game on level 5 opens 1-6), or a level
+  /// already played. Stars never drop, so a level never locks again.
+  bool levelOpen(int n) {
+    if (!unlocked) return false;
+    if (n <= reached + 1) return true;
+    final r = records[n];
+    return r != null && (r.stars > 0 || r.plays > 0);
+  }
 }
 
-/// Where the glow + avatar + Play button go: the first open level without
-/// a star (worlds in order); else the last level of the last open world.
+/// Where the glow + avatar + Play button go: the level after the highest
+/// starred one of the first open world that is not finished (worlds in
+/// order); else the last level of the last open world. Older levels stay
+/// open for practice but do not pull the Play button back.
 ({int world, int level})? currentLevel(List<MapWorld> worlds) {
   for (var w = 0; w < worlds.length; w++) {
     if (!worlds[w].unlocked) continue;
-    for (var n = 1; n <= worlds[w].world.levels.length; n++) {
-      if (worlds[w].levelOpen(n) && (worlds[w].records[n]?.stars ?? 0) == 0) {
-        return (world: w, level: n);
-      }
-    }
+    final next = worlds[w].reached + 1;
+    if (next <= worlds[w].world.levels.length) return (world: w, level: next);
   }
   final open = [
     for (var w = 0; w < worlds.length; w++)
@@ -81,6 +96,14 @@ class WorldMapView extends StatefulWidget {
 
 class _WorldMapViewState extends State<WorldMapView> {
   final _currentKey = GlobalKey();
+  final _stackKey = GlobalKey();
+  final _scroll = ScrollController();
+  List<GlobalKey> _sections = [], _banners = [];
+
+  /// The world under the top of the screen, and whether its banner is out
+  /// of view (then a slim pinned title says which world this is).
+  int? _shown;
+  bool _pinned = false;
 
   @override
   void initState() {
@@ -90,32 +113,150 @@ class _WorldMapViewState extends State<WorldMapView> {
       if (c != null && mounted) {
         Scrollable.ensureVisible(c, alignment: 0.5, duration: Duration.zero);
       }
+      WidgetsBinding.instance.addPostFrameCallback((_) => _where());
     });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Rect? _rect(GlobalKey k, RenderBox stack) {
+    final box = k.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final o = box.localToGlobal(Offset.zero, ancestor: stack);
+    return o & box.size;
+  }
+
+  void _where() {
+    if (!mounted) return;
+    final stack = _stackKey.currentContext?.findRenderObject();
+    if (stack is! RenderBox || !stack.hasSize) return;
+    const probe = 72.0;
+    int? shown;
+    for (var w = 0; w < _sections.length; w++) {
+      final r = _rect(_sections[w], stack);
+      if (r != null && r.top <= probe && r.bottom > probe) shown = w;
+    }
+    var pinned = false;
+    if (shown != null) {
+      final b = _rect(_banners[shown], stack);
+      pinned = b == null || b.bottom < KSpace.sm;
+    }
+    if (shown != _shown || pinned != _pinned) {
+      setState(() {
+        _shown = shown;
+        _pinned = pinned;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final current = currentLevel(widget.worlds);
+    final n = widget.worlds.length;
+    if (_sections.length != n) {
+      _sections = [for (var i = 0; i < n; i++) GlobalKey()];
+      _banners = [for (var i = 0; i < n; i++) GlobalKey()];
+    }
+    final shown = _shown;
     // the first world at the bottom: the path goes up. Not lazy (a few
     // worlds), so the current level can be scrolled to at once.
-    return SingleChildScrollView(
-      reverse: true,
-      padding: const EdgeInsets.only(bottom: KSpace.xl, top: KSpace.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-        ?widget.header,
-        for (var w = widget.worlds.length - 1; w >= 0; w--)
-          _WorldSection(
-            index: w,
-            data: widget.worlds[w],
-            subject: widget.subject,
-            modesOn: widget.modesOn,
-            current: current?.world == w ? current!.level : null,
-            currentKey: _currentKey,
-            onPlay: (n) => widget.onPlay(w, n),
+    return Stack(
+      key: _stackKey,
+      children: [
+        NotificationListener<ScrollNotification>(
+          onNotification: (_) {
+            _where();
+            return false;
+          },
+          child: SingleChildScrollView(
+            controller: _scroll,
+            reverse: true,
+            padding: const EdgeInsets.only(bottom: KSpace.xl, top: KSpace.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ?widget.header,
+                for (var w = n - 1; w >= 0; w--)
+                  KeyedSubtree(
+                    key: _sections[w],
+                    child: _WorldSection(
+                      index: w,
+                      data: widget.worlds[w],
+                      subject: widget.subject,
+                      modesOn: widget.modesOn,
+                      current: current?.world == w ? current!.level : null,
+                      currentKey: _currentKey,
+                      bannerKey: _banners[w],
+                      onPlay: (lv) => widget.onPlay(w, lv),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ],
+        ),
+        if (_pinned && shown != null && shown < n)
+          PositionedDirectional(
+            top: KSpace.sm,
+            start: KSpace.lg,
+            end: KSpace.lg,
+            child: WorldTitleBar(
+              data: widget.worlds[shown],
+              accent: chapterAccent(widget.subject, widget.worlds[shown].world.number - 1),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The slim pinned "World N · title" bar (the banner of the world in view
+/// is scrolled away: at the default scroll the map shows the current
+/// level, far below its banner).
+class WorldTitleBar extends StatelessWidget {
+  const WorldTitleBar({super.key, required this.data, required this.accent});
+
+  final MapWorld data;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GamesStrings.of(context);
+    final on = FhemtColors.onColor(accent);
+    final w = data.world;
+    final style = FType.label.copyWith(color: on, fontWeight: FontWeight.w700);
+    return IgnorePointer(
+      child: Material(
+        key: const ValueKey('world-title-bar'),
+        color: accent,
+        elevation: 3,
+        borderRadius: BorderRadius.circular(FRadius.pill),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.xs + 2),
+          child: Row(
+            children: [
+              Text(g.world(w.number), maxLines: 1, style: style),
+              if (w.title.isNotEmpty) ...[
+                Text(' · ', style: style),
+                Flexible(
+                  child: MathText(
+                    w.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: contentDirection(w.title),
+                    style: style,
+                  ),
+                ),
+              ],
+              const Spacer(),
+              Icon(Icons.star_rounded, size: 16, color: on),
+              Text(' ${data.stars}', style: style),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -129,9 +270,11 @@ class _WorldSection extends StatelessWidget {
     required this.modesOn,
     required this.current,
     required this.currentKey,
+    required this.bannerKey,
     required this.onPlay,
   });
 
+  final GlobalKey bannerKey;
   final int index;
   final MapWorld data;
   final FSubject subject;
@@ -154,7 +297,7 @@ class _WorldSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _WorldBanner(data: data, subject: subject, accent: accent),
+          _WorldBanner(key: bannerKey, data: data, subject: subject, accent: accent),
           LayoutBuilder(
             builder: (context, box) {
               final width = box.maxWidth;
@@ -418,11 +561,14 @@ class _PlayButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = GamesStrings.of(context);
     final onLeft = center.dx > width / 2;
-    final room = onLeft ? center.dx - 56 : width - center.dx - 56;
+    // the page margin on the screen side (screenshot review 360x800: the
+    // pill touched the edge)
+    const margin = KSpace.lg;
+    final room = (onLeft ? center.dx - 56 : width - center.dx - 56) - margin;
     final w = room.clamp(88.0, 150.0);
     final x = onLeft
-        ? (center.dx - 52 - w).clamp(4.0, width - w - 4)
-        : (center.dx + 52).clamp(4.0, width - w - 4);
+        ? (center.dx - 52 - w).clamp(margin, math.max(margin, width - w - margin).toDouble())
+        : (center.dx + 52).clamp(margin, math.max(margin, width - w - margin).toDouble());
     return Positioned(
       left: x,
       top: center.dy - 26,
@@ -449,7 +595,7 @@ class _PlayButton extends StatelessWidget {
 /// World banner: chapter name, subject colour, an original drawn emblem
 /// (subject icon on an eight-point star, a shape of Algerian tiles), stars.
 class _WorldBanner extends StatelessWidget {
-  const _WorldBanner({required this.data, required this.subject, required this.accent});
+  const _WorldBanner({super.key, required this.data, required this.subject, required this.accent});
 
   final MapWorld data;
   final FSubject subject;
@@ -491,6 +637,7 @@ class _WorldBanner extends StatelessWidget {
                 if (w.title.isNotEmpty)
                   MathText(
                     w.title,
+                    textDirection: contentDirection(w.title),
                     style: FType.headline.copyWith(color: on),
                   ),
                 const SizedBox(height: 2),
