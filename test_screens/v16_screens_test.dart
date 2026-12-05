@@ -715,7 +715,13 @@ void main() {
       await t.pump(Duration(milliseconds: (delay * 1000).round() + 100));
       expect(find.text(g.botAnswered), findsOneWidget);
       final wrong = (s.items[0].correct + 1) % s.items[0].options.length;
-      await t.tap(find.text(s.items[0].options[wrong]).first);
+      // Arabic options may carry LRI/PDI marks (chemical formulas): match without them
+      final label = s.items[0].options[wrong];
+      await t.tap(
+        find.byWidgetPredicate((w) =>
+            w is RichText &&
+            w.text.toPlainText().replaceAll(RegExp('[⁦-⁩]'), '') == label).first,
+      );
       await t.pump(const Duration(milliseconds: 400));
       await shot(t, '10_bot_answered_line');
       await t.pumpWidget(const SizedBox());
