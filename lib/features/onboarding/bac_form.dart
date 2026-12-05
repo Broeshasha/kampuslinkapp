@@ -145,6 +145,9 @@ class _BacFormState extends ConsumerState<BacForm> {
       return;
     }
     setState(() => _busy = true);
+    // The page can be replaced while we wait (onboarding moves on when the
+    // profile arrives): after an await use the app-wide container, never ref.
+    final container = ProviderScope.containerOf(context, listen: false);
     final result = await guard(
       () => api.setBacProfile(
         stream: stream,
@@ -155,11 +158,11 @@ class _BacFormState extends ConsumerState<BacForm> {
       ),
     );
     if (result is Ok) {
-      await ref.read(studyLevelProvider.notifier).save(year, null);
-      await ref.read(sharedPrefsProvider).remove(waitlistKey);
+      await container.read(studyLevelProvider.notifier).save(year, null);
+      await container.read(sharedPrefsProvider).remove(waitlistKey);
       await cancelWaitlistCheck();
-      ref.invalidate(catalogProvider);
-      ref.invalidate(meProvider);
+      container.invalidate(catalogProvider);
+      container.invalidate(meProvider);
     }
     if (!mounted) return;
     setState(() => _busy = false);

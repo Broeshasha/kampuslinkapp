@@ -11,6 +11,7 @@ import '../data/learning/feed_queue_provider.dart';
 import '../core/l10n/locale_controller.dart';
 import '../data/profile/waitlist_check.dart';
 import '../data/push/push_registration.dart';
+import '../data/reminders/exact_reminders.dart';
 import '../data/reminders/reminder_controller.dart';
 import '../data/sync/sync_controller.dart';
 import 'router.dart';
@@ -61,7 +62,12 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     if (!mounted || !ref.read(isSignedInProvider)) {
       return;
     }
-    unawaited(ref.read(reminderControllerProvider.notifier).start());
+    unawaited(
+      ref
+          .read(reminderControllerProvider.notifier)
+          .start()
+          .then((_) => ref.read(exactRemindersProvider.notifier).start()),
+    );
     unawaited(ref.read(pushTokenSyncProvider)());
     unawaited(syncWaitlistCheck(ref.read(sharedPrefsProvider)));
   }
@@ -80,6 +86,8 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
       _sync();
       if (mounted && ref.read(isSignedInProvider)) {
         unawaited(ref.read(reminderControllerProvider.notifier).appOpened());
+        // the student may have changed "Alarms & reminders" in the phone settings: re-check and replan
+        unawaited(ref.read(exactRemindersProvider.notifier).recheckExact());
       }
     }
     if (state == AppLifecycleState.paused ||
@@ -109,6 +117,7 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
 
   @override
   Widget build(BuildContext context) {
+    listenExactReminderTriggers(ref);
     ref.listen<bool>(isOnlineProvider, (previous, next) {
       if (previous == false && next) {
         _sync();

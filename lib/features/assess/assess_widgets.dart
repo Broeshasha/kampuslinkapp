@@ -42,7 +42,10 @@ class AssessText extends StatelessWidget {
     final style = assessStyle(context);
     return RichBlockText(
       text: text,
-      shrinkMath: true,
+      // No shrinking: a long formula was scaled down until unreadable.
+      // Any formula wider than the line scrolls sideways (1.4.1 fix: the
+      // exam correction overflowed on a 320 px phone with big text).
+      scrollMath: true,
       style: bold
           ? BlockStyle(
               language: style.language,

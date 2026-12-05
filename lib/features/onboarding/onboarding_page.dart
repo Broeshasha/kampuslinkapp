@@ -4,16 +4,19 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
 import '../../core/auth/auth_repository.dart';
+import '../../core/config/phase2_flags.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/brand_logo.dart';
 import '../../ui/legal_links.dart';
 import '../auth/google_sign_in_button.dart';
+import '../auth/guest_start_button.dart';
 import '../profile/language_picker.dart';
 import '../reminders/reminder_step.dart';
 import '../motivation/motivation_step.dart';
 import 'download_step.dart';
+import 'fhemt_onboarding.dart';
 import 'onboarding_status.dart';
 import 'step_layout.dart';
 import 'studies_step.dart';
@@ -31,6 +34,9 @@ class OnboardingPage extends ConsumerStatefulWidget {
 class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   late int _step;
 
+  /// 1.5.0 flow: the student picked University -> the existing studies form.
+  bool _university = false;
+
   @override
   void initState() {
     super.initState();
@@ -38,7 +44,15 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     Analytics.log('onboarding_start');
   }
 
-  void _go(int step) => setState(() => _step = step);
+  static const _stepNames = ['welcome', 'sign_in', 'studies', 'reminders', 'motivation', 'download'];
+
+  void _go(int step) {
+    setState(() => _step = step);
+    Analytics.log('onboarding_step', {
+      'step': step,
+      'name': step < _stepNames.length ? _stepNames[step] : 'step_$step',
+    });
+  }
 
   void _back() => _go(_step == 2 ? 0 : _step - 1);
 
@@ -55,6 +69,13 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       if (next && _step < 2) _go(2);
     });
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    // 1.5.0 (app_config p2_onboarding): stream -> username -> first match.
+    if (_step >= 2 && !_university && ref.watch(phase2FlagsProvider).onboarding) {
+      return FhemtOnboardingFlow(
+        onFinish: _finish,
+        onUniversity: () => setState(() => _university = true),
+      );
+    }
     final Widget body = switch (_step) {
       0 => _WelcomeStep(
         onNext: () => _go(ref.read(isSignedInProvider) ? 2 : 1),
@@ -207,7 +228,11 @@ class _SignInStep extends StatelessWidget {
         const SizedBox(height: KSpace.xl),
         const LegalLinksLine(),
       ],
-      action: const GoogleSignInButton(),
+      action: const Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [GoogleSignInButton(), GuestStartButton()],
+      ),
     );
   }
 }

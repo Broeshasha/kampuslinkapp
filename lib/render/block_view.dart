@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/analytics/analytics.dart';
 import '../core/logging/logger.dart';
 import '../core/theme/tokens.dart';
 import 'block_style.dart';
@@ -308,7 +309,10 @@ class _CalloutState extends State<_Callout> {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: OutlinedButton.icon(
-                onPressed: () => setState(() => _open = true),
+                onPressed: () {
+                  setState(() => _open = true);
+                  Analytics.log('answer_reveal');
+                },
                 icon: const Icon(Icons.visibility_outlined, size: 18),
                 label: Text(widget.hiddenUntilTap!),
               ),

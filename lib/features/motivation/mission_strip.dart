@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/analytics/analytics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/db/app_database.dart';
@@ -55,6 +56,7 @@ class MissionButton extends ConsumerWidget {
 
 void showMissionSheet(BuildContext context) {
   final router = GoRouter.of(context);
+  Analytics.screen('mission_sheet');
   showModalBottomSheet<void>(
     context: context,
     useSafeArea: true,

@@ -881,5 +881,55 @@
   "weekFreezeUsed": "A week freeze kept your weeks in a row.",
   "blockAnswer": "Answer",
   "showAnswer": "Show the answer",
-  "bacOtherStreamsSoon": "Other streams are coming soon."
+  "bacOtherStreamsSoon": "Other streams are coming soon.",
+  "examModeStep": "Question by question",
+  "examModeStepHint": "One question per screen, timed by its points. Time you save carries over.",
+  "examModeFull": "Full paper (real bac)",
+  "examQuestionOf": "Question {n} of {total}",
+  "@examQuestionOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "examExerciseText": "Exercise text",
+  "examSkip": "Skip",
+  "examNext": "Next",
+  "examQuestionTimeUp": "Time's up for this question - next one.",
+  "examTimeSaved": "+{time} saved",
+  "@examTimeSaved": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "examTotalLeft": "Total {time}",
+  "@examTotalLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "examSummaryTitle": "Paper finished",
+  "examSummaryLine": "{done} answered · {skipped} skipped · {late} out of time",
+  "@examSummaryLine": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "late": {
+        "type": "int"
+      }
+    }
+  },
+  "examCorrectNow": "Correct my answers"
 }

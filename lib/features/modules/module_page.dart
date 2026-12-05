@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/phase2_flags.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/failure_mapper.dart';
 import '../../core/theme/app_theme.dart';
@@ -15,9 +16,11 @@ import '../../data/sync/sync_controller.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/max_width.dart';
 import '../../ui/module_look.dart';
+import '../../ui/fhemt/games_strings.dart';
 import '../../ui/states.dart';
 import '../../render/math_text.dart';
 import '../assess/assess_entries.dart';
+import '../games/games_pages.dart';
 import '../preview/preview_page.dart';
 import 'download_status.dart';
 import 'library_tab.dart';
@@ -84,6 +87,33 @@ class _ModuleScaffold extends ConsumerWidget {
           )
         : null;
     if (bac) {
+      // Games A-C (switch p2_world_map): tabs Lessons | Play
+      if (ref.watch(phase2FlagsProvider).worldMap) {
+        final g = GamesStrings.of(context);
+        return DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            appBar: AppBar(
+              title: title,
+              actions: [?drafts],
+              bottom: TabBar(
+                indicatorColor: accent,
+                labelColor: accent,
+                tabs: [
+                  Tab(text: g.tabLessons),
+                  Tab(text: g.tabPlay),
+                ],
+              ),
+            ),
+            body: TabBarView(
+              children: [
+                _LessonsTab(module: module),
+                GamesPlayTab(moduleId: module.id),
+              ],
+            ),
+          ),
+        );
+      }
       return Scaffold(
         appBar: AppBar(title: title, actions: [?drafts]),
         body: _LessonsTab(module: module),
@@ -486,9 +516,12 @@ class _LessonTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Up to 6 lines (was 2): long bac lesson titles were cut
+                    // with "..." at text x1.3; the tile grows instead. A
+                    // line limit keeps formulas in their small list form.
                     MathText(
                       title,
-                      maxLines: 2,
+                      maxLines: 6,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w600),

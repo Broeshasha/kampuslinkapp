@@ -92,6 +92,7 @@ class _StudyProfilePageState extends ConsumerState<StudyProfilePage> {
       return;
     }
     setState(() => _busy = true);
+    final container = ProviderScope.containerOf(context, listen: false);
     final result = await guard(
       () => api.setStudyProfile(
         specialityId: specialityId,
@@ -101,13 +102,13 @@ class _StudyProfilePageState extends ConsumerState<StudyProfilePage> {
     );
     if (result case Ok(:final value)) {
       if (value.isNotEmpty) {
-        await storeServerStats(ref.read(sharedPrefsProvider), value);
+        await storeServerStats(container.read(sharedPrefsProvider), value);
       }
-      ref.invalidate(meProvider);
-      ref.invalidate(serverStatsProvider);
-      await ref.read(catalogProvider.notifier).refresh();
+      container.invalidate(meProvider);
+      container.invalidate(serverStatsProvider);
+      await container.read(catalogProvider.notifier).refresh();
       // Local level + feed rebuild + background sync (downloads).
-      await ref.read(studyLevelProvider.notifier).save(year, _semester);
+      await container.read(studyLevelProvider.notifier).save(year, _semester);
     }
     if (!mounted) {
       return;

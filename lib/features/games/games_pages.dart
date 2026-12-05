@@ -1,0 +1,510 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/config/phase2_flags.dart';
+import '../../core/connectivity/connectivity.dart';
+import '../../data/games/game_bot.dart';
+import '../../data/games/game_progress.dart';
+import '../../data/games/game_session.dart';
+import '../../data/games/game_timers.dart';
+import '../../data/games/games_providers.dart';
+import '../../data/games/play_question.dart';
+import '../../data/games/world_builder.dart';
+import '../../ui/fhemt/events.dart';
+import '../../ui/fhemt/games/episode_widgets.dart';
+import '../../ui/fhemt/games/level_game_view.dart';
+import '../../ui/fhemt/games/level_sheets.dart';
+import '../../ui/fhemt/games/world_map_view.dart';
+import '../../ui/fhemt/games_strings.dart';
+import '../../ui/fhemt/tokens.dart';
+import '../../ui/states.dart';
+import '../daily5/fhemt_frame.dart';
+
+/// Language of the game texts: bac content is ar + en; the phone picks
+/// the UI language when the item has it, else Arabic (pickLanguage).
+String gameLang(BuildContext context) => Localizations.localeOf(context).languageCode;
+
+/// Islamic studies and history (martyrs): the bot never jokes there.
+bool respectfulSubject(FSubject s) => s == FSubject.islamic || s == FSubject.historyGeo;
+
+List<MapWorld> mapWorlds(GameModule m, GameProgress p) => [
+  for (var i = 0; i < m.worlds.length; i++)
+    MapWorld(
+      world: m.worlds[i],
+      unlocked: m.unlocked(i, p),
+      records: p.world(m.moduleId, m.worlds[i].chapterRef),
+    ),
+];
+
+/// Study -> subject -> «Play» (switch p2_world_map).
+class GamesPlayTab extends ConsumerWidget {
+  const GamesPlayTab({super.key, required this.moduleId});
+
+  final int moduleId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final g = GamesStrings.of(context);
+    final lang = gameLang(context);
+    ref.watch(gameProgressTickProvider);
+    final flags = ref.watch(phase2FlagsProvider);
+    final progress = ref.watch(gameProgressProvider);
+    final subject = subjectForModule(moduleId);
+    final async = ref.watch(gameModuleProvider((moduleId, lang)));
+    return FhemtFrame(
+      child: Material(
+        type: MaterialType.transparency,
+        child: switch (async) {
+          AsyncData(:final value) when !value.isEmpty => WorldMapView(
+            subject: subject,
+            modesOn: flags.gameModes,
+            worlds: mapWorlds(value, progress),
+            onPlay: (w, n) => startLevel(context, ref, value, w, n),
+          ),
+          AsyncData(:final value) => _Empty(
+            text: value.resolver.lessons.isEmpty
+                ? g.needLessons
+                : ref.watch(isOnlineProvider)
+                ? g.comingSoon
+                : g.needOnline,
+            onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
+          ),
+          AsyncError() => _Empty(
+            text: g.needOnline,
+            onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
+          ),
+          _ => const LoadingView(),
+        },
+      ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.text, required this.onRetry});
+  final String text;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.sports_esports_outlined, size: 56, color: fc.textSoft),
+            const SizedBox(height: 12),
+            Text(text, textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.text)),
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: onRetry, child: Text(GamesStrings.of(context).retry)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Full page map (from the Home «Continue» card).
+class GamesMapPage extends StatelessWidget {
+  const GamesMapPage({super.key, required this.moduleId, this.title = ''});
+
+  final int moduleId;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => FhemtFrame(
+    child: Scaffold(
+      appBar: AppBar(title: Text(title.isEmpty ? GamesStrings.of(context).tabPlay : title)),
+      body: GamesPlayTab(moduleId: moduleId),
+    ),
+  );
+}
+
+/// Map level tapped: the start sheet, then the game. "Next level" and
+/// "Play again" come back here.
+Future<void> startLevel(BuildContext context, WidgetRef ref, GameModule module, int worldIndex, int n) async {
+  final world = module.worlds[worldIndex];
+  final spec = world.levels[n - 1];
+  final flags = ref.read(phase2FlagsProvider);
+  final progress = ref.read(gameProgressProvider);
+  final g = GamesStrings.of(context);
+  final mode = playedMode(spec.mode, modesOn: flags.gameModes);
+  final lengths = !flags.gameModes || mode == LevelMode.timeAttack
+      ? const [GameLength.normal]
+      : [
+          GameLength.quick,
+          GameLength.normal,
+          GameLength.long,
+          if (spec.bacItems >= bossMin) GameLength.bacExercise,
+        ];
+  final initial = mode == LevelMode.boss && lengths.contains(GameLength.bacExercise)
+      ? GameLength.bacExercise
+      : mode == LevelMode.breather && lengths.contains(GameLength.quick)
+      ? GameLength.quick
+      : GameLength.normal;
+  final subject = subjectForModule(module.moduleId);
+  final accent = chapterAccent(subject, world.number - 1);
+  final choice = await showModalBottomSheet<LevelChoice>(
+    context: context,
+    isScrollControlled: true,
+    useRootNavigator: true,
+    builder: (sheet) => FhemtFrame(
+      child: LevelStartSheet(
+        title: '${g.worldLevel(world.number, n)}${world.title.isEmpty ? '' : ' · ${world.title}'}',
+        mode: mode,
+        lengths: lengths,
+        initialLength: initial,
+        accent: accent,
+        suggestedBot: GameBot.suggest(studentAccuracy: progress.accuracy, recentWins: progress.recentWins),
+        showPersonality: flags.botPersonality,
+        showNoTimer: flags.smartTimers && mode != LevelMode.speedTf && mode != LevelMode.timeAttack,
+        quietBot: progress.quietBot,
+        noTimer: progress.noTimer,
+        onPlay: (c) => Navigator.of(sheet).pop(c),
+      ),
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  if (flags.botPersonality) await progress.setQuietBot(choice.quietBot);
+  if (flags.smartTimers) await progress.setNoTimer(choice.noTimer);
+  if (!context.mounted) return;
+  final r = await Navigator.of(context, rootNavigator: true).push<String>(
+    MaterialPageRoute(
+      builder: (_) => LevelPlayPage(module: module, world: world, spec: spec, choice: choice),
+    ),
+  );
+  if (!context.mounted) return;
+  if (r == 'again') return startLevel(context, ref, module, worldIndex, n);
+  if (r == 'next' && n < world.levels.length) {
+    return startLevel(context, ref, module, worldIndex, n + 1);
+  }
+}
+
+/// Lesson top card / end card: the episode's 5-question game.
+Future<void> startEpisodeGame(BuildContext context, WidgetRef ref, int moduleId, int lessonId) async {
+  final g = GamesStrings.of(context);
+  final lang = gameLang(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final GameModule module;
+  try {
+    module = await ref.read(gameModuleProvider((moduleId, lang)).future);
+  } catch (_) {
+    messenger?.showSnackBar(SnackBar(content: Text(g.noEpisodeGame)));
+    return;
+  }
+  // the lesson's reviewed pool items first, then its own quiz questions
+  final byId = <String, PlayQuestion>{};
+  for (final w in module.worlds) {
+    for (final l in w.levels) {
+      for (final q in l.pool) {
+        if (q.lessonId == lessonId) byId[q.id] = q;
+      }
+    }
+  }
+  for (final q in module.resolver.lessonQuestions(lessonId, lang)) {
+    byId.putIfAbsent(q.id, () => q);
+  }
+  if (byId.length < 3) {
+    messenger?.showSnackBar(SnackBar(content: Text(g.noEpisodeGame)));
+    return;
+  }
+  final at = module.levelOfLesson(lessonId);
+  final world = at == null ? null : module.world(at.chapterRef);
+  final spec = LevelSpec(
+    number: at?.level ?? 1,
+    planned: LevelMode.classic,
+    mode: LevelMode.classic,
+    pool: byId.values.toList(),
+  );
+  final progress = ref.read(gameProgressProvider);
+  if (!context.mounted) return;
+  await Navigator.of(context, rootNavigator: true).push<String>(
+    MaterialPageRoute(
+      builder: (_) => LevelPlayPage(
+        module: module,
+        world: world,
+        spec: spec,
+        episodeLessonId: lessonId,
+        choice: LevelChoice(
+          length: GameLength.quick,
+          botLevel: GameBot.suggest(studentAccuracy: progress.accuracy, recentWins: progress.recentWins),
+          quietBot: progress.quietBot,
+          noTimer: progress.noTimer,
+        ),
+      ),
+    ),
+  );
+}
+
+/// One game, then its result. Pops with 'next', 'again' or null.
+class LevelPlayPage extends ConsumerStatefulWidget {
+  const LevelPlayPage({
+    super.key,
+    required this.module,
+    required this.world,
+    required this.spec,
+    required this.choice,
+    this.episodeLessonId,
+  });
+
+  final GameModule module;
+
+  /// null = an episode game of a chapter without a world (no stars saved).
+  final World? world;
+  final LevelSpec spec;
+  final LevelChoice choice;
+  final int? episodeLessonId;
+
+  @override
+  ConsumerState<LevelPlayPage> createState() => _LevelPlayPageState();
+}
+
+class _Result {
+  const _Result(this.session, this.stars, this.gained, this.thirdWaits, this.seenSome);
+  final GameSession session;
+  final int stars, gained;
+  final bool thirdWaits, seenSome;
+}
+
+class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
+  late final GameSession _session;
+  late final LevelMode _mode;
+  late final Phase2Flags _flags;
+  late final FSubject _subject;
+  _Result? _result;
+
+  GameProgress get _progress => ref.read(gameProgressProvider);
+  String get _chapter => widget.world?.chapterRef ?? '';
+  bool get _episode => widget.episodeLessonId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _flags = ref.read(phase2FlagsProvider);
+    _subject = subjectForModule(widget.module.moduleId);
+    final p = _progress;
+    _mode = _episode ? LevelMode.classic : playedMode(widget.spec.mode, modesOn: _flags.gameModes);
+    final seen = p.seen(widget.module.moduleId);
+    final attempt = p.attempts(widget.module.moduleId, _chapter, widget.spec.number);
+    final seed = p.seed ^ stableHash('${widget.module.moduleId}|$_chapter|${widget.episodeLessonId ?? ''}');
+    final length = widget.choice.length;
+    final qs = drawQuestions(
+      widget.spec,
+      questionCount(_mode, length),
+      seen: seen,
+      seed: seed,
+      attempt: attempt,
+      bacOnly: length == GameLength.bacExercise,
+    );
+    final items = itemsFor(qs, _mode, seed + attempt);
+    final noTimer = _flags.smartTimers && widget.choice.noTimer && _mode != LevelMode.speedTf;
+    final timers = [
+      for (final q in qs)
+        _mode == LevelMode.timeAttack || noTimer
+            ? 0
+            : GameTimers.seconds(q, _mode, smart: _flags.smartTimers),
+    ];
+    _session = GameSession(
+      mode: _mode,
+      items: items,
+      timers: timers,
+      target: switch (_mode) {
+        LevelMode.survival => length.count,
+        LevelMode.timeAttack => GameLength.normal.count,
+        _ => items.length,
+      },
+      seenBefore: seen,
+      bot: planBot(
+        level: widget.choice.botLevel,
+        levels: [for (final q in qs) q.level],
+        timers: [for (var i = 0; i < qs.length; i++) timers[i] > 0 ? timers[i] : GameTimers.seconds(qs[i], _mode, smart: true)],
+        seed: seed ^ 0x5bd1e995 ^ attempt,
+      ),
+    );
+    unawaited(P2Events.levelStarted(_subject.name, widget.spec.number, _mode.name));
+    unawaited(P2Events.modePlayed(_mode.name, items.length, widget.choice.botLevel));
+  }
+
+  bool get _botTalks => _flags.botPersonality && !widget.choice.quietBot;
+
+  Future<void> _finished(GameSession s) async {
+    final p = _progress;
+    final shown = [for (var i = 0; i < s.answers.length; i++) s.items[i].source.id];
+    final seenSome = shown.any(s.seenBefore.contains);
+    final world = widget.world;
+    final total = s.target;
+    final right = s.right.clamp(0, total);
+    var stars = 0, gained = 0;
+    var waits = false;
+    final last = world == null
+        ? null
+        : LastPlayed(
+            moduleId: widget.module.moduleId,
+            chapterRef: world.chapterRef,
+            level: widget.spec.number,
+            worldNumber: world.number,
+            worldTitle: world.title,
+            subject: _subject.name,
+          );
+    if (last != null) {
+      final out = await p.saveGame(
+        moduleId: widget.module.moduleId,
+        chapterRef: world!.chapterRef,
+        level: widget.spec.number,
+        right: right,
+        total: total,
+        seenIds: shown,
+        last: last,
+        won: s.won,
+      );
+      stars = out.record.stars;
+      gained = out.gained;
+      waits = out.thirdStarWaits;
+    }
+    ref.read(gameProgressTickProvider.notifier).bump();
+    final won = switch (s.won) {
+      true => 1,
+      false => 0,
+      null => -1,
+    };
+    unawaited(P2Events.levelFinished(_subject.name, widget.spec.number, right, total, stars, won));
+    if (gained > 0) unawaited(P2Events.levelUp(_subject.name, widget.spec.number, stars));
+    if (_episode) unawaited(P2Events.episodeGamePlayed(_subject.name, right, total));
+    if (!mounted) return;
+    setState(() => _result = _Result(s, stars, gained, waits, seenSome));
+  }
+
+  Future<void> _leave() async {
+    final g = GamesStrings.of(context);
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (d) => FhemtFrame(
+        child: AlertDialog(
+          content: Text(g.leaveAsk),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text(g.stay)),
+            TextButton(onPressed: () => Navigator.of(d).pop(true), child: Text(g.leave)),
+          ],
+        ),
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GamesStrings.of(context);
+    final world = widget.world;
+    final accent = world == null ? _subject.color : chapterAccent(_subject, world.number - 1);
+    final respectful = respectfulSubject(_subject);
+    final botName = g.botName(widget.choice.botLevel);
+    final r = _result;
+    final Widget body;
+    if (r == null) {
+      body = PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (did, _) {
+          if (!did) _leave();
+        },
+        child: LevelGameView(
+          session: _session,
+          accent: accent,
+          botName: botName,
+          botLevel: widget.choice.botLevel,
+          botLine: _botTalks ? g.botHello(GameBot.tier(widget.choice.botLevel), respectful: respectful) : null,
+          onLeave: _leave,
+          onFinished: _finished,
+        ),
+      );
+    } else {
+      final s = r.session;
+      final nextOpen = world != null && !_episode && widget.spec.number < world.levels.length && r.stars > 0;
+      body = LevelResultView(
+        stars: r.stars,
+        gained: r.gained,
+        right: s.right.clamp(0, s.target),
+        total: s.target,
+        points: s.points,
+        accent: accent,
+        botName: botName,
+        botLevel: widget.choice.botLevel,
+        botScore: s.botFinal(),
+        won: s.won,
+        thirdStarWaits: r.thirdWaits,
+        seenSome: r.seenSome,
+        botLine: _botTalks ? g.botAfter(studentWon: s.won, respectful: respectful) : null,
+        reactions: _botTalks,
+        onReaction: (i) => unawaited(P2Events.reactionSent('level', i)),
+        onNext: nextOpen ? () => Navigator.of(context).pop('next') : null,
+        onAgain: _episode ? null : () => Navigator.of(context).pop('again'),
+        onMap: () => Navigator.of(context).pop(),
+      );
+    }
+    return FhemtFrame(child: Scaffold(body: body));
+  }
+}
+
+/// «Open the cards for this episode».
+class EpisodeCardsPage extends ConsumerWidget {
+  const EpisodeCardsPage({super.key, required this.moduleId, required this.lessonId});
+
+  final int moduleId, lessonId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final g = GamesStrings.of(context);
+    final subject = subjectForModule(moduleId);
+    final async = ref.watch(gameModuleProvider((moduleId, gameLang(context))));
+    final cards = async.value?.resolver.lessonCards(lessonId, gameLang(context));
+    return FhemtFrame(
+      child: Scaffold(
+        appBar: AppBar(title: Text(g.thisEpisode)),
+        body: switch (async) {
+          AsyncData() when cards != null && cards.isNotEmpty => EpisodeCardsView(
+            cards: cards,
+            accent: subject.color,
+            onDone: () => Navigator.of(context).pop(),
+          ),
+          AsyncLoading() => const LoadingView(),
+          _ => Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(g.noCards, textAlign: TextAlign.center))),
+        },
+      ),
+    );
+  }
+}
+
+/// The lesson's top card (switch p2_episode_cards).
+class EpisodeTopCardFor extends ConsumerWidget {
+  const EpisodeTopCardFor({super.key, required this.moduleId, required this.lessonId, required this.questions});
+
+  final int moduleId, lessonId, questions;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cards = ref.watch(lessonCardCountProvider(lessonId)).value ?? 0;
+    if (cards == 0 && questions < 3) return const SizedBox.shrink();
+    final subject = subjectForModule(moduleId);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: FhemtFrame(
+        child: EpisodeTopCard(
+          accent: subject.color,
+          cardCount: cards,
+          onOpenCards: cards == 0
+              ? null
+              : () {
+                  unawaited(P2Events.episodeCardsOpened(subject.name, cards));
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute<void>(builder: (_) => EpisodeCardsPage(moduleId: moduleId, lessonId: lessonId)),
+                  );
+                },
+          onPlay: questions < 3 ? null : () => startEpisodeGame(context, ref, moduleId, lessonId),
+        ),
+      ),
+    );
+  }
+}

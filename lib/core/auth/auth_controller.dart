@@ -17,9 +17,17 @@ import '../supabase/supabase_bootstrap.dart';
 /// date, which is normal offline: local screens keep working.
 @immutable
 class AuthView {
-  const AuthView.user(String id, {this.email, this.expired = false})
-    : userId = id;
-  const AuthView._none() : userId = null, email = null, expired = false;
+  const AuthView.user(
+    String id, {
+    this.email,
+    this.expired = false,
+    this.isGuest = false,
+  }) : userId = id;
+  const AuthView._none()
+    : userId = null,
+      email = null,
+      expired = false,
+      isGuest = false;
 
   static const signedOut = AuthView._none();
 
@@ -33,12 +41,17 @@ class AuthView {
       session.user.id,
       email: session.user.email,
       expired: expiresAt != null && now >= expiresAt,
+      isGuest: session.user.isAnonymous,
     );
   }
 
   final String? userId;
   final String? email;
   final bool expired;
+
+  /// Signed in without an account (Supabase anonymous user): progress lives
+  /// only on this phone until it is saved with Google.
+  final bool isGuest;
 
   bool get signedIn => userId != null;
 
@@ -47,10 +60,11 @@ class AuthView {
       other is AuthView &&
       other.userId == userId &&
       other.email == email &&
-      other.expired == expired;
+      other.expired == expired &&
+      other.isGuest == isGuest;
 
   @override
-  int get hashCode => Object.hash(userId, email, expired);
+  int get hashCode => Object.hash(userId, email, expired, isGuest);
 
   @override
   String toString() =>
@@ -132,6 +146,7 @@ final authGatewayProvider = Provider<AuthGateway?>((ref) {
 /// Supabase has even started (it starts in the background).
 const lastUserIdKey = 'auth_last_uid';
 const lastEmailKey = 'auth_last_email';
+const lastGuestKey = 'auth_last_guest';
 
 /// Signs out only on (a) the student's own Sign out / delete account
 /// (Supabase sends signedOut) or (b) a rejected refresh token. Any other
@@ -193,6 +208,7 @@ class AuthController extends Notifier<AuthView> {
       uid,
       email: prefs?.getString(lastEmailKey),
       expired: true,
+      isGuest: prefs?.getBool(lastGuestKey) ?? false,
     );
   }
 
@@ -205,7 +221,11 @@ class AuthController extends Notifier<AuthView> {
     if (uid == null) {
       unawaited(prefs.remove(lastUserIdKey));
       unawaited(prefs.remove(lastEmailKey));
+      unawaited(prefs.remove(lastGuestKey));
       return;
+    }
+    if ((prefs.getBool(lastGuestKey) ?? false) != view.isGuest) {
+      unawaited(prefs.setBool(lastGuestKey, view.isGuest));
     }
     if (prefs.getString(lastUserIdKey) != uid) {
       unawaited(prefs.setString(lastUserIdKey, uid));
@@ -290,4 +310,9 @@ final authControllerProvider = NotifierProvider<AuthController, AuthView>(
 /// Synchronous from the first frame: no loading state, no network.
 final isSignedInProvider = Provider<bool>(
   (ref) => ref.watch(authControllerProvider.select((a) => a.signedIn)),
+);
+
+/// Signed in as a guest (no Google account yet).
+final isGuestProvider = Provider<bool>(
+  (ref) => ref.watch(authControllerProvider.select((a) => a.isGuest)),
 );
