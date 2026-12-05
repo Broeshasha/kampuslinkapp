@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/auth/auth_repository.dart';
 import '../core/connectivity/connectivity.dart';
+import '../core/device/device_class.dart';
 import '../core/supabase/supabase_bootstrap.dart';
 import '../data/learning/feed_queue_provider.dart';
 import '../core/l10n/locale_controller.dart';
@@ -34,6 +35,7 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     with WidgetsBindingObserver {
   Timer? _timer;
   Timer? _reminders;
+  Timer? _firstSync;
   final _rnd = math.Random();
 
   /// B04: every 13-17 minutes (phones never call all at the same minute).
@@ -52,7 +54,13 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     WidgetsBinding.instance.addObserver(this);
     _scheduleTick();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _sync();
+      // weak phone: let Home finish drawing (cached data) before the
+      // first sync starts decoding server answers on the same thread
+      if (ref.read(deviceLowEndProvider)) {
+        _firstSync = Timer(const Duration(seconds: 2), _sync);
+      } else {
+        _sync();
+      }
       // Reminders start a moment after the first frame (never before Home).
       _reminders = Timer(const Duration(seconds: 1), _startReminders);
     });
@@ -76,6 +84,7 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
   void dispose() {
     _timer?.cancel();
     _reminders?.cancel();
+    _firstSync?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

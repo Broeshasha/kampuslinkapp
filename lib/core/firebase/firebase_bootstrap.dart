@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
+import '../errors/crash_context.dart';
 import '../logging/logger.dart';
 
 /// Sends our logger's errors to Firebase Crashlytics.
@@ -22,6 +23,24 @@ class CrashlyticsSink implements CrashSink {
   void log(String message) => _crashlytics.log(message);
 }
 
+/// Screen code + user uid on every report (CrashContext).
+class CrashlyticsKeys implements CrashKeys {
+  CrashlyticsKeys(this._crashlytics);
+
+  final FirebaseCrashlytics _crashlytics;
+
+  @override
+  void setKey(String key, String value) =>
+      _crashlytics.setCustomKey(key, value);
+
+  @override
+  void setUserId(String id) => _crashlytics.setUserIdentifier(id);
+}
+
+/// Reports are collected from release builds only (debug runs on the
+/// founder's PC would only add noise).
+const crashCollectionEnabled = !kDebugMode;
+
 /// Starts Firebase (Android uses google-services.json) and plugs
 /// Crashlytics into the logger. Never blocks start-up for long and never
 /// throws: a failure is logged and the app continues without it.
@@ -33,10 +52,12 @@ Future<void> initFirebase() async {
   try {
     await Firebase.initializeApp().timeout(const Duration(seconds: 5));
     final crashlytics = FirebaseCrashlytics.instance;
-    await crashlytics.setCrashlyticsCollectionEnabled(true);
+    await crashlytics.setCrashlyticsCollectionEnabled(crashCollectionEnabled);
     await crashlytics.setCustomKey('build', kDebugMode ? 'debug' : 'release');
-    appLog.sink = CrashlyticsSink(crashlytics);
-    appLog.info('firebase: ready, crashlytics on');
+    CrashContext.attach(CrashlyticsKeys(crashlytics));
+    // also sends the errors kept since start-up (before Firebase was ready)
+    appLog.attachSink(CrashlyticsSink(crashlytics));
+    appLog.info('firebase: ready, crashlytics ${crashCollectionEnabled ? 'on' : 'off (debug)'}');
   } catch (error, stack) {
     appLog.error(error, stack, reason: 'firebase init');
   }

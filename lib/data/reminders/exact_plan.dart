@@ -237,19 +237,23 @@ List<DateTime> adjustDaily5Plan(
 }
 
 /// The FCM backup (data message {kind:'nb', game_id, starts_at}) shows a
-/// notification only when the phone did not plan its own one for that game,
-/// the reminder is on for that night, it is not quiet time and the game
-/// has not started more than 5 minutes ago.
+/// notification unless the student already has one for that game
+/// ([alreadyShown]: the local reminder is in the tray, or the backup was
+/// shown before). It does NOT step aside just because a local reminder was
+/// PLANNED: on budget phones that alarm is often held or killed, and the
+/// backup exists for exactly that case (fix 5 Dec). Also: the reminder is
+/// on for that night, not quiet time, and the game did not start more than
+/// 5 minutes ago.
 bool shouldShowNbPush({
   required String gameId,
   required DateTime startsAt,
   required DateTime now,
-  required Set<String> locallyPlanned,
+  required Set<String> alreadyShown,
   required bool remindOn,
   required String? quietReason,
 }) =>
     gameId.isNotEmpty &&
     remindOn &&
-    !locallyPlanned.contains(gameId) &&
+    !alreadyShown.contains(gameId) &&
     quietReason == null &&
     now.isBefore(startsAt.add(const Duration(minutes: 5)));

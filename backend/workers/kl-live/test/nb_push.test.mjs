@@ -81,3 +81,48 @@ test('bad secret or FCM error: not sent, never throws', async () => {
   const r2 = await sendNbReminder({ FCM_SA: JSON.stringify(sa) }, { id: 'nb-d-se', streams: ['se'], starts_at: starts }, f);
   assert.equal(r2.sent, false);
 });
+
+async function fakeSa() {
+  const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const der = Buffer.from(await crypto.subtle.exportKey('pkcs8', kp.privateKey)).toString('base64');
+  return { project_id: 'demo', client_email: 'x@demo.iam',
+    private_key: `-----BEGIN PRIVATE KEY-----\n${der}\n-----END PRIVATE KEY-----\n` };
+}
+
+const tokenOk = () => new Response(JSON.stringify({ access_token: 'AT', expires_in: 3600 }));
+
+test('message carries the analytics label nb_reminder (Firebase console: sent / delivered)', () => {
+  const m = nbMessage('nb_se', { id: 'nb-2026-12-13-se', starts_at: starts }, starts - LOBBY).message;
+  assert.deepEqual(m.fcm_options, { analytics_label: 'nb_reminder' });
+});
+
+test('FCM 503 then 200: one retry, sent', async () => {
+  _resetTokenCache();
+  const sa = await fakeSa();
+  let sends = 0;
+  const f = async (url) => {
+    if (String(url).includes('oauth2')) return tokenOk();
+    sends++;
+    return sends === 1 ? new Response('{}', { status: 503 }) : new Response('{"name":"m1"}');
+  };
+  const game = { id: 'nb-d-se', streams: ['se'], starts_at: starts };
+  const r = await sendNbReminder({ FCM_SA: JSON.stringify(sa) }, game, f, 1);
+  assert.deepEqual(r, { sent: true, topic: 'nb_se' });
+  assert.equal(sends, 2);
+});
+
+test('FCM 400: no retry, the FCM status is in the reason (no secret)', async () => {
+  _resetTokenCache();
+  const sa = await fakeSa();
+  let sends = 0;
+  const f = async (url) => {
+    if (String(url).includes('oauth2')) return tokenOk();
+    sends++;
+    return new Response(JSON.stringify({ error: { status: 'INVALID_ARGUMENT' } }), { status: 400 });
+  };
+  const game = { id: 'nb-d-se', streams: ['se'], starts_at: starts };
+  const r = await sendNbReminder({ FCM_SA: JSON.stringify(sa) }, game, f, 1);
+  assert.deepEqual(r, { sent: false, reason: 'fcm 400 INVALID_ARGUMENT' });
+  assert.equal(sends, 1);
+});

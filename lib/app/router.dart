@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/analytics/analytics.dart';
+import '../core/errors/crash_context.dart';
 
 import '../data/catalog/catalog.dart';
 import '../features/assess/exam_pages.dart';
@@ -303,6 +304,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   void logScreen() {
     final path = router.routerDelegate.currentConfiguration.uri.path;
     final name = Analytics.screenFor(path);
+    CrashContext.setScreen(name ?? 'splash'); // crash reports: where it happened
     if (name != null) Analytics.screen(name);
   }
 

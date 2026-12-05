@@ -684,15 +684,22 @@ class _SlideArt extends StatelessWidget {
             builder: (_, snap) {
               final bytes = snap.data;
               if (bytes == null) return plain;
+              // decoded at the card's size, not the file's (memory)
+              final mq = MediaQuery.of(context);
+              final dpr = look.lite
+                  ? mq.devicePixelRatio.clamp(1.0, 1.5)
+                  : mq.devicePixelRatio.clamp(1.0, 2.5);
               return Image.memory(
                 bytes,
+                cacheWidth: (mq.size.width * dpr).round(),
                 fit: BoxFit.cover,
                 gaplessPlayback: true,
                 errorBuilder: (_, _, _) => plain,
               );
             },
           );
-    if (!look.animate || !zoom) return art;
+    // lite: no 6 s slow zoom (a full-width repaint every frame)
+    if (!look.animate || !zoom || look.lite) return art;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 1, end: 1.06),
       duration: const Duration(seconds: 6),

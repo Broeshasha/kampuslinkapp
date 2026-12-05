@@ -48,6 +48,47 @@ class ReminderStrings {
   // NEEDS NATIVE CHECK. "Not now"
   String get exactAskLater => _t('ليس الآن', 'Pas maintenant', 'Not now');
 
+  // ------------------------------------ "Allow Fhemt to remind you" (once)
+  // Shown once, in context, when the phone may hold the reminder (battery
+  // saver) and / or refuses exact alarms.
+  // NEEDS NATIVE CHECK. "Allow Fhemt to remind you"
+  String get readyTitle => _t(
+    'اسمح لفهمت بتذكيرك',
+    'Autorise Fhemt à te rappeler',
+    'Allow Fhemt to remind you',
+  );
+
+  // NEEDS NATIVE CHECK. "This phone may stop the reminder of [time] when
+  // the app is closed."
+  String readyBody(String time) => _t(
+    'قد يوقف هذا الهاتف تذكير الساعة $time عندما يكون التطبيق مغلقًا.',
+    'Ce téléphone peut bloquer le rappel de $time quand l\'appli est fermée.',
+    'This phone may block the $time reminder when the app is closed.',
+  );
+
+  // NEEDS NATIVE CHECK. "Battery: no restrictions"
+  String get allowBattery => _t(
+    'البطارية: بدون قيود',
+    'Batterie : sans restriction',
+    'Battery: no restrictions',
+  );
+
+  // NEEDS NATIVE CHECK. "In the app settings, open Battery and choose
+  // «No restrictions» (or «Unrestricted»)."
+  String get batteryHint => _t(
+    'في إعدادات التطبيق، افتح «البطارية» واختر «بدون قيود».',
+    'Dans les paramètres de l\'appli, ouvre « Batterie » et choisis « Sans restriction ».',
+    'In the app settings, open Battery and choose "Unrestricted".',
+  );
+
+  // NEEDS NATIVE CHECK. "On this phone, also turn on «Auto-start» for the
+  // app (Settings or Phone Master)."
+  String get autoStartHint => _t(
+    'على هذا الهاتف، فعّل أيضًا «التشغيل التلقائي» للتطبيق (الإعدادات أو Phone Master).',
+    'Sur ce téléphone, active aussi « Démarrage auto » pour l\'appli (Paramètres ou Phone Master).',
+    'On this phone, also turn on "Auto-start" for the app (Settings or Phone Master).',
+  );
+
   // ------------------------------------------------------------- Settings
   // NEEDS NATIVE CHECK. "On time, only if today's challenge is not done yet"
   String get daily5Exact => _t(

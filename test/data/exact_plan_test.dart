@@ -247,12 +247,12 @@ void main() {
       gameId: 'g1',
       startsAt: starts,
       now: at ?? now,
-      locallyPlanned: planned,
+      alreadyShown: planned,
       remindOn: on,
       quietReason: quietReason,
     );
 
-    test('shown only when the phone planned none', () {
+    test('shown unless the student already has one for that game', () {
       expect(show(), isTrue);
       expect(show(planned: {'g1'}), isFalse);
       expect(show(planned: {'other'}), isTrue);

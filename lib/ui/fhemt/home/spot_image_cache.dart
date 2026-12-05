@@ -44,8 +44,11 @@ class SpotImageCache {
 
   static Future<Uint8List?> _fetch(String url, File f) async {
     try {
-      // no timer: a slow download only keeps the drawn art a bit longer
-      final r = await http.get(Uri.parse(url));
+      // a slow download only keeps the drawn art a bit longer; a stuck
+      // one is dropped (tried again on the next start)
+      final r = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 25));
       if (r.statusCode != 200 ||
           r.bodyBytes.isEmpty ||
           r.bodyBytes.length > maxBytes) {

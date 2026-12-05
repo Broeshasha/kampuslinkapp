@@ -213,7 +213,11 @@ abstract final class AppTheme {
         backgroundColor: c.surface,
         selectedColor: indicator,
         side: BorderSide(color: c.border),
-        labelStyle: TextStyle(color: c.textPrimary),
+        labelStyle: TextStyle(
+          fontFamily: KFonts.family,
+          fontFamilyFallback: KFonts.fallback,
+          color: c.textPrimary,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KRadius.chip),
         ),
@@ -231,6 +235,8 @@ abstract final class AppTheme {
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
+            fontFamily: KFonts.family,
+            fontFamilyFallback: KFonts.fallback,
             fontSize: 12,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w700
@@ -248,17 +254,28 @@ abstract final class AppTheme {
         selectedIconTheme: IconThemeData(color: c.accentText),
         unselectedIconTheme: IconThemeData(color: c.textSecondary),
         selectedLabelTextStyle: TextStyle(
+          fontFamily: KFonts.family,
+          fontFamilyFallback: KFonts.fallback,
           color: c.accentText,
           fontWeight: FontWeight.w700,
         ),
-        unselectedLabelTextStyle: TextStyle(color: c.textSecondary),
+        unselectedLabelTextStyle: TextStyle(
+          fontFamily: KFonts.family,
+          fontFamilyFallback: KFonts.fallback,
+          color: c.textSecondary,
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: c.accent,
           foregroundColor: c.onAccent,
           minimumSize: const Size(48, 52),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(
+            fontFamily: KFonts.family,
+            fontFamilyFallback: KFonts.fallback,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(KRadius.button),
           ),
