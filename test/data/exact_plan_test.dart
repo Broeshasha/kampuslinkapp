@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/data/reminders/exact_plan.dart';
 import 'package:kampuslink/data/reminders/quiet_rule.dart';
+import 'package:kampuslink/data/reminders/ramadan.dart';
 import 'package:kampuslink/data/reminders/reminder_state.dart';
 
 Map<String, dynamic> _json(String path) =>
@@ -133,6 +134,108 @@ void main() {
         nbNight: noNb,
       );
       expect(out, isEmpty);
+    });
+  });
+
+  group('Ramadan (app_config ramadan, SQL 121)', () {
+    final ramadan = quiet.withRamadan(
+      RamadanConfig.fromJson(_json('tools/autopilot/data/ramadan.json')),
+    );
+    // Monday 15 Feb 2027 = Ramadan (estimate 8 Feb - 9 Mar)
+    final morning = _at(2027, 2, 15, 9, 0);
+
+    test(
+      'slot times ring later: 18:30 -> 21:15, 20:30 -> 22:15, 21:30 -> 22:45',
+      () {
+        final out = adjustDaily5Plan(
+          [
+            _at(2027, 2, 15, 18, 30),
+            _at(2027, 2, 16, 20, 30),
+            _at(2027, 2, 17, 21, 30),
+          ],
+          quiet: ramadan,
+          now: morning,
+          daily5DoneToday: false,
+          nbNight: noNb,
+        );
+        expect(out.map(_hm), ['21:15', '22:15', '22:45']);
+      },
+    );
+
+    test(
+      'an own time stays; inside iftar it moves after it; 23:30 is night',
+      () {
+        final m = ramadan.maghrib(DateTime(2027, 2, 15))!;
+        final iftar = _at(2027, 2, 15, m ~/ 60, m % 60);
+        final out = adjustDaily5Plan(
+          [_at(2027, 2, 15, 19, 45), iftar, _at(2027, 2, 16, 23, 40)],
+          quiet: ramadan,
+          now: morning,
+          daily5DoneToday: false,
+          nbNight: noNb,
+        );
+        expect(out, [
+          _at(2027, 2, 15, 19, 45),
+          iftar.add(const Duration(minutes: 30)),
+        ]);
+      },
+    );
+
+    test("today's slot passed at 18:30 still rings at 21:15 (todaySlot)", () {
+      final out = adjustDaily5Plan(
+        const [],
+        quiet: ramadan,
+        now: _at(2027, 2, 15, 19, 0),
+        daily5DoneToday: false,
+        nbNight: noNb,
+        todaySlot: _at(2027, 2, 15, 18, 30),
+      );
+      expect(out, [_at(2027, 2, 15, 21, 15)]);
+      // outside Ramadan the passed time stays passed
+      expect(
+        adjustDaily5Plan(
+          const [],
+          quiet: quiet,
+          now: _at(2026, 12, 13, 19, 0),
+          daily5DoneToday: false,
+          nbNight: noNb,
+          todaySlot: _at(2026, 12, 13, 18, 30),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('Night Battle clash uses the Ramadan start 21:45', () {
+      final ramadanNb = quiet.withRamadan(
+        RamadanConfig.fromJson({
+          ..._json('tools/autopilot/data/ramadan.json'),
+          'daily5_slots': {'after_school': '21:40'},
+        }),
+      );
+      final out = adjustDaily5Plan(
+        [_at(2027, 2, 15, 18, 30), _at(2026, 12, 14, 20, 30)],
+        quiet: ramadanNb,
+        now: _at(2026, 12, 14, 9, 0),
+        daily5DoneToday: false,
+        nbNight: (_) => true,
+      );
+      // 21:40 is 5 min before 21:45 -> skipped; 20:30 on a normal NB night -> skipped too
+      expect(out, isEmpty);
+    });
+
+    test('Night Battle reminder 21:35 from a 21:45 game (day file time)', () {
+      final game = NbGame(
+        id: 'nb-2027-02-15-se',
+        streams: const ['se'],
+        startsAt: _at(2027, 2, 15, 21, 45),
+      );
+      final at = planNbReminder(
+        game,
+        quiet: ramadan,
+        minutesBefore: 10,
+        now: morning,
+      );
+      expect(_hm(at!), '21:35');
     });
   });
 

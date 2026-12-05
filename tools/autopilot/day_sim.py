@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -76,12 +77,11 @@ def maghrib(day: dt.date) -> int | None:
 
 
 def _hm_or(s, default: int) -> int:
-    try:
-        h, m = str(s).split(':')
-        v = int(h) * 60 + int(m)
-        return v if 0 <= int(h) <= 23 and 0 <= int(m) <= 59 else default
-    except (ValueError, AttributeError):
+    """'HH:MM' -> minute of the day, else default (SAME as SQL _cfg_hm and ramadan.dart hmOr)."""
+    if not isinstance(s, str) or not re.fullmatch(r'[0-9]{1,2}:[0-9]{1,2}', s):
         return default
+    h, m = (int(x) for x in s.split(':'))
+    return h * 60 + m if h <= 23 and m <= 59 else default
 
 
 def _int_or(v, default: int, lo: int = 0, hi: int = 180) -> int:
@@ -94,9 +94,11 @@ def ramadan_cfg(day: dt.date, cfg: dict | None = None) -> dict | None:
     r = RAMADAN if cfg is None else cfg
     if not isinstance(r, dict) or r.get('enabled') is False:
         return None
+    if not all(isinstance(r.get(k), str) and re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', r[k]) for k in ('from', 'to')):
+        return None
     try:
         a, b = dt.date.fromisoformat(r['from']), dt.date.fromisoformat(r['to'])
-    except (KeyError, TypeError, ValueError):
+    except ValueError:
         return None
     if not a <= day <= b:
         return None
