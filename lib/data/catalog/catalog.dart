@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_repository.dart';
 import '../../core/errors/result.dart';
+import '../../core/json/json_isolate.dart';
 import '../../core/logging/logger.dart';
 import '../db/app_database.dart';
 import '../providers.dart';
@@ -151,7 +152,7 @@ class CatalogController extends AsyncNotifier<Catalog?> {
     )..where((t) => t.name.equals(_catalogKey))).getSingleOrNull();
     if (row == null) return null;
     try {
-      final v = jsonDecode(row.value);
+      final v = await decodeJsonText(row.value);
       return v is Map ? Catalog.fromMap(v.cast<String, dynamic>()) : null;
     } on FormatException {
       return null;

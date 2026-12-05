@@ -21,6 +21,25 @@ class AppLogger {
   CrashSink? sink;
   final _recent = <String>[];
 
+  /// Errors from before the crash sink exists (Crashlytics starts after
+  /// the first frame): a start-up crash must reach us too.
+  static const _keepEarly = 20;
+  final _early = <_Early>[];
+
+  /// Plugs [s] in and sends the errors kept since start-up.
+  void attachSink(CrashSink s) {
+    sink = s;
+    final early = List.of(_early);
+    _early.clear();
+    for (final e in early) {
+      try {
+        s.record(e.error, e.stack, fatal: e.fatal, reason: e.reason);
+      } catch (_) {
+        // Logging must never crash the app.
+      }
+    }
+  }
+
   List<String> get recent => List.unmodifiable(_recent);
 
   void info(String message) => _write('I', message, forward: true);
@@ -34,8 +53,15 @@ class AppLogger {
     String? reason,
   }) {
     _write(fatal ? 'F' : 'E', '${reason ?? 'error'}: $error', forward: false);
+    final s = sink;
+    if (s == null) {
+      if (_early.length < _keepEarly) {
+        _early.add(_Early(error, stack, fatal, reason));
+      }
+      return;
+    }
     try {
-      sink?.record(error, stack, fatal: fatal, reason: reason);
+      s.record(error, stack, fatal: fatal, reason: reason);
     } catch (_) {
       // Logging must never crash the app.
     }
@@ -56,3 +82,11 @@ class AppLogger {
 }
 
 final appLog = AppLogger.instance;
+
+class _Early {
+  _Early(this.error, this.stack, this.fatal, this.reason);
+  final Object error;
+  final StackTrace? stack;
+  final bool fatal;
+  final String? reason;
+}

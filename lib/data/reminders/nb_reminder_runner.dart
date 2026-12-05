@@ -20,6 +20,19 @@ const nbLocalPlanKey = 'nb_local_plan_v1';
 /// FCM topics this phone is subscribed to.
 const nbTopicsKey = 'nb_topics_v1';
 
+/// Algiers day of the last full topic subscribe. Once a day every wanted
+/// topic is subscribed again (idempotent): the record above may be wrong
+/// after a reinstall (Android backup restores the settings, not the FCM
+/// subscription) or a new FCM token.
+const nbTopicsDayKey = 'nb_topics_day_v1';
+
+/// Games whose FCM backup was shown (no second copy).
+const nbPushShownKey = 'nb_push_shown_v1';
+
+/// The last Night Battle pushes that reached this phone (founder
+/// diagnostics): "dd HH:MM gameId -> shown | skip:(why)". Last 5.
+const nbPushLogKey = 'nb_push_log_v1';
+
 /// What the background isolates need from the app (written by the app):
 /// "nb|exact|stream|lang" (switches as 0/1).
 const exactContextKey = 'exact_rem_ctx_v1';
@@ -164,7 +177,7 @@ class NbReminderRunner {
       }
     }
     await _apply(t, wanted, lang);
-    await _syncTopics(active && _anyFrom(choice, today) ? stream : null);
+    await _syncTopics(active && _anyFrom(choice, today) ? stream : null, today);
     return NbRunResult(
       active: active,
       schedule: schedule,
@@ -214,11 +227,13 @@ class NbReminderRunner {
     await writeNbPlan(prefs, plan);
   }
 
-  Future<void> _syncTopics(String? stream) async {
+  Future<void> _syncTopics(String? stream, String today) async {
     final client = topics;
     if (client == null) return;
     final want = stream == null ? <String>{} : {'nb_$stream', 'nb_shared'};
     final have = (prefs.getStringList(nbTopicsKey) ?? const <String>[]).toSet();
+    // once a day: subscribe again even if the record says "done"
+    final fresh = prefs.getString(nbTopicsDayKey) == today;
     final now = {...have};
     for (final x in have.difference(want)) {
       try {
@@ -226,20 +241,28 @@ class NbReminderRunner {
         now.remove(x);
       } catch (_) {}
     }
-    for (final x in want.difference(have)) {
+    var allOk = true;
+    for (final x in fresh ? want.difference(have) : want) {
       try {
         await client.subscribe(x);
         now.add(x);
-      } catch (_) {}
+      } catch (_) {
+        allOk = false;
+        if (!fresh) now.remove(x); // unknown: try again next run
+      }
     }
     await prefs.setStringList(nbTopicsKey, now.toList()..sort());
+    if (allOk && want.isNotEmpty) await prefs.setString(nbTopicsDayKey, today);
   }
 }
 
-/// The FCM backup arrived (data {kind:'nb', game_id, starts_at}): show the
-/// reminder only if the phone did not plan its own one (shared id anyway),
-/// the student asked for that night and it is not quiet time. Returns true
-/// when shown. Never throws.
+/// The FCM backup arrived (data {kind:'nb', game_id, starts_at}): shown
+/// unless the student already has a notification for that game (the local
+/// reminder in the tray, or this backup shown before), the student asked
+/// for that night and it is not quiet time. A still-pending local reminder
+/// for the game is cancelled first (same id): the student never gets two.
+/// Every arrival is logged for the founder diagnostics. Returns true when
+/// shown. Never throws.
 Future<bool> handleNbPush(
   Map<String, dynamic> data, {
   required SharedPreferences prefs,
@@ -247,50 +270,112 @@ Future<bool> handleNbPush(
   required QuietRule quiet,
   required DateTime now,
 }) async {
+  if (data['kind'] != 'nb') return false;
+  var why = 'error';
+  var gameId = '';
   try {
-    if (data['kind'] != 'nb') return false;
-    final gameId = '${data['game_id'] ?? ''}';
+    gameId = '${data['game_id'] ?? ''}';
     final ms = int.tryParse('${data['starts_at'] ?? ''}');
-    if (gameId.isEmpty || ms == null) return false;
+    if (gameId.isEmpty || ms == null) {
+      why = 'skip:bad_message';
+      return false;
+    }
     final startsAt = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
     final ctx = readExactContext(prefs);
     final w = algiersWall(now);
+    final id = nbNotificationId(gameId);
+    final shownBefore = (prefs.getStringList(nbPushShownKey) ?? const [])
+        .contains(gameId);
+    final inTray = !shownBefore && await alarms.isShowing(id);
+    final remindOn = NbReminderPrefs.read(prefs)
+        .remindOn(algiersDayKey(startsAt));
+    final quietReason = quiet.reason(
+      DateTime(w.year, w.month, w.day),
+      w.hour * 60 + w.minute,
+    );
     final show =
         ctx.nb &&
         shouldShowNbPush(
           gameId: gameId,
           startsAt: startsAt,
           now: now,
-          locallyPlanned: {for (final e in readNbPlan(prefs)) e.gameId},
-          remindOn: NbReminderPrefs.read(prefs)
-              .remindOn(algiersDayKey(startsAt)),
-          quietReason: quiet.reason(
-            DateTime(w.year, w.month, w.day),
-            w.hour * 60 + w.minute,
-          ),
+          alreadyShown: {if (shownBefore || inTray) gameId},
+          remindOn: remindOn,
+          quietReason: quietReason,
         );
-    if (!show) return false;
+    if (!show) {
+      why = !ctx.nb
+          ? 'skip:switch_off'
+          : shownBefore
+          ? 'skip:shown_before'
+          : inTray
+          ? 'skip:local_in_tray'
+          : !remindOn
+          ? 'skip:not_asked'
+          : quietReason != null
+          ? 'skip:quiet_$quietReason'
+          : 'skip:too_late';
+      return false;
+    }
     final s = ReminderStrings.forCode(ctx.lang);
     final done = daily5DoneIn(prefs, algiersDayKey(now));
+    // the local reminder may still be pending (alarm held by the phone):
+    // cancel it so it never rings a second time later
+    await alarms.cancel(id);
     await alarms.showNow(
-      nbNotificationId(gameId),
+      id,
       s.nbTitle(algiersHm(startsAt)),
       done ? s.nbBody : s.nbBodyWithDaily5,
       '$nbPayloadPrefix$gameId',
       channelName: s.nbChannel,
       channelDescription: s.nbChannelDescription,
     );
-    // now "planned" (shown): a second copy of the message changes nothing
+    final shown = [
+      ...(prefs.getStringList(nbPushShownKey) ?? const <String>[]),
+      gameId,
+    ];
+    await prefs.setStringList(
+      nbPushShownKey,
+      shown.length > 10 ? shown.sublist(shown.length - 10) : shown,
+    );
+    // now "planned" (shown): the app's next run does not plan it again
     await writeNbPlan(prefs, [
-      ...readNbPlan(prefs),
+      for (final e in readNbPlan(prefs))
+        if (e.gameId != gameId) e,
       (gameId: gameId, at: now.toUtc(), startsAt: startsAt),
     ]);
     final fired = prefs.getStringList(firedInboxKey) ?? <String>[];
     await prefs.setStringList(firedInboxKey, [...fired, 'nb_push']);
+    why = 'shown';
     return true;
   } catch (_) {
     return false;
+  } finally {
+    await _logPush(prefs, now, gameId, why);
   }
+}
+
+/// Never throws.
+Future<void> _logPush(
+  SharedPreferences prefs,
+  DateTime now,
+  String gameId,
+  String why,
+) async {
+  try {
+    final w = algiersWall(now);
+    final line =
+        '${w.day.toString().padLeft(2, '0')} ${algiersHm(now)} '
+        '${gameId.isEmpty ? '?' : gameId} -> $why';
+    final log = [
+      ...(prefs.getStringList(nbPushLogKey) ?? const <String>[]),
+      line,
+    ];
+    await prefs.setStringList(
+      nbPushLogKey,
+      log.length > 5 ? log.sublist(log.length - 5) : log,
+    );
+  } catch (_) {}
 }
 
 /// Kinds shown by a background isolate, logged by the app at its next start.

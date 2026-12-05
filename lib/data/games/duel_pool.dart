@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value;
 
+import '../../core/json/json_isolate.dart';
 import '../../core/logging/logger.dart';
 import '../content/content_source.dart' show cdnBaseUrl, CdnGet;
 import '../db/app_database.dart';
@@ -175,7 +175,7 @@ class DuelPoolStore {
     )..where((t) => t.name.equals(poolKey(moduleId)))).getSingleOrNull();
     if (row == null) return ModulePools.empty;
     try {
-      return ModulePools.fromJson(jsonDecode(row.value));
+      return ModulePools.fromJson(await decodeJsonText(row.value));
     } on FormatException {
       return ModulePools.empty;
     }
@@ -183,10 +183,11 @@ class DuelPoolStore {
 
   Future<Object?> _json(String path, {String? sha}) async {
     final bytes = await _get(Uri.parse('$cdnBaseUrl$path'));
-    if (sha != null && sha256.convert(bytes).toString() != sha) {
+    try {
+      return await decodeJsonBytes(bytes, sha: sha); // big pools: off the UI thread
+    } on JsonHashMismatch {
       throw StateError('hash mismatch $path');
     }
-    return jsonDecode(utf8.decode(bytes));
   }
 
   /// Downloads the pools when the manifest changed. true = new pools
