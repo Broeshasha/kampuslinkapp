@@ -92,6 +92,51 @@ class FhemtColors extends ThemeExtension<FhemtColors> {
     return onWhite >= onDark ? const Color(0xFFFFFFFF) : dark;
   }
 
+  /// The subject's colour for this theme: fills, headers, icons AND text
+  /// (AA on surface, page and its own [subjectTint]).
+  Color subject(FSubject s) => isDark ? s.dark : s.light;
+
+  /// Text and icons drawn ON [subject] (white in light, near-black in dark).
+  Color onSubject(FSubject s) =>
+      isDark ? const Color(0xFF0B0D12) : const Color(0xFFFFFFFF);
+
+  /// Soft subject fill (chips, header cards); [subject] reads on it.
+  Color subjectTint(FSubject s) => tint(subject(s), 0.16);
+
+  /// A module's colour: its subject's for bac modules, today's accent for
+  /// university modules (unchanged).
+  Color module(int moduleId) {
+    final s = subjectForModule(moduleId);
+    return s == FSubject.general ? moduleAccent(moduleId) : subject(s);
+  }
+
+  /// A chapter (world) accent for this theme: [chapterAccent] turned from
+  /// the theme's subject tone, then made readable ([accessible]).
+  Color chapter(FSubject s, int chapterIndex, {String? cdnAccent}) {
+    final parsed = parseHexColor(cdnAccent);
+    if (parsed != null) return accessible(parsed);
+    final hsl = HSLColor.fromColor(subject(s));
+    final turn = ((chapterIndex % 5) - 2) * 9.0;
+    return accessible(hsl.withHue((hsl.hue + turn) % 360).toColor());
+  }
+
+  /// [c] made lighter (dark theme) or darker (light theme) until it reads
+  /// as text on [surface] and [bg] at >= [ratio]:1. For CDN and chapter
+  /// accents whose contrast is not known in advance.
+  Color accessible(Color c, [double ratio = 4.5]) {
+    var hsl = HSLColor.fromColor(c.withValues(alpha: 1));
+    for (var i = 0; i < 50; i++) {
+      final col = hsl.toColor();
+      if (contrastRatio(col, surface) >= ratio &&
+          contrastRatio(col, bg) >= ratio) {
+        return col;
+      }
+      final l = isDark ? hsl.lightness + 0.02 : hsl.lightness - 0.02;
+      hsl = hsl.withLightness(l.clamp(0.0, 1.0));
+    }
+    return hsl.toColor();
+  }
+
   /// [accent] mixed over the surface: soft fills for chips and card tints.
   Color tint(Color accent, [double amount = 0.16]) =>
       Color.alphaBlend(accent.withValues(alpha: amount), surface);
@@ -133,6 +178,13 @@ class FhemtColors extends ThemeExtension<FhemtColors> {
   }
 }
 
+/// WCAG 2 contrast ratio of two opaque colours (1..21).
+double contrastRatio(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 extension FhemtThemeX on BuildContext {
   FhemtColors get fc =>
       Theme.of(this).extension<FhemtColors>() ??
@@ -142,24 +194,33 @@ extension FhemtThemeX on BuildContext {
 }
 
 /// One colour per subject, the same in every stream (DESIGN_SPEC 1.3).
+/// Two tones per subject, both checked by test/fhemt/subject_palette_test:
+/// [light] = light theme (white text on it >= 4.5:1; it also reads as text
+/// on white, on the page and on its own 16 % tint); [dark] = dark theme
+/// (near-black text on it; it reads as text on the dark surfaces).
+/// Read it with `context.fc.subject(s)`. Flat colours: fine in lite mode.
 enum FSubject {
-  maths(Color(0xFFFF8A3D), Icons.functions_rounded),
-  physics(Color(0xFF4F8CFF), Icons.bolt_rounded),
-  chemistry(Color(0xFFA66BFF), Icons.science_rounded),
-  svt(Color(0xFF2BB673), Icons.eco_rounded),
-  arabic(Color(0xFFE0B040), Icons.menu_book_rounded),
-  french(Color(0xFF3EC1D3), Icons.translate_rounded),
-  english(Color(0xFFF06292), Icons.language_rounded),
-  philosophy(Color(0xFF9AA0FF), Icons.psychology_rounded),
-  historyGeo(Color(0xFFC98B5A), Icons.public_rounded),
-  islamic(Color(0xFF3FB8A8), Icons.auto_stories_rounded),
-  tamazight(Color(0xFFE5734F), Icons.text_fields_rounded),
-  general(Color(0xFF4D7CFF), Icons.school_rounded);
+  maths(Color(0xFFAC4400), Color(0xFFFF8A3D), Icons.functions_rounded),
+  physics(Color(0xFF0054F2), Color(0xFF5590FF), Icons.bolt_rounded),
+  chemistry(Color(0xFF7A22FF), Color(0xFFAD76FF), Icons.science_rounded),
+  svt(Color(0xFF1B744A), Color(0xFF2BB673), Icons.eco_rounded),
+  arabic(Color(0xFF816115), Color(0xFFE0B040), Icons.menu_book_rounded),
+  french(Color(0xFF1C6F7B), Color(0xFF3EC1D3), Icons.translate_rounded),
+  english(Color(0xFFC0124D), Color(0xFFF06292), Icons.language_rounded),
+  philosophy(Color(0xFF4A4FB8), Color(0xFF9AA0FF), Icons.psychology_rounded),
+  historyGeo(Color(0xFF8F592F), Color(0xFFC98B5A), Icons.public_rounded),
+  islamic(Color(0xFF277067), Color(0xFF3FB8A8), Icons.auto_stories_rounded),
+  tamazight(Color(0xFFB13E1A), Color(0xFFE5734F), Icons.text_fields_rounded),
+  general(Color(0xFF2550D0), Color(0xFF658EFF), Icons.school_rounded);
 
-  const FSubject(this.color, this.icon);
+  const FSubject(this.light, this.dark, this.icon);
 
-  final Color color;
+  final Color light, dark;
   final IconData icon;
+
+  /// The bright (dark-theme) tone, theme-free: decoration and old call
+  /// sites. For text, headers and fills use `context.fc.subject(s)`.
+  Color get color => dark;
 
   /// From a CDN / home.json name ("physics", "svt"...); unknown -> general.
   static FSubject parse(Object? name) {
