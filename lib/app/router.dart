@@ -257,6 +257,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/profile',
                 builder: (_, _) => const ProfilePage(),
                 routes: [
+                  // Me -> Settings: every old Profile function
+                  GoRoute(
+                    path: 'settings',
+                    builder: (_, _) => const MeSettingsPage(),
+                  ),
                   // Debug-only page (the button exists only in debug runs).
                   GoRoute(
                     path: 'saved',

@@ -111,6 +111,14 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
     );
   }
 
+  void _next() {
+    if (FhemtLook.of(context).animate) {
+      _page.nextPage(duration: FMotion.slow, curve: FMotion.curveIn);
+    } else {
+      _page.jumpToPage(_index + 1);
+    }
+  }
+
   void _toTop() {
     final look = FhemtLook.of(context);
     if (look.animate) {
@@ -131,6 +139,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
       accent: accent,
       saved: _answers[r.id],
       onAnswer: (knewIt) => _answerCard(r, knewIt),
+      onNext: _next,
     ),
     QuestionReel() => QuestionReelCard(
       key: ValueKey(r.id),
@@ -138,6 +147,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
       accent: accent,
       saved: _answers[r.id],
       onAnswer: (choice) => _answerQuestion(r, choice),
+      onNext: _next,
     ),
     // The video player slots in here (never reached: the feed drops
     // videos while reelsVideosEnabled is false).

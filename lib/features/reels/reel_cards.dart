@@ -132,9 +132,11 @@ class FlashReelCard extends StatefulWidget {
     required this.accent,
     required this.onAnswer,
     this.saved,
+    this.onNext,
   });
 
   final FlashReel reel;
+  final VoidCallback? onNext;
   final Color accent;
   final int? saved;
   final ValueChanged<bool> onAnswer;
@@ -146,6 +148,16 @@ class FlashReelCard extends StatefulWidget {
 class _FlashReelCardState extends State<FlashReelCard> {
   late bool _back = widget.saved != null;
   late int? _choice = widget.saved;
+
+  @override
+  void didUpdateWidget(FlashReelCard old) {
+    super.didUpdateWidget(old);
+    // the phone's saved answers arrive after the first frame
+    if (_choice == null && widget.saved != null) {
+      _choice = widget.saved;
+      _back = true;
+    }
+  }
 
   void _flip() {
     HapticFeedback.selectionClick();
@@ -242,6 +254,7 @@ class _FlashReelCardState extends State<FlashReelCard> {
                   color: _choice == 1 ? fc.success : fc.textSoft,
                   text:
                       '${_choice == 1 ? l10n.knewIt : l10n.again} · ${sh.reelAnswerSaved}',
+                  onNext: widget.onNext,
                 )
               : Row(
                   children: [
@@ -293,9 +306,11 @@ class QuestionReelCard extends StatefulWidget {
     required this.accent,
     required this.onAnswer,
     this.saved,
+    this.onNext,
   });
 
   final QuestionReel reel;
+  final VoidCallback? onNext;
   final Color accent;
   final int? saved;
   final ValueChanged<int> onAnswer;
@@ -306,6 +321,12 @@ class QuestionReelCard extends StatefulWidget {
 
 class _QuestionReelCardState extends State<QuestionReelCard> {
   late int? _picked = widget.saved;
+
+  @override
+  void didUpdateWidget(QuestionReelCard old) {
+    super.didUpdateWidget(old);
+    if (_picked == null && widget.saved != null) _picked = widget.saved;
+  }
 
   void _pick(int i) {
     if (_picked != null) return;
@@ -366,6 +387,7 @@ class _QuestionReelCardState extends State<QuestionReelCard> {
               color: right ? fc.success : fc.warning,
               text: '${right ? l10n.quickRight : l10n.quickWrong} '
                   '· ${sh.reelAnswerSaved}',
+              onNext: widget.onNext,
             ),
             if (r.explanation.isNotEmpty) ...[
               const SizedBox(height: KSpace.md),
@@ -496,16 +518,20 @@ class _SavedLine extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.text,
+    this.onNext,
   });
 
   final IconData icon;
   final Color color;
   final String text;
 
+  /// «Next»: a long card scrolls inside, so the swipe alone is not enough.
+  final VoidCallback? onNext;
+
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
-    return Row(
+    final line = Row(
       key: const ValueKey('reel-saved'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -513,6 +539,22 @@ class _SavedLine extends StatelessWidget {
         const SizedBox(width: KSpace.sm),
         Expanded(
           child: Text(text, style: FType.small.copyWith(color: fc.text)),
+        ),
+      ],
+    );
+    if (onNext == null) return line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton.icon(
+            key: const ValueKey('reel-next'),
+            onPressed: onNext,
+            icon: const Icon(Icons.keyboard_arrow_down_rounded),
+            label: Text(ShellStrings.of(context).reelNext),
+          ),
         ),
       ],
     );
