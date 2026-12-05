@@ -197,11 +197,7 @@ class _FlashReelCardState extends State<FlashReelCard> {
             KSpace.xl,
             0,
           ),
-          child: _KindLabel(
-            icon: Icons.style_rounded,
-            text: s.flashCard,
-            a: a,
-          ),
+          child: _KindLabel(icon: Icons.style_rounded, text: s.flashCard, a: a),
         ),
         Expanded(
           child: Semantics(
@@ -282,7 +278,8 @@ class _FlashReelCardState extends State<FlashReelCard> {
     );
     return TweenAnimationBuilder<double>(
       key: ValueKey(_back),
-      tween: Tween(begin: look.animate ? math.pi / 2 : 0, end: 0),
+      // lite / reduce motion: the other face at once
+      tween: Tween(begin: look.animate && !look.lite ? math.pi / 2 : 0, end: 0),
       duration: look.d(FMotion.normal),
       curve: FMotion.curveIn,
       builder: (context, angle, child) => Transform(
@@ -385,7 +382,8 @@ class _QuestionReelCardState extends State<QuestionReelCard> {
             _SavedLine(
               icon: right ? Icons.check_circle_rounded : Icons.info_rounded,
               color: right ? fc.success : fc.warning,
-              text: '${right ? l10n.quickRight : l10n.quickWrong} '
+              text:
+                  '${right ? l10n.quickRight : l10n.quickWrong} '
                   '· ${sh.reelAnswerSaved}',
               onNext: widget.onNext,
             ),

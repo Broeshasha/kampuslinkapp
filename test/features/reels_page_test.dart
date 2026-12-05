@@ -74,7 +74,10 @@ Future<AppDatabase> _pump(
         reelFeedSourceProvider.overrideWithValue(_Fixed(items)),
       ],
       child: MediaQuery(
-        data: MediaQueryData(size: size, textScaler: TextScaler.linear(textScale)),
+        data: MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(textScale),
+        ),
         child: MaterialApp(
           theme: AppTheme.dark,
           locale: Locale(lang),
@@ -179,8 +182,9 @@ void main() {
     await _close(tester, db);
   });
 
-  testWidgets('question: the answer is saved and sent as a normal answer op',
-      (tester) async {
+  testWidgets('question: the answer is saved and sent as a normal answer op', (
+    tester,
+  ) async {
     final db = await _pump(tester);
     await _next(tester);
     expect(find.text('Which one is right?'), findsOneWidget);

@@ -125,10 +125,11 @@ Future<List<QuestionRow>> studiedQuestions(
       db.questions,
     )..where((t) => t.lessonId.isIn(lessons))).get();
   } else if (modules.isNotEmpty) {
-    rows = await (db.select(db.questions)
-          ..where((t) => t.moduleId.isIn(modules))
-          ..limit(400))
-        .get();
+    rows =
+        await (db.select(db.questions)
+              ..where((t) => t.moduleId.isIn(modules))
+              ..limit(400))
+            .get();
   } else {
     return const [];
   }
@@ -148,8 +149,7 @@ class LocalReelFeedSource implements ReelFeedSource {
     final feed = await _ref.read(feedProvider.future);
     final cards = <Reel>[for (final c in feed) ?reelFromCard(c, lang)];
     final modules = <int>{
-      for (final m in _ref.read(visibleModulesProvider).value ?? const [])
-        m.id,
+      for (final m in _ref.read(visibleModulesProvider).value ?? const []) m.id,
     };
     final db = _ref.read(appDatabaseProvider);
     final questions = <Reel>[];

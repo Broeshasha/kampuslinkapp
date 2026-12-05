@@ -27,11 +27,7 @@ class MeStrings {
     Division.silver => _t('الفضي', 'Argent', 'Silver'),
     Division.gold => _t('الذهبي', 'Or', 'Gold'),
     Division.diamond => _t('الماسي', 'Diamant', 'Diamond'),
-    Division.legend => _t(
-      'أسطورة البكالوريا',
-      'Légende du bac',
-      'Bac Legend',
-    ),
+    Division.legend => _t('أسطورة البكالوريا', 'Légende du bac', 'Bac Legend'),
   };
 
   // NEEDS NATIVE CHECK: "Division" (the league level)
@@ -61,14 +57,16 @@ class MeStrings {
   String get app => _t('التطبيق', 'Application', 'App');
 
   // NEEDS NATIVE CHECK: "Help and info"
-  String get help => _t('المساعدة والمعلومات', 'Aide et infos', 'Help and info');
+  String get help =>
+      _t('المساعدة والمعلومات', 'Aide et infos', 'Help and info');
 
   // NEEDS NATIVE CHECK: "Report a problem"
   String get reportProblem =>
       _t('الإبلاغ عن مشكلة', 'Signaler un problème', 'Report a problem');
 
   // "Founder tools" (only the founder's account sees it; English is fine)
-  String get founderTools => _t('أدوات المؤسس', 'Outils fondateur', 'Founder tools');
+  String get founderTools =>
+      _t('أدوات المؤسس', 'Outils fondateur', 'Founder tools');
 
   // NEEDS NATIVE CHECK: "Your avatar is only on this phone"
   String get avatarLocal => _t(
@@ -78,8 +76,11 @@ class MeStrings {
   );
 
   // NEEDS NATIVE CHECK: "Readiness per subject" (bac journey bars)
-  String get readiness =>
-      _t('الجاهزية في كل مادة', 'Préparation par matière', 'Readiness per subject');
+  String get readiness => _t(
+    'الجاهزية في كل مادة',
+    'Préparation par matière',
+    'Readiness per subject',
+  );
 
   // NEEDS NATIVE CHECK: "N weeks to the bac" (date not confirmed yet)
   String weeksToBac(int n) => _t(
@@ -94,4 +95,23 @@ class MeStrings {
     '$n jours avant le bac',
     '$n days to the bac',
   );
+
+  // NEEDS NATIVE CHECK: "Light mode for older phones"
+  String get liteTitle => _t(
+    'الوضع الخفيف للهواتف القديمة',
+    'Mode léger pour anciens téléphones',
+    'Light mode for older phones',
+  );
+
+  // NEEDS NATIVE CHECK: "Fewer effects, smoother on a weak phone"
+  String get liteHint => _t(
+    'مؤثرات أقل، وسلاسة أكبر على الهاتف الضعيف',
+    'Moins d’effets, plus fluide sur un petit téléphone',
+    'Fewer effects, smoother on a weak phone',
+  );
+
+  // NEEDS NATIVE CHECK: "Auto" / "On" / "Off"
+  String get liteAuto => _t('تلقائي', 'Auto', 'Auto');
+  String get liteOn => _t('مفعّل', 'Activé', 'On');
+  String get liteOff => _t('متوقف', 'Désactivé', 'Off');
 }

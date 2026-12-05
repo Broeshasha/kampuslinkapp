@@ -22,11 +22,7 @@ NbTonight _tonight({NbStatus status = NbStatus.game}) => NbTonight(
   ),
 );
 
-LiveSignalState _at(
-  DateTime now, {
-  bool flag = true,
-  NbTonight? tonight,
-}) {
+LiveSignalState _at(DateTime now, {bool flag = true, NbTonight? tonight}) {
   final c = ProviderContainer(
     overrides: [
       phase2FlagsProvider.overrideWithValue(Phase2Flags(nightBattle: flag)),
@@ -42,7 +38,10 @@ void main() {
   test('dot on from the lobby (10 min before) until the game is over', () {
     final m = const Duration(minutes: 1);
     expect(_at(_start.subtract(m * 11)).kind, LiveSignalKind.none);
-    expect(_at(_start.subtract(m * 10)).kind, LiveSignalKind.live); // lobby open
+    expect(
+      _at(_start.subtract(m * 10)).kind,
+      LiveSignalKind.live,
+    ); // lobby open
     expect(_at(_start.add(m * 5)).kind, LiveSignalKind.live); // playing
     expect(_at(_start.add(m * 29)).kind, LiveSignalKind.live);
     expect(_at(_start.add(m * 30)).kind, LiveSignalKind.none); // over: stops

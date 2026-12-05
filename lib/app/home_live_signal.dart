@@ -50,11 +50,7 @@ class HomeLiveSignal extends Notifier<LiveSignalState> {
         ref.invalidateSelf,
       );
     }
-    return nbLiveSignal(
-      now: now,
-      lobbyOpens: game.lobbyOpens,
-      over: game.over,
-    );
+    return nbLiveSignal(now: now, lobbyOpens: game.lobbyOpens, over: game.over);
   }
 }
 

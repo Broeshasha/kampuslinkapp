@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kampuslink/core/auth/auth_controller.dart';
 import 'package:kampuslink/core/config/founder.dart';
 import 'package:kampuslink/core/config/phase2_flags.dart';
+import 'package:kampuslink/core/device/device_class.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/catalog/catalog.dart' show isBacProvider;
@@ -56,10 +57,7 @@ Future<void> _pump(
         path: '/profile',
         builder: (_, _) => const ProfilePage(),
         routes: [
-          GoRoute(
-            path: 'settings',
-            builder: (_, _) => const MeSettingsPage(),
-          ),
+          GoRoute(path: 'settings', builder: (_, _) => const MeSettingsPage()),
           GoRoute(path: 'saved', builder: (_, _) => const Text('SAVED PAGE')),
           GoRoute(
             path: 'downloads',
@@ -270,5 +268,24 @@ void main() {
       tester.element(find.byType(ProfilePage)),
     );
     expect(c.read(meAvatarProvider), 2);
+  });
+
+  testWidgets('settings: light mode for older phones (Auto / On / Off)', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _openSettings(tester);
+    await _see(tester, find.text('Light mode for older phones'));
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(MeSettingsPage)),
+    );
+    expect(c.read(liteChoiceProvider), LiteChoice.auto);
+    await _see(tester, find.byKey(const ValueKey('me-lite-on')));
+    await tester.tap(find.byKey(const ValueKey('me-lite-on')));
+    await tester.pumpAndSettle();
+    expect(c.read(liteChoiceProvider), LiteChoice.on);
+    await tester.tap(find.byKey(const ValueKey('me-lite-off')));
+    await tester.pumpAndSettle();
+    expect(c.read(liteChoiceProvider), LiteChoice.off);
   });
 }

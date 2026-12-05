@@ -112,7 +112,8 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
   }
 
   void _next() {
-    if (FhemtLook.of(context).animate) {
+    final look = FhemtLook.of(context);
+    if (look.animate && !look.lite) {
       _page.nextPage(duration: FMotion.slow, curve: FMotion.curveIn);
     } else {
       _page.jumpToPage(_index + 1);
@@ -121,12 +122,8 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
 
   void _toTop() {
     final look = FhemtLook.of(context);
-    if (look.animate) {
-      _page.animateToPage(
-        0,
-        duration: FMotion.slow,
-        curve: FMotion.curveIn,
-      );
+    if (look.animate && !look.lite) {
+      _page.animateToPage(0, duration: FMotion.slow, curve: FMotion.curveIn);
     } else {
       _page.jumpToPage(0);
     }
@@ -261,12 +258,7 @@ class _ReelFrame extends StatelessWidget {
     return AccentWash(
       accent: accent,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          KSpace.lg,
-          top + 52,
-          KSpace.lg,
-          KSpace.md,
-        ),
+        padding: EdgeInsets.fromLTRB(KSpace.lg, top + 52, KSpace.lg, KSpace.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

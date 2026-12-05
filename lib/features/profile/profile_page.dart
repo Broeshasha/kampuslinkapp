@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/config/founder.dart';
 import '../../core/config/phase2_flags.dart';
+import '../../core/device/device_class.dart'
+    show LiteChoice, liteChoiceProvider;
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/logging/logger.dart';
 import '../../core/theme/app_theme.dart';
@@ -187,10 +189,7 @@ class _Section extends StatelessWidget {
               start: KSpace.xs,
               bottom: KSpace.sm,
             ),
-            child: Text(
-              title,
-              style: FType.headline.copyWith(color: fc.text),
-            ),
+            child: Text(title, style: FType.headline.copyWith(color: fc.text)),
           ),
           child,
         ],
@@ -203,7 +202,11 @@ class _Section extends StatelessWidget {
 class _Tone extends StatelessWidget {
   const _Tone({
     super.key,
-    required this.child, this.color, this.padding, this.onTap});
+    required this.child,
+    this.color,
+    this.padding,
+    this.onTap,
+  });
 
   final Widget child;
   final Color? color;
@@ -276,7 +279,8 @@ class _MeHeader extends ConsumerWidget {
       bac ? s.bacClass : stats?['academic_year'],
     ].where((v) => v != null && '$v'.isNotEmpty).join(' · ');
     final avatar =
-        ref.watch(meAvatarProvider) ?? avatarFor(username.isEmpty ? email : username);
+        ref.watch(meAvatarProvider) ??
+        avatarFor(username.isEmpty ? email : username);
     final guest = ref.watch(isGuestProvider);
     return Row(
       children: [
@@ -380,18 +384,19 @@ class _AvatarSheetState extends ConsumerState<_AvatarSheet> {
     final m = MeStrings.of(context);
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          KSpace.lg,
-          0,
-          KSpace.lg,
-          KSpace.lg,
-        ),
+        padding: const EdgeInsets.fromLTRB(KSpace.lg, 0, KSpace.lg, KSpace.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(s.chooseAvatar, style: FType.headline.copyWith(color: fc.text)),
-            Text(m.avatarLocal, style: FType.small.copyWith(color: fc.textSoft)),
+            Text(
+              s.chooseAvatar,
+              style: FType.headline.copyWith(color: fc.text),
+            ),
+            Text(
+              m.avatarLocal,
+              style: FType.small.copyWith(color: fc.textSoft),
+            ),
             const SizedBox(height: KSpace.lg),
             Wrap(
               spacing: KSpace.md,
@@ -624,30 +629,29 @@ class _ThisWeek extends ConsumerWidget {
     final days = ref.watch(studyDaysProvider).value ?? const <String, int>{};
     final done = ref.watch(lessonsDoneProvider).value ?? 0;
     final minutes = days.values.fold<int>(0, (a, b) => a + b) ~/ 60;
-    Widget stat(IconData icon, Color c, String value, String label) =>
-        Expanded(
-          child: _Tone(
-            padding: const EdgeInsets.all(KSpace.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: c, size: 22),
-                const SizedBox(height: KSpace.sm),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(value, style: FType.number(22, color: fc.text)),
-                ),
-                Text(
-                  label,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: FType.caption.copyWith(color: fc.textSoft),
-                ),
-              ],
+    Widget stat(IconData icon, Color c, String value, String label) => Expanded(
+      child: _Tone(
+        padding: const EdgeInsets.all(KSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: c, size: 22),
+            const SizedBox(height: KSpace.sm),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(value, style: FType.number(22, color: fc.text)),
             ),
-          ),
-        );
+            Text(
+              label,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: FType.caption.copyWith(color: fc.textSoft),
+            ),
+          ],
+        ),
+      ),
+    );
     return _Section(
       title: s.thisWeek,
       child: Column(
@@ -921,10 +925,7 @@ class _Row extends StatelessWidget {
       minTileHeight: 56,
       contentPadding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
       leading: Icon(icon, color: iconColour ?? fc.textSoft),
-      title: Text(
-        title,
-        style: FType.bodyStrong.copyWith(color: fc.text),
-      ),
+      title: Text(title, style: FType.bodyStrong.copyWith(color: fc.text)),
       subtitle: subtitle == null
           ? null
           : Text(subtitle!, style: FType.small.copyWith(color: fc.textSoft)),
@@ -1061,6 +1062,43 @@ class _AppSettings extends ConsumerWidget {
                       selected: step == s,
                       onSelected: (_) =>
                           ref.read(readerScaleStepProvider.notifier).setStep(s),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        // weak phones: fewer effects (Auto = the phone decides)
+        Padding(
+          key: const ValueKey('me-lite'),
+          padding: const EdgeInsets.all(KSpace.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                MeStrings.of(context).liteTitle,
+                style: FType.bodyStrong.copyWith(color: fc.text),
+              ),
+              Text(
+                MeStrings.of(context).liteHint,
+                style: FType.small.copyWith(color: fc.textSoft),
+              ),
+              const SizedBox(height: KSpace.sm),
+              Wrap(
+                spacing: KSpace.sm,
+                runSpacing: KSpace.sm,
+                children: [
+                  for (final (c, text) in [
+                    (LiteChoice.auto, MeStrings.of(context).liteAuto),
+                    (LiteChoice.on, MeStrings.of(context).liteOn),
+                    (LiteChoice.off, MeStrings.of(context).liteOff),
+                  ])
+                    ChoiceChip(
+                      key: ValueKey('me-lite-${c.name}'),
+                      label: Text(text),
+                      selected: ref.watch(liteChoiceProvider) == c,
+                      onSelected: (_) =>
+                          ref.read(liteChoiceProvider.notifier).set(c),
                     ),
                 ],
               ),
