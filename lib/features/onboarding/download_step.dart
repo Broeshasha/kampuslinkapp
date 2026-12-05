@@ -1,3 +1,5 @@
+import '../../core/config/founder.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -104,7 +106,8 @@ class _DownloadStepState extends ConsumerState<DownloadStep> {
               ),
             ),
         ],
-        if (sync.failures.isNotEmpty)
+        // Download check: founder / debug only (founder 5 Dec)
+        if (sync.failures.isNotEmpty && ref.watch(founderToolsProvider))
           TextButton.icon(
             onPressed: () => context.push('/doctor'),
             icon: const Icon(Icons.troubleshoot_rounded),
