@@ -65,6 +65,17 @@ class LessonViewState extends State<LessonView> {
   late int _built;
   bool _growing = false;
 
+  /// The widgets of the blocks already built, reused while the lesson
+  /// grows (otherwise each new frame would rebuild every block above).
+  /// Cleared whenever the lesson, its language/size or the theme change.
+  final _slots = <int, List<Widget>>{};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _slots.clear();
+  }
+
   bool get _allBuilt => _built >= widget.blocks.length;
 
   void _grow() {
@@ -111,6 +122,7 @@ class LessonViewState extends State<LessonView> {
   @override
   void didUpdateWidget(LessonView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _slots.clear();
     if (_built > widget.blocks.length) _built = widget.blocks.length;
     _grow();
     final id = _currentId;
@@ -221,37 +233,8 @@ class LessonViewState extends State<LessonView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (header != null) MaxWidth(child: header),
-                  for (var i = 0; i < _built; i++) ...[
-                    KeyedSubtree(
-                      key: _keyFor(i),
-                      child: MaxWidth(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: KSpace.md),
-                          child: GestureDetector(
-                            onLongPress: widget.onBlockLongPress == null
-                                ? null
-                                : () => widget.onBlockLongPress!(
-                                    '${widget.blocks[i]['id']}',
-                                  ),
-                            child: BlockView(
-                              key: ValueKey<String>(
-                                '${widget.blocks[i]['id']}',
-                              ),
-                              block: widget.blocks[i],
-                              style: style,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (widget.afterBlock?.call(context, i) case final extra?)
-                      MaxWidth(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: KSpace.md),
-                          child: extra,
-                        ),
-                      ),
-                  ],
+                  for (var i = 0; i < _built; i++)
+                    ..._slots.putIfAbsent(i, () => _slot(context, i, style)),
                   if (footer != null && _allBuilt) MaxWidth(child: footer),
                 ],
               ),
@@ -261,4 +244,32 @@ class LessonViewState extends State<LessonView> {
       ),
     );
   }
+
+  List<Widget> _slot(BuildContext context, int i, BlockStyle style) => [
+    KeyedSubtree(
+      key: _keyFor(i),
+      child: MaxWidth(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: KSpace.md),
+          child: GestureDetector(
+            onLongPress: widget.onBlockLongPress == null
+                ? null
+                : () => widget.onBlockLongPress!('${widget.blocks[i]['id']}'),
+            child: BlockView(
+              key: ValueKey<String>('${widget.blocks[i]['id']}'),
+              block: widget.blocks[i],
+              style: style,
+            ),
+          ),
+        ),
+      ),
+    ),
+    if (widget.afterBlock?.call(context, i) case final extra?)
+      MaxWidth(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: KSpace.md),
+          child: extra,
+        ),
+      ),
+  ];
 }

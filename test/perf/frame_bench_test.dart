@@ -71,6 +71,12 @@ Future<void> _measure(
   Widget app, {
   int frames = 90,
 }) async {
+  // warm-up (the test VM compiles code on first use; a phone's release
+  // build is compiled ahead of time), then the measured run
+  await t.pumpWidget(app);
+  await t.pump(const Duration(milliseconds: 16));
+  await t.pumpWidget(const SizedBox());
+  await t.pump(const Duration(seconds: 10));
   final w = Stopwatch()..start();
   await t.pumpWidget(app);
   final first = w.elapsed;
@@ -95,8 +101,7 @@ Future<void> _measure(
 List<Map<String, dynamic>> _longLesson(int n) {
   final demo = blocksFromSourceChapter(demoChapter, 'ar');
   return [
-    for (var i = 0; i < n; i++)
-      {...demo[i % demo.length], 'id': 'b$i'},
+    for (var i = 0; i < n; i++) {...demo[i % demo.length], 'id': 'b$i'},
   ];
 }
 
@@ -116,8 +121,10 @@ List<PlayQuestion> _pool(int n) => [
 void main() {
   tearDownAll(() {
     // ignore: avoid_print
-    print('\n==== BENCH SUMMARY (test harness, not a phone) ====\n'
-        '${_report.join('\n')}');
+    print(
+      '\n==== BENCH SUMMARY (test harness, not a phone) ====\n'
+      '${_report.join('\n')}',
+    );
   });
 
   final now = DateTime(2026, 12, 5, 19);
@@ -166,66 +173,80 @@ void main() {
   // reproduced by resuming at the last block). After = the top first,
   // the rest a few blocks per frame.
   for (final before in [true, false]) {
-    testWidgets('Lesson 150 blocks, ${before ? 'before (all at once)' : 'after (progressive)'}', (t) async {
-      _phone(t);
-      final blocks = _longLesson(150);
-      final w = Stopwatch()..start();
-      await t.pumpWidget(
-        await _app(
-          LessonView(
-            blocks: blocks,
-            language: 'ar',
-            initialBlockId: before ? 'b149' : null,
+    testWidgets(
+      'Lesson 150 blocks, ${before ? 'before (all at once)' : 'after (progressive)'}',
+      (t) async {
+        _phone(t);
+        final blocks = _longLesson(150);
+        // warm-up: every block type built once (JIT), then measured
+        await t.pumpWidget(
+          await _app(
+            LessonView(blocks: blocks, language: 'ar', initialBlockId: 'b149'),
+            lite: false,
           ),
-          lite: false,
-        ),
-      );
-      final first = w.elapsed;
-      var worst = Duration.zero;
-      var frames = 0;
-      while (t.binding.hasScheduledFrame && frames < 200) {
-        final f = Stopwatch()..start();
-        await t.pump(const Duration(milliseconds: 16));
-        if (f.elapsed > worst) worst = f.elapsed;
-        frames++;
-      }
-      _say(
-        'lesson 150 blocks ${before ? 'BEFORE' : 'AFTER '}: first frame '
-        '${_ms(first)} ms, then $frames frames (worst ${_ms(worst)} ms), '
-        'all built after ${_ms(w.elapsed)} ms',
-      );
-      expect(t.takeException(), isNull);
-      await t.pumpWidget(const SizedBox());
-    });
+        );
+        await t.pumpAndSettle();
+        await t.pumpWidget(const SizedBox());
+        final w = Stopwatch()..start();
+        await t.pumpWidget(
+          await _app(
+            LessonView(
+              blocks: blocks,
+              language: 'ar',
+              initialBlockId: before ? 'b149' : null,
+            ),
+            lite: false,
+          ),
+        );
+        final first = w.elapsed;
+        var worst = Duration.zero;
+        var frames = 0;
+        while (t.binding.hasScheduledFrame && frames < 200) {
+          final f = Stopwatch()..start();
+          await t.pump(const Duration(milliseconds: 16));
+          if (f.elapsed > worst) worst = f.elapsed;
+          frames++;
+        }
+        _say(
+          'lesson 150 blocks ${before ? 'BEFORE' : 'AFTER '}: first frame '
+          '${_ms(first)} ms, then $frames frames (worst ${_ms(worst)} ms), '
+          'all built after ${_ms(w.elapsed)} ms',
+        );
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      },
+    );
   }
 
-  test('784 KB lesson JSON: UI thread blocked inline vs isolate', () async {
-    final text = bigJson(784);
-    // inline (before): the UI isolate is busy for the whole decode
-    final w = Stopwatch()..start();
-    for (var i = 0; i < 3; i++) {
-      jsonDecode(text);
-    }
-    final inline = w.elapsedMicroseconds / 3 / 1000;
-    // isolate (after): the longest gap between two 1 ms ticks of the UI
-    // event loop while the decode runs elsewhere
-    var worstGap = 0;
-    var last = DateTime.now().microsecondsSinceEpoch;
-    final tick = Timer.periodic(const Duration(milliseconds: 1), (_) {
-      final n = DateTime.now().microsecondsSinceEpoch;
-      if (n - last > worstGap) worstGap = n - last;
-      last = n;
+  for (final kb in [784, 3000]) {
+    test('$kb KB JSON: UI thread blocked inline vs isolate', () async {
+      final text = bigJson(kb);
+      // inline (before): the UI isolate is busy for the whole decode
+      final w = Stopwatch()..start();
+      for (var i = 0; i < 3; i++) {
+        jsonDecode(text);
+      }
+      final inline = w.elapsedMicroseconds / 3 / 1000;
+      // isolate (after): the longest gap between two 1 ms ticks of the UI
+      // event loop while the decode runs elsewhere
+      var worstGap = 0;
+      var last = DateTime.now().microsecondsSinceEpoch;
+      final tick = Timer.periodic(const Duration(milliseconds: 1), (_) {
+        final n = DateTime.now().microsecondsSinceEpoch;
+        if (n - last > worstGap) worstGap = n - last;
+        last = n;
+      });
+      w.reset();
+      for (var i = 0; i < 3; i++) {
+        await decodeJsonText(text);
+      }
+      final total = w.elapsedMicroseconds / 3 / 1000;
+      tick.cancel();
+      _say(
+        'json $kb KB: inline blocks the UI ${inline.toStringAsFixed(1)} ms; '
+        'isolate: ${total.toStringAsFixed(1)} ms wall, longest UI stall '
+        '${(worstGap / 1000).toStringAsFixed(1)} ms (Windows timer step ~16 ms)',
+      );
     });
-    w.reset();
-    for (var i = 0; i < 3; i++) {
-      await decodeJsonText(text);
-    }
-    final total = w.elapsedMicroseconds / 3 / 1000;
-    tick.cancel();
-    _say(
-      'json 784 KB: inline blocks the UI ${inline.toStringAsFixed(1)} ms; '
-      'isolate: ${total.toStringAsFixed(1)} ms wall, longest UI stall '
-      '${(worstGap / 1000).toStringAsFixed(1)} ms',
-    );
-  });
+  }
 }
