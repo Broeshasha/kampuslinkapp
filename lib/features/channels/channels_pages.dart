@@ -32,6 +32,29 @@ List<FhemtChannel> channelsFor(
       }, lang),
 ];
 
+/// The joined channels for Home, in the index order (names from the list
+/// saved on the phone; an id the saved list does not know yet still shows).
+List<FhemtChannel> joinedChannels(
+  List<Map<String, dynamic>> index,
+  Map<String, bool> mine,
+  String lang,
+) {
+  final known = {for (final c in index) '${c['id']}': c};
+  return [
+    for (final c in index)
+      if (mine.containsKey('${c['id']}'))
+        FhemtChannel.fromJson({...c, 'joined': true}, lang),
+    for (final id in mine.keys)
+      if (!known.containsKey(id))
+        FhemtChannel.fromJson({
+          'id': id,
+          'name': id,
+          'subject': id.split('-').last,
+          'joined': true,
+        }, lang),
+  ];
+}
+
 /// Channel list (switch p2_channels).
 class ChannelsPage extends ConsumerStatefulWidget {
   const ChannelsPage({super.key});

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/tokens.dart';
+import '../../ui/fhemt/channels/channel_widgets.dart' show ChannelBubble;
 import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/fhemt/models.dart' show FhemtChannel;
 import '../../ui/fhemt/tokens.dart';
 
 /// "Channels for you" in context: suggested, never automatic. Shown on at
@@ -36,6 +38,63 @@ class ChannelsSuggestRule {
     }
     prefs.setStringList(_daysKey, [...days, today]);
     return true;
+  }
+}
+
+/// Home, once the student joined channels (onboarding or the list): one
+/// small row of their channels, read from the phone (shows offline and on
+/// the very first Home, at every unlock stage). Tap = the channel's feed.
+class MyChannelsRow extends StatelessWidget {
+  const MyChannelsRow({
+    super.key,
+    required this.channels,
+    required this.onOpen,
+    required this.onAll,
+  });
+
+  final List<FhemtChannel> channels;
+  final ValueChanged<FhemtChannel> onOpen;
+  final VoidCallback onAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: KSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    s.myChannels,
+                    style: FType.bodyStrong.copyWith(color: fc.text),
+                  ),
+                ),
+                TextButton(onPressed: onAll, child: Text(s.allChannels)),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 92 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.3),
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+              itemCount: channels.length,
+              separatorBuilder: (_, _) => const SizedBox(width: KSpace.sm),
+              itemBuilder: (_, i) => ChannelBubble(
+                channel: channels[i],
+                onTap: () => onOpen(channels[i]),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

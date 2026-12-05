@@ -10,7 +10,6 @@ import '../core/theme/tokens.dart';
 import '../features/daily5/fhemt_frame.dart';
 import '../ui/fhemt/fhemt_strings.dart';
 import '../ui/fhemt/nav_bar.dart';
-import '../ui/offline_banner.dart';
 import '../ui/storage_banner.dart';
 import 'home_live_signal.dart';
 
@@ -174,7 +173,6 @@ class _AppShellState extends State<AppShell> {
                 Expanded(
                   child: Column(
                     children: [
-                      const OfflineBanner(margin: EdgeInsets.all(KSpace.sm)),
                       const StorageWarningBanner(
                         margin: EdgeInsets.all(KSpace.sm),
                       ),
@@ -194,7 +192,8 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-/// The banners (offline, storage, update) above the Fhemt pill.
+/// The banners (storage, update) above the Fhemt pill (offline: one strip
+/// for the whole app, OfflineFrame).
 class _BottomBar extends ConsumerWidget {
   const _BottomBar({
     required this.hide,
@@ -218,7 +217,6 @@ class _BottomBar extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              OfflineBanner(margin: EdgeInsets.only(bottom: KSpace.sm)),
               StorageWarningBanner(margin: EdgeInsets.only(bottom: KSpace.sm)),
               UpdateAvailableBanner(margin: EdgeInsets.only(bottom: KSpace.sm)),
             ],

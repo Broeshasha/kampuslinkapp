@@ -15,6 +15,7 @@ import '../../ui/fhemt/look.dart';
 import '../../ui/fhemt/nb_strings.dart';
 import '../../ui/fhemt/sounds.dart';
 import '../../ui/fhemt/tokens.dart';
+import '../../ui/states.dart' show SlowSwitch;
 import '../daily5/fhemt_frame.dart';
 import 'nb_models.dart';
 import 'nb_repository.dart';
@@ -243,15 +244,31 @@ class _NbGameViewState extends State<NbGameView> {
     final t = NbStrings.of(context);
     switch (s.stage) {
       case NbStage.connecting:
-        return Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircularProgressIndicator(),
-              const SizedBox(height: KSpace.md),
-              Text(t.connecting, style: FType.body.copyWith(color: fc.textSoft)),
-            ],
-          ),
+        // never an endless spinner (ui/states.dart 5 s rule): no answer
+        // after 5 s = "needs the internet" + Try again (it keeps trying
+        // quietly meanwhile and goes on by itself when it connects)
+        return SlowSwitch(
+          waiting: true,
+          onRetry: s.retry,
+          builder: (context, slow, retry) => slow
+              ? _ErrorNote(
+                  code: 'offline',
+                  text: t.offline,
+                  onRetry: retry,
+                )
+              : Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: KSpace.md),
+                      Text(
+                        t.connecting,
+                        style: FType.body.copyWith(color: fc.textSoft),
+                      ),
+                    ],
+                  ),
+                ),
         );
       case NbStage.error:
         return _ErrorNote(code: s.error ?? 'server', onRetry: s.error == 'server' ? s.retry : null);
@@ -558,9 +575,12 @@ class _Ranks extends StatelessWidget {
 }
 
 class _ErrorNote extends StatelessWidget {
-  const _ErrorNote({required this.code, this.onRetry});
+  const _ErrorNote({required this.code, this.onRetry, this.text});
   final String code;
   final VoidCallback? onRetry;
+
+  /// Shown instead of the code's text (e.g. "needs the internet").
+  final String? text;
 
   @override
   Widget build(BuildContext context) {
@@ -575,7 +595,7 @@ class _ErrorNote extends StatelessWidget {
             Icon(Icons.nightlight_round, size: 48, color: fc.night),
             const SizedBox(height: KSpace.md),
             Text(
-              t.error(code),
+              text ?? t.error(code),
               key: const ValueKey('nb-error'),
               textAlign: TextAlign.center,
               style: FType.headline.copyWith(color: fc.text),

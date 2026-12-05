@@ -17,6 +17,7 @@ import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/models.dart' show pickText;
 import '../../ui/fhemt/tokens.dart';
 import '../../data/unlock/unlock_stages.dart';
+import '../../ui/states.dart' show LoadingView;
 import '../daily5/fhemt_frame.dart';
 import 'challenge_share.dart';
 
@@ -504,7 +505,8 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
     final Widget body;
     if (c == null) {
       body = _error == null
-          ? const Center(child: CircularProgressIndicator())
+          // 5 s rule (ui/states.dart): then words + Try again
+          ? LoadingView(onRetry: _load)
           : _Message(
               text: _err(s, _error!),
               action: (

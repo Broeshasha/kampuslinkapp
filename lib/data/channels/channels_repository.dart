@@ -7,10 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/auth_repository.dart' show authRepositoryProvider;
+import '../../core/connectivity/connectivity.dart';
+import '../../core/errors/app_failure.dart';
+import '../../core/errors/failure_mapper.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../ui/fhemt/models.dart';
 import '../content/content_source.dart' show cdnBaseUrl;
 import '../providers.dart';
+import '../remote/kampus_api.dart';
+import '../sync/outbox_repository.dart' show outboxBackoff;
 import '../../core/net/host_fallback.dart';
 
 /// The counters Worker (reactions, polls, replies, reports): launch job 5.
@@ -79,6 +84,16 @@ class ChannelsRepository {
       } catch (_) {
         return null;
       }
+    }
+  }
+
+  /// The channel list as last saved on the phone (no network; Home).
+  List<Map<String, dynamic>> savedIndex() {
+    try {
+      final v = jsonDecode(prefs.getString('channels_cache:v1/channels/index.json') ?? '{}');
+      return v is Map<String, dynamic> ? asMaps(v['channels']) : const [];
+    } catch (_) {
+      return const [];
     }
   }
 
@@ -201,12 +216,21 @@ class ChannelsRepository {
   }
 
   /// Sends the taps made offline (in order); keeps what still fails.
-  Future<void> flush() async {
+  /// One pass at a time (start, network back, the channel pages): never
+  /// the same tap twice; a tap made during a pass is kept for the next.
+  Future<void> flush() =>
+      _flushing ??= _flush().whenComplete(() => _flushing = null);
+  Future<void>? _flushing;
+
+  Future<void> _flush() async {
+    final waiting = _pending();
+    if (waiting.isEmpty || token() == null) return;
     final left = <Map<String, dynamic>>[];
-    for (final a in _pending()) {
+    for (final a in waiting) {
       if (left.isNotEmpty || await _send(a) == null) left.add(a);
     }
-    await prefs.setString(_pendingKey, jsonEncode(left));
+    final added = _pending().skip(waiting.length);
+    await prefs.setString(_pendingKey, jsonEncode([...left, ...added]));
   }
 }
 
@@ -256,18 +280,45 @@ final channelsRepositoryProvider = Provider<ChannelsRepository>(
 const myChannelsKey = 'channels_mine';
 const myChannelsPendingKey = 'channels_mine_pending';
 
-/// channel id -> bell on. Saved on the phone at once; sent to Supabase (SQL
-/// 103), retried later when offline.
+/// channel id -> bell on. The phone's list is the truth for the screen:
+/// a tap is saved here at once (Home reads it, also offline) and put in a
+/// small outbox (one entry per channel: the newest tap wins, so a double
+/// tap is still ONE join). The outbox is sent to Supabase (SQL 103) when
+/// there is an account and a network: at start, sign-in, network back,
+/// app resume / sync tick (SyncTriggers), with back-off after failures
+/// (outboxBackoff: 5 s, 30 s, 2 min, 10 min, 15 min). It lives in shared
+/// prefs, so it survives a restart.
+///
+/// Bug fixed (5 Dec): the server list used to REPLACE the phone's list
+/// even when it was read before the taps were sent (onboarding joins were
+/// wiped by the first, older get_my_channels answer). Now the server list
+/// is only taken when nothing was tapped meanwhile and nothing is waiting.
 class MyChannelsController extends Notifier<Map<String, bool>> {
   SharedPreferences get _prefs => ref.read(sharedPrefsProvider);
 
+  /// Bumped by every tap: a server answer older than a tap is ignored.
+  int _edits = 0;
+  Future<void>? _flushing;
+  Timer? _retry;
+  int _failures = 0;
+  DateTime? _notBefore;
+
   @override
   Map<String, bool> build() {
-    ref.watch(authControllerProvider.select((a) => a.userId));
-    unawaited(Future.microtask(refresh));
+    final uid = ref.watch(authControllerProvider.select((a) => a.userId));
+    ref.listen<KampusApi?>(kampusApiProvider, (previous, next) {
+      if (previous == null && next != null) unawaited(flush(force: true));
+    });
+    ref.listen<bool>(isOnlineProvider, (previous, next) {
+      if (previous == false && next) unawaited(flush(force: true));
+    });
+    ref.onDispose(() => _retry?.cancel());
+    if (uid != null) unawaited(Future.microtask(refresh));
     try {
       final v = jsonDecode(_prefs.getString(myChannelsKey) ?? '{}');
-      return v is Map ? {for (final e in v.entries) '${e.key}': e.value == true} : {};
+      return v is Map
+          ? {for (final e in v.entries) '${e.key}': e.value == true}
+          : {};
     } catch (_) {
       return {};
     }
@@ -287,48 +338,109 @@ class MyChannelsController extends Notifier<Map<String, bool>> {
     }
   }
 
-  Future<void> _send(String channel, {bool? join, bool? push}) async {
-    final api = ref.read(kampusApiProvider);
-    try {
-      if (api == null) throw StateError('offline');
-      await api.setChannel(channel, join: join, push: push);
-      final p = _pending()..remove(channel);
-      await _prefs.setString(myChannelsPendingKey, jsonEncode(p));
-    } catch (_) {
-      final p = _pending()..[channel] = {'join': join, 'push': push};
-      await _prefs.setString(myChannelsPendingKey, jsonEncode(p));
-    }
+  Future<void> _setPending(Map<String, dynamic> p) =>
+      _prefs.setString(myChannelsPendingKey, jsonEncode(p));
+
+  /// One tap: on the phone + in the outbox, then sent in the background
+  /// (never waits for the network: onboarding and the list stay instant).
+  Future<void> _tap(
+    Map<String, bool> next,
+    String channel, {
+    bool? join,
+    bool? push,
+  }) async {
+    _edits++;
+    final seq = DateTime.now().microsecondsSinceEpoch + _edits;
+    final p = _pending()..[channel] = {'join': join, 'push': push, 'seq': seq};
+    await _setPending(p);
+    await _save(next);
+    unawaited(flush(force: true));
   }
 
   /// Joining never turns the bell on.
   Future<void> join(String channel) async {
-    await _save({...state, channel: false});
-    await _send(channel, join: true);
+    if (state.containsKey(channel)) return; // already joined: nothing new
+    await _tap({...state, channel: false}, channel, join: true);
   }
 
-  Future<void> leave(String channel) async {
-    await _save({...state}..remove(channel));
-    await _send(channel, join: false);
-  }
+  Future<void> leave(String channel) =>
+      _tap({...state}..remove(channel), channel, join: false);
 
   Future<void> setPush(String channel, bool on) async {
     if (!state.containsKey(channel)) return;
-    await _save({...state, channel: on});
-    await _send(channel, join: true, push: on);
+    await _tap({...state, channel: on}, channel, join: true, push: on);
   }
 
-  /// Sends what waited, then takes the server's list (other phones).
+  /// true while taps wait to be sent.
+  bool get hasPending => _pending().isNotEmpty;
+
+  /// Sends the outbox (one pass at a time). [force]: skip the back-off
+  /// wait (a tap, network back, sign-in, app resume).
+  Future<void> flush({bool force = false}) {
+    if (force) _notBefore = null;
+    return _flushing ??= _flush().whenComplete(() => _flushing = null);
+  }
+
+  Future<void> _flush() async {
+    for (var round = 0; round < 5; round++) {
+      final api = ref.read(kampusApiProvider);
+      if (api == null || ref.read(authControllerProvider).userId == null) {
+        return; // no account yet: kept, sent when it exists
+      }
+      final wait = _notBefore;
+      if (wait != null && DateTime.now().isBefore(wait)) return;
+      final pending = _pending();
+      if (pending.isEmpty) return;
+      for (final e in pending.entries) {
+        final v = asMap(e.value);
+        try {
+          await api.setChannel(
+            e.key,
+            join: v['join'] as bool?,
+            push: v['push'] as bool?,
+          );
+        } catch (error) {
+          final f = mapError(error);
+          // refused for good (bad id, too many channels): never resend
+          if (f is! ValidationFailure && f is! NotFoundFailure) {
+            _later();
+            return;
+          }
+        }
+        if (!ref.mounted) return;
+        // a newer tap on the same channel made meanwhile stays queued
+        final now = _pending();
+        if (asMap(now[e.key])['seq'] == v['seq']) {
+          now.remove(e.key);
+          await _setPending(now);
+        }
+      }
+      _failures = 0;
+      _notBefore = null;
+    }
+  }
+
+  void _later() {
+    _failures++;
+    final wait = outboxBackoff(_failures);
+    _notBefore = DateTime.now().add(wait);
+    _retry?.cancel();
+    _retry = Timer(wait, () {
+      if (ref.mounted) unawaited(flush());
+    });
+  }
+
+  /// Sends what waited, then takes the server's list (other phones) - only
+  /// when it is not older than the phone's own taps.
   Future<void> refresh() async {
     final api = ref.read(kampusApiProvider);
     if (api == null) return;
-    for (final e in _pending().entries) {
-      final v = asMap(e.value);
-      await _send(e.key, join: v['join'] as bool?, push: v['push'] as bool?);
-    }
-    if (_pending().isNotEmpty) return; // still offline: keep the phone's list
+    await flush(force: true);
+    if (!ref.mounted || _pending().isNotEmpty) return; // keep the phone's list
+    final edits = _edits;
     try {
       final rows = await api.getMyChannels();
-      if (!ref.mounted) return;
+      if (!ref.mounted || edits != _edits || _pending().isNotEmpty) return;
       await _save({
         for (final r in rows)
           if (r['channel'] is String) r['channel'] as String: r['push'] == true,

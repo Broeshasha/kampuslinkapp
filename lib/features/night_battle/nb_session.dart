@@ -347,6 +347,7 @@ class NbSession extends ChangeNotifier {
 
   /// Try again after a fatal error the student can fix (e.g. network).
   void retry() {
+    _retry?.cancel(); // one connect at a time
     error = null;
     stage = NbStage.connecting;
     _tries = 0;
