@@ -13,6 +13,7 @@ import '../../data/core_loop/streak_info.dart';
 import '../../data/sync/sync_controller.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/states.dart' show LoadingView;
 import '../../data/unlock/unlock_stages.dart';
 import '../reminders/reminder_slot_prompt.dart';
 import 'fhemt_frame.dart';
@@ -48,7 +49,11 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _load ??= ref
+    _load ??= _start();
+  }
+
+  /// Loads today's 5 (from the phone when saved; else one download).
+  Future<List<GameQuestion>?> _start() => ref
         .read(coreLoopRepositoryProvider)
         .loadDaily5(_stream, Localizations.localeOf(context).languageCode)
         .then((qs) {
@@ -58,6 +63,13 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
           }
           return qs?.take(5).toList();
         });
+
+  /// Try again (offline, or the download took too long).
+  void _retry() {
+    final next = _start();
+    setState(() {
+      _load = next;
+    });
   }
 
   Future<void> _finish(List<GameQuestion> qs, List<int> answers) async {
@@ -143,11 +155,12 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
             builder: (context, snap) {
               if (progress.done) return _done(progress.score);
               if (snap.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
+                // never an endless spinner: 5 s -> words + Try again
+                return LoadingView(onRetry: _retry);
               }
               final qs = snap.data;
               if (qs == null || qs.isEmpty) {
-                return _Unavailable(text: s.daily5Offline);
+                return _Unavailable(text: s.daily5Offline, onRetry: _retry);
               }
               final given = progress.answers;
               if (given.length >= qs.length) {
@@ -183,8 +196,9 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
 }
 
 class _Unavailable extends StatelessWidget {
-  const _Unavailable({required this.text});
+  const _Unavailable({required this.text, required this.onRetry});
   final String text;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -197,6 +211,12 @@ class _Unavailable extends StatelessWidget {
           const SizedBox(height: 12),
           Text(text, textAlign: TextAlign.center),
           const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded),
+            label: Text(FhemtStrings.of(context).tryAgain),
+          ),
+          const SizedBox(height: 8),
           OutlinedButton(
             onPressed: () => Navigator.of(context).maybePop(),
             child: Text(FhemtStrings.of(context).backHome),

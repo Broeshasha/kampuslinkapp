@@ -9,6 +9,7 @@ import '../core/theme/theme_mode_controller.dart';
 import '../data/shop/shop_providers.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/fhemt/look.dart';
+import '../ui/offline_banner.dart';
 import 'router.dart';
 import 'sync_triggers.dart';
 
@@ -34,7 +35,10 @@ class KampusLinkApp extends ConsumerWidget {
         builder: (context, ref, _) => FhemtDeviceLite(
           lite: ref.watch(liteLookProvider),
           child: SyncTriggers(
-            child: UpdateGate(child: child ?? const SizedBox.shrink()),
+            // one small "Offline" strip for every page (tabs, lessons, games)
+            child: OfflineFrame(
+              child: UpdateGate(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         ),
       ),
