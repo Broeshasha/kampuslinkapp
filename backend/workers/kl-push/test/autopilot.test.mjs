@@ -73,6 +73,14 @@ test('problems: each broken thing, in plain English, at the right time', () => {
   assert.equal(findProblems(at(MON, '10:00'), { status: null }).map((p) => p.key)[0], 'status_missing');
 });
 
+test('problems: Ramadan day (SQL 121 ramadan_today): no "no push today" alert at 21:00, pushes come after 22:00', () => {
+  const facts = { status: good(MON), daily5: { se: 200, m: 200 }, telegram: { poll: true, card: true, solution: true },
+    watch: { pushes_today: 0, pushes_7d_avg: 30, config: {}, ramadan_today: true }, home: 401 };
+  assert.deepEqual(findProblems(at(MON, '22:00'), facts), []);
+  facts.watch.ramadan_today = false;
+  assert.deepEqual(findProblems(at(MON, '22:00'), facts).map((p) => p.key), ['pushes_zero']);
+});
+
 test('telegram record: old "session" counts as the card', () => {
   assert.deepEqual(telegramSentToday({ days: { [MON]: { session: {}, poll: {} } } }, MON), { poll: true, card: true, solution: false });
   assert.deepEqual(telegramSentToday(null, MON), { poll: false, card: false, solution: false });
