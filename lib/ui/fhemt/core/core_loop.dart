@@ -11,6 +11,7 @@ import '../../confetti.dart';
 import '../fhemt_strings.dart';
 import '../games_strings.dart';
 import '../look.dart';
+import '../report_button.dart';
 import '../sounds.dart';
 import '../skeleton.dart';
 import '../streak.dart';
@@ -30,9 +31,14 @@ class GameQuestion {
     this.questionId,
     this.optionOrder,
     this.lessonId,
+    this.poolId,
   });
 
   final String question;
+
+  /// The pool id of the item ("q:5302", "c:3733", "s:689:s2"): what
+  /// «Report a mistake» names when there is no [questionId].
+  final String? poolId;
 
   /// Source question id (quiz items only) and the shown -> source option
   /// order: the app sends a normal "answer" op with the source's index.
@@ -81,6 +87,7 @@ List<GameQuestion> daily5FromJson(Map<String, dynamic> doc, String lang) {
         questionId: q['question_id'] is int ? q['question_id'] as int : null,
         optionOrder: _optionOrder(q['option_order'], options.length),
         lessonId: q['lesson_id'] is int ? q['lesson_id'] as int : null,
+        poolId: q['id'] is String ? q['id'] as String : null,
         subject: switch (q['subject']) {
           'svt' => FSubject.svt,
           'math' || 'maths' => FSubject.maths,
@@ -155,7 +162,11 @@ class QuizGameView extends StatefulWidget {
     this.onFinished,
     this.onAnswers,
     this.onAnswer,
+    this.onReport,
   });
+
+  /// «⋯ / Report a mistake» on the question shown (null = no entry).
+  final ValueChanged<GameQuestion>? onReport;
 
   final GameMode mode;
   final List<GameQuestion> questions;
@@ -447,6 +458,10 @@ class _QuizGameViewState extends State<QuizGameView> {
                       Text(
                         s.bacYear(_q.year!),
                         style: FType.caption.copyWith(color: fc.textSoft),
+                      ),
+                    if (widget.onReport != null)
+                      ReportMistakeButton(
+                        onReport: () => widget.onReport!(_q),
                       ),
                   ],
                 ),
@@ -1948,6 +1963,7 @@ GameQuestion shuffledOptions(GameQuestion q, math.Random r) {
     // unknown source order stays unknown (no answer op is sent for it)
     optionOrder: old == null ? null : [for (final k in perm) old[k]],
     lessonId: q.lessonId,
+    poolId: q.poolId,
   );
 }
 

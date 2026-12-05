@@ -55,3 +55,33 @@ class ContentReports {
     }, replaceKey: 'content_report:$targetType:$targetId');
   }
 }
+
+/// What "Report a mistake" sends for a played item (game levels, episode
+/// games, Daily 5, first match): the duel pool / Daily 5 id ("q:5302",
+/// "c:3733", "s:689:s2") or a lesson question id. A carousel slide is
+/// reported on its set, with the slide id in front of the note. null =
+/// nothing reportable (the entry is then not shown).
+({String type, String id, String? note})? reportTargetOf({
+  String? poolId,
+  int? questionId,
+}) {
+  final p = (poolId ?? '').split(':');
+  if (p.length >= 2 && int.tryParse(p[1]) != null) {
+    switch (p[0]) {
+      case 'q':
+        return (type: 'question', id: p[1], note: null);
+      case 'c':
+        return (type: 'card', id: p[1], note: null);
+      case 's':
+        return (
+          type: 'set',
+          id: p[1],
+          note: p.length > 2 && p[2].isNotEmpty ? 'slide ${p[2]}' : null,
+        );
+    }
+  }
+  if (questionId != null) {
+    return (type: 'question', id: '$questionId', note: null);
+  }
+  return null;
+}

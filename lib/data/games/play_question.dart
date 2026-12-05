@@ -340,10 +340,15 @@ class PoolResolver {
   }
 
   /// The flash cards of a lesson: (front, back) in [lang], no figures.
-  List<({String front, String back})> lessonCards(int lessonId, String lang) {
+  List<({String front, String back})> lessonCards(int lessonId, String lang) => [
+    for (final c in lessonCardsWithIds(lessonId, lang)) (front: c.front, back: c.back),
+  ];
+
+  /// [lessonCards] with each card's id («Report a mistake» on a card).
+  List<({int id, String front, String back})> lessonCardsWithIds(int lessonId, String lang) {
     final rows = _cards.values.where((c) => c.lessonId == lessonId).toList()
       ..sort((a, b) => a.position.compareTo(b.position));
-    final out = <({String front, String back})>[];
+    final out = <({int id, String front, String back})>[];
     for (final c in rows) {
       final i18n = _decode(c.i18nJson);
       final t = _map(i18n[pickLanguage(i18n.keys, lang)]);
@@ -352,7 +357,7 @@ class PoolResolver {
       final front = '${t['front'] ?? ''}'.trim();
       final back = '${t['back'] ?? ''}'.trim();
       if (front.isEmpty || back.isEmpty) continue;
-      out.add((front: front, back: back));
+      out.add((id: c.id, front: front, back: back));
     }
     return out;
   }

@@ -71,6 +71,27 @@ Future<void> showReportMistake(
   }
 }
 
+/// "Report a mistake" on a played question (game level, episode game,
+/// Daily 5, first match): [reportTargetOf] then [showReportMistake].
+Future<void> reportPlayedItem(
+  BuildContext context,
+  WidgetRef ref, {
+  String? poolId,
+  int? questionId,
+  int? lessonId,
+}) async {
+  final t = reportTargetOf(poolId: poolId, questionId: questionId);
+  if (t == null) return;
+  await showReportMistake(
+    context,
+    ref,
+    targetType: t.type,
+    targetId: t.id,
+    lessonId: lessonId,
+    notePrefix: t.note,
+  );
+}
+
 class _ReportSheet extends StatefulWidget {
   const _ReportSheet();
 

@@ -30,6 +30,7 @@ import '../../ui/fhemt/tokens.dart' show FSubject;
 import '../channels/channels_pages.dart' show channelsFor;
 import '../reminders/reminder_slot_prompt.dart';
 import 'onboarding_status.dart';
+import '../cases/report_sheet.dart' show reportPlayedItem;
 
 /// 1.5.0 onboarding (PLAN_1.5.0 §1, behind app_config p2_onboarding):
 /// "I'm preparing..." (stream) -> username -> first match (5 questions vs the
@@ -340,6 +341,13 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
         botTalks: ref.read(phase2FlagsProvider).botPersonality,
         botHello: GamesStrings.of(context).botHello(BotTier.rookie, respectful: false),
         onAnswers: _matchDone,
+        onReport: (q) => reportPlayedItem(
+          context,
+          ref,
+          poolId: q.poolId,
+          questionId: q.questionId,
+          lessonId: q.lessonId,
+        ),
       ),
       _Step.result => MatchResultView(
         you: _you,

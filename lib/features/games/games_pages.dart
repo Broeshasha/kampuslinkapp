@@ -25,6 +25,7 @@ import '../../ui/fhemt/games_strings.dart';
 import '../../ui/fhemt/shell_strings.dart';
 import '../../ui/fhemt/tokens.dart';
 import '../../ui/states.dart';
+import '../cases/report_sheet.dart' show reportPlayedItem, showReportMistake;
 import '../daily5/fhemt_frame.dart';
 import '../home/study_activity.dart';
 
@@ -59,6 +60,15 @@ class GamesPlayTab extends ConsumerWidget {
     final progress = ref.watch(gameProgressProvider);
     final subject = subjectForModule(moduleId);
     final async = ref.watch(gameModuleProvider((moduleId, lang)));
+    // built before app_open said where the published files are (a subject
+    // published since, like Arabic 3008 on 5 Dec): build it again now
+    if (async.value case final v? when v.isEmpty && !v.pathKnown) {
+      if (ref.read(duelPoolStoreProvider).hasPath(moduleId)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) ref.invalidate(gameModuleProvider((moduleId, lang)));
+        });
+      }
+    }
     return FhemtFrame(
       child: Material(
         type: MaterialType.transparency,
@@ -70,12 +80,14 @@ class GamesPlayTab extends ConsumerWidget {
             worlds: mapWorlds(value, progress),
             onPlay: (w, n) => startLevel(context, ref, value, w, n),
           ),
-          AsyncValue(:final value?) => value.resolver.lessons.isEmpty
+          // not published yet (French 3009 draft: no lessons and no CDN
+          // copy) = «coming soon», never «download the lessons»
+          AsyncValue(:final value?) => value.resolver.lessons.isEmpty && value.pathKnown
               ? _Empty(
                   text: g.needLessons,
                   onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
                 )
-              : !ref.watch(isOnlineProvider) && !value.poolsStored
+              : !ref.watch(isOnlineProvider) && !value.poolsStored && value.pathKnown
               ? _Empty(
                   text: g.needOnline,
                   onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
@@ -149,6 +161,13 @@ class _GamesComingSoonState extends ConsumerState<GamesComingSoon> {
                 icon: const Icon(Icons.notifications_active_outlined),
                 label: Text(s.notifyMe),
               ),
+            // never stuck on «coming soon» for the whole session once the
+            // subject is published
+            TextButton(
+              key: const ValueKey('games-soon-retry'),
+              onPressed: () => ref.invalidate(gameModuleProvider((widget.moduleId, gameLang(context)))),
+              child: Text(GamesStrings.of(context).retry),
+            ),
           ],
         ),
       ),
@@ -506,6 +525,12 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
           respectful: respectful,
           onLeave: _leave,
           onFinished: _finished,
+          onReport: (item) => reportPlayedItem(
+            context,
+            ref,
+            poolId: item.source.id,
+            lessonId: item.source.lessonId,
+          ),
         ),
       );
     } else {
@@ -547,7 +572,8 @@ class EpisodeCardsPage extends ConsumerWidget {
     final g = GamesStrings.of(context);
     final subject = subjectForModule(moduleId);
     final async = ref.watch(gameModuleProvider((moduleId, gameLang(context))));
-    final cards = async.value?.resolver.lessonCards(lessonId, gameLang(context));
+    final withIds = async.value?.resolver.lessonCardsWithIds(lessonId, gameLang(context));
+    final cards = withIds == null ? null : [for (final c in withIds) (front: c.front, back: c.back)];
     return FhemtFrame(
       child: Scaffold(
         appBar: AppBar(title: Text(g.thisEpisode)),
@@ -556,6 +582,13 @@ class EpisodeCardsPage extends ConsumerWidget {
             cards: cards,
             accent: subject.color,
             onDone: () => Navigator.of(context).pop(),
+            onReport: (i) => showReportMistake(
+              context,
+              ref,
+              targetType: 'card',
+              targetId: '${withIds![i].id}',
+              lessonId: lessonId,
+            ),
           ),
           AsyncLoading() => const LoadingView(),
           _ => Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(g.noCards, textAlign: TextAlign.center))),

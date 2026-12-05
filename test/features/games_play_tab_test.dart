@@ -114,7 +114,7 @@ List<Map<String, Object?>> _englishPool() => [
       },
 ];
 
-DuelPoolStore _cdn(AppDatabase db, {required bool hasPool}) {
+DuelPoolStore _cdn(AppDatabase db, {required bool hasPool, String? Function()? path}) {
   final blob = utf8.encode(jsonEncode({'entries': _englishPool()}));
   final sha = sha256.convert(blob).toString();
   final manifest = utf8.encode(
@@ -131,7 +131,7 @@ DuelPoolStore _cdn(AppDatabase db, {required bool hasPool}) {
   );
   return DuelPoolStore(
     db: db,
-    manifestPath: (_) => _manifest,
+    manifestPath: (_) => path == null ? _manifest : path(),
     get: (url) async => Uint8List.fromList(
       url.path.endsWith('manifest.json') ? manifest : blob,
     ),
@@ -142,6 +142,8 @@ Future<Widget> _tab(
   AppDatabase db, {
   required bool hasPool,
   String lang = 'en',
+  String? Function()? path,
+  int moduleId = english,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
@@ -149,7 +151,7 @@ Future<Widget> _tab(
     overrides: [
       sharedPrefsProvider.overrideWithValue(prefs),
       appDatabaseProvider.overrideWithValue(db),
-      duelPoolStoreProvider.overrideWithValue(_cdn(db, hasPool: hasPool)),
+      duelPoolStoreProvider.overrideWithValue(_cdn(db, hasPool: hasPool, path: path)),
       phase2FlagsProvider.overrideWithValue(const Phase2Flags(worldMap: true)),
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
     ],
@@ -157,7 +159,7 @@ Future<Widget> _tab(
       locale: Locale(lang),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const Scaffold(body: GamesPlayTab(moduleId: english)),
+      home: Scaffold(body: GamesPlayTab(key: ValueKey(moduleId), moduleId: moduleId)),
     ),
   );
 }
@@ -204,6 +206,32 @@ void main() {
     expect(find.text(s.notifyDone), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('games_notify_$english'), isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a draft subject (French 3009: no lessons, not published): coming soon, no spinner', (
+    tester,
+  ) async {
+    await tester.pumpWidget(await _tab(db, hasPool: false, path: () => null, moduleId: 3009));
+    await settle(tester);
+    expect(find.text(ShellStrings('en').gamesSoon), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('published after the first look (Arabic 3008, 5 Dec): the map comes', (
+    tester,
+  ) async {
+    String? path;
+    await tester.pumpWidget(await _tab(db, hasPool: true, path: () => path));
+    await settle(tester);
+    expect(find.text(const ShellStrings('en').gamesSoon), findsOneWidget);
+    // app_open now sends the manifest path: «Retry» (or the next visit)
+    // builds the worlds; never stuck for the session
+    path = _manifest;
+    await tester.tap(find.byKey(const ValueKey('games-soon-retry')));
+    await settle(tester);
+    expect(find.byType(WorldMapView), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

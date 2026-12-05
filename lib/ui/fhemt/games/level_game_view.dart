@@ -14,6 +14,7 @@ import '../core/core_loop.dart' show GameFeedback, contentDirection;
 import '../fhemt_strings.dart';
 import '../games_strings.dart';
 import '../look.dart';
+import '../report_button.dart';
 import '../skeleton.dart' show BotLabel;
 import '../tokens.dart';
 import 'robot.dart';
@@ -35,7 +36,11 @@ class LevelGameView extends StatefulWidget {
     this.botTalks = false,
     this.respectful = false,
     this.onLeave,
+    this.onReport,
   });
+
+  /// «⋯ / Report a mistake» on the question shown (null = no entry).
+  final ValueChanged<GameItem>? onReport;
 
   final GameSession session;
   final Color accent;
@@ -281,6 +286,8 @@ class _LevelGameViewState extends State<LevelGameView> {
                           style: FType.caption.copyWith(color: fc.textSoft),
                         ),
                       ),
+                    if (widget.onReport != null)
+                      ReportMistakeButton(onReport: () => widget.onReport!(item)),
                   ],
                 ),
                 const SizedBox(height: KSpace.sm),

@@ -54,9 +54,15 @@ class GameModule {
     required this.studied,
     required this.lessonsByChapter,
     this.poolsStored = false,
+    this.pathKnown = true,
   });
 
   final int moduleId;
+
+  /// A published CDN manifest was known when this was built. false = the
+  /// subject is not published (draft) or app_open has not said it yet:
+  /// «coming soon», and the Play tab checks again when it is known.
+  final bool pathKnown;
 
   /// The phone has this module's duel pools (an empty map then means "no
   /// game content yet", not "never downloaded").
@@ -119,6 +125,7 @@ Future<GameModule> buildGameModule({
   required PoolResolver resolver,
   required Set<int> lessonsDone,
   required int seed,
+  bool pathKnown = true,
 }) async {
   final lessonsByChapter = <String, List<int>>{};
   final studied = <String>{};
@@ -150,6 +157,7 @@ Future<GameModule> buildGameModule({
   return GameModule(
     moduleId: moduleId,
     poolsStored: !pools.isEmpty,
+    pathKnown: pathKnown,
     worlds: worlds,
     resolver: resolver,
     studied: studied,
@@ -194,6 +202,7 @@ final gameModuleProvider = FutureProvider.family<GameModule, (int, String)>(retr
     resolver: resolver,
     lessonsDone: {for (final r in done) r.lessonId},
     seed: progress.seed,
+    pathKnown: store.hasPath(moduleId),
   );
 });
 
