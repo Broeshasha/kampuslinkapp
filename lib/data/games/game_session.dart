@@ -68,13 +68,43 @@ class GameSession {
     return ok;
   }
 
-  /// Bot's right answers so far (questions the student has reached).
+  /// Questions the bot has answered on screen (it answers on its own,
+  /// after the delay of its plan; see LevelGameView).
+  int botAnswered = 0;
+
+  /// The bot answers question [i] (the current one). Idempotent.
+  void botAnswer(int i) {
+    if (bot == null) return;
+    if (i + 1 > botAnswered) botAnswered = (i + 1).clamp(0, items.length);
+  }
+
+  /// Time attack: the bot plays on its own clock ([elapsed] seconds).
+  void botClock(double elapsed) {
+    final b = bot;
+    if (b == null) return;
+    botAnswered = b.answeredBy(elapsed).clamp(0, items.length);
+  }
+
+  bool botHasAnswered(int i) => botAnswered > i;
+
+  /// The bot's pick (shown option) on question [i].
+  int? botPick(int i) {
+    final b = bot;
+    if (b == null || i >= items.length || !botHasAnswered(i)) return null;
+    final it = items[i];
+    return b.pickFor(i, correct: it.correct, options: it.kind == ItemKind.trueFalse ? 2 : it.options.length);
+  }
+
+  /// Bot's right answers on screen. One question at a time: only the
+  /// questions whose answer the student has seen (the bot's score never
+  /// hints at the right option). Time attack: its own race.
   int botSoFar() {
     final b = bot;
     if (b == null) return 0;
+    final n = mode == LevelMode.timeAttack ? botAnswered : (botAnswered < index ? botAnswered : index);
     return switch (mode) {
-      LevelMode.survival => b.survivalScore(index, lives: lives),
-      _ => b.scoreAfter(index),
+      LevelMode.survival => b.survivalScore(n, lives: lives),
+      _ => b.scoreAfter(n),
     };
   }
 

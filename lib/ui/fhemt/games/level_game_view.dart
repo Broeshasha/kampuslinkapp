@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../data/games/figure_check.dart';
+import '../../../data/games/game_bot.dart';
 import '../../../data/games/game_session.dart';
 import '../../../data/games/game_timers.dart';
 import '../../../data/games/world_builder.dart';
@@ -18,7 +19,10 @@ import '../tokens.dart';
 import 'robot.dart';
 
 /// One level game (every mode). The bot's answers are in [GameSession.bot],
-/// fixed before the first question; the screen only reveals them.
+/// fixed before the first question. The bot answers ON ITS OWN after the
+/// delay of its plan (35-80% of the question's time, by level), visibly
+/// («Bot answered»); its pick is shown with the solution. When the student
+/// answers first, the bot answers at once (its pick was fixed before).
 class LevelGameView extends StatefulWidget {
   const LevelGameView({
     super.key,
@@ -28,6 +32,8 @@ class LevelGameView extends StatefulWidget {
     this.botName,
     this.botLevel = 1,
     this.botLine,
+    this.botTalks = false,
+    this.respectful = false,
     this.onLeave,
   });
 
@@ -41,6 +47,10 @@ class LevelGameView extends StatefulWidget {
 
   /// The bot's hello (null = quiet bot or switch off).
   final String? botLine;
+
+  /// Bot lines + emoji reactions during the game (p2_bot_personality on
+  /// and not «quiet bot»). [respectful] = Islamic studies / history.
+  final bool botTalks, respectful;
   final VoidCallback? onLeave;
 
   @override
@@ -49,7 +59,10 @@ class LevelGameView extends StatefulWidget {
 
 class _LevelGameViewState extends State<LevelGameView> {
   GameSession get _s => widget.session;
-  Timer? _tick, _advance;
+  Timer? _tick, _advance, _botTimer;
+  late String? _line = widget.botLine;
+  String? _emoji;
+  int _streak = 0;
   int _left = 0;
   int _clock = GameTimers.timeAttack.inSeconds;
   bool _feedback = false;
@@ -76,12 +89,28 @@ class _LevelGameViewState extends State<LevelGameView> {
         _tick = Timer.periodic(const Duration(seconds: 1), (_) => _second());
       }
     }
+    _scheduleBot();
+  }
+
+  /// The bot answers the current question by itself after its delay.
+  void _scheduleBot() {
+    _botTimer?.cancel();
+    final b = _s.bot;
+    final i = _s.index;
+    if (b == null || _timeAttack || _s.over || i >= b.seconds.length || _s.botHasAnswered(i)) return;
+    _botTimer = Timer(Duration(milliseconds: (b.seconds[i] * 1000).round()), () {
+      if (!mounted || _feedback || _s.index != i) return;
+      setState(() => _s.botAnswer(i));
+    });
   }
 
   void _second() {
     if (!mounted) return;
     if (_timeAttack) {
-      setState(() => _clock--);
+      setState(() {
+        _clock--;
+        _s.botClock((GameTimers.timeAttack.inSeconds - _clock).toDouble());
+      });
       if (_clock <= 0) {
         _tick?.cancel();
         _s.clockOut();
@@ -100,11 +129,29 @@ class _LevelGameViewState extends State<LevelGameView> {
   void _answer(int choice) {
     if (_feedback || _s.over) return;
     if (!_timeAttack) _tick?.cancel();
+    _botTimer?.cancel();
+    final i = _s.index;
+    final b = _s.bot;
+    // the student was faster: the bot gives its (pre-decided) answer now
+    if (b != null && !_timeAttack) _s.botAnswer(i);
     final ok = _s.answer(choice, secondsLeft: _left);
     ok ? GameFeedback.right() : GameFeedback.wrong();
+    _streak = ok ? _streak + 1 : 0;
+    final moment = !widget.botTalks || b == null
+        ? null
+        : botMomentFor(
+            studentRight: ok,
+            botRight: _timeAttack || i >= b.right.length ? null : b.right[i],
+            streak: _streak,
+            index: i,
+          );
+    final g = GamesStrings.of(context);
     setState(() {
       _feedback = true;
       _picked = choice;
+      _emoji = moment == null ? null : GamesStrings.botEmoji(moment);
+      // fast modes: no time to read a line, the emoji only
+      _line = moment == null || _fast ? null : g.botInGame(moment, respectful: widget.respectful);
     });
     if (_fast) {
       _advance = Timer(Duration(milliseconds: ok ? 600 : 1400), _next);
@@ -121,6 +168,8 @@ class _LevelGameViewState extends State<LevelGameView> {
     setState(() {
       _feedback = false;
       _picked = null;
+      _line = null;
+      _emoji = null;
     });
     _startQuestion();
   }
@@ -131,6 +180,7 @@ class _LevelGameViewState extends State<LevelGameView> {
     _done = true;
     _tick?.cancel();
     _advance?.cancel();
+    _botTimer?.cancel();
     widget.onFinished(_s);
   }
 
@@ -138,6 +188,7 @@ class _LevelGameViewState extends State<LevelGameView> {
   void dispose() {
     _tick?.cancel();
     _advance?.cancel();
+    _botTimer?.cancel();
     super.dispose();
   }
 
@@ -186,6 +237,14 @@ class _LevelGameViewState extends State<LevelGameView> {
               botName: widget.botName!,
               botLevel: widget.botLevel,
               accent: a,
+              // one question at a time: «thinking…» then «answered»
+              status: _timeAttack || _feedback
+                  ? null
+                  : _s.botHasAnswered(i)
+                  ? g.botAnswered
+                  : g.botThinking,
+              answered: !_timeAttack && !_feedback && _s.botHasAnswered(i),
+              emoji: _emoji,
             ),
           if (_s.mode == LevelMode.survival)
             Padding(
@@ -209,8 +268,8 @@ class _LevelGameViewState extends State<LevelGameView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.md, KSpace.lg, KSpace.lg),
               children: [
-                if (widget.botLine != null && i == 0 && !_feedback)
-                  _BotBubble(text: widget.botLine!, level: widget.botLevel),
+                if (_line != null && widget.botName != null)
+                  _BotBubble(text: _line!, level: widget.botLevel),
                 Row(
                   children: [
                     Text('${i + 1}/${_s.items.length}', style: FType.number(13, color: fc.textSoft)),
@@ -259,6 +318,7 @@ class _LevelGameViewState extends State<LevelGameView> {
                             label: label,
                             icon: icon,
                             state: _state(k, item.correct),
+                            bot: _feedback && _s.botPick(i) == k,
                             onTap: () => _answer(k),
                           ),
                         ),
@@ -275,6 +335,7 @@ class _LevelGameViewState extends State<LevelGameView> {
                           label: item.options[k],
                           letter: String.fromCharCode(0x41 + k),
                           state: _state(k, item.correct),
+                          bot: _feedback && _s.botPick(i) == k,
                           onTap: () => _answer(k),
                         ),
                       ),
@@ -423,11 +484,21 @@ class _VersusBar extends StatelessWidget {
     required this.botName,
     required this.botLevel,
     required this.accent,
+    this.status,
+    this.answered = false,
+    this.emoji,
   });
 
   final int you, bot, botLevel;
   final String botName;
   final Color accent;
+
+  /// «Bot is thinking…» / «Bot answered» (null = nothing to say).
+  final String? status;
+  final bool answered;
+
+  /// The bot's emoji reaction to the last answer (null = none).
+  final String? emoji;
 
   @override
   Widget build(BuildContext context) {
@@ -448,13 +519,61 @@ class _VersusBar extends StatelessWidget {
               const Spacer(),
               Text('$bot', style: FType.number(18, color: fc.text)),
               const SizedBox(width: 6),
-              FhemtRobot(size: 28, level: botLevel),
+              _BotReaction(emoji: emoji, child: FhemtRobot(size: 28, level: botLevel)),
             ],
           ),
           // the full label, never cut: it is a bot
           Align(alignment: AlignmentDirectional.centerEnd, child: BotLabel(text: botName)),
+          if (status != null)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (answered) Icon(Icons.check_circle_rounded, size: 14, color: fc.bot),
+                  if (answered) const SizedBox(width: 4),
+                  Text(
+                    status!,
+                    style: FType.caption.copyWith(color: answered ? fc.text : fc.textSoft),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
+    );
+  }
+}
+
+/// The bot's fixed emoji reaction, next to its robot (a bot reaction:
+/// it sits on the labelled robot). Pops in unless reduce motion is on.
+class _BotReaction extends StatelessWidget {
+  const _BotReaction({required this.emoji, required this.child});
+  final String? emoji;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = FhemtLook.of(context);
+    final e = emoji;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        if (e != null)
+          PositionedDirectional(
+            top: -14,
+            start: -16,
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(e),
+              tween: Tween(begin: look.animate ? 0.4 : 1, end: 1),
+              duration: look.d(FMotion.normal),
+              curve: Curves.easeOutBack,
+              builder: (context, v, child) => Transform.scale(scale: v, child: child),
+              child: Text(e, style: const TextStyle(fontSize: 20)),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -537,13 +656,23 @@ class _Claim extends StatelessWidget {
 enum _Opt { open, right, wrong, dim }
 
 class _OptionTile extends StatelessWidget {
-  const _OptionTile({required this.label, required this.state, required this.onTap, this.letter, this.icon});
+  const _OptionTile({
+    required this.label,
+    required this.state,
+    required this.onTap,
+    this.letter,
+    this.icon,
+    this.bot = false,
+  });
 
   final String label;
   final String? letter;
   final IconData? icon;
   final _Opt state;
   final VoidCallback onTap;
+
+  /// The labelled bot picked this option (shown with the solution).
+  final bool bot;
 
   @override
   Widget build(BuildContext context) {
@@ -590,6 +719,14 @@ class _OptionTile extends StatelessWidget {
                 Expanded(
                   child: MathText(label, shrinkMath: true, style: FType.bodyStrong.copyWith(color: fc.text)),
                 ),
+                if (bot)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 4),
+                    child: Tooltip(
+                      message: GamesStrings.of(context).botsPick,
+                      child: const FhemtRobot(size: 22),
+                    ),
+                  ),
                 if (state == _Opt.right) Icon(Icons.check_circle_rounded, color: fc.success),
                 if (state == _Opt.wrong) Icon(Icons.cancel_rounded, color: fc.danger),
               ],

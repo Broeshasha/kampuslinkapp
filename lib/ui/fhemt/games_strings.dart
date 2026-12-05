@@ -301,6 +301,49 @@ class GamesStrings {
     };
   }
 
+  // NEEDS NATIVE CHECK: "The bot answered" (shown when the labelled bot
+  // has picked its answer; it is a program)
+  String get botAnswered => _t('أجاب الروبوت', 'Le bot a répondu', 'Bot answered');
+  // NEEDS NATIVE CHECK: "The bot is thinking…"
+  String get botThinking => _t('الروبوت يفكّر…', 'Le bot réfléchit…', 'Bot is thinking…');
+  // NEEDS NATIVE CHECK: "The bot's answer"
+  String get botsPick => _t('جواب الروبوت', 'Réponse du bot', 'Bot’s answer');
+
+  /// What the bot says during the game (short, friendly, never mocking).
+  /// [respectful] = Islamic studies, history: neutral words, no jokes.
+  /// NEEDS NATIVE CHECK (all).
+  String botInGame(BotMoment m, {required bool respectful}) {
+    if (respectful) {
+      return switch (m) {
+        // "Well done."
+        BotMoment.streak || BotMoment.studentRight => _t('أحسنت.', 'Bravo.', 'Well done.'),
+        // "Keep going."
+        _ => _t('واصل.', 'Continue.', 'Keep going.'),
+      };
+    }
+    return switch (m) {
+      // "3 in a row! You are on fire."
+      BotMoment.streak => _t('3 على التوالي! أنت في قمة تركيزك.', '3 d’affilée ! Tu es en feu.', '3 in a row! You are on fire.'),
+      // "Nice one!"
+      BotMoment.studentRight => _t('أحسنت!', 'Bien vu !', 'Nice one!'),
+      // "Oops, I missed that one. Well done to you."
+      BotMoment.botMissed => _t('أخطأت هذه! أحسنت أنت.', 'Oups, je me suis trompé ! Bien joué.', 'Oops, I missed that one! Well done.'),
+      // "Tricky one for both of us. The solution helps."
+      BotMoment.bothMissed => _t('سؤال صعب علينا معًا. الحل يساعدنا.', 'Dure pour nous deux. La solution aide.', 'Tricky for both of us. The solution helps.'),
+      // "No problem, the next one is yours!"
+      BotMoment.studentMissed => _t('لا بأس، السؤال القادم لك!', 'Pas grave, la prochaine est pour toi !', 'No problem, the next one is yours!'),
+    };
+  }
+
+  /// The bot's fixed emoji reaction to a moment (a bot reaction, labelled).
+  static String botEmoji(BotMoment m) => switch (m) {
+    BotMoment.streak => '🔥',
+    BotMoment.studentRight => '👏',
+    BotMoment.botMissed => '😅',
+    BotMoment.bothMissed => '🤔',
+    BotMoment.studentMissed => '💪',
+  };
+
   /// The bot's answer to a reaction (fixed). NEEDS NATIVE CHECK.
   String get botThanks => _t('شكرًا! 🤖', 'Merci ! 🤖', 'Thanks! 🤖');
 
