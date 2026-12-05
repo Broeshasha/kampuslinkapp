@@ -6,7 +6,8 @@ import '../../core/auth/auth_repository.dart';
 import '../../core/logging/logger.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
-import '../../data/learning/learning_providers.dart' show serverStatsProvider;
+import '../../data/learning/learning_providers.dart'
+    show lessonsDoneProvider, serverStatsProvider, studyDaysProvider;
 import '../../ui/fhemt/fhemt_strings.dart';
 import 'account_actions.dart';
 
@@ -38,6 +39,14 @@ Future<bool> saveGuestWithGoogle(BuildContext context, WidgetRef ref) async {
   }
 }
 
+/// The guest card waits for real progress (nothing to save at first launch).
+bool hasProgressToSave({
+  required int lessonsDone,
+  required int studySeconds,
+  required int xp,
+  required int streak,
+}) => lessonsDone > 0 || studySeconds >= 60 || xp > 0 || streak > 0;
+
 /// Profile, guests only: «احفظ تقدّمك». No pop-up, no push: this card only.
 /// From a 3-day streak it names the streak.
 class GuestSaveCard extends ConsumerStatefulWidget {
@@ -59,10 +68,21 @@ class _GuestSaveCardState extends ConsumerState<GuestSaveCard> {
   @override
   Widget build(BuildContext context) {
     if (!ref.watch(isGuestProvider)) return const SizedBox.shrink();
-    final kc = context.kc;
-    final s = FhemtStrings.of(context);
     final stats = ref.watch(serverStatsProvider).value;
     final streak = int.tryParse('${stats?['current_streak'] ?? 0}') ?? 0;
+    // «later», never at first launch (founder, build 15): only once there is
+    // progress worth saving (a lesson, some study time, XP or a streak).
+    if (!hasProgressToSave(
+      lessonsDone: ref.watch(lessonsDoneProvider).value ?? 0,
+      studySeconds: (ref.watch(studyDaysProvider).value ?? const {}).values
+          .fold<int>(0, (a, b) => a + b),
+      xp: int.tryParse('${stats?['xp'] ?? 0}') ?? 0,
+      streak: streak,
+    )) {
+      return const SizedBox.shrink();
+    }
+    final kc = context.kc;
+    final s = FhemtStrings.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: KSpace.lg),
       padding: const EdgeInsets.all(KSpace.md),

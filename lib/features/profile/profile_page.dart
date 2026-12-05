@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_repository.dart';
+import '../../core/config/founder.dart';
 import '../../core/config/phase2_flags.dart';
 import '../../core/logging/logger.dart';
 import '../../core/theme/app_theme.dart';
@@ -14,7 +15,6 @@ import '../../core/theme/tokens.dart';
 import '../../data/learning/feed_repository.dart';
 import '../../data/learning/learning_providers.dart';
 import '../../data/providers.dart';
-import '../../data/shop/shop_providers.dart';
 import '../../data/motivation/motivation_providers.dart';
 import '../../data/push/push_registration.dart' show sendTestPush;
 import '../../data/catalog/catalog.dart' show isBacProvider;
@@ -477,23 +477,15 @@ class _SavedCardsRow extends ConsumerWidget {
           title: Text(l10n.downloadsTitle),
           onTap: () => context.go('/profile/downloads'),
         ),
-        ListTile(
-          leading: Icon(Icons.storefront_rounded, color: kc.xp),
-          title: Text(l10n.shopTitle),
-          trailing: Text(
-            '${ref.watch(walletControllerProvider)?.balance ?? 0} XP',
-            style: TextStyle(
-              color: kc.textSecondary,
-              fontWeight: FontWeight.w700,
-            ),
+        // Shop: entry hidden for this release (founder, build 15). The
+        // Kampus Store itself (route /shop, tables, functions) is untouched.
+        // «Download check»: debug builds and the founder's account only.
+        if (ref.watch(founderToolsProvider))
+          ListTile(
+            leading: Icon(Icons.troubleshoot_rounded, color: kc.textSecondary),
+            title: Text(l10n.dlRunCheck),
+            onTap: () => context.push('/doctor'),
           ),
-          onTap: () => context.push('/shop'),
-        ),
-        ListTile(
-          leading: Icon(Icons.troubleshoot_rounded, color: kc.textSecondary),
-          title: Text(l10n.dlRunCheck),
-          onTap: () => context.push('/doctor'),
-        ),
       ],
     );
   }
