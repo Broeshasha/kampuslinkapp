@@ -38,7 +38,18 @@ class FhemtHomeView extends StatelessWidget {
     this.afterDaily5,
     this.maxSlides = 5,
     this.gameSlides = const [],
+    this.spotExtra,
+    this.daily5ReminderTime,
+    this.onDaily5Reminder,
   });
+
+  /// A slide's small second action (Night Battle «Remind me»), or null.
+  final Widget? Function(SpotSlide slide)? spotExtra;
+
+  /// «تحدي اليوم» card: the study reminder time ("18:30", null = off) and
+  /// the action that opens the reminder-time choice (null = hidden).
+  final String? daily5ReminderTime;
+  final VoidCallback? onDaily5Reminder;
 
   /// Game slides made by the app (play the bot, new world, Night Battle,
   /// challenge a friend), ordered with the server's by the same rules.
@@ -145,6 +156,7 @@ class FhemtHomeView extends StatelessWidget {
               now: now,
               offline: load == FLoad.offline,
               onAction: onSpotAction,
+              extraAction: spotExtra,
             ),
           ),
         ),
@@ -152,21 +164,23 @@ class FhemtHomeView extends StatelessWidget {
     }
     if (showDaily5) {
       slivers.add(
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.only(top: KSpace.sm),
-          child: Daily5Card(
-            state: load == FLoad.loading && feed == null
-                ? Daily5State.loading
-                : daily5,
-            done: daily5Done,
-            streak: streak,
-            offline: load == FLoad.offline,
-            onStart: onDaily5,
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: KSpace.sm),
+            child: Daily5Card(
+              state: load == FLoad.loading && feed == null
+                  ? Daily5State.loading
+                  : daily5,
+              done: daily5Done,
+              streak: streak,
+              offline: load == FLoad.offline,
+              onStart: onDaily5,
+              reminderTime: daily5ReminderTime,
+              onReminder: onDaily5Reminder,
+            ),
           ),
         ),
-      ),
-    );
+      );
     }
     if (afterDaily5 != null) {
       slivers.add(SliverToBoxAdapter(child: afterDaily5));

@@ -156,9 +156,10 @@ List<SpotSlide> orderSpotlight(
   return out;
 }
 
-/// Play-Store-style carousel at the top of Home: ~200 high, next slide
-/// peeking, auto-advance every 5 s (paused on touch, off with reduce
-/// motion), dots, one action per slide.
+/// Play-Store-style hero at the top of Home (founder, build 15): the
+/// biggest thing on the screen, full width (page margin only), about 40 %
+/// of the screen height, auto-advance every 5 s (paused on touch, off with
+/// reduce motion, off when scrolled away), dots, swipe, one action per slide.
 class SpotlightCarousel extends StatefulWidget {
   const SpotlightCarousel({
     super.key,
@@ -166,6 +167,7 @@ class SpotlightCarousel extends StatefulWidget {
     required this.now,
     this.offline = false,
     this.onAction,
+    this.extraAction,
   });
 
   final List<SpotSlide> slides;
@@ -176,22 +178,39 @@ class SpotlightCarousel extends StatefulWidget {
   final bool offline;
   final ValueChanged<SpotSlide>? onAction;
 
-  static const double height = 200;
+  /// A small second action next to the slide's button (e.g. Night Battle
+  /// «Remind me»), or null for none.
+  final Widget? Function(SpotSlide slide)? extraAction;
+
+  /// Hero height for a screen [screenHeight] high at [textScale]: 40 % of
+  /// the screen, a little more for large text, kept between 240 and 460.
+  static double heightFor(double screenHeight, double textScale) =>
+      (screenHeight * 0.40 * textScale.clamp(1.0, 1.2)).clamp(240.0, 460.0);
 
   @override
   State<SpotlightCarousel> createState() => _SpotlightCarouselState();
 }
 
 class _SpotlightCarouselState extends State<SpotlightCarousel> {
-  final _page = PageController(viewportFraction: 0.9);
+  final _page = PageController();
   Timer? _timer;
   int _index = 0;
   bool _touching = false;
+  double _h = 320;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _restart();
+  }
+
+  @override
+  void didUpdateWidget(SpotlightCarousel old) {
+    super.didUpdateWidget(old);
+    if (old.slides.length != widget.slides.length) {
+      if (_index >= widget.slides.length) _index = 0;
+      _restart();
+    }
   }
 
   void _restart() {
@@ -204,7 +223,7 @@ class _SpotlightCarouselState extends State<SpotlightCarousel> {
     if (!mounted || _touching || !_page.hasClients) return;
     // Scrolled away (collapsed): do not move what nobody sees.
     final pos = Scrollable.maybeOf(context)?.position.pixels ?? 0;
-    if (pos > SpotlightCarousel.height) return;
+    if (pos > _h) return;
     final next = (_index + 1) % widget.slides.length;
     _page.animateToPage(
       next,
@@ -226,9 +245,11 @@ class _SpotlightCarouselState extends State<SpotlightCarousel> {
     final s = FhemtStrings.of(context);
     final slides = widget.slides;
     if (slides.isEmpty) return const SizedBox.shrink();
-    final h =
-        SpotlightCarousel.height *
-        MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.25);
+    _h = SpotlightCarousel.heightFor(
+      MediaQuery.sizeOf(context).height,
+      MediaQuery.textScalerOf(context).scale(14) / 14,
+    );
+    final look = FhemtLook.of(context);
     return Column(
       children: [
         Listener(
@@ -236,17 +257,14 @@ class _SpotlightCarouselState extends State<SpotlightCarousel> {
           onPointerUp: (_) => _touching = false,
           onPointerCancel: (_) => _touching = false,
           child: SizedBox(
-            height: h,
+            height: _h,
             child: PageView.builder(
+              key: const ValueKey('spotlight-pages'),
               controller: _page,
               itemCount: slides.length,
-              padEnds: false,
               onPageChanged: (i) => setState(() => _index = i),
               itemBuilder: (context, i) => Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: i == 0 ? KSpace.lg : KSpace.xs,
-                  end: KSpace.xs,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
                 child: Semantics(
                   label: s.slideOf(i + 1, slides.length),
                   child: _SlideCard(
@@ -255,6 +273,7 @@ class _SpotlightCarouselState extends State<SpotlightCarousel> {
                     offline: widget.offline,
                     active: i == _index,
                     onAction: () => widget.onAction?.call(slides[i]),
+                    extra: widget.extraAction?.call(slides[i]),
                   ),
                 ),
               ),
@@ -263,19 +282,33 @@ class _SpotlightCarouselState extends State<SpotlightCarousel> {
         ),
         if (slides.length > 1)
           Padding(
-            padding: const EdgeInsets.only(top: KSpace.sm),
+            padding: const EdgeInsets.only(top: KSpace.xs),
             child: Row(
+              key: const ValueKey('spotlight-dots'),
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (var i = 0; i < slides.length; i++)
-                  AnimatedContainer(
-                    duration: FhemtLook.of(context).d(FMotion.normal),
-                    width: i == _index ? 18 : 6,
-                    height: 6,
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    decoration: BoxDecoration(
-                      color: i == _index ? fc.text : fc.textFaint,
-                      borderRadius: BorderRadius.circular(3),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _page.animateToPage(
+                      i,
+                      duration: look.d(FMotion.normal),
+                      curve: FMotion.curveIn,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 6,
+                      ),
+                      child: AnimatedContainer(
+                        duration: look.d(FMotion.normal),
+                        width: i == _index ? 18 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: i == _index ? fc.text : fc.textFaint,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -293,12 +326,14 @@ class _SlideCard extends StatelessWidget {
     required this.offline,
     required this.active,
     required this.onAction,
+    this.extra,
   });
 
   final SpotSlide slide;
   final DateTime now;
   final bool offline, active;
   final VoidCallback onAction;
+  final Widget? extra;
 
   @override
   Widget build(BuildContext context) {
@@ -437,15 +472,18 @@ class _SlideCard extends StatelessWidget {
             zoom: active,
             image: slide.image,
           ),
-          // Scrim so the app-drawn text always reads on the image.
+          // Scrim (bottom up) so the app-drawn text always reads on the
+          // picture; the top of the picture stays clear.
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: AlignmentDirectional.centerEnd,
-                end: AlignmentDirectional.centerStart,
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0.0, 0.35, 1.0],
                 colors: [
-                  Colors.black.withValues(alpha: 0.05),
-                  Colors.black.withValues(alpha: 0.62),
+                  Colors.black.withValues(alpha: 0.0),
+                  Colors.black.withValues(alpha: 0.18),
+                  Colors.black.withValues(alpha: 0.78),
                 ],
               ),
             ),
@@ -453,42 +491,70 @@ class _SlideCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(KSpace.lg),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    if (isTimedSpot(slide.type) &&
-                        (slide.type == SpotType.live || mmss != null)) ...[
-                      _PulseDot(color: fc.live),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(
-                        kicker,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: FType.label.copyWith(color: Colors.white),
+                // The text block sits at the bottom; when it is too tall
+                // (long French, large text) it is scaled down, never cut.
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) => Align(
+                      alignment: AlignmentDirectional.bottomStart,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.bottomStart,
+                        child: SizedBox(
+                          width: box.maxWidth,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  if (isTimedSpot(slide.type) &&
+                                      (slide.type == SpotType.live ||
+                                          mmss != null)) ...[
+                                    _PulseDot(color: fc.live),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      kicker,
+                                      maxLines: 2,
+                                      style: FType.label.copyWith(
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                headline,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: FType.headline.copyWith(
+                                  color: Colors.white,
+                                ),
+                              ),
+                              if (line.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  line,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: FType.small.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.92),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  headline,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: FType.headline.copyWith(color: Colors.white),
-                ),
-                if (line.isNotEmpty)
-                  Text(
-                    line,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: FType.small.copyWith(
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
                   ),
-                const Spacer(),
+                ),
+                const SizedBox(height: KSpace.sm),
                 Row(
                   children: [
                     Flexible(
@@ -496,7 +562,7 @@ class _SlideCard extends StatelessWidget {
                         style: FilledButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: const Color(0xFF0B0D12),
-                          minimumSize: const Size(48, 40),
+                          minimumSize: const Size(48, 44),
                         ),
                         onPressed: needsNet ? null : onAction,
                         child: Text(
@@ -506,8 +572,12 @@ class _SlideCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: KSpace.md),
-                    if (mmss != null)
+                    if (extra != null && !needsNet) ...[
+                      const SizedBox(width: KSpace.sm),
+                      Flexible(child: extra!),
+                    ],
+                    if (mmss != null) ...[
+                      const SizedBox(width: KSpace.md),
                       Flexible(
                         child: Text(
                           s.startsIn(mmss),
@@ -516,6 +586,7 @@ class _SlideCard extends StatelessWidget {
                           style: FType.number(14, color: Colors.white),
                         ),
                       ),
+                    ],
                   ],
                 ),
               ],
@@ -589,12 +660,15 @@ class _SlideArt extends StatelessWidget {
         ),
       ),
       child: Align(
-        alignment: AlignmentDirectional.centerEnd,
+        alignment: AlignmentDirectional.topEnd,
         child: Padding(
-          padding: const EdgeInsetsDirectional.only(end: KSpace.lg),
+          padding: const EdgeInsetsDirectional.only(
+            end: KSpace.lg,
+            top: KSpace.lg,
+          ),
           child: Icon(
             icon,
-            size: 110,
+            size: 140,
             color: Colors.white.withValues(alpha: 0.22),
           ),
         ),
@@ -667,5 +741,35 @@ class _PulseDotState extends State<_PulseDot>
       height: 9,
       decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
     ),
+  );
+}
+
+/// The small second action of a slide (on the dark scrim), e.g. Night
+/// Battle «Remind me» / «Reminder 20:20 ✓». [onPressed] null = a plain
+/// state label.
+class SpotSideButton extends StatelessWidget {
+  const SpotSideButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: Colors.white,
+      disabledForegroundColor: Colors.white,
+      side: BorderSide(color: Colors.white.withValues(alpha: 0.7)),
+      minimumSize: const Size(48, 44),
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+    ),
+    onPressed: onPressed,
+    icon: Icon(icon, size: 18),
+    label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
   );
 }
