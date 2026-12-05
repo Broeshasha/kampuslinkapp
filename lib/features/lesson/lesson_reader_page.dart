@@ -318,10 +318,14 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // Games C (switch p2_episode_cards)
-                        EpisodeTopCardFor(
-                          moduleId: widget.moduleId,
-                          lessonId: widget.lessonId,
-                          questions: _questions,
+                        // app UI: the app's direction, not the lesson's
+                        Directionality(
+                          textDirection: Directionality.of(context),
+                          child: EpisodeTopCardFor(
+                            moduleId: widget.moduleId,
+                            lessonId: widget.lessonId,
+                            questions: _questions,
+                          ),
                         ),
                         _LessonHeader(content: content, accent: accent),
                       ],
@@ -336,12 +340,20 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                 onQuiz: _openQuiz,
                 onNext: _leave,
                 // job 6 (switch p2_challenge): challenge a friend on this chapter
-                onChallenge: ref.watch(phase2FlagsProvider).challenge &&
+                onChallenge:
+                    ref.watch(phase2FlagsProvider).challenge &&
                         ref.watch(unlockProvider).has(3)
-                    ? () => context.push(challengeRouteFor(widget.moduleId, row.unitJson))
+                    ? () => context.push(
+                        challengeRouteFor(widget.moduleId, row.unitJson),
+                      )
                     : null,
                 onTestYourself: episode && _questions >= 3
-                    ? () => startEpisodeGame(context, ref, widget.moduleId, widget.lessonId)
+                    ? () => startEpisodeGame(
+                        context,
+                        ref,
+                        widget.moduleId,
+                        widget.lessonId,
+                      )
                     : null,
               ),
             ),

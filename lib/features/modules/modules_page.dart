@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ui/fhemt/fhemt_strings.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/failure_mapper.dart';
@@ -25,10 +26,13 @@ class ModulesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
     final signedIn = ref.watch(isSignedInProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.tabModules), actions: const [SyncChip()]),
+      appBar: AppBar(
+        // same name as its tab in the nav bar
+        title: Text(FhemtStrings.of(context).tabStudy),
+        actions: const [SyncChip()],
+      ),
       body: signedIn ? const _ModulesBody() : const _SignInPrompt(),
     );
   }

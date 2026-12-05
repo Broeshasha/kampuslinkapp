@@ -155,6 +155,9 @@ class LessonViewState extends State<LessonView> {
       labels: lookupAppLocalizations(Locale(lang)),
       base: Theme.of(context).textTheme.bodyLarge ?? const TextStyle(),
     );
+    // the footer is app UI (buttons): it keeps the app's direction. The
+    // header follows the lesson (its title); app UI inside it sets its own.
+    final appDir = Directionality.of(context);
     final header = widget.header;
     final footer = widget.footer;
     return Directionality(
@@ -210,7 +213,13 @@ class LessonViewState extends State<LessonView> {
                         ),
                       ),
                   ],
-                  if (footer != null) MaxWidth(child: footer),
+                  if (footer != null)
+                    MaxWidth(
+                      child: Directionality(
+                        textDirection: appDir,
+                        child: footer,
+                      ),
+                    ),
                 ],
               ),
             ),
