@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/tokens.dart';
+import '../../../data/games/game_bot.dart' show botMomentFor;
 import '../../../render/math_text.dart';
 import '../../confetti.dart';
 import '../fhemt_strings.dart';
+import '../games_strings.dart';
 import '../look.dart';
 import '../sounds.dart';
 import '../skeleton.dart';
@@ -142,6 +144,9 @@ class QuizGameView extends StatefulWidget {
     required this.mode,
     required this.questions,
     this.botAnswers = const [],
+    this.botSeconds = const [],
+    this.botTalks = false,
+    this.botHello,
     this.secondsPerQuestion = 30,
     this.startIndex = 0,
     this.initialAnswers = const [],
@@ -158,6 +163,16 @@ class QuizGameView extends StatefulWidget {
   /// The bot's right/wrong per question, decided BEFORE the game from its
   /// level (fair matching, no reaction to the student's answers).
   final List<bool> botAnswers;
+
+  /// When the bot answers each question (seconds after it appears; empty =
+  /// [botDelaysFor] from the question time). It answers ON ITS OWN,
+  /// visibly («Bot answered»), never at the very start.
+  final List<double> botSeconds;
+
+  /// Bot lines + emoji reactions (p2_bot_personality): friendly, never
+  /// mocking, always on the labelled bot. [botHello] = its first line.
+  final bool botTalks;
+  final String? botHello;
   final int secondsPerQuestion;
 
   /// Gallery / screenshots: start mid-game with these answers (-1 = time
@@ -187,17 +202,43 @@ class _QuizGameViewState extends State<QuizGameView> {
   late int _left = widget.secondsPerQuestion;
   Timer? _timer;
   Timer? _advance;
+  Timer? _botTimer;
+
+  /// Questions the bot has answered (it answers by itself, see _startTimer).
+  late int _botDone = widget.initialAnswers.length;
+  late String? _line = widget.botTalks ? widget.botHello : null;
+  String? _emoji;
 
   bool get _match => widget.mode == GameMode.firstMatch;
+  bool get _hasBot => _match && widget.botAnswers.isNotEmpty;
   GameQuestion get _q => widget.questions[_index];
   int get _score => [
     for (var i = 0; i < _answers.length; i++)
       if (_answers[i] == widget.questions[i].correct) 1,
   ].length;
+
+  /// The bot's score on screen: only questions already revealed to the
+  /// student (its score never hints at the right option).
   int get _botScore => [
-    for (var i = 0; i < _answers.length && i < widget.botAnswers.length; i++)
+    for (var i = 0; i < _answers.length && i < _botDone && i < widget.botAnswers.length; i++)
       if (widget.botAnswers[i]) 1,
   ].length;
+
+  late final List<double> _botDelays = widget.botSeconds.length >= widget.questions.length
+      ? widget.botSeconds
+      : botDelaysFor(widget.questions.length, widget.secondsPerQuestion, widget.questions.length * 17 + widget.botAnswers.length);
+
+  /// The option the bot picked on question [i] (fixed by its answers).
+  int? _botPick(int i) {
+    if (!_hasBot || i >= _botDone || i >= widget.botAnswers.length) return null;
+    final q = widget.questions[i];
+    if (widget.botAnswers[i] || q.options.length < 2) return q.correct;
+    final wrong = [
+      for (var k = 0; k < q.options.length; k++)
+        if (k != q.correct) k,
+    ];
+    return wrong[(i * 7 + 1) % wrong.length];
+  }
   int get _combo {
     var n = 0;
     for (var i = _answers.length - 1; i >= 0; i--) {
@@ -215,6 +256,14 @@ class _QuizGameViewState extends State<QuizGameView> {
 
   void _startTimer() {
     _timer?.cancel();
+    _botTimer?.cancel();
+    if (_hasBot && _botDone <= _index && _index < _botDelays.length) {
+      final i = _index;
+      _botTimer = Timer(Duration(milliseconds: (_botDelays[i] * 1000).round()), () {
+        if (!mounted || _feedback || _index != i) return;
+        setState(() => _botDone = i + 1);
+      });
+    }
     _left = widget.secondsPerQuestion;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -229,11 +278,25 @@ class _QuizGameViewState extends State<QuizGameView> {
   void _answer(int i) {
     if (_feedback) return;
     _timer?.cancel();
+    _botTimer?.cancel();
     final right = i == _q.correct;
     right ? GameFeedback.right() : GameFeedback.wrong();
+    final g = GamesStrings.of(context);
     setState(() {
       _answers.add(i);
       _feedback = true;
+      // the student was faster: the bot gives its (pre-decided) answer now
+      if (_hasBot && _botDone <= _index) _botDone = _index + 1;
+      final m = !_hasBot || !widget.botTalks
+          ? null
+          : botMomentFor(
+              studentRight: right,
+              botRight: _index < widget.botAnswers.length ? widget.botAnswers[_index] : null,
+              streak: _combo,
+              index: _index,
+            );
+      _emoji = m == null ? null : GamesStrings.botEmoji(m);
+      _line = m == null ? null : g.botInGame(m, respectful: false);
     });
     widget.onAnswer?.call(_index, i);
     if (right && _combo >= 3) GameFeedback.combo();
@@ -252,6 +315,8 @@ class _QuizGameViewState extends State<QuizGameView> {
     setState(() {
       _index++;
       _feedback = false;
+      _line = null;
+      _emoji = null;
     });
     _startTimer();
   }
@@ -260,6 +325,7 @@ class _QuizGameViewState extends State<QuizGameView> {
   void dispose() {
     _timer?.cancel();
     _advance?.cancel();
+    _botTimer?.cancel();
     super.dispose();
   }
 
@@ -329,6 +395,12 @@ class _QuizGameViewState extends State<QuizGameView> {
               bot: _botScore,
               total: widget.questions.length,
             ),
+          if (_hasBot)
+            _BotStatus(
+              answered: !_feedback && _botDone > _index,
+              thinking: !_feedback && _botDone <= _index,
+              emoji: _emoji,
+            ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -338,6 +410,7 @@ class _QuizGameViewState extends State<QuizGameView> {
                 KSpace.lg,
               ),
               children: [
+                if (_hasBot && _line != null) _BotSays(text: _line!),
                 AnimatedSwitcher(
                   duration: look.d(FMotion.normal),
                   child: _combo >= 3 && _feedback && right
@@ -403,6 +476,7 @@ class _QuizGameViewState extends State<QuizGameView> {
                             : i == picked
                             ? _OptState.wrong
                             : _OptState.dim,
+                        bot: _feedback && _botPick(_index) == i,
                         onTap: () => _answer(i),
                       ),
                     ),
@@ -449,6 +523,80 @@ class _QuizGameViewState extends State<QuizGameView> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Under the score bar in a match: «Bot is thinking…» / «Bot answered»
+/// and the bot's emoji reaction (on the labelled robot).
+class _BotStatus extends StatelessWidget {
+  const _BotStatus({required this.answered, required this.thinking, this.emoji});
+  final bool answered, thinking;
+  final String? emoji;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final g = GamesStrings.of(context);
+    final look = FhemtLook.of(context);
+    final e = emoji;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(KSpace.lg, 4, KSpace.lg, 0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (e != null)
+            TweenAnimationBuilder<double>(
+              key: ValueKey(e),
+              tween: Tween(begin: look.animate ? 0.4 : 1, end: 1),
+              duration: look.d(FMotion.normal),
+              curve: Curves.easeOutBack,
+              builder: (context, v, child) => Transform.scale(scale: v, child: child),
+              child: Text(e, style: const TextStyle(fontSize: 20)),
+            ),
+          if (e != null) const SizedBox(width: 6),
+          if (answered) ...[
+            Icon(Icons.check_circle_rounded, size: 14, color: fc.bot),
+            const SizedBox(width: 4),
+          ],
+          if (answered || thinking)
+            Text(
+              answered ? g.botAnswered : g.botThinking,
+              style: FType.caption.copyWith(color: answered ? fc.text : fc.textSoft),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The bot's short line in a match (a bubble from the labelled bot).
+class _BotSays extends StatelessWidget {
+  const _BotSays({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: KSpace.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.smart_toy_rounded, size: 28, color: fc.bot),
+          const SizedBox(width: KSpace.sm),
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.sm),
+              decoration: BoxDecoration(
+                color: fc.tint(fc.bot, 0.14),
+                borderRadius: BorderRadius.circular(KRadius.card),
+              ),
+              child: Text(text, style: FType.body.copyWith(color: fc.text)),
+            ),
+          ),
         ],
       ),
     );
@@ -569,11 +717,15 @@ class _Option extends StatelessWidget {
     required this.letter,
     required this.state,
     required this.onTap,
+    this.bot = false,
   });
 
   final String label, letter;
   final _OptState state;
   final VoidCallback onTap;
+
+  /// The labelled bot picked this option (shown after the answer).
+  final bool bot;
 
   @override
   Widget build(BuildContext context) {
@@ -633,6 +785,14 @@ class _Option extends StatelessWidget {
                     style: FType.bodyStrong.copyWith(color: fc.text),
                   ),
                 ),
+                if (bot)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 4),
+                    child: Tooltip(
+                      message: GamesStrings.of(context).botsPick,
+                      child: Icon(Icons.smart_toy_rounded, size: 22, color: fc.bot),
+                    ),
+                  ),
                 if (state == _OptState.right)
                   Icon(Icons.check_circle_rounded, color: fc.success),
                 if (state == _OptState.wrong)
@@ -737,10 +897,14 @@ class MatchResultView extends StatelessWidget {
     required this.bot,
     this.onContinue,
     this.onPlayAgain,
+    this.botLine,
   });
 
   final int you, bot;
   final VoidCallback? onContinue, onPlayAgain;
+
+  /// The labelled bot's last word (p2_bot_personality; never mocking).
+  final String? botLine;
 
   @override
   Widget build(BuildContext context) {
@@ -781,6 +945,10 @@ class MatchResultView extends StatelessWidget {
                   Center(
                     child: BotLabel(text: '${s.botLabel} · ${s.botBeginner}'),
                   ),
+                  if (botLine != null) ...[
+                    const SizedBox(height: KSpace.md),
+                    _BotSays(text: botLine!),
+                  ],
                   const Spacer(),
                   FilledButton(
                     onPressed: won ? onContinue : (onPlayAgain ?? onContinue),
@@ -1680,6 +1848,60 @@ class PushPreview extends StatelessWidget {
 List<bool> botAnswersFor(int questions, double level, int seed) {
   final r = math.Random(seed);
   return [for (var i = 0; i < questions; i++) r.nextDouble() < level];
+}
+
+/// When the match bot answers (seconds after each question appears): 45%
+/// to 75% of [seconds], different per question, fixed by [seed]. Human-
+/// like, never instant.
+List<double> botDelaysFor(int questions, int seconds, int seed) {
+  final r = math.Random(seed);
+  return [
+    for (var i = 0; i < questions; i++)
+      math.max(2.0, seconds * (0.45 + 0.30 * r.nextDouble())),
+  ];
+}
+
+/// «Play again»: the same questions in a NEW order with NEW option orders
+/// (the correct index and the shown -> source order follow). Never the
+/// same order as [previous] when there are 2+ questions.
+List<GameQuestion> reshuffledRound(
+  List<GameQuestion> base,
+  math.Random r, {
+  List<GameQuestion> previous = const [],
+}) {
+  List<GameQuestion> once() {
+    final qs = [...base]..shuffle(r);
+    return [for (final q in qs) shuffledOptions(q, r)];
+  }
+
+  var out = once();
+  bool same() =>
+      out.length == previous.length &&
+      [for (var i = 0; i < out.length; i++) out[i].question == previous[i].question].every((x) => x);
+  for (var i = 0; i < 6 && out.length > 1 && same(); i++) {
+    out = once();
+  }
+  return out;
+}
+
+/// [q] with its options in a new order; [GameQuestion.correct] and
+/// [GameQuestion.optionOrder] (shown -> source) stay right.
+GameQuestion shuffledOptions(GameQuestion q, math.Random r) {
+  final perm = List<int>.generate(q.options.length, (i) => i)..shuffle(r);
+  final old = q.optionOrder;
+  return GameQuestion(
+    question: q.question,
+    options: [for (final k in perm) q.options[k]],
+    correct: perm.indexOf(q.correct),
+    solution: q.solution,
+    lessonTitle: q.lessonTitle,
+    year: q.year,
+    subject: q.subject,
+    questionId: q.questionId,
+    // unknown source order stays unknown (no answer op is sent for it)
+    optionOrder: old == null ? null : [for (final k in perm) old[k]],
+    lessonId: q.lessonId,
+  );
 }
 
 /// Plays the win sound once when shown.

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,8 @@ import '../../features/daily5/fhemt_frame.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../data/providers.dart';
 import '../../ui/fhemt/core/core_loop.dart';
+import '../../data/games/game_bot.dart' show BotTier;
+import '../../ui/fhemt/games_strings.dart';
 import '../../ui/fhemt/look.dart';
 import '../../ui/fhemt/theme.dart';
 import '../../core/config/phase2_flags.dart';
@@ -54,6 +57,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   String _stream = 'se';
   late Future<List<String>> _names;
   List<GameQuestion> _questions = const [];
+  List<GameQuestion> _base = const [];
   List<bool> _bot = const [];
   int _you = 0, _botScore = 0, _round = 0;
   bool _recorded = false;
@@ -196,7 +200,8 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
       await widget.onFinish();
       return;
     }
-    _questions = qs.take(5).toList();
+    _base = qs.take(5).toList();
+    _questions = _base;
     _newRound();
     Analytics.log('first_match_started');
     _go(_Step.match);
@@ -204,12 +209,14 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
 
   void _newRound() {
     _round++;
+    // «Play again» (founder test of build 15: it was the exact same game):
+    // the starter file has only 5 questions, so a new order and new option
+    // orders every round, never the same order as the round before
+    final r = Random();
+    if (_round > 1) _questions = reshuffledRound(_base, r, previous: _questions);
     // the bot's answers are fixed BEFORE the game from its level (beginner)
-    _bot = botAnswersFor(
-      _questions.length,
-      0.5,
-      _questions.length * 31 + _round,
-    );
+    final seed = r.nextInt(1 << 31);
+    _bot = botAnswersFor(_questions.length, 0.5, seed);
     _clock
       ..reset()
       ..start();
@@ -329,11 +336,20 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
         mode: GameMode.firstMatch,
         questions: _questions,
         botAnswers: _bot,
+        botSeconds: botDelaysFor(_questions.length, 30, _round * 7919 + _bot.length),
+        botTalks: ref.read(phase2FlagsProvider).botPersonality,
+        botHello: GamesStrings.of(context).botHello(BotTier.rookie, respectful: false),
         onAnswers: _matchDone,
       ),
       _Step.result => MatchResultView(
         you: _you,
         bot: _botScore,
+        botLine: ref.read(phase2FlagsProvider).botPersonality
+            ? GamesStrings.of(context).botAfter(
+                studentWon: _you == _botScore ? null : _you > _botScore,
+                respectful: false,
+              )
+            : null,
         onContinue: _afterResult,
         onPlayAgain: () {
           _newRound();
