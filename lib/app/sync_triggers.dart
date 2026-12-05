@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/auth/auth_repository.dart';
+import '../core/config/phase2_flags.dart';
+import '../data/channels/channels_repository.dart';
 import '../core/connectivity/connectivity.dart';
 import '../core/device/device_class.dart';
 import '../core/supabase/supabase_bootstrap.dart';
@@ -112,6 +114,12 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     // B04: automatic pass (resume, timer, network back): a full pass at
     // most every 5 minutes; in between only unsent answers go out.
     ref.read(syncControllerProvider.notifier).syncNow(auto: true);
+    // channel joins / bells and channel taps (reactions, votes, reports)
+    // waiting on the phone: sent quietly (nothing when nothing waits)
+    if (ref.read(phase2FlagsProvider).channels) {
+      unawaited(ref.read(myChannelsProvider.notifier).flush(force: true));
+      unawaited(ref.read(channelsRepositoryProvider).flush());
+    }
   }
 
   void _saveFeed() {

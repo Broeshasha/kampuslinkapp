@@ -7,7 +7,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/analytics/analytics.dart';
 import '../../core/config/phase2_flags.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
-import '../../data/channels/channels_repository.dart' show myChannelsProvider;
+import '../../data/channels/channels_repository.dart'
+    show channelsRepositoryProvider, myChannelsProvider;
+import '../channels/channels_pages.dart' show joinedChannels;
 import '../../data/unlock/unlock_stages.dart';
 import '../channels/channels_suggest.dart';
 import '../night_battle/nb_home_card.dart';
@@ -298,12 +300,27 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     }
   }
 
+  /// Joined channels (onboarding or the list): a small "My channels" row,
+  /// read from the phone, at every unlock stage (bug 5 Dec: Home showed
+  /// nothing of them before stage 2). Not joined yet: the suggestion card
+  /// (stage 2).
   Widget? _channelsCard() {
-    if (!ref.watch(phase2FlagsProvider).channels ||
-        !ref.watch(unlockProvider).has(2)) {
-      return null;
+    if (!ref.watch(phase2FlagsProvider).channels) return null;
+    final mine = ref.watch(myChannelsProvider);
+    if (mine.isNotEmpty) {
+      final lang = FhemtStrings.of(context).lang;
+      return MyChannelsRow(
+        channels: joinedChannels(
+          ref.read(channelsRepositoryProvider).savedIndex(),
+          mine,
+          lang,
+        ),
+        onOpen: (c) => context.push('/channels/${c.id}'),
+        onAll: () => context.push('/channels'),
+      );
     }
-    final joinedAny = ref.watch(myChannelsProvider).isNotEmpty;
+    if (!ref.watch(unlockProvider).has(2)) return null;
+    final joinedAny = mine.isNotEmpty;
     _suggestChannels ??= ChannelsSuggestRule(ref.read(sharedPrefsProvider))
         .showToday(joinedAny: joinedAny);
     if (joinedAny || !_suggestChannels!) return null;
@@ -343,6 +360,9 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     final progress = ref.watch(daily5ProgressProvider);
     final isBac = ref.watch(bacStreamProvider) != null;
     final reminder = ref.watch(reminderControllerProvider);
+    final joined =
+        ref.watch(phase2FlagsProvider).channels &&
+        ref.watch(myChannelsProvider).isNotEmpty;
     _maybeCelebrate(info);
     final Daily5State daily5 = progress.done || (info?.daily5Today ?? false)
         ? Daily5State.done
@@ -376,11 +396,14 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                 onSpotAction: _onSpot,
                 gameSlides: _gameSlides(lang),
                 spotExtra: _spotExtra(),
-                actedOn: ref.watch(spotActedProvider),
+                // joined already (e.g. in onboarding): no «join channels» slide
+                actedOn: joined
+                    ? {...ref.watch(spotActedProvider), 'join_channels'}
+                    : ref.watch(spotActedProvider),
                 now: DateTime.now(),
                 onChannels:
                     ref.watch(phase2FlagsProvider).channels &&
-                        ref.watch(unlockProvider).has(2)
+                        (ref.watch(unlockProvider).has(2) || joined)
                     ? () => context.push('/channels')
                     : null,
                 maxSlides: ref.watch(unlockProvider).has(2) ? 5 : 2,
