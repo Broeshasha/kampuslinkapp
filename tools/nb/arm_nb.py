@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Loads (arms) the Night Battle games of the next 36 hours into kl-live. Only when the switch "enabled" in
-tools/autopilot/data/nb_schedule.json is true. A game already armed is left alone (arming again would reset it);
-a game less than 15 minutes from its start is never touched (the lobby opens 10 minutes before).
+tools/autopilot/data/nb_schedule.json is true. A game already armed is left alone (arming again would reset it),
+EXCEPT when kl-live says it is armed for another start time (Ramadan dates moved: build_nb.py re-timed the day):
+then it is armed again with the schedule's time. A game less than 15 minutes from its start is never touched (the
+lobby opens 10 minutes before). The start time always comes from schedule.json (sent in the arm call).
 Needs KL_LIVE_ADMIN_TOKEN (GitHub secret). Never prints the token.
 
   python tools/nb/arm_nb.py --out _nb            # reads _nb/private/live/schedule.json (written by build_nb.py)
@@ -25,6 +27,15 @@ TOO_LATE_MS = 15 * 60 * 1000
 
 def due(games: list[dict], now_ms: int) -> list[dict]:
     return [g for g in games if now_ms < g['starts_at'] - TOO_LATE_MS and g['starts_at'] < now_ms + AHEAD_MS]
+
+
+def needs_arm(status: dict, game: dict) -> bool:
+    """Not armed, or armed for another start time (kl-live status has starts_at since the Ramadan change; an older
+    kl-live without it is never re-armed)."""
+    if status.get('id') != game['id'] or not status.get('steps'):
+        return True
+    armed = status.get('starts_at')
+    return isinstance(armed, int) and armed != game['starts_at'] and not status.get('step')
 
 
 def call(method: str, path: str, token: str, body: dict | None = None) -> dict:
@@ -55,10 +66,10 @@ def main(argv=None) -> int:
     failed = 0
     for g in due(sched.get('games') or [], int(time.time() * 1000)):
         st = call('GET', f'/live/admin/status/{g["id"]}', token)
-        if st.get('id') == g['id'] and st.get('steps'):
+        if not needs_arm(st, g):
             print(f'{g["id"]}: already armed')
             continue
-        r = call('POST', f'/live/admin/arm/{g["id"]}', token, {})
+        r = call('POST', f'/live/admin/arm/{g["id"]}', token, {'starts_at': g['starts_at']})
         ok = bool(r.get('ok'))
         failed += not ok
         print(f'{g["id"]}: ' + ('armed' if ok else f'NOT armed {r}'))
