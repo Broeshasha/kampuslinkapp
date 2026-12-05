@@ -52,8 +52,9 @@ void _autoWeekFreeze(Ref ref, MissionStatus m) {
   if (wallet == null || wallet.weekFreezes <= 0) return;
   final last = m.weekStart.subtract(const Duration(days: 7));
   final monday = dayKey(last);
-  if (m.lastWeekDays >= m.weekGoal || wallet.frozenWeeks.contains(monday))
+  if (m.lastWeekDays >= m.weekGoal || wallet.frozenWeeks.contains(monday)) {
     return;
+  }
   // A run worth keeping: the week before last reached the goal (or was frozen).
   final runBefore = weeksInRow(
     m.missionDays,
