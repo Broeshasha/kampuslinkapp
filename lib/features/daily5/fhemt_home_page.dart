@@ -30,6 +30,7 @@ import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/home/home_view.dart';
 import '../../ui/fhemt/streak.dart';
+import '../../ui/states.dart';
 import 'fhemt_frame.dart';
 
 /// Week strip labels, Monday first (the server's week: freezes, surprise).
@@ -314,15 +315,19 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
               ref.read(streakProvider.notifier).refresh(),
               ref.read(homeProvider.notifier).refresh(lang: lang),
             ]),
-            child: FhemtHomeView(
+            // nothing spins for more than 5 s (shared rule, ui/states.dart)
+            child: SlowSwitch(
+              waiting: !homeAsync.hasError && (home?.load ?? FLoad.loading) == FLoad.loading,
+              onRetry: () => ref.read(homeProvider.notifier).refresh(lang: lang),
+              builder: (context, slow, retry) => FhemtHomeView(
               feed: home?.feed,
               // a failed Home is shown as such, never as endless skeletons
-              load: homeAsync.hasError && home == null
+              load: slow || (homeAsync.hasError && home == null)
                   ? FLoad.error
                   : home?.load ?? FLoad.loading,
               savedAt: home?.savedAt,
               newStudent: home?.feed?.newStudent ?? false,
-              onRetry: () => ref.read(homeProvider.notifier).refresh(lang: lang),
+              onRetry: retry,
               onSpotAction: _onSpot,
               gameSlides: _gameSlides(lang),
               actedOn: ref.watch(spotActedProvider),
@@ -343,6 +348,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                   ? 5
                   : progress.answers.length.clamp(0, 5),
               onDaily5: isBac ? () => context.push('/daily5') : null,
+            ),
             ),
           ),
         ),

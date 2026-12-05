@@ -7,6 +7,7 @@ import '../core/errors/app_failure.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/tokens.dart';
 import '../l10n/app_localizations.dart';
+import 'fhemt/shell_strings.dart';
 import 'max_width.dart';
 
 /// Translated, friendly text for any failure.
@@ -24,10 +25,21 @@ String failureMessage(AppLocalizations l10n, AppFailure failure) =>
         '${l10n.errorUnknown} (${error.runtimeType})',
     };
 
+/// How long anything may spin before the student gets words and a button
+/// (founder, build 15: "nothing may spin for more than ~5 s").
+const slowLoading = Duration(seconds: 5);
+
 /// The spinner appears only if loading takes longer than a moment, so
-/// screens drawn from the phone never flash a loading ring.
+/// screens drawn from the phone never flash a loading ring. After
+/// [slowAfter] it turns into a friendly message + «Try again» (the one
+/// shared rule for every loading state of the app).
 class LoadingView extends StatefulWidget {
-  const LoadingView({super.key});
+  const LoadingView({super.key, this.onRetry, this.slowAfter = slowLoading});
+
+  /// Starts the loading again (e.g. `ref.invalidate(...)`). Without it,
+  /// «Try again» only waits once more.
+  final VoidCallback? onRetry;
+  final Duration slowAfter;
 
   @override
   State<LoadingView> createState() => _LoadingViewState();
@@ -35,15 +47,118 @@ class LoadingView extends StatefulWidget {
 
 class _LoadingViewState extends State<LoadingView> {
   Timer? _timer;
+  Timer? _slowTimer;
   bool _show = false;
+  bool _slow = false;
 
   @override
   void initState() {
     super.initState();
+    _start();
+  }
+
+  void _start() {
+    _timer?.cancel();
+    _slowTimer?.cancel();
     _timer = Timer(const Duration(milliseconds: 400), () {
       if (mounted) {
         setState(() => _show = true);
       }
+    });
+    _slowTimer = Timer(widget.slowAfter, () {
+      if (mounted) setState(() => _slow = true);
+    });
+  }
+
+  void _retry() {
+    setState(() {
+      _slow = false;
+      _show = true;
+    });
+    _start();
+    widget.onRetry?.call();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _slowTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_slow) return SlowLoadingView(onRetry: _retry);
+    return Center(
+      child: _show
+          ? CircularProgressIndicator(
+              semanticsLabel: AppLocalizations.of(context).loading,
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+}
+
+/// What a too-long loading becomes: calm words + «Try again».
+class SlowLoadingView extends StatelessWidget {
+  const SlowLoadingView({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ShellStrings.of(context);
+    return _StateLayout(
+      icon: Icons.hourglass_bottom_rounded,
+      iconColor: context.kc.textSecondary,
+      title: s.slowTitle,
+      message: s.slowBody,
+      action: FilledButton.icon(
+        onPressed: onRetry,
+        icon: const Icon(Icons.refresh_rounded),
+        label: Text(s.tryAgain),
+      ),
+    );
+  }
+}
+
+/// A skeleton (or any loading look) that obeys the same 5 s rule: [child]
+/// while [loading], then [SlowLoadingView].
+class SlowGuard extends StatefulWidget {
+  const SlowGuard({
+    super.key,
+    required this.child,
+    required this.onRetry,
+    this.slowAfter = slowLoading,
+    this.backBar = false,
+  });
+
+  final Widget child;
+  final VoidCallback onRetry;
+  final Duration slowAfter;
+
+  /// The page has no app bar of its own while loading: give the message
+  /// one (with the back arrow).
+  final bool backBar;
+
+  @override
+  State<SlowGuard> createState() => _SlowGuardState();
+}
+
+class _SlowGuardState extends State<SlowGuard> {
+  Timer? _timer;
+  bool _slow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _arm();
+  }
+
+  void _arm() {
+    _timer?.cancel();
+    _timer = Timer(widget.slowAfter, () {
+      if (mounted) setState(() => _slow = true);
     });
   }
 
@@ -54,13 +169,86 @@ class _LoadingViewState extends State<LoadingView> {
   }
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: _show
-        ? CircularProgressIndicator(
-            semanticsLabel: AppLocalizations.of(context).loading,
-          )
-        : const SizedBox.shrink(),
-  );
+  Widget build(BuildContext context) {
+    if (!_slow) return widget.child;
+    final view = SlowLoadingView(
+      onRetry: () {
+        setState(() => _slow = false);
+        _arm();
+        widget.onRetry();
+      },
+    );
+    return widget.backBar ? Scaffold(appBar: AppBar(), body: view) : view;
+  }
+}
+
+/// For screens that draw their own "could not load" state: [builder] gets
+/// `slow = true` once [waiting] has lasted [slowAfter]; `retry` starts the
+/// wait again and calls [onRetry].
+class SlowSwitch extends StatefulWidget {
+  const SlowSwitch({
+    super.key,
+    required this.waiting,
+    required this.onRetry,
+    required this.builder,
+    this.slowAfter = slowLoading,
+  });
+
+  final bool waiting;
+  final VoidCallback onRetry;
+  final Widget Function(BuildContext context, bool slow, VoidCallback retry)
+  builder;
+  final Duration slowAfter;
+
+  @override
+  State<SlowSwitch> createState() => _SlowSwitchState();
+}
+
+class _SlowSwitchState extends State<SlowSwitch> {
+  Timer? _timer;
+  bool _slow = false;
+
+  void _sync() {
+    if (widget.waiting) {
+      _timer ??= Timer(widget.slowAfter, () {
+        if (mounted) setState(() => _slow = true);
+      });
+    } else {
+      _timer?.cancel();
+      _timer = null;
+      _slow = false;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(SlowSwitch old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _retry() {
+    _timer?.cancel();
+    _timer = null;
+    setState(() => _slow = false);
+    _sync();
+    widget.onRetry();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, _slow && widget.waiting, _retry);
 }
 
 class EmptyView extends StatelessWidget {

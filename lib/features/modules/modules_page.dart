@@ -78,14 +78,15 @@ class _ModulesBody extends ConsumerWidget {
     Future<void> refresh() =>
         ref.read(syncControllerProvider.notifier).syncNow(force: true);
     return modules.when(
-      loading: () => const LoadingView(),
+      loading: () =>
+          LoadingView(onRetry: () => ref.invalidate(modulesStreamProvider)),
       error: (error, stack) => ErrorView(
         failure: mapError(error),
         onRetry: () => ref.invalidate(modulesStreamProvider),
       ),
       data: (list) {
         if (list.isEmpty) {
-          if (sync.running) return const LoadingView();
+          if (sync.running) return LoadingView(onRetry: refresh);
           return RefreshIndicator(
             onRefresh: refresh,
             child: ListView(
