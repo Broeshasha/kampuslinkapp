@@ -40,7 +40,7 @@ begin
   end if;
   select md5(replace(p.prosrc, chr(13), '')) into w from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'autopilot_watch_state';
-  if w is distinct from '1fea9bc1f73a76cdcdd6f924f6e41685' and w is distinct from '261dba98b9d2e6957ddfa6529c7b649a' then
+  if w is distinct from '1fea9bc1f73a76cdcdd6f924f6e41685' and w is distinct from '809ce3ad0e55e3bb9a3da66167afd145' then
     raise exception '121 STOPPED: the live autopilot_watch_state is not the expected version (md5 %). Nothing changed. Send this line to Claude.', w;
   end if;
   if to_regclass('public.kl_prayer_times') is null or to_regclass('public.kl_channel_members') is null
@@ -542,7 +542,7 @@ select
   (select value ? 'from' from public.app_config where key = 'ramadan') as ramadan,
   public._ramadan_cfg('2027-02-15') is not null as ramadan_on_15_feb,
   (select md5(replace(prosrc, chr(13), '')) from pg_proc where proname = 'push_batch') = '261dba98b9d2e6957ddfa6529c7b649a' as push_batch_121,
-  (select md5(replace(prosrc, chr(13), '')) from pg_proc where proname = 'autopilot_watch_state') = '261dba98b9d2e6957ddfa6529c7b649a' as watch_121,
+  (select md5(replace(prosrc, chr(13), '')) from pg_proc where proname = 'autopilot_watch_state') = '809ce3ad0e55e3bb9a3da66167afd145' as watch_121,
   (select md5(replace(prosrc, chr(13), '')) from pg_proc where proname = 'push_batch') = '261dba98b9d2e6957ddfa6529c7b649a'
-    and (select md5(replace(prosrc, chr(13), '')) from pg_proc where proname = 'autopilot_watch_state') = '261dba98b9d2e6957ddfa6529c7b649a'
+    and (select md5(replace(prosrc, chr(13), '')) from pg_proc where proname = 'autopilot_watch_state') = '809ce3ad0e55e3bb9a3da66167afd145'
     and public._push_quiet_reason('2027-02-15 23:00') is null and public._push_quiet_reason('2026-12-15 23:00') = 'night' as ready;

@@ -8,7 +8,7 @@ from pathlib import Path
 
 repo = Path(sys.argv[1])
 MD5_PB_121 = sys.argv[2] if len(sys.argv) > 2 else '261dba98b9d2e6957ddfa6529c7b649a'
-MD5_WS_121 = sys.argv[3] if len(sys.argv) > 3 else '261dba98b9d2e6957ddfa6529c7b649a'
+MD5_WS_121 = sys.argv[3] if len(sys.argv) > 3 else '809ce3ad0e55e3bb9a3da66167afd145'
 sql = repo / 'backend/sql'
 f115 = (sql / '115_PUSH_QUIET_TIMES.sql').read_text(encoding='utf-8')
 f113 = (sql / '113_AUTOPILOT.sql').read_text(encoding='utf-8')
