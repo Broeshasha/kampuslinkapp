@@ -204,6 +204,44 @@ void main() {
       });
     }
 
+    for (final lite in [false, true]) {
+      testWidgets('lazy: 10 worlds, opens at the current level of world 9 (lite $lite)', (t) async {
+        _phone(t);
+        final worlds = [
+          for (var w = 1; w <= 10; w++)
+            MapWorld(
+              world: _world(w, title: w.isEven ? 'عنوان طويل جدا للفصل رقم $w في الأدب العربي الحديث' : 'Chapter $w'),
+              unlocked: w <= 9,
+              records: w < 9
+                  ? {for (var n = 1; n <= 10; n++) n: const LevelRecord(stars: 3)}
+                  : w == 9
+                  ? {1: const LevelRecord(stars: 1), 2: const LevelRecord(stars: 1)}
+                  : const {},
+            ),
+        ];
+        var played = '';
+        await t.pumpWidget(_wrap(
+          FhemtDeviceLite(
+            lite: lite,
+            child: WorldMapView(subject: FSubject.arabic, worlds: worlds, onPlay: (w, n) => played = '$w:$n'),
+          ),
+          lang: 'fr',
+        ));
+        await t.pumpAndSettle();
+        // the first worlds are not built at all
+        expect(find.text('Monde 1'), findsNothing);
+        expect(find.text('Monde 2'), findsNothing);
+        final play = find.byType(FilledButton);
+        expect(play, findsOneWidget);
+        final r = t.getRect(play);
+        expect(r.top, greaterThan(0));
+        expect(r.bottom, lessThan(800));
+        await t.tap(play);
+        expect(played, '8:3');
+        expect(t.takeException(), isNull);
+      });
+    }
+
     testWidgets('the current world title shows when the map opens', (t) async {
       _phone(t);
       await t.pumpWidget(_wrap(

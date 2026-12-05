@@ -97,7 +97,7 @@ class WorldMapView extends StatefulWidget {
 class _WorldMapViewState extends State<WorldMapView> {
   final _currentKey = GlobalKey();
   final _stackKey = GlobalKey();
-  final _scroll = ScrollController();
+  ScrollController? _scroll;
   List<GlobalKey> _sections = [], _banners = [];
 
   /// The world under the top of the screen, and whether its banner is out
@@ -108,19 +108,69 @@ class _WorldMapViewState extends State<WorldMapView> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final c = _currentKey.currentContext;
-      if (c != null && mounted) {
-        Scrollable.ensureVisible(c, alignment: 0.5, duration: Duration.zero);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _toCurrent(6));
+  }
+
+  /// Puts the current level in the middle. The list is lazy: when the
+  /// opening guess missed it (long titles), step towards its world.
+  void _toCurrent(int tries) {
+    if (!mounted) return;
+    final c = _currentKey.currentContext;
+    final cur = currentLevel(widget.worlds);
+    final sc = _scroll;
+    if (c != null) {
+      Scrollable.ensureVisible(c, alignment: 0.5, duration: Duration.zero);
+    } else if (cur != null && sc != null && sc.hasClients && tries > 0) {
+      final built = [
+        for (var w = 0; w < _sections.length; w++)
+          if (_sections[w].currentContext != null) w,
+      ];
+      final pos = sc.position;
+      final step = pos.viewportDimension * 0.8;
+      final below = built.isEmpty || built.last < cur.world;
+      final target = (pos.pixels + (below ? step : -step)).clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      if (target != pos.pixels) {
+        sc.jumpTo(target);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _toCurrent(tries - 1));
+        return;
       }
-      WidgetsBinding.instance.addPostFrameCallback((_) => _where());
-    });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _where());
   }
 
   @override
   void dispose() {
-    _scroll.dispose();
+    _scroll?.dispose();
     super.dispose();
+  }
+
+  /// A banner is about this tall (its exact height depends on the title):
+  /// only used to open the list near the current level before
+  /// ensureVisible puts it in the middle.
+  static const _bannerGuess = 112.0;
+
+  static double _rowH(LevelSpec l) => l.isBoss ? _WorldSection.bossRowH : _WorldSection.rowH;
+
+  /// Scroll offset (from the bottom: the list is reversed) that puts the
+  /// current level near the middle of a [viewport] high screen.
+  double _openingOffset(({int world, int level})? current, double viewport) {
+    if (current == null || !viewport.isFinite) return 0;
+    var off = KSpace.xl;
+    for (var w = 0; w < current.world; w++) {
+      off += _bannerGuess + KSpace.md;
+      for (final l in widget.worlds[w].world.levels) {
+        off += _rowH(l);
+      }
+    }
+    final levels = widget.worlds[current.world].world.levels;
+    for (var k = 1; k < current.level && k <= levels.length; k++) {
+      off += _rowH(levels[k - 1]);
+    }
+    if (current.level <= levels.length) {
+      final l = levels[current.level - 1];
+      off += _rowH(l) - (l.isBoss ? 42 : 32);
+    }
+    return math.max(0, off - viewport / 2);
   }
 
   Rect? _rect(GlobalKey k, RenderBox stack) {
@@ -162,41 +212,47 @@ class _WorldMapViewState extends State<WorldMapView> {
       _banners = [for (var i = 0; i < n; i++) GlobalKey()];
     }
     final shown = _shown;
-    // the first world at the bottom: the path goes up. Not lazy (a few
-    // worlds), so the current level can be scrolled to at once.
+    final header = widget.header;
+    // the first world at the bottom: the path goes up. Lazy (low-end
+    // phones: 10 worlds at once = ~830 ms first frame on a PC): only the
+    // worlds on screen are built, and the list opens right at the current
+    // level (estimated offset, then exact with ensureVisible).
     return Stack(
       key: _stackKey,
       children: [
-        NotificationListener<ScrollNotification>(
-          onNotification: (_) {
-            _where();
-            return false;
+        LayoutBuilder(
+          builder: (context, box) {
+            final controller = _scroll ??= ScrollController(
+              initialScrollOffset: _openingOffset(current, box.maxHeight),
+            );
+            return NotificationListener<ScrollNotification>(
+              onNotification: (_) {
+                _where();
+                return false;
+              },
+              child: ListView.builder(
+                controller: controller,
+                reverse: true,
+                padding: const EdgeInsets.only(bottom: KSpace.xl, top: KSpace.md),
+                itemCount: n + (header == null ? 0 : 1),
+                itemBuilder: (context, w) => w >= n
+                    ? header!
+                    : KeyedSubtree(
+                        key: _sections[w],
+                        child: _WorldSection(
+                          index: w,
+                          data: widget.worlds[w],
+                          subject: widget.subject,
+                          modesOn: widget.modesOn,
+                          current: current?.world == w ? current!.level : null,
+                          currentKey: _currentKey,
+                          bannerKey: _banners[w],
+                          onPlay: (lv) => widget.onPlay(w, lv),
+                        ),
+                      ),
+              ),
+            );
           },
-          child: SingleChildScrollView(
-            controller: _scroll,
-            reverse: true,
-            padding: const EdgeInsets.only(bottom: KSpace.xl, top: KSpace.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ?widget.header,
-                for (var w = n - 1; w >= 0; w--)
-                  KeyedSubtree(
-                    key: _sections[w],
-                    child: _WorldSection(
-                      index: w,
-                      data: widget.worlds[w],
-                      subject: widget.subject,
-                      modesOn: widget.modesOn,
-                      current: current?.world == w ? current!.level : null,
-                      currentKey: _currentKey,
-                      bannerKey: _banners[w],
-                      onPlay: (lv) => widget.onPlay(w, lv),
-                    ),
-                  ),
-              ],
-            ),
-          ),
         ),
         if (_pinned && shown != null && shown < n)
           PositionedDirectional(
@@ -232,7 +288,7 @@ class WorldTitleBar extends StatelessWidget {
       child: Material(
         key: const ValueKey('world-title-bar'),
         color: accent,
-        elevation: 3,
+        elevation: FhemtLook.of(context).lite ? 0 : 3,
         borderRadius: BorderRadius.circular(FRadius.pill),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.xs + 2),
@@ -455,7 +511,7 @@ class _LevelNode extends StatelessWidget {
                   shape: CircleBorder(
                     side: BorderSide(color: open ? accent : fc.hairline, width: current ? 4 : 2),
                   ),
-                  elevation: current ? 6 : 0,
+                  elevation: current && look.glow ? 6 : 0,
                   shadowColor: accent,
                   child: InkWell(
                     customBorder: const CircleBorder(),
