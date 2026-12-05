@@ -1,0 +1,23 @@
+# Worker kl-push (push reminders + founder test push). Until 27 Nov it was set up by hand in the dashboard.
+# Deploy: GitHub Actions "kl-push deploy" (tests first), or from THIS folder:  wrangler deploy
+# keep_vars = true: the SB_URL text variable set in the dashboard stays. Secrets (SB_SECRET, FCM_SA, ADMIN_TOKEN)
+# are never in this file: `wrangler secret put NAME` (the founder types the value).
+name = "kl-push"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+keep_vars = true
+workers_dev = true
+preview_urls = false   # no extra public preview links per version
+
+[triggers]
+# every 15 min: pushes; 23:10 UTC = 00:10 Algiers: the nightly streak close (SQL 77)
+crons = ["*/15 * * * *", "10 23 * * *"]
+
+[observability]
+enabled = true
+
+# Autopilot (autopilot.js): checks once an hour that the Home service answers (401 without login = alive).
+# A Worker cannot fetch another *.workers.dev Worker of the same account directly -> service binding.
+[[services]]
+binding = "HOME"
+service = "kl-home"

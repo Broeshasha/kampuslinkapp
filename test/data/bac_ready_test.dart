@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/data/learning/bac_source.dart';
 import 'package:kampuslink/data/learning/option_order.dart';
@@ -5,6 +6,10 @@ import 'package:kampuslink/data/lessons/lesson_content.dart';
 import 'package:kampuslink/data/sync/sync_controller.dart';
 import 'package:kampuslink/features/cases/case_models.dart';
 import 'package:kampuslink/render/figure_block.dart';
+import 'package:kampuslink/core/theme/app_theme.dart';
+import 'package:kampuslink/l10n/app_localizations.dart';
+import 'package:kampuslink/render/block_style.dart';
+import 'package:kampuslink/data/content/lang_filter.dart';
 
 String _img(String type, int chars) =>
     '<image href="data:image/$type;base64,${'A' * chars}" width="10" height="10"/>';
@@ -63,6 +68,58 @@ void main() {
     expect(pickLanguage(['en', 'ar'], 'en'), 'en');
     expect(pickLanguage(['fr', 'ar'], 'en'), 'fr');
   });
+
+  test('French subject (3009, fr + en): Arabic and French students get the French text, left to right', () {
+    expect(pickLanguage(['fr', 'en'], 'ar', source: 'fr'), 'fr');
+    expect(pickLanguage(['fr', 'en'], 'fr', source: 'fr'), 'fr');
+    // Arabic subject (3008, ar + en): French students get the Arabic text
+    expect(pickLanguage(['ar', 'en'], 'fr', source: 'ar'), 'ar');
+    // the lesson's direction comes from the lesson language, not from the app language
+    BlockStyle style(String l) => BlockStyle(
+      language: l,
+      scale: 1,
+      kc: KampusColors.light,
+      labels: lookupAppLocalizations(const Locale('ar')),
+      base: const TextStyle(),
+    );
+    expect(style('fr').direction, TextDirection.ltr);
+    expect(style('ar').direction, TextDirection.rtl);
+  });
+
+  test(
+    'French subject is downloaded in French for an Arabic-language bac student',
+    () {
+      final wanted = contentLanguagesFor(ui: 'ar', bac: true); // ['ar']
+      final french = [
+        {
+          'id': 1,
+          'langs': ['en', 'fr'],
+        },
+        {
+          'id': 2,
+          'langs': ['en', 'fr'],
+        },
+      ];
+      expect(withLessonLanguages(wanted, french), ['ar', 'fr']);
+      // science subjects (ar + en): nothing extra, nothing downloaded again
+      expect(
+        withLessonLanguages(wanted, [
+          {
+            'id': 3,
+            'langs': ['ar', 'en'],
+          },
+        ]),
+        ['ar'],
+      );
+      // old manifests without "langs": unchanged
+      expect(
+        withLessonLanguages(wanted, [
+          {'id': 4},
+        ]),
+        ['ar'],
+      );
+    },
+  );
 
   test('B17: photos inside SVG within the caps', () {
     expect(isSafeSvg(_svg(_img('png', 1000))), isTrue);

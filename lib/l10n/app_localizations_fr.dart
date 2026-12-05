@@ -1451,4 +1451,53 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bacOtherStreamsSoon => 'Les autres filières arrivent bientôt.';
+
+  @override
+  String get examModeStep => 'Question par question';
+
+  @override
+  String get examModeStepHint =>
+      'Une question par écran, chronométrée selon ses points. Le temps gagné est reporté.';
+
+  @override
+  String get examModeFull => 'Sujet complet (vrai bac)';
+
+  @override
+  String examQuestionOf(int n, int total) {
+    return 'Question $n sur $total';
+  }
+
+  @override
+  String get examExerciseText => 'Énoncé de l\'exercice';
+
+  @override
+  String get examSkip => 'Passer';
+
+  @override
+  String get examNext => 'Suivant';
+
+  @override
+  String get examQuestionTimeUp =>
+      'Temps écoulé pour cette question - suivante.';
+
+  @override
+  String examTimeSaved(String time) {
+    return '+$time gagné';
+  }
+
+  @override
+  String examTotalLeft(String time) {
+    return 'Total $time';
+  }
+
+  @override
+  String get examSummaryTitle => 'Sujet terminé';
+
+  @override
+  String examSummaryLine(int done, int skipped, int late) {
+    return '$done répondues · $skipped passées · $late hors temps';
+  }
+
+  @override
+  String get examCorrectNow => 'Corriger mes réponses';
 }

@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/config/phase2_flags.dart';
 import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/logging/logger.dart';
@@ -17,6 +18,9 @@ import '../learning/feed_repository.dart';
 import '../motivation/motivation_providers.dart';
 import '../profile/study_level.dart';
 import '../providers.dart';
+import '../push/push_registration.dart' show pendingPushRoute;
+import 'exact_plan.dart' show isNbPayload, nbRouteFor;
+import 'exact_reminders.dart' show exactRemindersProvider;
 import 'notification_templates.dart';
 import 'reminder_api.dart';
 import 'reminder_notifier.dart';
@@ -108,7 +112,12 @@ class ReminderController extends Notifier<ReminderState?> {
     await guard(() async {
       await _notifier.init(_onTap);
       final payload = await _notifier.launchPayload();
-      if (payload != null && payload != waitlistPayload) {
+      if (isNbPayload(payload)) {
+        pendingPushRoute.value = nbRouteFor(payload); // the app was opened by the Night Battle reminder
+      }
+      if (payload != null &&
+          payload != waitlistPayload &&
+          !isNbPayload(payload)) {
         await respond(payload, ReminderResponse.started, plan: false);
         ref.read(reminderLaunchProvider.notifier).bump();
       }
@@ -170,6 +179,10 @@ class ReminderController extends Notifier<ReminderState?> {
   }
 
   void _onTap(String? payload, String? action) {
+    if (isNbPayload(payload)) {
+      pendingPushRoute.value = nbRouteFor(payload); // Night Battle: its lobby
+      return;
+    }
     if (payload == waitlistPayload) {
       return; // not a study reminder
     }
@@ -290,6 +303,14 @@ class ReminderController extends Notifier<ReminderState?> {
       db.studyDays,
     )..where((t) => t.day.equals(dayKey(_now())))).getSingleOrNull();
     return (row?.seconds ?? 0) >= 60;
+  }
+
+  bool _exactOn() {
+    try {
+      return ref.read(phase2FlagsProvider).exactReminders;
+    } catch (_) {
+      return false;
+    }
   }
 
   int? _semester() {
@@ -437,13 +458,24 @@ class ReminderController extends Notifier<ReminderState?> {
           .read(motivationStoreProvider)
           .missionDoneOn(now)
           .catchError((Object _) => false);
+      // Switch p2_exact_reminders: exact time, quiet rule for everyone
+      // (minors), not after today's Daily 5, the 20:30 Night Battle clash.
+      final exact = _exactOn();
+      final notifier = _notifier;
+      if (notifier is LocalReminderNotifier) notifier.exact = exact;
+      var base = planReminders(
+        current,
+        now,
+        max: reminderMaxSlots,
+        quietHours: exact || ref.read(isBacProvider),
+      );
+      if (exact) {
+        base = await ref
+            .read(exactRemindersProvider.notifier)
+            .adjustDaily5(base, now);
+      }
       final plan = [
-        for (final at in planReminders(
-          current,
-          now,
-          max: reminderMaxSlots,
-          quietHours: ref.read(isBacProvider),
-        ))
+        for (final at in base)
           if (!missionDone ||
               !(algiersWall(at).year == today.year &&
                   algiersWall(at).month == today.month &&
@@ -460,6 +492,7 @@ class ReminderController extends Notifier<ReminderState?> {
         '${current.inSecondChance}',
         '$studied',
         '$missionDone',
+        if (exact) 'exact',
         '${today.year}-${today.month}-${today.day}/${today.hour ~/ 6}',
       ].join('|');
       if (_prefs.getString(reminderPlanSigKey) == signature) return;

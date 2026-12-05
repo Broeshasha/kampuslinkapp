@@ -38,8 +38,9 @@ class _ReminderStepState extends ConsumerState<ReminderStep> {
   }
 
   Future<void> _saveAnchor() async {
-    if (_anchor != null) {
-      await ref.read(motivationStoreProvider).setAnchor(_anchor!);
+    final anchor = _anchor;
+    if (anchor != null) {
+      await ref.read(motivationStoreProvider).setAnchor(anchor);
     }
   }
 
@@ -53,8 +54,8 @@ class _ReminderStepState extends ConsumerState<ReminderStep> {
 
   Future<void> _allow() async {
     setState(() => _busy = true);
-    await _saveAnchor();
     final reminders = ref.read(reminderControllerProvider.notifier);
+    await _saveAnchor();
     await reminders.updateSettings(enabled: true, time: _time, days: _days);
     await reminders.requestPermission();
     if (!mounted) {

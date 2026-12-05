@@ -78,7 +78,10 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     final total = _questions?.length ?? 0;
     final score = total == 0 ? 0 : (_correct * 100 / total).round();
     guard(() => _quiz.finish(widget.lessonId, score));
-    Analytics.log('quiz_complete', {'score': Analytics.scoreBucket(score)});
+    Analytics.log('quiz_complete', {
+      'score': Analytics.scoreBucket(score),
+      'module': widget.moduleId,
+    });
   }
 
   Future<void> _choose(QuizQuestion q, int choice) async {

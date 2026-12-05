@@ -28,6 +28,7 @@ class LessonView extends StatefulWidget {
     this.header,
     this.footer,
     this.onBlockLongPress,
+    this.afterBlock,
   });
 
   final List<Map<String, dynamic>> blocks;
@@ -40,6 +41,10 @@ class LessonView extends StatefulWidget {
 
   /// Long-press on a block (e.g. "report a mistake" in this block).
   final ValueChanged<String>? onBlockLongPress;
+
+  /// Optional widget shown after block [index] (Phase 2 check questions
+  /// inside the lesson). null = nothing, as before.
+  final Widget? Function(BuildContext context, int index)? afterBlock;
 
   @override
   State<LessonView> createState() => LessonViewState();
@@ -91,12 +96,28 @@ class LessonViewState extends State<LessonView> {
   GlobalKey _keyFor(int index) => _keys.putIfAbsent(index, GlobalKey.new);
 
   /// Puts block [id] at the top of the screen (no-op if it does not exist).
-  void jumpToBlock(String id) {
+  void jumpToBlock(String id, [int tries = 0]) {
     if (!mounted) return;
     final index = widget.blocks.indexWhere((b) => '${b['id']}' == id);
     final target = index < 0 ? null : _keys[index]?.currentContext;
     if (target == null) return;
-    Scrollable.ensureVisible(target);
+    // Crash fix ("RenderBox was not laid out"): wait until the block and
+    // the scroll view have a size; give up quietly after a few frames.
+    final box = target.findRenderObject();
+    final laidOut = box is RenderBox && box.hasSize && _scroll.hasClients;
+    if (!laidOut) {
+      if (tries < 5) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => jumpToBlock(id, tries + 1),
+        );
+      }
+      return;
+    }
+    try {
+      Scrollable.ensureVisible(target);
+    } catch (_) {
+      return; // reading position is a comfort, never a crash
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
   }
 
@@ -158,7 +179,7 @@ class LessonViewState extends State<LessonView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (header != null) MaxWidth(child: header),
-                  for (var i = 0; i < widget.blocks.length; i++)
+                  for (var i = 0; i < widget.blocks.length; i++) ...[
                     KeyedSubtree(
                       key: _keyFor(i),
                       child: MaxWidth(
@@ -181,6 +202,14 @@ class LessonViewState extends State<LessonView> {
                         ),
                       ),
                     ),
+                    if (widget.afterBlock?.call(context, i) case final extra?)
+                      MaxWidth(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: KSpace.md),
+                          child: extra,
+                        ),
+                      ),
+                  ],
                   if (footer != null) MaxWidth(child: footer),
                 ],
               ),

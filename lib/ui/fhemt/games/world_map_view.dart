@@ -1,0 +1,541 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/tokens.dart';
+import '../../../data/games/game_progress.dart';
+import '../../../data/games/world_builder.dart';
+import '../../../render/math_text.dart';
+import '../games_strings.dart';
+import '../look.dart';
+import '../tokens.dart';
+import 'robot.dart';
+
+/// One world as the map shows it.
+class MapWorld {
+  const MapWorld({required this.world, required this.unlocked, required this.records});
+
+  final World world;
+  final bool unlocked;
+  final Map<int, LevelRecord> records;
+
+  int get stars => records.values.fold(0, (a, r) => a + r.stars);
+  bool levelOpen(int n) => unlocked && (n == 1 || (records[n - 1]?.stars ?? 0) > 0);
+}
+
+/// Where the glow + avatar + Play button go: the first open level without
+/// a star (worlds in order); else the last level of the last open world.
+({int world, int level})? currentLevel(List<MapWorld> worlds) {
+  for (var w = 0; w < worlds.length; w++) {
+    if (!worlds[w].unlocked) continue;
+    for (var n = 1; n <= worlds[w].world.levels.length; n++) {
+      if (worlds[w].levelOpen(n) && (worlds[w].records[n]?.stars ?? 0) == 0) {
+        return (world: w, level: n);
+      }
+    }
+  }
+  final open = [
+    for (var w = 0; w < worlds.length; w++)
+      if (worlds[w].unlocked) w,
+  ];
+  if (open.isEmpty) return null;
+  return (world: open.last, level: worlds[open.last].world.levels.length);
+}
+
+IconData modeIcon(LevelMode m) => switch (m) {
+  LevelMode.warmUp => Icons.wb_sunny_rounded,
+  LevelMode.speedTf => Icons.flash_on_rounded,
+  LevelMode.classic => Icons.calculate_rounded,
+  LevelMode.findMistake => Icons.search_rounded,
+  LevelMode.survival => Icons.favorite_rounded,
+  LevelMode.breather => Icons.spa_rounded,
+  LevelMode.timeAttack => Icons.timer_rounded,
+  LevelMode.boss => Icons.workspace_premium_rounded,
+};
+
+/// The world map of one subject (GAMES_BRIEF B): a vertical path going up,
+/// level buttons with stars, the current level glowing with the avatar and
+/// a big Play button, a banner per world, locked worlds faded with one line.
+/// Works offline: everything comes from the phone.
+class WorldMapView extends StatefulWidget {
+  const WorldMapView({
+    super.key,
+    required this.subject,
+    required this.worlds,
+    required this.onPlay,
+    this.modesOn = true,
+    this.header,
+  });
+
+  final FSubject subject;
+  final List<MapWorld> worlds;
+  final void Function(int world, int level) onPlay;
+
+  /// Switch p2_game_modes: off = levels show the classic icon.
+  final bool modesOn;
+  final Widget? header;
+
+  @override
+  State<WorldMapView> createState() => _WorldMapViewState();
+}
+
+class _WorldMapViewState extends State<WorldMapView> {
+  final _currentKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _currentKey.currentContext;
+      if (c != null && mounted) {
+        Scrollable.ensureVisible(c, alignment: 0.5, duration: Duration.zero);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = currentLevel(widget.worlds);
+    // the first world at the bottom: the path goes up. Not lazy (a few
+    // worlds), so the current level can be scrolled to at once.
+    return SingleChildScrollView(
+      reverse: true,
+      padding: const EdgeInsets.only(bottom: KSpace.xl, top: KSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+        ?widget.header,
+        for (var w = widget.worlds.length - 1; w >= 0; w--)
+          _WorldSection(
+            index: w,
+            data: widget.worlds[w],
+            subject: widget.subject,
+            modesOn: widget.modesOn,
+            current: current?.world == w ? current!.level : null,
+            currentKey: _currentKey,
+            onPlay: (n) => widget.onPlay(w, n),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorldSection extends StatelessWidget {
+  const _WorldSection({
+    required this.index,
+    required this.data,
+    required this.subject,
+    required this.modesOn,
+    required this.current,
+    required this.currentKey,
+    required this.onPlay,
+  });
+
+  final int index;
+  final MapWorld data;
+  final FSubject subject;
+  final bool modesOn;
+  final int? current;
+  final GlobalKey currentKey;
+  final ValueChanged<int> onPlay;
+
+  static const rowH = 112.0, bossRowH = 150.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final g = GamesStrings.of(context);
+    final accent = chapterAccent(subject, data.world.number - 1);
+    final levels = data.world.levels;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Opacity(
+      opacity: data.unlocked ? 1 : 0.5,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _WorldBanner(data: data, subject: subject, accent: accent),
+          LayoutBuilder(
+            builder: (context, box) {
+              final width = box.maxWidth;
+              final amp = math.min(width * 0.24, 120.0);
+              // rows top -> bottom: level 10 (boss) first, level 1 last
+              final tops = <int, double>{};
+              var y = KSpace.md;
+              for (var n = levels.length; n >= 1; n--) {
+                tops[n] = y;
+                y += levels[n - 1].isBoss ? bossRowH : rowH;
+              }
+              final height = y;
+              double colW(LevelSpec l) => l.isBoss ? 168 : 112;
+              double left(LevelSpec l) {
+                final i = l.number - 1;
+                final dx = amp * math.sin(i * 1.15) * (rtl ? -1 : 1);
+                final w = colW(l);
+                return (width / 2 + dx - w / 2).clamp(KSpace.sm, math.max(KSpace.sm, width - w - KSpace.sm));
+              }
+
+              Offset center(LevelSpec l) =>
+                  Offset(left(l) + colW(l) / 2, tops[l.number]! + (l.isBoss ? 42 : 32));
+              final centers = [for (final l in levels) center(l)];
+              return SizedBox(
+                height: height,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _PathPainter(
+                          points: centers,
+                          done: [for (final l in levels) (data.records[l.number]?.stars ?? 0) > 0],
+                          color: accent,
+                          idle: fc.hairline,
+                        ),
+                      ),
+                    ),
+                    for (final l in levels)
+                      Positioned(
+                        left: left(l),
+                        top: tops[l.number],
+                        width: colW(l),
+                        child: _LevelNode(
+                          key: current == l.number ? currentKey : null,
+                          spec: l,
+                          record: data.records[l.number] ?? const LevelRecord(),
+                          open: data.levelOpen(l.number),
+                          current: current == l.number,
+                          accent: accent,
+                          mode: modesOn || l.mode.classicRules ? l.mode : LevelMode.classic,
+                          onTap: () => data.levelOpen(l.number)
+                              ? onPlay(l.number)
+                              : ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                                  SnackBar(content: Text(data.unlocked ? g.levelLockedWhy : g.lockedWhy)),
+                                ),
+                        ),
+                      ),
+                    if (current != null)
+                      _PlayButton(
+                        center: centers[current! - 1],
+                        width: width,
+                        accent: accent,
+                        onTap: () => onPlay(current!),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PathPainter extends CustomPainter {
+  _PathPainter({required this.points, required this.done, required this.color, required this.idle});
+
+  final List<Offset> points;
+  final List<bool> done;
+  final Color color, idle;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var i = 0; i + 1 < points.length; i++) {
+      final a = points[i], b = points[i + 1];
+      final p = Paint()
+        ..color = done[i] ? color.withValues(alpha: 0.7) : idle
+        ..strokeWidth = 8
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      final mid = Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
+      final path = Path()
+        ..moveTo(a.dx, a.dy)
+        ..quadraticBezierTo(a.dx, mid.dy, mid.dx, mid.dy)
+        ..quadraticBezierTo(b.dx, mid.dy, b.dx, b.dy);
+      canvas.drawPath(path, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PathPainter old) =>
+      old.points != points || old.color != color || old.done != done;
+}
+
+class _LevelNode extends StatelessWidget {
+  const _LevelNode({
+    super.key,
+    required this.spec,
+    required this.record,
+    required this.open,
+    required this.current,
+    required this.accent,
+    required this.mode,
+    required this.onTap,
+  });
+
+  final LevelSpec spec;
+  final LevelRecord record;
+  final bool open, current;
+  final Color accent;
+  final LevelMode mode;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final g = GamesStrings.of(context);
+    final look = FhemtLook.of(context);
+    final boss = spec.isBoss;
+    final size = boss ? 84.0 : 64.0;
+    final fill = !open
+        ? fc.surfaceSunken
+        : record.stars > 0
+        ? accent
+        : fc.surface;
+    final onFill = record.stars > 0 && open ? FhemtColors.onColor(accent) : fc.text;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          button: true,
+          label: '${g.level(spec.number)}, ${g.mode(mode)}, ${g.starsOf(record.stars, 3)}',
+          excludeSemantics: true,
+          child: SizedBox(
+            width: size + 16,
+            height: size,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                Material(
+                  color: fill,
+                  shape: CircleBorder(
+                    side: BorderSide(color: open ? accent : fc.hairline, width: current ? 4 : 2),
+                  ),
+                  elevation: current ? 6 : 0,
+                  shadowColor: accent,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onTap,
+                    child: SizedBox(
+                      width: size,
+                      height: size,
+                      child: Center(
+                        child: !open
+                            ? Icon(Icons.lock_rounded, color: fc.textFaint)
+                            : boss
+                            ? Icon(Icons.workspace_premium_rounded, size: 40, color: record.stars > 0 ? onFill : fc.xp)
+                            : Text('${spec.number}', style: FType.number(22, color: onFill)),
+                      ),
+                    ),
+                  ),
+                ),
+                if (current && look.glow)
+                  IgnorePointer(
+                    child: Container(
+                      width: size + 14,
+                      height: size + 14,
+                      decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: FElev.glow(accent)),
+                    ),
+                  ),
+                // mode icon
+                PositionedDirectional(
+                  top: -4,
+                  end: 0,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: fc.surfaceRaised,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: fc.hairline),
+                    ),
+                    child: Icon(modeIcon(mode), size: 14, color: open ? fc.readable(accent) : fc.textFaint),
+                  ),
+                ),
+                if (current)
+                  PositionedDirectional(
+                    bottom: -6,
+                    start: -4,
+                    child: StudentAvatar(size: 30, color: accent),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        _Stars(n: record.stars, color: fc.xp, idle: fc.hairline),
+        if (boss) ...[
+          const SizedBox(height: 4),
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: fc.tint(fc.xp, 0.25),
+                borderRadius: BorderRadius.circular(FRadius.pill),
+              ),
+              child: Text(
+                g.realBac,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: FType.caption.copyWith(color: fc.readable(fc.xp), fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Stars extends StatelessWidget {
+  const _Stars({required this.n, required this.color, required this.idle});
+
+  final int n;
+  final Color color, idle;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < 3; i++)
+        Icon(i < n ? Icons.star_rounded : Icons.star_outline_rounded, size: 18, color: i < n ? color : idle),
+    ],
+  );
+}
+
+/// The big Play button next to the current level (on the side with room).
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({required this.center, required this.width, required this.accent, required this.onTap});
+
+  final Offset center;
+  final double width;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GamesStrings.of(context);
+    final onLeft = center.dx > width / 2;
+    final room = onLeft ? center.dx - 56 : width - center.dx - 56;
+    final w = room.clamp(88.0, 150.0);
+    final x = onLeft
+        ? (center.dx - 52 - w).clamp(4.0, width - w - 4)
+        : (center.dx + 52).clamp(4.0, width - w - 4);
+    return Positioned(
+      left: x,
+      top: center.dy - 26,
+      width: w,
+      height: 52,
+      child: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: accent,
+          foregroundColor: FhemtColors.onColor(accent),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(FRadius.pill)),
+        ),
+        onPressed: onTap,
+        icon: const Icon(Icons.play_arrow_rounded, size: 26),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(g.play, maxLines: 1, style: FType.headline),
+        ),
+      ),
+    );
+  }
+}
+
+/// World banner: chapter name, subject colour, an original drawn emblem
+/// (subject icon on an eight-point star, a shape of Algerian tiles), stars.
+class _WorldBanner extends StatelessWidget {
+  const _WorldBanner({required this.data, required this.subject, required this.accent});
+
+  final MapWorld data;
+  final FSubject subject;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final g = GamesStrings.of(context);
+    final w = data.world;
+    final on = FhemtColors.onColor(accent);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.lg, KSpace.lg, 0),
+      padding: const EdgeInsets.all(KSpace.md),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(KRadius.card),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [accent, Color.lerp(accent, fc.bg, 0.35)!],
+        ),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 56,
+            height: 56,
+            child: CustomPaint(
+              painter: _StarTile(color: on.withValues(alpha: 0.25)),
+              child: Icon(data.unlocked ? subject.icon : Icons.lock_rounded, color: on, size: 28),
+            ),
+          ),
+          const SizedBox(width: KSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(g.world(w.number), style: FType.label.copyWith(color: on.withValues(alpha: 0.85))),
+                if (w.title.isNotEmpty)
+                  MathText(
+                    w.title,
+                    style: FType.headline.copyWith(color: on),
+                  ),
+                const SizedBox(height: 2),
+                if (data.unlocked)
+                  Row(
+                    children: [
+                      Icon(Icons.star_rounded, size: 16, color: on),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          g.starsOf(data.stars, w.levels.length * 3),
+                          style: FType.caption.copyWith(color: on),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Text(g.lockedWhy, style: FType.caption.copyWith(color: on)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Eight-point star (two squares), drawn: an original simple motif.
+class _StarTile extends CustomPainter {
+  _StarTile({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide * 0.36;
+    final p = Paint()..color = color;
+    canvas.drawRect(Rect.fromCenter(center: c, width: r * 2, height: r * 2), p);
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(math.pi / 4);
+    canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: r * 2, height: r * 2), p);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_StarTile old) => old.color != color;
+}

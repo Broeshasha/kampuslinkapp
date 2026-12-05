@@ -4,8 +4,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Study reminders survive a reboot (inexact, normal notifications). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Play policy: never exact alarms, never full-screen / call UI. -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
+    <!-- Exact-time reminders (switch p2_exact_reminders / p2_night_battle, Dec 2026): SCHEDULE_EXACT_ALARM only
+         (Android 12-13: granted; 14+: the student allows it in "Alarms & reminders", else the app falls back to
+         inexact and says so in Settings). Never USE_EXACT_ALARM (alarm-clock apps only), never full-screen / call UI. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
     <!-- P1-ANALYTICS: no advertising ID (students, minors on the bac track). -->
@@ -33,6 +35,14 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Job 6: challenge links https://kampus-link.com/c/<code> open the app (App Links; verified once
+                 https://kampus-link.com/.well-known/assetlinks.json lists this app's signing key). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="kampus-link.com" android:pathPrefix="/c/"/>
             </intent-filter>
         </activity>
         <meta-data

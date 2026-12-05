@@ -119,3 +119,28 @@ Map<String, dynamic> filterExam(Map<String, dynamic> x, List<String> langs) =>
       for (final f in const ['title', 'instructions', 'exercises'])
         f: filterLangsDeep(x[f], langs),
     };
+
+/// The languages to download for a module: [wanted] (from the app language)
+/// plus, for a lesson that has none of them, its own language. A language
+/// subject (French 3009: "fr" + "en" only) is then never downloaded empty for
+/// an Arabic-language student. Uses the manifest's per-lesson "langs" (CDN);
+/// without it nothing changes.
+List<String> withLessonLanguages(
+  List<String> wanted,
+  Iterable<Object?> lessons,
+) {
+  final out = [...wanted];
+  for (final l in lessons) {
+    final have = l is Map && l['langs'] is List
+        ? [for (final x in l['langs'] as List) '$x']
+        : const <String>[];
+    if (have.isEmpty || have.any(out.contains)) continue;
+    for (final code in const ['fr', 'ar', 'en']) {
+      if (have.contains(code)) {
+        out.add(code);
+        break;
+      }
+    }
+  }
+  return out;
+}
