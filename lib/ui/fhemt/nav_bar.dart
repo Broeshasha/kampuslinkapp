@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../core/theme/tokens.dart';
@@ -70,6 +71,85 @@ class NavHideController extends ValueNotifier<bool> {
   void show() => value = false;
 }
 
+/// The subject the student is inside (module, Play map, game), or null.
+/// Pages wrap themselves in [NavSubjectScope]; the nav pill and the rail
+/// tint their active item with it (brand colour when null).
+abstract final class NavSubject {
+  static final ValueNotifier<FSubject?> current = ValueNotifier(null);
+  static final List<FSubject> _stack = [];
+
+  static void _sync() {
+    void set() => current.value = _stack.isEmpty ? null : _stack.last;
+    // pages come and go while the tree builds: publish after the frame
+    final b = SchedulerBinding.instance;
+    if (b.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      b.addPostFrameCallback((_) => set());
+      b.ensureVisualUpdate();
+    } else {
+      set();
+    }
+  }
+}
+
+/// Marks [child] as "inside [subject]" while it is on screen (general =
+/// not a subject: nothing changes).
+class NavSubjectScope extends StatefulWidget {
+  const NavSubjectScope({
+    super.key,
+    required this.subject,
+    required this.child,
+  });
+
+  final FSubject subject;
+  final Widget child;
+
+  @override
+  State<NavSubjectScope> createState() => _NavSubjectScopeState();
+}
+
+class _NavSubjectScopeState extends State<NavSubjectScope> {
+  FSubject? _pushed;
+
+  void _push() {
+    if (widget.subject == FSubject.general) return;
+    _pushed = widget.subject;
+    NavSubject._stack.add(widget.subject);
+    NavSubject._sync();
+  }
+
+  void _pop() {
+    final p = _pushed;
+    if (p == null) return;
+    NavSubject._stack.remove(p);
+    _pushed = null;
+    NavSubject._sync();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _push();
+  }
+
+  @override
+  void didUpdateWidget(NavSubjectScope old) {
+    super.didUpdateWidget(old);
+    if (old.subject != widget.subject) {
+      _pop();
+      _push();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 @immutable
 class FhemtTab {
   const FhemtTab(this.icon, this.selectedIcon, this.label);
@@ -100,6 +180,7 @@ class FhemtNavBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.accent,
+    this.subject,
     this.live = const LiveSignalState.none(),
     this.hidden = false,
   });
@@ -111,6 +192,9 @@ class FhemtNavBar extends StatelessWidget {
 
   /// Subject colour in Study / lessons; brand elsewhere (null).
   final Color? accent;
+
+  /// Inside a subject: its colour (AA tones, wins over [accent]).
+  final FSubject? subject;
   final LiveSignalState live;
   final bool hidden;
 
@@ -120,7 +204,11 @@ class FhemtNavBar extends StatelessWidget {
     final look = FhemtLook.of(context);
     final s = FhemtStrings.of(context);
     final tabs = fhemtTabs(s);
-    final a = accent ?? fc.brand;
+    final sub = subject == FSubject.general ? null : subject;
+    final a = sub != null ? fc.subject(sub) : (accent ?? fc.brand);
+    // active item: text/icon colour and its capsule fill
+    final fg = sub != null ? fc.subject(sub) : fc.readable(a);
+    final fill = sub != null ? fc.subjectTint(sub) : fc.tint(a, 0.22);
     final bottom = MediaQuery.paddingOf(context).bottom;
     return AnimatedSlide(
       offset: hidden ? const Offset(0, 1.6) : Offset.zero,
@@ -152,6 +240,8 @@ class FhemtNavBar extends StatelessWidget {
                           count: tabs.length,
                           selected: i == selectedIndex,
                           accent: a,
+                          fg: fg,
+                          fill: fill,
                           live: i == 0 ? live : const LiveSignalState.none(),
                           onTap: () {
                             if (i != selectedIndex) {
@@ -179,6 +269,8 @@ class _NavItem extends StatelessWidget {
     required this.count,
     required this.selected,
     required this.accent,
+    required this.fg,
+    required this.fill,
     required this.live,
     required this.onTap,
   });
@@ -186,7 +278,7 @@ class _NavItem extends StatelessWidget {
   final FhemtTab tab;
   final int index, count;
   final bool selected;
-  final Color accent;
+  final Color accent, fg, fill;
   final LiveSignalState live;
   final VoidCallback onTap;
 
@@ -195,7 +287,7 @@ class _NavItem extends StatelessWidget {
     final fc = context.fc;
     final look = FhemtLook.of(context);
     final s = FhemtStrings.of(context);
-    final fg = selected ? fc.readable(accent) : fc.textSoft;
+    final fg = selected ? this.fg : fc.textSoft;
     final liveText = switch (live.kind) {
       LiveSignalKind.live => ', ${s.liveNow}',
       LiveSignalKind.countdown => ', ${s.liveIn(live.minutesLeft)}',
@@ -224,7 +316,7 @@ class _NavItem extends StatelessWidget {
               vertical: KSpace.sm,
             ),
             decoration: BoxDecoration(
-              color: selected ? fc.tint(accent, 0.22) : Colors.transparent,
+              color: selected ? fill : Colors.transparent,
               borderRadius: BorderRadius.circular(FRadius.pill),
               boxShadow: selected && look.glow ? FElev.glow(accent) : null,
             ),

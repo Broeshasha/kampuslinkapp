@@ -10,6 +10,7 @@ import '../core/theme/tokens.dart';
 import '../features/daily5/fhemt_frame.dart';
 import '../ui/fhemt/fhemt_strings.dart';
 import '../ui/fhemt/nav_bar.dart';
+import '../ui/fhemt/tokens.dart' show FhemtThemeX;
 import '../ui/offline_banner.dart';
 import '../ui/storage_banner.dart';
 import 'home_live_signal.dart';
@@ -145,26 +146,36 @@ class _AppShellState extends State<AppShell> {
           body: SafeArea(
             child: Row(
               children: [
-                NavigationRail(
-                  extended: extended,
-                  selectedIndex: _shell.currentIndex,
-                  onDestinationSelected: (i) {
-                    if (i != _shell.currentIndex) {
-                      HapticFeedback.selectionClick();
-                    }
-                    _go(i);
-                  },
-                  labelType: extended
-                      ? NavigationRailLabelType.none
-                      : NavigationRailLabelType.all,
-                  destinations: [
-                    for (final t in tabs)
-                      NavigationRailDestination(
-                        icon: Icon(t.icon),
-                        selectedIcon: Icon(t.selectedIcon),
-                        label: Text(t.label),
-                      ),
-                  ],
+                // the rail stays on screen inside a subject: its colour
+                ValueListenableBuilder(
+                  valueListenable: NavSubject.current,
+                  builder: (context, subject, _) => NavigationRail(
+                    indicatorColor: subject == null
+                        ? null
+                        : context.fc.subjectTint(subject),
+                    selectedIconTheme: subject == null
+                        ? null
+                        : IconThemeData(color: context.fc.subject(subject)),
+                    extended: extended,
+                    selectedIndex: _shell.currentIndex,
+                    onDestinationSelected: (i) {
+                      if (i != _shell.currentIndex) {
+                        HapticFeedback.selectionClick();
+                      }
+                      _go(i);
+                    },
+                    labelType: extended
+                        ? NavigationRailLabelType.none
+                        : NavigationRailLabelType.all,
+                    destinations: [
+                      for (final t in tabs)
+                        NavigationRailDestination(
+                          icon: Icon(t.icon),
+                          selectedIcon: Icon(t.selectedIcon),
+                          label: Text(t.label),
+                        ),
+                    ],
+                  ),
                 ),
                 VerticalDivider(
                   width: 1,
@@ -227,11 +238,15 @@ class _BottomBar extends ConsumerWidget {
         FhemtFrame(
           child: ValueListenableBuilder<bool>(
             valueListenable: hide,
-            builder: (context, hidden, _) => FhemtNavBar(
-              selectedIndex: selectedIndex,
-              onSelected: onSelected,
-              hidden: hidden,
-              live: live,
+            builder: (context, hidden, _) => ValueListenableBuilder(
+              valueListenable: NavSubject.current,
+              builder: (context, subject, _) => FhemtNavBar(
+                selectedIndex: selectedIndex,
+                onSelected: onSelected,
+                hidden: hidden,
+                live: live,
+                subject: subject,
+              ),
             ),
           ),
         ),

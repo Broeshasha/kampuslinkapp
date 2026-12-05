@@ -231,7 +231,7 @@ class _Setup extends StatelessWidget {
           ListTile(
             selected: identical(c, chapter),
             onTap: () => onChapter(c),
-            leading: Icon(c.subject.icon, color: c.subject.color),
+            leading: Icon(c.subject.icon, color: context.fc.subject(c.subject)),
             trailing: identical(c, chapter)
                 ? Icon(Icons.check_circle_rounded, color: fc.brand)
                 : null,
@@ -316,7 +316,7 @@ class ChallengeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = FhemtStrings.of(context);
-    final c = challenge.subject.color;
+    final c = context.fc.subject(challenge.subject);
     return Container(
       width: 320,
       padding: const EdgeInsets.all(KSpace.xl),
@@ -579,7 +579,7 @@ class ChallengeResultView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(KSpace.xl),
       children: [
-        Icon(challenge.subject.icon, size: 44, color: challenge.subject.color),
+        Icon(challenge.subject.icon, size: 44, color: context.fc.subject(challenge.subject)),
         const SizedBox(height: KSpace.sm),
         Text(
           s.challengeTitle(challenge.title),

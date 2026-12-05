@@ -204,20 +204,20 @@ class SubjectChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: fc.tint(subject.color, 0.18),
+        color: fc.subjectTint(subject),
         borderRadius: BorderRadius.circular(FRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(subject.icon, size: 14, color: fc.readable(subject.color)),
+          Icon(subject.icon, size: 14, color: fc.subject(subject)),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: FType.label.copyWith(color: fc.readable(subject.color)),
+              style: FType.label.copyWith(color: fc.subject(subject)),
             ),
           ),
         ],

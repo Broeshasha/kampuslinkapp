@@ -573,7 +573,7 @@ class _Journey extends StatelessWidget {
                       Icon(
                         sub.subject.icon,
                         size: 16,
-                        color: fc.readable(sub.subject.color),
+                        color: fc.subject(sub.subject),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
@@ -601,7 +601,7 @@ class _Journey extends StatelessWidget {
                       value: sub.mastery,
                       minHeight: 8,
                       backgroundColor: fc.surfaceSunken,
-                      color: sub.subject.color,
+                      color: fc.subject(sub.subject),
                     ),
                   ),
                 ],

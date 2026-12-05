@@ -7,6 +7,8 @@ import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/failure_mapper.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../ui/fhemt/nav_bar.dart' show NavSubjectScope;
+import '../../ui/fhemt/tokens.dart' show FhemtThemeX, subjectForModule;
 import '../../data/catalog/catalog.dart';
 import '../../data/db/app_database.dart';
 import '../../data/lessons/lesson_content.dart';
@@ -69,7 +71,7 @@ class _ModuleScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final accent = moduleAccent(module.id);
+    final accent = context.fc.module(module.id);
     final title = Text(
       ltrName(context, module.name),
       maxLines: 1,
@@ -95,26 +97,29 @@ class _ModuleScaffold extends ConsumerWidget {
       // Games A-C (switch p2_world_map): tabs Lessons | Play
       if (ref.watch(phase2FlagsProvider).worldMap) {
         final g = GamesStrings.of(context);
-        return DefaultTabController(
-          length: 2,
-          child: Scaffold(
-            appBar: AppBar(
-              title: title,
-              actions: [?drafts],
-              bottom: TabBar(
-                indicatorColor: accent,
-                labelColor: accent,
-                tabs: [
-                  Tab(text: g.tabLessons),
-                  Tab(text: g.tabPlay),
+        return NavSubjectScope(
+          subject: subjectForModule(module.id),
+          child: DefaultTabController(
+            length: 2,
+            child: Scaffold(
+              appBar: AppBar(
+                title: title,
+                actions: [?drafts],
+                bottom: TabBar(
+                  indicatorColor: accent,
+                  labelColor: accent,
+                  tabs: [
+                    Tab(text: g.tabLessons),
+                    Tab(text: g.tabPlay),
+                  ],
+                ),
+              ),
+              body: TabBarView(
+                children: [
+                  _LessonsTab(module: module),
+                  GamesPlayTab(moduleId: module.id),
                 ],
               ),
-            ),
-            body: TabBarView(
-              children: [
-                _LessonsTab(module: module),
-                GamesPlayTab(moduleId: module.id),
-              ],
             ),
           ),
         );
@@ -262,7 +267,7 @@ class _LessonList extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
     final lang = Localizations.localeOf(context).languageCode;
-    final accent = moduleAccent(module.id);
+    final accent = context.fc.module(module.id);
     final done = items.where((i) => i.done).length;
     final children = <Widget>[
       _ModuleHeader(

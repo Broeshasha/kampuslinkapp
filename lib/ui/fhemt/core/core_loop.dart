@@ -345,7 +345,7 @@ class _QuizGameViewState extends State<QuizGameView> {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
     final look = FhemtLook.of(context);
-    final a = _q.subject == FSubject.general ? fc.brand : _q.subject.color;
+    final a = _q.subject == FSubject.general ? fc.brand : fc.subject(_q.subject);
     final top = MediaQuery.paddingOf(context).top;
     final picked = _feedback && _answers.length > _index
         ? _answers[_index]

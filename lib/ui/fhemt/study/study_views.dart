@@ -142,7 +142,7 @@ class _ContinueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
-    final a = subject.color;
+    final a = fc.subject(subject);
     return Container(
       margin: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, 0),
       padding: const EdgeInsets.all(KSpace.md),
@@ -237,7 +237,7 @@ class SubjectCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
-    final a = subject.subject.color;
+    final a = fc.subject(subject.subject);
     final pct = (subject.progress * 100).round();
     return Material(
       color: fc.tint(a, 0.16),
@@ -339,7 +339,7 @@ class StudySubjectView extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
-    final a = subject.subject.color;
+    final a = fc.subject(subject.subject);
     final top = MediaQuery.paddingOf(context).top;
     return AccentWash(
       accent: a,
@@ -501,7 +501,7 @@ class UnitRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
-    final a = unit.accent(subject);
+    final a = fc.chapter(subject, unit.index - 1, cdnAccent: unit.cdnAccent);
     final unavailable = offline && unit.download != UnitDownload.done;
     return Opacity(
       opacity: unavailable ? 0.55 : 1,
@@ -664,7 +664,7 @@ class StudyUnitView extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
-    final a = unit.accent(subject);
+    final a = fc.chapter(subject, unit.index - 1, cdnAccent: unit.cdnAccent);
     final top = MediaQuery.paddingOf(context).top;
     return AccentWash(
       accent: a,

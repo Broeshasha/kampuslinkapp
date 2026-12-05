@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../ui/fhemt/tokens.dart'
+    show FSubject, FhemtThemeX, subjectForModule;
 import '../../data/catalog/catalog.dart';
 import '../../data/db/app_database.dart';
 import '../../l10n/app_localizations.dart';
@@ -28,7 +30,12 @@ class ModuleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final kc = context.kc;
     final l10n = AppLocalizations.of(context);
-    final accent = moduleColor(kc, module.id, catalog);
+    // bac: the subject's colour + icon (one colour per subject, AA)
+    final subject = subjectForModule(module.id);
+    final bac = subject != FSubject.general;
+    final accent = bac
+        ? context.fc.subject(subject)
+        : moduleColor(kc, module.id, catalog);
     final total = module.lessonCount;
     final progress = total == 0
         ? 0.0
@@ -54,7 +61,10 @@ class ModuleCard extends StatelessWidget {
                   color: accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(KRadius.chip),
                 ),
-                child: Icon(moduleIcon(catalog?.icon), color: accent),
+                child: Icon(
+                  bac ? subject.icon : moduleIcon(catalog?.icon),
+                  color: accent,
+                ),
               ),
               const SizedBox(width: KSpace.md),
               Expanded(

@@ -415,7 +415,7 @@ class ContinuePlayingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final g = GamesStrings.of(context);
-    final a = subject.color;
+    final a = fc.subject(subject);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final world = worldTitle.isEmpty ? g.world(worldNumber) : worldTitle;
     final style = FType.bodyStrong.copyWith(color: fc.text);
@@ -451,22 +451,30 @@ class ContinuePlayingCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: KSpace.md),
+                // two lines (founder 5 Dec: an Arabic world title inside a
+                // French row left a wide gap and was cut at the wrong end):
+                // "Continue · Level N" in the UI direction, then the world
+                // title on its own line in ITS direction, aligned to the
+                // UI's start edge and cut at its own end.
                 Expanded(
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('${g.continueShort}: ', maxLines: 1, style: style),
-                      // an Arabic world title in a fr/en UI keeps its
-                      // own right-to-left direction (and vice versa)
-                      Flexible(
-                        child: MathText(
-                          world,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textDirection: contentDirection(world),
-                          style: style,
-                        ),
+                      Text(
+                        '${g.continueShort} · ${g.level(level)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: FType.label.copyWith(color: a),
                       ),
-                      Text(' · ${g.level(level)}', maxLines: 1, style: style),
+                      MathText(
+                        world,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: contentDirection(world),
+                        textAlign: rtl ? TextAlign.right : TextAlign.left,
+                        style: style,
+                      ),
                     ],
                   ),
                 ),

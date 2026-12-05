@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../ui/fhemt/tokens.dart' show FhemtThemeX;
 import '../../data/db/app_database.dart';
 import '../../data/sync/sync_controller.dart';
 import '../../l10n/app_localizations.dart';
@@ -44,7 +45,7 @@ class ModuleDownloadStatus extends ConsumerWidget {
                     ? null
                     : count.done / count.total,
                 minHeight: 6,
-                color: moduleAccent(module.id),
+                color: context.fc.module(module.id),
               ),
             ),
           ],

@@ -83,7 +83,7 @@ class _ChallengeLandingPageState extends State<ChallengeLandingPage> {
                               style: FType.body.copyWith(color: fc.textSoft),
                             )
                           else ...[
-                            Icon(subject.icon, size: 48, color: subject.color),
+                            Icon(subject.icon, size: 48, color: context.fc.subject(subject)),
                             const SizedBox(height: KSpace.sm),
                             Text(
                               s.challengeTitle('${p['title']}'),

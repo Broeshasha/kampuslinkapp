@@ -373,7 +373,7 @@ class HomeShelfView extends StatelessWidget {
               color: context.fc.surface,
               borderRadius: BorderRadius.circular(KRadius.card),
             ),
-            child: PollPostCard(data: item, accent: subject.color),
+            child: PollPostCard(data: item, accent: context.fc.subject(subject)),
           ),
         );
       case 'channels':
@@ -539,7 +539,7 @@ class _MineCard extends StatelessWidget {
     final subject = item['module_id'] is int
         ? subjectForModule(item['module_id'] as int)
         : FSubject.parse(item['subject']);
-    final accent = chapterAccent(
+    final accent = fc.chapter(
       subject,
       (item['chapter'] as int?) ?? 0,
       cdnAccent: item['accent'] as String?,
@@ -668,7 +668,7 @@ class _EventCard extends StatelessWidget {
     final featured = live && (running || soon);
     final registered = realCount(item['players_registered']);
     final studying = realCount(item['studying_now']);
-    final accent = live && item['night'] == true ? fc.night : subject.color;
+    final accent = live && item['night'] == true ? fc.night : fc.subject(subject);
     return Container(
       margin: const EdgeInsets.fromLTRB(KSpace.lg, 0, KSpace.lg, KSpace.sm),
       padding: EdgeInsets.all(featured ? KSpace.lg : KSpace.md),

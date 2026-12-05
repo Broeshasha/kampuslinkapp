@@ -15,14 +15,14 @@ import 'nb_models.dart';
 
 /// Night Battle accent of a subject ("mixed" = the night colour).
 Color nbAccent(BuildContext context, String subject) => switch (subject) {
-  'maths' => FSubject.maths.color,
-  'physics' => FSubject.physics.color,
-  'chemistry' => FSubject.chemistry.color,
-  'svt' => FSubject.svt.color,
-  'hg' => FSubject.historyGeo.color,
-  'english' => FSubject.english.color,
-  'arabic' => FSubject.arabic.color,
-  'french' => FSubject.french.color,
+  'maths' => context.fc.subject(FSubject.maths),
+  'physics' => context.fc.subject(FSubject.physics),
+  'chemistry' => context.fc.subject(FSubject.chemistry),
+  'svt' => context.fc.subject(FSubject.svt),
+  'hg' => context.fc.subject(FSubject.historyGeo),
+  'english' => context.fc.subject(FSubject.english),
+  'arabic' => context.fc.subject(FSubject.arabic),
+  'french' => context.fc.subject(FSubject.french),
   _ => context.fc.night,
 };
 

@@ -199,6 +199,16 @@ abstract final class AppTheme {
         foregroundColor: c.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
+        // pushed pages (settings, a module, the NB lobby...): one title
+        // size and weight everywhere (UI review 6 Dec); tab roots use 22
+        titleTextStyle: TextStyle(
+          fontFamily: KFonts.family,
+          fontFamilyFallback: KFonts.fallback,
+          fontSize: 20,
+          height: 28 / 20,
+          fontWeight: FontWeight.w700,
+          color: c.textPrimary,
+        ),
       ),
       cardTheme: CardThemeData(
         color: c.surface,
