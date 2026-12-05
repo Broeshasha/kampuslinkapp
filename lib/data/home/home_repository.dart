@@ -27,14 +27,17 @@ class HomeData {
   final DateTime? savedAt;
 }
 
-typedef HomeFetch =
-    Future<http.Response> Function(Uri url, Map<String, String> headers);
+typedef HomeFetch = Future<http.Response> Function(
+  Uri url,
+  Map<String, String> headers,
+);
 
 final homeFetchProvider = Provider<HomeFetch>(
   (ref) =>
       (url, headers) => HostFallback.send(
         url,
-        (u) => http.get(u, headers: headers).timeout(const Duration(seconds: 10)),
+        (u) =>
+            http.get(u, headers: headers).timeout(const Duration(seconds: 10)),
       ),
 );
 
@@ -75,6 +78,12 @@ class HomeController extends AsyncNotifier<HomeData> {
   }
 
   Future<void> refresh({String lang = 'ar'}) async {
+    // The first refresh starts inside build(): wait for build's own result
+    // to land first, or a fast failure (no token, offline) is overwritten
+    // by build's "loading" and Home shows skeletons forever.
+    try {
+      await future;
+    } catch (_) {}
     try {
       // no login token yet (starting offline, backend not up): the saved
       // Home, never an endless loading state

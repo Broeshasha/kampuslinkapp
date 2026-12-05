@@ -73,7 +73,11 @@ Future<void> _loadFonts() async {
 
 class _Outbox implements OutboxRepository {
   @override
-  Future<String> enqueue(String kind, Map<String, Object?> payload, {String? replaceKey}) async => 'op';
+  Future<String> enqueue(
+    String kind,
+    Map<String, Object?> payload, {
+    String? replaceKey,
+  }) async => 'op';
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
@@ -96,7 +100,15 @@ class _Streak extends StreakController {
     'freezes': 2,
     'next_milestone': 7,
     'week': [
-      for (final s in ['done', 'freeze', 'today', 'future', 'future', 'future', 'future'])
+      for (final s in [
+        'done',
+        'freeze',
+        'today',
+        'future',
+        'future',
+        'future',
+        'future',
+      ])
         {'state': s},
     ],
   });
@@ -132,10 +144,17 @@ void main() {
             if (stage != null) ...[
               unlockProvider.overrideWith(() => _Stage(stage)),
               phase2FlagsProvider.overrideWithValue(
-                const Phase2Flags(homeV2: true, channels: true, challenge: true),
+                const Phase2Flags(
+                  homeV2: true,
+                  channels: true,
+                  challenge: true,
+                ),
               ),
-              homeFetchProvider.overrideWithValue((u, h) async => throw Exception('offline')),
             ],
+            // never the real network: Home falls back to its offline copy / default
+            homeFetchProvider.overrideWithValue(
+              (u, h) async => throw Exception('offline'),
+            ),
             coreLoopRepositoryProvider.overrideWithValue(
               CoreLoopRepository(
                 outbox: _Outbox(),
@@ -160,7 +179,9 @@ void main() {
 
     Future<void> shot(WidgetTester t, String step) => expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('../docs/claude/screens/${step.startsWith('job7') ? step : 'job3_$step'}_$lang.png'),
+      matchesGoldenFile(
+        '../docs/claude/screens/${step.startsWith('job7') ? step : 'job3_$step'}_$lang.png',
+      ),
     );
 
     testWidgets('job3 home $lang', (t) async {
@@ -176,7 +197,10 @@ void main() {
     testWidgets('job3 daily5 $lang', (t) async {
       final day = '2026-12-15';
       await run(t, const Daily5Page(), {
-        daily5ProgressKey: jsonEncode({'day': day, 'answers': [0, 1]}),
+        daily5ProgressKey: jsonEncode({
+          'day': day,
+          'answers': [0, 1],
+        }),
       });
       await shot(t, '3-daily5-resumed-q3');
     });
@@ -193,7 +217,6 @@ void main() {
       await t.pump(const Duration(milliseconds: 1500));
       await shot(t, '4-daily5-done');
     });
-  
 
     for (final st in const [1, 3]) {
       testWidgets('job7 home stage $st $lang', (t) async {

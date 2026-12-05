@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/ui/fhemt/channels/channel_screens.dart';
+import 'package:kampuslink/ui/fhemt/channels/channel_widgets.dart';
 import 'package:kampuslink/ui/fhemt/channels/post_cards.dart';
 import 'package:kampuslink/ui/fhemt/gallery/design_gallery_page.dart';
 import 'package:kampuslink/ui/fhemt/gallery/mock_data.dart';
@@ -231,6 +232,15 @@ void main() {
       expect(find.text('Go at your own pace.'), findsOneWidget);
       expect(find.text('Got it?'), findsNothing);
       expect(parsePostType('note'), PostType.note);
+    });
+
+    testWidgets('reactions sit side by side, not one per line', (tester) async {
+      await tester.pumpWidget(
+        _wrap(const ReactionBar(counts: {'👍': 18, '💡': 9})),
+      );
+      final a = tester.getRect(find.text('👍'));
+      final b = tester.getRect(find.text('💡'));
+      expect((a.center.dy - b.center.dy).abs(), lessThan(1));
     });
 
     testWidgets('poll: fewer than 5 answers -> no %', (tester) async {

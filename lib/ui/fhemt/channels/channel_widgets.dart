@@ -343,32 +343,37 @@ class _ReactionBarState extends State<ReactionBar> {
               // tap area 48x48 (Android rule), the pill itself stays small
               child: Container(
                 constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-                alignment: Alignment.center,
-                child: Container(
-                  constraints: const BoxConstraints(
-                    minHeight: 36,
-                    minWidth: 44,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: _mine == e
-                        ? fc.tint(fc.brand, 0.28)
-                        : fc.surfaceSunken,
-                    borderRadius: BorderRadius.circular(FRadius.pill),
-                    border: _mine == e ? Border.all(color: fc.brand) : null,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(e, style: const TextStyle(fontSize: 16)),
-                      if (_count(e) case final n? when n > 0) ...[
-                        const SizedBox(width: 4),
-                        Text(
-                          fNum(n),
-                          style: FType.number(13, color: fc.textSoft),
-                        ),
+                // widthFactor 1: as wide as the pill (alignment alone would
+                // stretch each reaction to the whole line inside the Wrap)
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      minHeight: 36,
+                      minWidth: 44,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: _mine == e
+                          ? fc.tint(fc.brand, 0.28)
+                          : fc.surfaceSunken,
+                      borderRadius: BorderRadius.circular(FRadius.pill),
+                      border: _mine == e ? Border.all(color: fc.brand) : null,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(e, style: const TextStyle(fontSize: 16)),
+                        if (_count(e) case final n? when n > 0) ...[
+                          const SizedBox(width: 4),
+                          Text(
+                            fNum(n),
+                            style: FType.number(13, color: fc.textSoft),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
