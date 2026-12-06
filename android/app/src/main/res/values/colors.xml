@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="notification_color">#3E7BFA</color>
-    <color name="ic_launcher_background">#3E7BFA</color>
+    <!-- Fhemt brand (Dec 2026): navy tile, amber frame + sparkle. -->
+    <color name="fhemt_navy">#14213D</color>
+    <color name="fhemt_amber">#FFB703</color>
+    <color name="notification_color">#FFB703</color>
+    <color name="ic_launcher_background">#14213D</color>
 </resources>
