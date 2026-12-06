@@ -138,6 +138,31 @@ def channel_open(day: dt.date, minute: int) -> bool:
     return a <= minute <= b and minute >= school_end
 
 
+CHANNEL_GAP = 60   # SQL 125: minutes between two channel pushes of one student
+
+
+def channel_push_times(day: dt.date, bells: int = 4, max_day: int = 3) -> list[tuple[int, int]]:
+    """SAME as the channel part of SQL _push_batch_at (125), for one student with [bells] bell channels: a run every
+    15 minutes; at most ONE push per run, at least 60 minutes after the last one, max [max_day] a day, one per
+    channel; only when channel_open and no quiet time. Ramadan (channel_window): ONE push a day, combined (all its
+    channels, max [max_day]) when 2+. Returns [(minute, channels in that push)] (crosscheck_sql.py compares)."""
+    r = ramadan_cfg(day)
+    ram = bool(r and r['channel_window'])
+    cap = min(bells, max_day)
+    out: list[tuple[int, int]] = []
+    sent = last = 0
+    for t in range(0, 24 * 60, 15):
+        if not channel_open(day, t) or quiet_reason(day, t) is not None:
+            continue
+        if sent >= cap or (out and t - last < CHANNEL_GAP) or (ram and sent > 0):
+            continue
+        n = cap if ram else 1
+        out.append((t, n))
+        sent += n
+        last = t
+    return out
+
+
 def night_from(day: dt.date) -> int:
     """Night quiet time starts here (22:00; Ramadan 23:30)."""
     r = ramadan_cfg(day)
@@ -296,14 +321,16 @@ def simulate(day: dt.date, nb_on: bool | None = None) -> list[tuple[int, str]]:
     if PLAN['channel_pushes']['enabled']:
         cw = rcfg['channel_window'] if rcfg else None
         end = cw[1] if cw else hm(PLAN['channel_pushes']['to'])
-        t = next((x for x in range(0, 24 * 60, 15) if channel_open(day, x) and quiet_reason(day, x) is None), None)
-        if t is not None and cw:
-            add(t, f'Channel bell pushes {fmt(cw[0])}-{fmt(cw[1])} (Ramadan; bell ON only, max 3 a day per student, '
-                   'one per channel, every 15 min, never in a quiet time)')
+        times = channel_push_times(day)
+        if times and cw:
+            add(times[0][0], f'Channel bell pushes {fmt(cw[0])}-{fmt(cw[1])} (Ramadan): ONE push a day per student, '
+                             'bell ON only (2+ bell channels = one combined push «أسئلة جديدة في قنواتك», opens Home), '
+                             'never in a quiet time')
             add(end, 'Channel bell pushes end for today')
-        elif t is not None:
-            add(t, 'Channel bell pushes start (bell ON only, max 3 a day per student, one per channel, every 15 min '
-                   f'until {PLAN["channel_pushes"]["to"]}, never in a quiet time)')
+        elif times:
+            add(times[0][0], 'Channel bell pushes start (bell ON only, one per run, 60 min apart, max 3 a day per '
+                             f'student, until {PLAN["channel_pushes"]["to"]}, never in a quiet time; a student with '
+                             '3 bells: ' + ', '.join(fmt(t) for t, _ in times) + ')')
             add(end, 'Channel bell pushes end for today')
     add(hm(PLAN['home_phases']['evening']), 'Home switches to EVENING: sessions, Night Battle, challenges')
     m = maghrib(day)
