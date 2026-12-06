@@ -436,7 +436,10 @@ class SyncController extends Notifier<SyncState> {
   void _analyticsUser(Map<String, dynamic> me) {
     final year = me['academic_year'];
     // was always 'univ' (bac students too); 'univ' is only the 1.4.0 accounts
-    final track = me['track'] ?? ref.read(catalogValueProvider)?.me['track'];
+    // from this answer only: reading the catalog here made a provider cycle
+    // (catalog -> server stats -> sync) and crashed every sync pass (6 Dec)
+    final stream = '${me['bac_stream'] ?? ''}'.trim();
+    final track = me['track'] ?? (stream.isNotEmpty ? 'bac' : null);
     Analytics.setUser(
       track: track == 'bac' ? 'bac' : 'univ',
       year: year is String ? year : null,

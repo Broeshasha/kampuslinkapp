@@ -11,6 +11,18 @@ class Analytics {
 
   /// The only events the app may send.
   static const events = {
+    'spot_tap', // Home spotlight slide tapped (type code only)
+    // 6 Dec: logged by the app but missing here = dropped in release, assert in debug
+    'challenge_opened',
+    'combo',
+    'install_from_link',
+    'onboarding_other_streams',
+    'reminder_time_set',
+    'reward_shown',
+    'room_finished',
+    'room_joined',
+    'spotlight_tap',
+    'waitlist_join',
     'onboarding_start',
     'onboarding_complete',
     'module_download_complete',
