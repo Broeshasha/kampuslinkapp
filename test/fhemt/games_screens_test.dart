@@ -181,8 +181,14 @@ void main() {
     await t.pump();
     expect(find.text('The bot won this time'), findsOneWidget);
     expect(find.text('The 3rd star can be won on another day.'), findsOneWidget);
+    // reactions sit behind one small link (1 main + 1 secondary max)
+    expect(find.text('🤝 Good game'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('result-react')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
     await t.tap(find.text('🤝 Good game'));
     await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
     expect(sent, 1);
     expect(find.text('Thanks! 🤖'), findsOneWidget);
     await t.pumpWidget(const SizedBox());

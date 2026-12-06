@@ -277,7 +277,10 @@ class _LevelGameViewState extends State<LevelGameView> {
                   _BotBubble(text: _line!, level: widget.botLevel),
                 Row(
                   children: [
-                    Text('${i + 1}/${_s.items.length}', style: FType.number(13, color: fc.textSoft)),
+                    // one progress sign: the dashes at the top; the count
+                    // only when the dashes are replaced (long sessions)
+                    if (_s.items.length > 15)
+                      Text('${i + 1}/${_s.items.length}', style: FType.number(13, color: fc.textSoft)),
                     const Spacer(),
                     if (item.source.bacYear != null)
                       Flexible(
@@ -369,8 +372,8 @@ class _LevelGameViewState extends State<LevelGameView> {
               ),
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: a,
-                  foregroundColor: FhemtColors.onColor(a),
+                  backgroundColor: FhemtColors.mainFill(a),
+                  foregroundColor: FhemtColors.onMain,
                   minimumSize: const Size.fromHeight(52),
                 ),
                 onPressed: _next,
@@ -407,9 +410,12 @@ class _Progress extends StatelessWidget {
         style: FType.number(16, color: fc.text),
       );
     }
-    return Row(
-      children: [
-        for (var i = 0; i < n; i++)
+    // the only progress sign: screen readers still hear "3/10"
+    return Semantics(
+      label: '${current + 1}/$n',
+      child: Row(
+        children: [
+          for (var i = 0; i < n; i++)
           Expanded(
             child: Container(
               height: 6,
@@ -424,7 +430,8 @@ class _Progress extends StatelessWidget {
               ),
             ),
           ),
-      ],
+        ],
+      ),
     );
   }
 }
