@@ -229,8 +229,8 @@ class LessonOfDayCard extends StatelessWidget {
         const SizedBox(height: KSpace.md),
         FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: accent,
-            foregroundColor: FhemtColors.onColor(accent),
+            backgroundColor: FhemtColors.mainFill(accent),
+            foregroundColor: FhemtColors.onMain,
           ),
           onPressed: onStudy ?? () {},
           icon: const Icon(Icons.play_arrow_rounded),
@@ -675,8 +675,8 @@ class _SessionCardState extends State<SessionCard> {
             if (live)
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: _in ? fc.success : a,
-                  foregroundColor: FhemtColors.onColor(_in ? fc.success : a),
+                  backgroundColor: FhemtColors.mainFill(_in ? fc.success : a),
+                  foregroundColor: FhemtColors.onMain,
                 ),
                 onPressed: () => setState(() => _in = true),
                 child: Text(_in ? '✓ ${s.imIn}' : s.imIn),
@@ -922,8 +922,8 @@ class _SimpleExplanationCardState extends State<SimpleExplanationCard> {
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: fc.success,
-                    foregroundColor: FhemtColors.onColor(fc.success),
+                    backgroundColor: FhemtColors.mainFill(fc.success),
+                    foregroundColor: FhemtColors.onMain,
                   ),
                   onPressed: () => setState(() => _u = _Understood.gotIt),
                   child: Text(s.gotIt),

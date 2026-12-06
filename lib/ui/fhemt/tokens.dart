@@ -92,6 +92,30 @@ class FhemtColors extends ThemeExtension<FhemtColors> {
     return onWhite >= onDark ? const Color(0xFFFFFFFF) : dark;
   }
 
+  /// Label colour of every main (filled) button: white (one style app-wide,
+  /// 6 Dec). Put it on [mainFill], never on a raw accent.
+  static const onMain = Color(0xFFFFFFFF);
+
+  /// Fill of a main button in [c]'s colour: [c] made darker until white
+  /// text on it reads >= 4.5:1 (AA). Colours already dark enough are kept.
+  static Color mainFill(Color c) {
+    var hsl = HSLColor.fromColor(c.withValues(alpha: 1));
+    for (var i = 0; i < 60; i++) {
+      final col = hsl.toColor();
+      if (contrastRatio(onMain, col) >= 4.5) return col;
+      hsl = hsl.withLightness((hsl.lightness - 0.02).clamp(0.0, 1.0));
+    }
+    return hsl.toColor();
+  }
+
+  /// The one main-button style: [mainFill] of [c] with white text.
+  static ButtonStyle mainButton(Color c, {Size? minimumSize}) =>
+      FilledButton.styleFrom(
+        backgroundColor: mainFill(c),
+        foregroundColor: onMain,
+        minimumSize: minimumSize,
+      );
+
   /// The subject's colour for this theme: fills, headers, icons AND text
   /// (AA on surface, page and its own [subjectTint]).
   Color subject(FSubject s) => isDark ? s.dark : s.light;

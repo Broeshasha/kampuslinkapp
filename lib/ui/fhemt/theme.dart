@@ -77,8 +77,8 @@ abstract final class FhemtTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: f.brand,
-          foregroundColor: FhemtColors.onColor(f.brand),
+          backgroundColor: FhemtColors.mainFill(f.brand),
+          foregroundColor: FhemtColors.onMain,
           minimumSize: const Size(48, 48),
           textStyle: _font(FType.bodyStrong),
           shape: RoundedRectangleBorder(

@@ -777,8 +777,8 @@ class StudyUnitView extends StatelessWidget {
                       ),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: a,
-                        foregroundColor: FhemtColors.onColor(a),
+                        backgroundColor: FhemtColors.mainFill(a),
+                        foregroundColor: FhemtColors.onMain,
                       ),
                       onPressed: () {},
                       icon: const Icon(Icons.download_rounded),
@@ -1409,8 +1409,8 @@ class _ExamQuestionViewState extends State<ExamQuestionView> {
             ),
             child: FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: a,
-                foregroundColor: FhemtColors.onColor(a),
+                backgroundColor: FhemtColors.mainFill(a),
+                foregroundColor: FhemtColors.onMain,
               ),
               onPressed: () {},
               child: Text(widget.index == widget.total ? s.finish : s.next),
@@ -1487,8 +1487,8 @@ class ExamSummaryView extends StatelessWidget {
               const Spacer(),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: FhemtColors.onColor(accent),
+                  backgroundColor: FhemtColors.mainFill(accent),
+                  foregroundColor: FhemtColors.onMain,
                 ),
                 onPressed: () {},
                 child: Text(s.seeCorrection),
