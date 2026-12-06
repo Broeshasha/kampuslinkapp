@@ -36,16 +36,11 @@ import '../cases/report_sheet.dart' show reportPlayedItem;
 /// "I'm preparing..." (stream) -> username -> first match (5 questions vs the
 /// labelled bot) -> result -> "remind you tomorrow?" (slot, then the phone's
 /// permission) -> Home. No wilaya, no motivation / download steps.
-/// University -> [onUniversity] (the existing studies form).
+/// University = FROZEN (founder, Dec 2026): bac only, no university choice.
 class FhemtOnboardingFlow extends ConsumerStatefulWidget {
-  const FhemtOnboardingFlow({
-    super.key,
-    required this.onFinish,
-    required this.onUniversity,
-  });
+  const FhemtOnboardingFlow({super.key, required this.onFinish});
 
   final Future<void> Function() onFinish;
-  final VoidCallback onUniversity;
 
   @override
   ConsumerState<FhemtOnboardingFlow> createState() => _FlowState();
@@ -311,10 +306,6 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
         onLanguage: (code) =>
             ref.read(localeControllerProvider.notifier).setLanguage(code),
         onPick: (id) {
-          if (id == 'uni') {
-            widget.onUniversity();
-            return;
-          }
           _stream = id;
           _go(_Step.username);
         },

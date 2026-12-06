@@ -29,7 +29,6 @@ import '../features/profile/downloads_page.dart';
 import '../features/profile/math_audit_page.dart';
 import '../features/profile/saved_cards_page.dart';
 import '../features/profile/states_demo_page.dart';
-import '../features/profile/study_profile_page.dart';
 import '../features/home/study_activity.dart';
 import '../features/reels/reels_page.dart';
 import '../ui/fhemt/gallery/design_gallery_page.dart';
@@ -276,9 +275,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'reminders',
                     builder: (_, _) => const RemindersPage(),
                   ),
+                  // University = FROZEN (founder, Dec 2026): no speciality
+                  // change any more; old links land on Settings (read-only
+                  // "My studies" there).
                   GoRoute(
                     path: 'studies',
-                    builder: (_, _) => const StudyProfilePage(),
+                    redirect: (_, _) => '/profile/settings',
                   ),
                   GoRoute(
                     path: 'states',

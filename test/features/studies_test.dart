@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -10,9 +8,9 @@ import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/db/app_database.dart';
 import 'package:kampuslink/data/profile/offers.dart';
 import 'package:kampuslink/data/providers.dart';
+import 'package:kampuslink/features/onboarding/bac_form.dart';
 import 'package:kampuslink/features/onboarding/onboarding_status.dart';
 import 'package:kampuslink/features/onboarding/studies_step.dart';
-import 'package:kampuslink/features/profile/study_profile_page.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,8 +22,9 @@ Map<String, dynamic> _level(String year, int position, List<int> semesters) => {
 };
 
 /// 2 offered specialities (Mining L2/L3 with semesters, Medicine unified
-/// with no semesters) and one that is not offered yet.
-Map<String, dynamic> _payload({bool waitlisted = false}) => {
+/// with no semesters) and one that is not offered yet. With [bac], the bac
+/// streams too (production today).
+Map<String, dynamic> _payload({bool bac = true}) => {
   'universities': [
     {'id': 1, 'name': 'Constantine 3'},
   ],
@@ -51,37 +50,23 @@ Map<String, dynamic> _payload({bool waitlisted = false}) => {
   'other_specialities': [
     {'id': 5, 'name': 'Architecture'},
   ],
-  'waitlisted': waitlisted,
+  'waitlisted': false,
+  if (bac)
+    'bac': {
+      'streams': [
+        {'code': 'SE', 'id': 74, 'name': 'SE', 'active': true},
+        {'code': 'M', 'id': 75, 'name': 'M', 'active': false},
+      ],
+      'years': [
+        {'year': '3AS', 'position': 1},
+      ],
+    },
 };
-
-class _FakeStudies implements StudiesApi {
-  final calls = <(int, String, int?)>[];
-
-  @override
-  Future<void> joinWaitlist({
-    int? specialityId,
-    String? specialityText,
-    String? year,
-    int? universityId,
-  }) async {}
-
-  @override
-  Future<Map<String, dynamic>> setStudyProfile({
-    required int specialityId,
-    required String year,
-    int? semester,
-  }) async {
-    calls.add((specialityId, year, semester));
-    return {'semester': semester, 'academic_year': year};
-  }
-}
 
 Future<AppDatabase> _pump(
   WidgetTester tester,
   Widget child, {
   Map<String, dynamic>? payload,
-  Map<String, Object> prefs = const {},
-  StudiesApi? api,
 }) async {
   final db = AppDatabase(
     DatabaseConnection(
@@ -89,7 +74,7 @@ Future<AppDatabase> _pump(
       closeStreamsSynchronously: true,
     ),
   );
-  SharedPreferences.setMockInitialValues(prefs);
+  SharedPreferences.setMockInitialValues({});
   final p = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
@@ -99,7 +84,6 @@ Future<AppDatabase> _pump(
         onboardingOptionsProvider.overrideWith(
           (ref) async => payload ?? _payload(),
         ),
-        if (api != null) studiesApiProvider.overrideWithValue(api),
       ],
       child: MaterialApp(
         theme: AppTheme.dark,
@@ -124,14 +108,9 @@ Future<void> _end(WidgetTester tester, AppDatabase db) async {
   await tester.runAsync(db.close);
 }
 
-Future<void> _pick(WidgetTester tester, Key dropdown, String item) async {
-  await tester.tap(find.byKey(dropdown));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(item).last);
-  await tester.pumpAndSettle();
-}
-
 void main() {
+  final en = lookupAppLocalizations(const Locale('en'));
+
   test('offers: only offered specialities and years, sorted', () {
     final o = OnboardingOffers.fromMap(_payload());
     expect(o.specialities.map((s) => s.name), [
@@ -146,62 +125,34 @@ void main() {
     expect(o.others.single.name, 'Architecture');
   });
 
-  testWidgets('onboarding: years and semesters come from the offer', (
-    tester,
-  ) async {
-    final db = await _pump(tester, StudiesStep(onDone: () {}));
-    await _pick(tester, const ValueKey('speciality'), 'Mining engineering');
-    expect(find.byKey(const ValueKey('year-L2')), findsOneWidget);
-    expect(find.byKey(const ValueKey('year-L3')), findsOneWidget);
-    expect(find.byKey(const ValueKey('semester-3')), findsOneWidget);
-    await _pick(tester, const ValueKey('speciality'), 'Medicine');
-    expect(find.byKey(const ValueKey('year-Y1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('semester-3')), findsNothing);
-    await _end(tester, db);
-  });
-
-  testWidgets('onboarding: not listed -> waitlist form', (tester) async {
-    final db = await _pump(tester, StudiesStep(onDone: () {}));
-    await tester.tap(find.text("My speciality isn't listed"));
-    await tester.pumpAndSettle();
-    expect(find.text('Which speciality do you study?'), findsOneWidget);
-    expect(find.text('Tell me when it\'s ready'), findsOneWidget);
-    await _end(tester, db);
-  });
-
-  testWidgets('waitlisted and still not offered: Coming soon again', (
-    tester,
-  ) async {
-    final db = await _pump(
-      tester,
-      StudiesStep(onDone: () {}),
-      payload: _payload(waitlisted: true),
-      prefs: {
-        waitlistKey: jsonEncode(
-          const WaitlistEntry(specialityId: 5, name: 'Architecture').toJson(),
-        ),
-      },
-    );
-    expect(find.text('Coming soon'), findsOneWidget);
-    expect(find.textContaining('Architecture'), findsOneWidget);
-    await _end(tester, db);
-  });
+  testWidgets(
+    'university = frozen: a new student never sees the university choice',
+    (tester) async {
+      final db = await _pump(tester, StudiesStep(onDone: () {}));
+      // straight to the bac form, even when the server still offers
+      // university specialities
+      expect(find.byType(BacForm), findsOneWidget);
+      expect(find.text(en.trackQuestion), findsNothing);
+      expect(find.text(en.trackUniversity), findsNothing);
+      expect(find.text(en.universityLabel), findsNothing);
+      expect(find.text('Mining engineering'), findsNothing);
+      expect(find.text('Constantine 3'), findsNothing);
+      await _end(tester, db);
+    },
+  );
 
   testWidgets(
-    'Profile > My studies: change year, sent with set_study_profile',
+    'no bac streams from the server: retry, never a university form',
     (tester) async {
-      final api = _FakeStudies();
-      final db = await _pump(tester, const StudyProfilePage(), api: api);
-      await tester.tap(find.text('L3'));
-      await tester.pump();
-      await tester.tap(find.text('Save'));
-      for (var i = 0; i < 5; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
-      expect(api.calls, [(2, 'L3', 5)]);
+      final db = await _pump(
+        tester,
+        StudiesStep(onDone: () {}),
+        payload: _payload(bac: false),
+      );
+      expect(find.byType(BacForm), findsNothing);
+      expect(find.text(en.retry), findsOneWidget);
+      expect(find.text(en.universityLabel), findsNothing);
+      expect(find.text(en.trackUniversity), findsNothing);
       await _end(tester, db);
     },
   );

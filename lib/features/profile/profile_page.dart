@@ -15,7 +15,8 @@ import '../../core/logging/logger.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_mode_controller.dart';
 import '../../core/theme/tokens.dart';
-import '../../data/catalog/catalog.dart' show isBacProvider;
+import '../../data/catalog/catalog.dart'
+    show isBacProvider, isUniversityProvider;
 import '../../data/core_loop/streak_info.dart' show streakProvider;
 import '../../data/learning/feed_repository.dart';
 import '../../data/learning/learning_providers.dart';
@@ -45,7 +46,6 @@ import 'guest_save.dart';
 import 'language_picker.dart';
 import 'semester_sheet.dart';
 import 'share_app.dart';
-import 'study_profile_page.dart';
 
 /// Where feedback goes. Change it here only.
 const feedbackEmail = 'kampuslink.team@kampus-link.com';
@@ -968,14 +968,16 @@ class MeSettingsPage extends ConsumerWidget {
                 children: [
                   if (ref.watch(isBacProvider))
                     const _BacStudiesTile()
-                  else
-                    const StudyProfileTile(),
+                  else if (ref.watch(isUniversityProvider))
+                    const _UniversityStudiesTile(),
                   const RemindersTile(),
                   const PreviewDraftsTile(),
                 ],
               ),
-              // Bac students have no semesters (3AS, one year).
-              if (!ref.watch(isBacProvider)) ...[
+              // Bac students have no semesters (3AS, one year). University
+              // (frozen): still moves between the years / semesters of
+              // their own speciality (content they already had).
+              if (ref.watch(isUniversityProvider)) ...[
                 const SizedBox(height: KSpace.md),
                 const SemesterCard(),
               ],
@@ -1402,6 +1404,32 @@ class _BacStudiesTile extends ConsumerWidget {
         stream,
         year,
       ].where((v) => v.isNotEmpty).join(' · '),
+    );
+  }
+}
+
+/// University = FROZEN (founder, Dec 2026): "My studies" of a 1.4.0
+/// university account, read-only (no speciality change, no new university
+/// content) with the calm note.
+class _UniversityStudiesTile extends ConsumerWidget {
+  const _UniversityStudiesTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final fc = context.fc;
+    final stats = ref.watch(serverStatsProvider).value;
+    final studies = [
+      '${stats?['speciality_name'] ?? ''}',
+      '${stats?['academic_year'] ?? ''}',
+    ].where((v) => v.isNotEmpty).join(' · ');
+    final note = FhemtStrings.of(context).universityFrozenNote;
+    return _Row(
+      key: const ValueKey('university-studies'),
+      icon: Icons.school_outlined,
+      iconColour: fc.brandText,
+      title: l10n.myStudiesTitle,
+      subtitle: studies.isEmpty ? note : '$studies\n$note',
     );
   }
 }
