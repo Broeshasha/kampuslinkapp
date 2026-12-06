@@ -8,7 +8,8 @@ import '../../core/errors/failure_mapper.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../ui/fhemt/nav_bar.dart' show NavSubjectScope;
-import '../../ui/fhemt/tokens.dart' show FSubject, FhemtColors, FhemtThemeX, subjectForModule;
+import '../../ui/fhemt/tokens.dart'
+    show FRadius, FSubject, FType, FhemtColors, FhemtThemeX, fFont, subjectForModule;
 import '../../data/catalog/catalog.dart';
 import '../../data/db/app_database.dart';
 import '../../data/lessons/lesson_content.dart';
@@ -105,13 +106,9 @@ class _ModuleScaffold extends ConsumerWidget {
               appBar: AppBar(
                 title: title,
                 actions: [?drafts],
-                bottom: TabBar(
-                  indicatorColor: accent,
-                  labelColor: accent,
-                  tabs: [
-                    Tab(text: g.tabLessons),
-                    Tab(text: g.tabPlay),
-                  ],
+                bottom: _SubjectTabs(
+                  accent: accent,
+                  labels: [g.tabLessons, g.tabPlay],
                 ),
               ),
               body: TabBarView(
@@ -163,6 +160,50 @@ class _ModuleScaffold extends ConsumerWidget {
             _LessonsTab(module: module),
             LibraryTab(moduleId: module.id),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Fhemt tabs of a subject page (6 Dec): a soft segmented pill under the
+/// title, the chosen tab filled with the subject colour (white label, AA via
+/// [FhemtColors.mainFill]), no divider line, 48 dp high.
+class _SubjectTabs extends StatelessWidget implements PreferredSizeWidget {
+  const _SubjectTabs({required this.accent, required this.labels});
+
+  final Color accent;
+  final List<String> labels;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(48 + KSpace.sm * 2);
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final style = fFont(FType.label.copyWith(fontSize: 14, fontWeight: FontWeight.w700));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, KSpace.sm),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: fc.surfaceSunken,
+          borderRadius: BorderRadius.circular(FRadius.pill),
+        ),
+        child: TabBar(
+          dividerHeight: 0,
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicator: BoxDecoration(
+            color: FhemtColors.mainFill(accent),
+            borderRadius: BorderRadius.circular(FRadius.pill),
+          ),
+          labelColor: FhemtColors.onMain,
+          unselectedLabelColor: fc.textSoft,
+          labelStyle: style,
+          unselectedLabelStyle: style,
+          splashBorderRadius: BorderRadius.circular(FRadius.pill),
+          tabs: [for (final l in labels) Tab(text: l, height: 40)],
         ),
       ),
     );
