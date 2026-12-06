@@ -43,6 +43,19 @@ void main() {
     expect(lines.last, 'A real channel push WOULD go out now.');
   });
 
+  test('SQL 125: less than 60 min after the last channel push', () {
+    final lines = channelTestLines({
+      'ok': true,
+      'queued': false,
+      'check': {...check, 'quiet': null, 'spaced': false, 'would_send_now': false},
+    });
+    expect(
+      lines.last,
+      'A real channel push would NOT go out now: '
+      'last channel push less than 60 min ago.',
+    );
+  });
+
   test('errors in plain words, never a token', () {
     expect(
       channelTestLines({'ok': false, 'error': 'not_allowed'}).single,

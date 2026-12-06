@@ -125,6 +125,19 @@ class Ramadan(unittest.TestCase):
         lines = [(t, l) for t, l in s.simulate(r, True) if l.startswith('Channel bell pushes 22:00-23:15')]
         self.assertEqual([t for t, _ in lines], [22 * 60])
 
+    def test_channel_spacing(self):
+        # SQL 125: one channel push per run, 60 min apart, max 3 a day; Ramadan: one (combined) push a day
+        self.assertEqual(s.channel_push_times(D('2027-01-22')), [(13 * 60 + 15, 1), (14 * 60 + 15, 1), (15 * 60 + 15, 1)])
+        self.assertEqual(s.channel_push_times(D('2027-01-22'), bells=1), [(13 * 60 + 15, 1)])
+        self.assertEqual(s.channel_push_times(D('2027-02-18')), [(22 * 60, 3)])
+        self.assertEqual(s.channel_push_times(D('2027-02-18'), bells=1), [(22 * 60, 1)])
+        for k in range(365):
+            d = D('2026-09-01') + dt.timedelta(days=k)
+            times = s.channel_push_times(d)
+            self.assertLessEqual(sum(n for _, n in times), 3)
+            self.assertTrue(all(b - a >= 60 for (a, _), (b, _) in zip(times, times[1:])), d)
+            self.assertTrue(all(s.channel_open(d, t) and s.quiet_reason(d, t) is None for t, _ in times), d)
+
     def test_broken_config_falls_back(self):
         self.assertIsNone(s.ramadan_cfg(D('2027-02-15'), {'from': 'x', 'to': '2027-03-09'}))
         self.assertIsNone(s.ramadan_cfg(D('2027-02-15'), {**s.RAMADAN, 'enabled': False}))

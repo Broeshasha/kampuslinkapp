@@ -64,6 +64,8 @@ List<String> channelTestLines(Map<String, dynamic>? r) {
       if ((c['bell_channels'] as num? ?? 0) == 0) 'no bell ON',
       if ((c['sent_today'] as num? ?? 0) >= (c['max_day'] as num? ?? 3))
         'already ${c['sent_today']} today',
+      // SQL 125: 60 minutes between two channel pushes (Ramadan: 1 a day)
+      if (c['spaced'] == false) 'last channel push less than 60 min ago',
       if ((c['phones'] as num? ?? 0) == 0) 'no phone token',
     ];
     out.add(
