@@ -1,3 +1,5 @@
+import '../core/diag/debug_error_banner.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,7 +39,9 @@ class KampusLinkApp extends ConsumerWidget {
           child: SyncTriggers(
             // one small "Offline" strip for every page (tabs, lessons, games)
             child: OfflineFrame(
-              child: UpdateGate(child: child ?? const SizedBox.shrink()),
+              child: DebugErrorBanner(
+                child: UpdateGate(child: child ?? const SizedBox.shrink()),
+              ),
             ),
           ),
         ),

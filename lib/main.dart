@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
 import 'app/install_referrer.dart';
 import 'core/auth/auth_controller.dart';
 import 'core/device/device_class.dart';
+import 'core/diag/base_client.dart';
+import 'core/diag/net_log.dart';
 import 'core/errors/crash_context.dart';
 import 'core/errors/error_handlers.dart';
 import 'core/firebase/firebase_bootstrap.dart';
@@ -28,6 +31,12 @@ import 'data/providers.dart';
 /// the network never delays Home. The student remembered on the phone is
 /// signed in from the first frame.
 void main() {
+  // every package:http client (Supabase, CDN, Workers) records host,
+  // status and time (founder diagnostics; debug log)
+  http.runWithClient(_main, () => LoggingClient(baseHttpClient()));
+}
+
+void _main() {
   runZonedGuarded(() async {
     startupTrace.mark('main');
     WidgetsFlutterBinding.ensureInitialized();

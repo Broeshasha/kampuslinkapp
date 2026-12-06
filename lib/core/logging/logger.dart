@@ -42,6 +42,9 @@ class AppLogger {
 
   List<String> get recent => List.unmodifiable(_recent);
 
+  /// The last warning / error line (the debug red banner listens).
+  final lastProblem = ValueNotifier<String?>(null);
+
   void info(String message) => _write('I', message, forward: true);
 
   void warn(String message) => _write('W', message, forward: true);
@@ -71,7 +74,10 @@ class AppLogger {
     final line = '${DateTime.now().toIso8601String()} $level $message';
     _recent.add(line);
     if (_recent.length > _keep) _recent.removeAt(0);
-    if (kDebugMode) debugPrint(line);
+    // warnings and errors also reach logcat in release (no personal data
+    // in these lines): a live session must see why something failed
+    if (kDebugMode || level != 'I') debugPrint('FHEMT $line');
+    if (level != 'I') lastProblem.value = line;
     if (!forward) return;
     try {
       sink?.log(line);
