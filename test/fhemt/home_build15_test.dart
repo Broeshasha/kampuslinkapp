@@ -105,21 +105,21 @@ NbGame _game({DateTime? at}) => NbGame(
 void main() {
   setUpAll(_loadFonts);
   group('hero spotlight (8)', () {
-    test('about 40 % of the screen, clamped', () {
-      expect(SpotlightCarousel.heightFor(800, 1), 320);
-      expect(SpotlightCarousel.heightFor(500, 1), 240);
-      expect(SpotlightCarousel.heightFor(2000, 1), 460);
-      expect(SpotlightCarousel.heightFor(800, 1.3), closeTo(384, 0.1));
+    test('about 30 % of the screen, clamped (compact, 6 Dec)', () {
+      expect(SpotlightCarousel.heightFor(800, 1), 240);
+      expect(SpotlightCarousel.heightFor(500, 1), 200);
+      expect(SpotlightCarousel.heightFor(2000, 1), 360);
+      expect(SpotlightCarousel.heightFor(800, 1.3), closeTo(276, 0.1));
     });
 
-    testWidgets('full width and the biggest thing at 360x800', (t) async {
+    testWidgets('full width, compact height at 360x800', (t) async {
       _phone(t);
       await t.pumpWidget(
         _wrap(SpotlightCarousel(slides: const [_bot, _bot], now: _now)),
       );
       final pages = t.getSize(find.byKey(const ValueKey('spotlight-pages')));
       expect(pages.width, 360);
-      expect(pages.height, 320);
+      expect(pages.height, 240);
       // the slide fills the page minus the page margin (no peeking slide)
       final card = t.getSize(find.byType(ClipRRect).first);
       expect(card.width, 360 - 2 * 16);
