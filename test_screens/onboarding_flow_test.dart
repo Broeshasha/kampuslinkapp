@@ -183,10 +183,7 @@ void main() {
             locale: Locale(lang),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: FhemtOnboardingFlow(
-              onFinish: () async => home = true,
-              onUniversity: () {},
-            ),
+            home: FhemtOnboardingFlow(onFinish: () async => home = true),
           ),
         ),
       );

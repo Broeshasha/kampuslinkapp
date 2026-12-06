@@ -314,39 +314,3 @@ class _BacFormState extends ConsumerState<BacForm> {
     );
   }
 }
-
-/// "University or Bac?" - the first studies question.
-class TrackChoice extends StatelessWidget {
-  const TrackChoice({super.key, required this.onChoose});
-
-  final ValueChanged<String> onChoose;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context).textTheme;
-    Widget option(IconData icon, String text, String value) => Card(
-      child: ListTile(
-        leading: Icon(icon, size: 32),
-        title: Text(text, style: theme.titleMedium),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () => onChoose(value),
-      ),
-    );
-    return OnboardingStepLayout(
-      items: [
-        const SizedBox(height: KSpace.xxl),
-        Text(
-          l10n.trackQuestion,
-          style: theme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: KSpace.xl),
-        option(Icons.account_balance_rounded, l10n.trackUniversity, 'univ'),
-        const SizedBox(height: KSpace.sm),
-        option(Icons.school_rounded, l10n.trackBac, 'bac'),
-      ],
-      action: const SizedBox.shrink(),
-    );
-  }
-}

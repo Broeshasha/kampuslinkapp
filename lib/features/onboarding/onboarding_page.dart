@@ -37,9 +37,6 @@ class OnboardingPage extends ConsumerStatefulWidget {
 class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   late int _step;
 
-  /// 1.5.0 flow: the student picked University -> the existing studies form.
-  bool _university = false;
-
   /// Signed in from the "Already have an account?" screen: wait for the
   /// profile, then Home (complete) or the onboarding (new / unfinished).
   bool _returning = false;
@@ -100,13 +97,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     }
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     // 1.5.0 (app_config p2_onboarding): stream -> username -> first match.
-    if (_step >= 2 &&
-        !_university &&
-        ref.watch(phase2FlagsProvider).onboarding) {
-      return FhemtOnboardingFlow(
-        onFinish: _finish,
-        onUniversity: () => setState(() => _university = true),
-      );
+    // University = FROZEN (founder, Dec 2026): both flows are bac only.
+    if (_step >= 2 && ref.watch(phase2FlagsProvider).onboarding) {
+      return FhemtOnboardingFlow(onFinish: _finish);
     }
     final Widget body = switch (_step) {
       0 => _WelcomeStep(

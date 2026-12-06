@@ -1619,13 +1619,7 @@ class StreamPickView extends StatelessWidget {
                       FSubject.physics.color,
                       nameWidth(box.maxWidth),
                     ),
-                    option(
-                      'uni',
-                      s.streamUni,
-                      Icons.account_balance_rounded,
-                      fc.brand,
-                      nameWidth(box.maxWidth),
-                    ),
+                    // University = FROZEN (founder, Dec 2026): bac only.
                     TextButton(
                       onPressed: onOtherStreams,
                       child: Text(s.otherStreams, textAlign: TextAlign.center),

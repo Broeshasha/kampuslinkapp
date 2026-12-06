@@ -584,7 +584,7 @@ class FhemtStrings {
   // أنا أحضّر... = "I am preparing..." (onboarding, from the plan)
   String get iPrepare =>
       _t('أنا أحضّر...', 'Je prépare...', "I'm preparing...");
-  // "Bac · Experimental sciences" / "Bac · Mathematics" / "University"
+  // "Bac · Experimental sciences" / "Bac · Mathematics"
   String get streamSE => _t(
     'بكالوريا · علوم تجريبية',
     'Bac · Sciences expérimentales',
@@ -592,7 +592,14 @@ class FhemtStrings {
   );
   String get streamM =>
       _t('بكالوريا · رياضيات', 'Bac · Mathématiques', 'Bac · Mathematics');
-  String get streamUni => _t('الجامعة', 'Université', 'University');
+  // University = FROZEN (founder, Dec 2026): the calm note a 1.4.0
+  // university student sees (Study tab, Me > Settings > My studies).
+  // أصبح فهمت يركّز على البكالوريا = "Fhemt now focuses on the bac".
+  String get universityFrozenNote => _t(
+    'أصبح فهمت يركّز على البكالوريا. يبقى محتواك الجامعي متاحًا هنا.',
+    'Fhemt se concentre désormais sur le bac. Ton contenu universitaire reste disponible ici.',
+    'Fhemt is now focused on the bac. Your university content stays available here.',
+  );
   // "Bac · Technical mathematics" (TM, kl_bac_streams MTM)
   String get streamTM => _t(
     'بكالوريا · تقني رياضي',
