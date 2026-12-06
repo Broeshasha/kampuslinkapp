@@ -51,10 +51,16 @@ void main() {
   });
 
   test('both fail -> the error reaches the caller (offline)', () async {
-    expect(
+    await expectLater(
       HostFallback.send(live, (u) async => throw const SocketException('x')),
       throwsA(isA<SocketException>()),
     );
+    // 6 Dec: never stuck on workers.dev after both were silent
+    expect(HostFallback.current(live).host, 'live.kampus-link.com');
+  });
+
+  test('Home has no workers.dev fallback (own domain only, 6 Dec)', () {
+    expect(hostFallbacks.containsKey('home.kampus-link.com'), isFalse);
   });
 
   test('other hosts are never changed', () async {
@@ -71,7 +77,7 @@ void main() {
   });
 
   test('every custom domain has its workers.dev twin', () {
-    expect(hostFallbacks.keys, hasLength(5));
+    expect(hostFallbacks.keys, hasLength(4));
     for (final e in hostFallbacks.entries) {
       expect(e.key, endsWith('.kampus-link.com'));
       expect(e.value, endsWith('.chidafarai06.workers.dev'));

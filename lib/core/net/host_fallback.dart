@@ -9,10 +9,10 @@
 /// taps are "set" / "once", a second challenge score is ignored).
 library;
 
-/// Custom domain -> the same Worker's workers.dev address.
+/// Custom domain -> the same Worker's workers.dev address. Home is not here
+/// (6 Dec: own domain only, see home_repository.dart).
 const hostFallbacks = {
   'live.kampus-link.com': 'kl-live.chidafarai06.workers.dev',
-  'home.kampus-link.com': 'kl-home.chidafarai06.workers.dev',
   'channels.kampus-link.com': 'kl-channels.chidafarai06.workers.dev',
   'challenge.kampus-link.com': 'kl-challenge.chidafarai06.workers.dev',
   'push.kampus-link.com': 'kl-push.chidafarai06.workers.dev',
@@ -53,7 +53,15 @@ class HostFallback {
       return await call(first);
     } catch (_) {
       failed(first); // current() now gives the other address
-      return call(current(url));
+      final second = current(url);
+      try {
+        return await call(second);
+      } catch (_) {
+        // both silent (phone offline / slow start): next time our own
+        // domain first again, never stuck on workers.dev
+        if (second.host != url.host) failed(second);
+        rethrow;
+      }
     }
   }
 }
