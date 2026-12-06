@@ -156,8 +156,9 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
   }
 
   Future<void> _markDone(LessonRow row) async {
+    final unlock = ref.read(unlockProvider.notifier); // before the await
     await guard(() => _progress.completeLesson(row.id));
-    unawaited(ref.read(unlockProvider.notifier).studied()); // job 7
+    unawaited(unlock.studied()); // job 7
     if (mounted) setState(() => _celebrations++);
   }
 

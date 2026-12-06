@@ -324,8 +324,8 @@ Future<void> startEpisodeGame(BuildContext context, WidgetRef ref, int moduleId,
     mode: LevelMode.classic,
     pool: byId.values.toList(),
   );
+  if (!context.mounted) return; // the page may be gone after the await
   final progress = ref.read(gameProgressProvider);
-  if (!context.mounted) return;
   await Navigator.of(context, rootNavigator: true).push<String>(
     MaterialPageRoute(
       builder: (_) => StudyActivity(child: LevelPlayPage(
@@ -446,6 +446,7 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
 
   Future<void> _finished(GameSession s) async {
     final p = _progress;
+    final tick = ref.read(gameProgressTickProvider.notifier); // before the await
     final shown = [for (var i = 0; i < s.answers.length; i++) s.items[i].source.id];
     final seenSome = shown.any(s.seenBefore.contains);
     final world = widget.world;
@@ -478,7 +479,7 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
       gained = out.gained;
       waits = out.thirdStarWaits;
     }
-    ref.read(gameProgressTickProvider.notifier).bump();
+    tick.bump();
     final won = switch (s.won) {
       true => 1,
       false => 0,

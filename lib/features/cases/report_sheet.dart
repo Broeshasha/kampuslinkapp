@@ -36,6 +36,9 @@ Future<void> showReportMistake(
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  // read before any await: the page may be closed meanwhile
+  final reports = ref.read(contentReportsProvider);
+  final sync = ref.read(outboxSyncProvider);
   final answer = await showModalBottomSheet<(String, String)>(
     context: context,
     isScrollControlled: true,
@@ -44,9 +47,7 @@ Future<void> showReportMistake(
   );
   if (answer == null) return;
   final r = await guard(
-    () => ref
-        .read(contentReportsProvider)
-        .report(
+    () => reports.report(
           targetType: targetType,
           targetId: targetId,
           lessonId: lessonId,
@@ -66,7 +67,6 @@ Future<void> showReportMistake(
   );
   if (r is Ok) {
     // Send it now when online; otherwise it leaves with the next sync.
-    final sync = ref.read(outboxSyncProvider);
     if (sync != null) unawaited(guard(sync.flush));
   }
 }

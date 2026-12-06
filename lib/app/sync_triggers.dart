@@ -72,12 +72,10 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     if (!mounted || !ref.read(isSignedInProvider)) {
       return;
     }
-    unawaited(
-      ref
-          .read(reminderControllerProvider.notifier)
-          .start()
-          .then((_) => ref.read(exactRemindersProvider.notifier).start()),
-    );
+    // both read now: the .then may run after this widget is gone
+    final reminders = ref.read(reminderControllerProvider.notifier);
+    final exact = ref.read(exactRemindersProvider.notifier);
+    unawaited(reminders.start().then((_) => exact.start()));
     unawaited(ref.read(pushTokenSyncProvider)());
     unawaited(syncWaitlistCheck(ref.read(sharedPrefsProvider)));
   }

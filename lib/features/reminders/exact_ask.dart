@@ -49,9 +49,11 @@ Future<void> askExactInContext(
     final flags = ref.read(phase2FlagsProvider);
     if (!flags.exactReminders && !flags.nightBattle) return;
     final power = ref.read(phonePowerProvider);
+    // everything from ref before the first await (the page may close)
+    final prefs = ref.read(sharedPrefsProvider);
+    final alarms = ref.read(nbAlarmsProvider);
     // a reminder without the notification permission never shows (Android 13+)
     await power.ensureNotifications();
-    final prefs = ref.read(sharedPrefsProvider);
     final exactAsked = prefs.getBool(exactAskedKey) ?? false;
     final batteryAsked = prefs.getBool(batteryAskedKey) ?? false;
     if (exactAsked && batteryAsked) return;
@@ -59,7 +61,7 @@ Future<void> askExactInContext(
     final plan = remindAskPlan(
       exactAllowed: exactAsked
           ? null
-          : await ref.read(nbAlarmsProvider).exactAllowed(),
+          : await alarms.exactAllowed(),
       exactAsked: exactAsked,
       optimised: status?.optimised,
       batteryAsked: batteryAsked,
