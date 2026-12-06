@@ -1456,7 +1456,7 @@ class Daily5Card extends StatelessWidget {
                       reminderTime == null
                           ? s.setReminderTime
                           : s.reminderAt(reminderTime!),
-                      maxLines: 2,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: FType.small.copyWith(color: fc.text),
                     ),
