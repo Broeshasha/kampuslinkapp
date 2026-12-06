@@ -78,7 +78,8 @@ class _ChannelsPageState extends ConsumerState<ChannelsPage> {
     final stream = ref.watch(bacStreamProvider);
     return FhemtFrame(
       child: Scaffold(
-        appBar: AppBar(title: Text(s.myChannels)),
+        // «Channels» (the list's first section is «My channels»)
+        appBar: AppBar(title: Text(s.notifChannels)),
         body: FutureBuilder<List<Map<String, dynamic>>?>(
           future: _index,
           builder: (context, snap) {

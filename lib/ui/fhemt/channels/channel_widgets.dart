@@ -23,7 +23,8 @@ class ChannelAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
-    final c = subject == FSubject.general ? fc.brand : subject.color;
+    // the theme's AA subject tone (the same colour as Study and Play)
+    final c = subject == FSubject.general ? fc.brand : fc.subject(subject);
     return SizedBox(
       width: size,
       height: size,
@@ -90,12 +91,16 @@ class ChannelTile extends StatelessWidget {
     required this.now,
     this.onTap,
     this.onJoin,
+    this.inset = KSpace.lg,
   });
 
   final FhemtChannel channel;
   final DateTime now;
   final VoidCallback? onTap;
   final VoidCallback? onJoin;
+
+  /// Side padding (smaller when the row sits inside a card).
+  final double inset;
 
   @override
   Widget build(BuildContext context) {
@@ -106,10 +111,7 @@ class ChannelTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: KSpace.lg,
-          vertical: KSpace.md,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: inset, vertical: KSpace.md),
         child: Row(
           children: [
             ChannelAvatar(
@@ -127,6 +129,8 @@ class ChannelTile extends StatelessWidget {
                       Flexible(
                         child: Text(
                           ch.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: FType.bodyStrong.copyWith(color: fc.text),
                         ),
                       ),
@@ -165,7 +169,22 @@ class ChannelTile extends StatelessWidget {
                 ],
               )
             else
-              OutlinedButton(onPressed: onJoin, child: Text(s.join)),
+              // small tonal Join in the channel's colour (not a main button)
+              FilledButton.tonal(
+                style: FilledButton.styleFrom(
+                  backgroundColor: ch.subject == FSubject.general
+                      ? fc.tint(fc.brand)
+                      : fc.subjectTint(ch.subject),
+                  foregroundColor: ch.subject == FSubject.general
+                      ? fc.brandText
+                      : fc.subject(ch.subject),
+                  minimumSize: const Size(48, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+                  textStyle: fFont(FType.label),
+                ),
+                onPressed: onJoin,
+                child: Text(s.join),
+              ),
           ],
         ),
       ),
