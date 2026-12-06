@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/tokens.dart';
-import '../ui/brand_logo.dart';
+import '../ui/fhemt/fhemt_logo.dart';
 
 /// Shown only while the app checks whether onboarding is done (signed in,
 /// nothing remembered yet, waiting for get_me()).
@@ -15,7 +15,7 @@ class SplashPage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            BrandLogo(animate: false),
+            FhemtLogo(),
             SizedBox(height: KSpace.xl),
             SizedBox(
               width: 24,

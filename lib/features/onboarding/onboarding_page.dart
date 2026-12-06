@@ -8,6 +8,7 @@ import '../../core/config/phase2_flags.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/app_localizations.dart';
+import '../../ui/fhemt/fhemt_logo.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/legal_links.dart';
 import '../auth/google_sign_in_button.dart';
@@ -216,8 +217,10 @@ class _WelcomeStep extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
     return OnboardingStepLayout(
       items: [
-        const SizedBox(height: KSpace.xxl),
-        // Fhemt brand (founder): the wordmark, not the old KampusLink cap
+        const SizedBox(height: KSpace.xl),
+        // Fhemt brand (founder): the app icon + the wordmark
+        const Center(child: FhemtLogo(size: 88, animate: true)),
+        const SizedBox(height: KSpace.md),
         Text(
           'فهمت',
           textAlign: TextAlign.center,
