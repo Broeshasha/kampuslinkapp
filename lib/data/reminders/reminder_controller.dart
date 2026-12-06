@@ -42,6 +42,15 @@ const reminderPlanBodiesKey = 'reminder_plan_bodies_v1';
 /// B12: signature of the plan on the phone (skip identical re-plans).
 const reminderPlanSigKey = 'reminder_plan_sig_v1';
 
+/// The slots on the phone (time -> id + texts): a time already planned keeps
+/// its id, and its texts when it is more than [reminderFreshTextsWithin]
+/// away, so a re-plan only touches what really changed (ANR fix).
+const reminderSlotsKey = 'reminder_slots_v1';
+
+/// Slots this close get fresh texts at each re-plan (counts of due cards);
+/// later ones keep the texts they were scheduled with until then.
+const reminderFreshTextsWithin = Duration(hours: 48);
+
 /// Minutes promised in the reminder ({minutes}).
 const reminderSessionMinutes = 10;
 
@@ -72,6 +81,8 @@ final reminderLaunchProvider = NotifierProvider<ReminderLaunches, int>(
 /// null = not known yet on this phone (new phone: read from the server).
 class ReminderController extends Notifier<ReminderState?> {
   bool _started = false;
+  Future<void>? _planning;
+  bool _planAgain = false;
 
   @override
   ReminderState? build() {
@@ -439,7 +450,72 @@ class ReminderController extends Notifier<ReminderState?> {
 
   /// Recomputes and reschedules the upcoming reminders (app start, app to
   /// background, settings change, a response). Never throws.
-  Future<void> refreshPlan() async {
+  /// ANR fix: calls that come while a plan runs are merged into ONE more
+  /// run after it (start, sync, catalog, resume often come together); an
+  /// identical plan touches nothing (signature), a changed one only the
+  /// slots that changed (LocalReminderNotifier + notification_ledger.dart).
+  Future<void> refreshPlan() {
+    final running = _planning;
+    if (running != null) {
+      _planAgain = true;
+      return running;
+    }
+    final run = () async {
+      do {
+        _planAgain = false;
+        await _refreshPlanOnce();
+      } while (_planAgain);
+    }();
+    _planning = run;
+    return run.whenComplete(() => _planning = null);
+  }
+
+  Map<String, ({int id, String title, String body, String ctx})>
+  _readSlots() {
+    try {
+      final v = jsonDecode(_prefs.getString(reminderSlotsKey) ?? '[]');
+      if (v is! List) return const {};
+      return {
+        for (final e in v)
+          if (e is Map && e['at'] is String && e['id'] is num)
+            e['at'] as String: (
+              id: (e['id'] as num).toInt(),
+              title: '${e['title'] ?? ''}',
+              body: '${e['body'] ?? ''}',
+              ctx: '${e['ctx'] ?? ''}',
+            ),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// A time already planned keeps its id; new times take the free ids.
+  static List<int> _slotIds(
+    List<DateTime> plan,
+    Map<String, ({int id, String title, String body, String ctx})> previous,
+  ) {
+    final ids = List<int?>.filled(plan.length, null);
+    final used = <int>{};
+    for (var i = 0; i < plan.length; i++) {
+      final prev = previous[plan[i].toIso8601String()];
+      if (prev != null && isStudySlotId(prev.id) && used.add(prev.id)) {
+        ids[i] = prev.id;
+      }
+    }
+    var next = reminderFirstId;
+    for (var i = 0; i < plan.length; i++) {
+      if (ids[i] != null) continue;
+      while (used.contains(next)) {
+        next++;
+      }
+      ids[i] = next;
+      used.add(next);
+    }
+    return [for (final id in ids) id!];
+  }
+
+  Future<void> _refreshPlanOnce() async {
     await guard(() async {
       await _drainInbox();
       await _processFired();
@@ -496,7 +572,8 @@ class ReminderController extends Notifier<ReminderState?> {
         '${today.year}-${today.month}-${today.day}/${today.hour ~/ 6}',
       ].join('|');
       if (_prefs.getString(reminderPlanSigKey) == signature) return;
-      await _notifier.cancelAll();
+      // (no cancelAll here any more: schedule() below only touches the
+      // slots that changed - ANR fix)
       bool keepGoing(int i) {
         final d = algiersWall(plan[i]);
         return studied &&
@@ -515,8 +592,29 @@ class ReminderController extends Notifier<ReminderState?> {
       final unread = await _unreadLessonModule();
       final random = math.Random(now.microsecondsSinceEpoch);
       var lastBody = _lastFiredBody(now);
+      final previous = _readSlots();
+      final ids = _slotIds(plan, previous);
+      final ctx = '$language|${current.inSecondChance}';
       final slots = <ReminderSlot>[];
       for (var i = 0; i < plan.length; i++) {
+        final prev = previous[plan[i].toIso8601String()];
+        if (prev != null &&
+            prev.ctx == ctx &&
+            prev.body.isNotEmpty &&
+            plan[i].isAfter(now.add(reminderFreshTextsWithin))) {
+          // far away and already on the phone: same texts, no plugin call
+          lastBody = prev.body;
+          slots.add(
+            ReminderSlot(
+              id: ids[i],
+              at: plan[i],
+              title: prev.title,
+              body: prev.body,
+              payload: plan[i].toIso8601String(),
+            ),
+          );
+          continue;
+        }
         final due = await _due(plan[i]);
         final values = TemplateValues(
           name: name.isEmpty ? null : name,
@@ -551,7 +649,7 @@ class ReminderController extends Notifier<ReminderState?> {
         lastBody = body;
         slots.add(
           ReminderSlot(
-            id: reminderFirstId + i,
+            id: ids[i],
             at: plan[i],
             title: _plain(picked?.title ?? reminderTitle),
             body: _plain(body),
@@ -566,6 +664,19 @@ class ReminderController extends Notifier<ReminderState?> {
       await _prefs.setStringList(reminderPlanBodiesKey, [
         for (final s in slots) '${s.at.toIso8601String()}|${s.body}',
       ]);
+      await _prefs.setString(
+        reminderSlotsKey,
+        jsonEncode([
+          for (final s in slots)
+            {
+              'at': s.at.toIso8601String(),
+              'id': s.id,
+              'title': s.title,
+              'body': s.body,
+              'ctx': ctx,
+            },
+        ]),
+      );
       await _prefs.setString(reminderPlanSigKey, signature);
     });
   }
