@@ -182,6 +182,42 @@ void main() {
     await _close(tester, db);
   });
 
+  testWidgets(
+    'C10: the WHOLE card flips: centre, the hint line, the edge',
+    (tester) async {
+      final db = await _pump(tester);
+      final card = find.byKey(const ValueKey('reel-flip'));
+      final box = tester.getRect(card);
+      // the card is big: far more than 48 x 48 dp
+      expect(box.width, greaterThanOrEqualTo(48));
+      expect(box.height, greaterThanOrEqualTo(48));
+
+      // 1. the hint «Tap to see the answer» itself (was dead before)
+      await tester.tap(find.text('Tap to see the answer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Back of the card'), findsOneWidget);
+
+      // 2. back face: tap the centre (text) -> front again
+      await tester.tapAt(box.center);
+      await tester.pumpAndSettle();
+      expect(find.text('Front of the card'), findsOneWidget);
+
+      // 3. the very edge of the card (12 dp inside its corner)
+      await tester.tapAt(box.topLeft + const Offset(12, 12));
+      await tester.pumpAndSettle();
+      expect(find.text('Back of the card'), findsOneWidget);
+
+      // the answer buttons still answer (they are not a flip)
+      final knew = find.byKey(const ValueKey('reel-knew'));
+      expect(tester.getSize(knew).height, greaterThanOrEqualTo(48));
+      await tester.tap(knew);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('reel-saved')), findsOneWidget);
+      expect(find.text('Back of the card'), findsOneWidget);
+      await _close(tester, db);
+    },
+  );
+
   testWidgets('question: the answer is saved and sent as a normal answer op', (
     tester,
   ) async {

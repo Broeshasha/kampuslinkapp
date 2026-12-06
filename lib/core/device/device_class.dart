@@ -44,7 +44,9 @@ bool decideLite({
 };
 
 /// Reads RAM through the small channel in MainActivity.kt. Android only;
-/// never throws, never waits more than 2 s.
+/// never throws, never waits more than 8 s (not awaited at start-up). 6 Dec:
+/// 2 s timed out on the Villaon V30 at start-up (debug log 22:30:11), so the
+/// 2 GB phone did not get the lite look on its first run.
 typedef MemoryProbe = Future<Map<Object?, Object?>?> Function();
 
 const _channel = MethodChannel('fhemt/device');
@@ -53,7 +55,7 @@ Future<Map<Object?, Object?>?> _androidProbe() async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
   return _channel
       .invokeMapMethod<Object?, Object?>('memory')
-      .timeout(const Duration(seconds: 2));
+      .timeout(const Duration(seconds: 8));
 }
 
 /// Is this phone low-end? First value: what we found on the last run
