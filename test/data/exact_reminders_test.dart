@@ -18,6 +18,9 @@ class FakeAlarms implements NbAlarms {
   final shown = <int, String>{};
   final cancelled = <int>[];
 
+  /// Every schedule() call (ANR fix: identical runs make none).
+  var scheduleCalls = 0;
+
   /// Notifications in the tray (the local reminder rang).
   final inTray = <int>{};
 
@@ -37,7 +40,10 @@ class FakeAlarms implements NbAlarms {
     String payload, {
     required String channelName,
     required String channelDescription,
-  }) async => scheduled[id] = (at: at, title: title, body: body);
+  }) async {
+    scheduleCalls++;
+    scheduled[id] = (at: at, title: title, body: body);
+  }
 
   @override
   Future<void> showNow(
@@ -239,11 +245,70 @@ void main() {
   test('offline: the copy on the phone is used', () async {
     await prefs.setBool(nbRemindEveryNightKey, true);
     await run();
+    final before = Map.of(alarms.scheduled);
     now = now.add(const Duration(hours: 4)); // copy too old -> refetch fails
-    alarms.scheduled.clear();
+    alarms.cancelled.clear();
     final r = await run(f: (_) async => throw const SocketException('off'));
+    // the plan from the copy is the same: the reminders stay as they are
+    expect(alarms.scheduled, before);
     expect(alarms.scheduled, isNotEmpty);
+    expect(alarms.cancelled, isEmpty);
+    expect(readNbPlan(prefs), hasLength(before.length));
     expect(r.clashNight('2026-12-14'), isTrue);
+  });
+
+  group('ANR fix: only what changed reaches the plugin', () {
+    test('second identical run = 0 cancel, 0 schedule', () async {
+      await prefs.setBool(nbRemindEveryNightKey, true);
+      await run();
+      expect(alarms.scheduleCalls, 3);
+      alarms.scheduleCalls = 0;
+      alarms.cancelled.clear();
+      await run();
+      await run();
+      expect(alarms.scheduleCalls, 0);
+      expect(alarms.cancelled, isEmpty);
+      expect(alarms.scheduled, hasLength(3));
+    });
+
+    test('Daily 5 done (one text changes): only tonight is scheduled again, '
+        'nothing cancelled', () async {
+      await prefs.setBool(nbRemindEveryNightKey, true);
+      await run();
+      alarms.scheduleCalls = 0;
+      alarms.cancelled.clear();
+      await run(done: true);
+      expect(alarms.scheduleCalls, 1);
+      expect(alarms.cancelled, isEmpty);
+      final id = nbNotificationId('nb-2026-12-13-se');
+      expect(alarms.scheduled[id]!.body, isNot(contains('challenge')));
+    });
+
+    test('one night turned off: 1 cancel, 0 schedule', () async {
+      final n = NbReminderPrefs(tonightDays: {'2026-12-13', '2026-12-14'});
+      await prefs.setStringList(nbRemindTonightKey, n.tonightDays.toList());
+      await run();
+      expect(alarms.scheduled, hasLength(2));
+      alarms.scheduleCalls = 0;
+      alarms.cancelled.clear();
+      await prefs.setStringList(nbRemindTonightKey, ['2026-12-13']);
+      await run();
+      expect(alarms.scheduleCalls, 0);
+      expect(alarms.cancelled, [nbNotificationId('nb-2026-12-14-se')]);
+    });
+
+    test('first run after the update (no texts record): scheduled once, '
+        'then quiet', () async {
+      await prefs.setBool(nbRemindEveryNightKey, true);
+      await run();
+      await prefs.remove(nbLocalSigKey); // as written by build 16
+      alarms.scheduleCalls = 0;
+      await run();
+      expect(alarms.scheduleCalls, 3);
+      alarms.scheduleCalls = 0;
+      await run();
+      expect(alarms.scheduleCalls, 0);
+    });
   });
 
   group('FCM backup (no double alert)', () {

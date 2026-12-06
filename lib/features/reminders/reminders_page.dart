@@ -155,9 +155,13 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
     final lang = Localizations.localeOf(context).languageCode;
     final at = DateTime.now().toUtc().add(const Duration(minutes: 1));
     final texts = reminderTexts(lang);
+    // read before the awaits (the page may close meanwhile)
+    final reminders = ref.read(reminderControllerProvider.notifier);
+    final notifier = ref.read(reminderNotifierProvider);
     final r = await guard(() async {
-      await ref.read(reminderControllerProvider.notifier).permissionGranted();
-      await ref.read(reminderNotifierProvider).schedule([
+      await reminders.permissionGranted();
+      // id 7199 is outside the study slots: the plan is not touched
+      await notifier.schedule([
         ReminderSlot(
           id: _testReminderId,
           at: at,

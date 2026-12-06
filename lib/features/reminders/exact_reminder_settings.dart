@@ -36,8 +36,9 @@ class _ExactReminderSettingsState extends ConsumerState<ExactReminderSettings> {
   }
 
   Future<void> _setNb(bool on) async {
+    final exact = ref.read(exactRemindersProvider.notifier); // before the await
     await ref.read(nbReminderPrefsProvider.notifier).setEveryNight(on);
-    unawaited(ref.read(exactRemindersProvider.notifier).changed());
+    unawaited(exact.changed());
     // same in-context check as the lobby / Home «Remind me» (permission,
     // exact alarms, battery: each asked once)
     if (on && mounted) await askExactInContext(context, ref, time: '20:20');

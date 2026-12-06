@@ -263,6 +263,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
 
   Future<void> _reminderChosen(String? slot) async {
     await applyReminderSlot(ref, slot);
+    if (!mounted) return;
     await _channelsOrFinish();
   }
 

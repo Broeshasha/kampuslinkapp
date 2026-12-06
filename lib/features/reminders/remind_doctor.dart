@@ -161,6 +161,7 @@ class _RemindDoctorTileState extends ConsumerState<RemindDoctorTile> {
   }
 
   Future<void> _diagnose() async {
+    if (!mounted) return; // called after awaits: the page may be gone
     final lines = await remindDiagnostics(
       prefs: ref.read(sharedPrefsProvider),
       power: ref.read(phonePowerProvider),
@@ -176,11 +177,14 @@ class _RemindDoctorTileState extends ConsumerState<RemindDoctorTile> {
       _busy = true;
       _status = 'Testing...';
     });
+    // everything from ref before the first await (the page may close)
+    final reminders = ref.read(reminderControllerProvider.notifier);
+    final power = ref.read(phonePowerProvider);
+    final alarms = ref.read(nbAlarmsProvider);
     try {
       // the app's plugin start (its tap handler) + Android 13+ permission
-      await ref.read(reminderControllerProvider.notifier).permissionGranted();
-      await ref.read(phonePowerProvider).ensureNotifications();
-      final alarms = ref.read(nbAlarmsProvider);
+      await reminders.permissionGranted();
+      await power.ensureNotifications();
       const channel = 'Night Battle';
       const description = 'Reminder before the Night Battle starts';
       await alarms.showNow(
@@ -220,6 +224,7 @@ class _RemindDoctorTileState extends ConsumerState<RemindDoctorTile> {
       _busy = true;
       _status = 'Channel push test...';
     });
+    final client = ref.read(supabaseClientProvider); // before the awaits
     String? token;
     try {
       if (firebaseUp()) {
@@ -229,7 +234,7 @@ class _RemindDoctorTileState extends ConsumerState<RemindDoctorTile> {
       }
     } catch (_) {}
     final lines = await channelPushTest(
-      ref.read(supabaseClientProvider),
+      client,
       token: token,
     );
     if (mounted) {

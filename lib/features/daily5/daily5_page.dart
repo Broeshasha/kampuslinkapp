@@ -53,11 +53,15 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
   }
 
   /// Loads today's 5 (from the phone when saved; else one download).
+  /// (crash fix: the page may be closed while it loads; ref is only used
+  /// while mounted)
   Future<List<GameQuestion>?> _start() => ref
         .read(coreLoopRepositoryProvider)
         .loadDaily5(_stream, Localizations.localeOf(context).languageCode)
         .then((qs) {
-          if (qs != null && !ref.read(daily5ProgressProvider).done) {
+          if (qs != null &&
+              mounted &&
+              !ref.read(daily5ProgressProvider).done) {
             _clock.start();
             Analytics.log('daily5_started');
           }
@@ -76,36 +80,51 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     if (_finishing) return;
     _finishing = true;
     _clock.stop();
+    // everything from ref BEFORE the first await: the student may leave
+    // while the answers are saved (crash fix, builds 15/16)
     final repo = ref.read(coreLoopRepositoryProvider);
+    final progress = ref.read(daily5ProgressProvider.notifier);
+    final unlock = ref.read(unlockProvider.notifier);
+    final stream = _stream;
     final score = [
       for (var i = 0; i < answers.length && i < qs.length; i++)
         if (answers[i] == qs[i].correct) 1,
     ].length;
     await repo.recordAnswers(qs, answers);
     await repo.recordDaily5Done(
-      stream: _stream,
+      stream: stream,
       score: score,
       seconds: _clock.elapsed.inSeconds,
     );
-    await ref.read(daily5ProgressProvider.notifier).finish(score);
-    unawaited(ref.read(unlockProvider.notifier).daily5Done()); // job 7
+    await progress.finish(score);
+    unawaited(unlock.daily5Done()); // job 7
     Analytics.log('daily5_finished', {'score': score});
     // send now when online; the streak (flame, surprise freeze) follows
     unawaited(_syncThenStreak());
     if (mounted) setState(() {});
   }
 
+  /// Runs after the page may be gone (the student taps Home at once):
+  /// every provider is read before the first await and ref is never used
+  /// after it (crash fix: "Using ref when a widget is about to or has been
+  /// unmounted", builds 15/16). The sync and the streak refresh still run
+  /// to the end; only the surprise needs the page.
   Future<void> _syncThenStreak() async {
-    try {
-      await ref
-          .read(syncControllerProvider.notifier)
-          .syncNow(force: true)
-          .timeout(const Duration(seconds: 20));
-    } catch (_) {}
-    await ref.read(streakProvider.notifier).refresh();
-    final info = ref.read(streakProvider).value;
-    if (info == null || !info.surpriseWeek || !mounted) return;
+    if (!mounted) return;
+    final sync = ref.read(syncControllerProvider.notifier);
+    final streak = ref.read(streakProvider.notifier);
     final prefs = ref.read(sharedPrefsProvider);
+    try {
+      await sync.syncNow(force: true).timeout(const Duration(seconds: 20));
+    } catch (_) {}
+    try {
+      await streak.refresh();
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final info = ref.read(streakProvider).value;
+    if (info == null || !info.surpriseWeek) return;
     final week = _weekKey();
     if (prefs.getString(surpriseShownKey) == week) return;
     await prefs.setString(surpriseShownKey, week);

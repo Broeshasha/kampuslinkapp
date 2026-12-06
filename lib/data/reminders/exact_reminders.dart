@@ -173,7 +173,11 @@ class ExactRemindersController extends Notifier<ExactStatus> {
   }
 
   /// Settings changed, Daily 5 done, stream or switches changed.
+  /// Before start() nothing is planned: start() (a moment after the first
+  /// frame) plans with the newest inputs anyway (ANR fix: no plugin work
+  /// while the app opens).
   Future<void> changed() async {
+    if (!_started) return;
     await refresh();
     await ref.read(reminderControllerProvider.notifier).refreshPlan();
   }
@@ -195,11 +199,22 @@ class ExactRemindersController extends Notifier<ExactStatus> {
   /// Plans the Night Battle reminders + topics, remembers the clash nights.
   /// Runs one at a time (two overlapping runs could undo each other's
   /// topics / alarms).
+  /// ANR fix: calls that come while a run waits its turn share that run
+  /// (start, firebaseReady, catalog ready, settings often come together);
+  /// one that comes during a run gets ONE more run after it.
   Future<void> refresh() {
-    final next = _queue.then((_) => _refresh());
+    final waiting = _waiting;
+    if (waiting != null) return waiting;
+    final next = _queue.then((_) {
+      _waiting = null;
+      return _refresh();
+    });
+    _waiting = next;
     _queue = next.catchError((Object _) {});
     return next;
   }
+
+  Future<void>? _waiting;
 
   Future<void> _refresh() async {
     try {

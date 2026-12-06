@@ -110,6 +110,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     final milestone = m.last;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      final streak = ref.read(streakProvider.notifier); // before the await
       await showDialog<void>(
         context: context,
         builder: (dialog) => FhemtFrame(
@@ -123,7 +124,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
       );
       Analytics.log('milestone_celebrated', {'days': milestone});
       for (final x in m) {
-        await ref.read(streakProvider.notifier).celebrated(x);
+        await streak.celebrated(x);
       }
       _celebrating = false;
     });

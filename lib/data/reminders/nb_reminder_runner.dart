@@ -6,6 +6,7 @@ import '../../features/night_battle/nb_reminder_pref.dart';
 import '../../ui/fhemt/reminder_strings.dart';
 import 'exact_plan.dart';
 import 'nb_alarms.dart';
+import 'notification_ledger.dart' show shortHash;
 import 'quiet_rule.dart';
 import 'reminder_state.dart' show algiersWall;
 
@@ -16,6 +17,10 @@ import 'reminder_state.dart' show algiersWall;
 
 /// Planned local Night Battle reminders: "gameId|atMs|startsMs".
 const nbLocalPlanKey = 'nb_local_plan_v1';
+
+/// The texts each planned reminder was scheduled with: "gameId|sig". Same
+/// game, time and texts at the next run -> no plugin call (ANR fix).
+const nbLocalSigKey = 'nb_local_sig_v1';
 
 /// FCM topics this phone is subscribed to.
 const nbTopicsKey = 'nb_topics_v1';
@@ -195,6 +200,7 @@ class NbReminderRunner {
     String lang,
   ) async {
     final old = readNbPlan(prefs);
+    final oldSigs = _readSigs();
     // Fired ones stay (cancelling would take them out of the tray) and
     // stay in the plan until an hour after the start (FCM dedupe).
     final kept = [
@@ -203,29 +209,74 @@ class NbReminderRunner {
             t.isBefore(e.startsAt.add(const Duration(hours: 1))))
           e,
     ];
+    final keptIds = {for (final k in kept) k.gameId};
+    final wantedIds = {
+      for (final (e, _) in wanted)
+        if (!keptIds.contains(e.gameId)) e.gameId,
+    };
+    // ANR fix: only pending reminders no longer wanted are cancelled; a
+    // changed one is replaced by scheduling the same id again, an unchanged
+    // one is not touched (each plugin call re-reads its whole list).
     for (final e in old) {
-      if (e.at.isAfter(t)) await alarms.cancel(nbNotificationId(e.gameId));
+      if (e.at.isAfter(t) && !wantedIds.contains(e.gameId)) {
+        await alarms.cancel(nbNotificationId(e.gameId));
+      }
     }
     final s = ReminderStrings.forCode(lang);
     final plan = [...kept];
+    final sigs = <String, String>{};
+    // exact or inexact follows the "Alarms & reminders" permission at the
+    // time of scheduling: a change of it schedules everything again
+    // (recheckExact on resume). One cheap call, no list read.
+    final exact = wanted.isEmpty
+        ? null
+        : await alarms.exactAllowed().catchError((Object _) => null);
     for (final (e, mentionDaily5) in wanted) {
-      if (kept.any((k) => k.gameId == e.gameId)) continue;
-      await alarms.schedule(
-        nbNotificationId(e.gameId),
-        e.at,
-        s.nbTitle(algiersHm(e.startsAt)),
-        mentionDaily5 ? s.nbBodyWithDaily5 : s.nbBody,
-        '$nbPayloadPrefix${e.gameId}',
-        channelName: s.nbChannel,
-        channelDescription: s.nbChannelDescription,
+      if (keptIds.contains(e.gameId) || sigs.containsKey(e.gameId)) continue;
+      final title = s.nbTitle(algiersHm(e.startsAt));
+      final body = mentionDaily5 ? s.nbBodyWithDaily5 : s.nbBody;
+      final sig = shortHash(
+        [
+          title,
+          body,
+          s.nbChannel,
+          s.nbChannelDescription,
+          'exact=$exact',
+        ].join('\u0001'),
       );
+      final same =
+          e.at.isAfter(t) &&
+          oldSigs[e.gameId] == sig &&
+          old.any((o) => o.gameId == e.gameId && o.at == e.at);
+      if (!same) {
+        await alarms.schedule(
+          nbNotificationId(e.gameId),
+          e.at,
+          title,
+          body,
+          '$nbPayloadPrefix${e.gameId}',
+          channelName: s.nbChannel,
+          channelDescription: s.nbChannelDescription,
+        );
+      }
+      sigs[e.gameId] = sig;
       plan.add(e);
       if (!old.any((o) => o.gameId == e.gameId && o.at == e.at)) {
         onScheduled?.call('nb', algiersHm(e.at));
       }
     }
     await writeNbPlan(prefs, plan);
+    await prefs.setStringList(nbLocalSigKey, [
+      for (final e in sigs.entries) '${e.key}|${e.value}',
+    ]);
   }
+
+  Map<String, String> _readSigs() => {
+    for (final line in prefs.getStringList(nbLocalSigKey) ?? const <String>[])
+      if (line.lastIndexOf('|') > 0)
+        line.substring(0, line.lastIndexOf('|')):
+            line.substring(line.lastIndexOf('|') + 1),
+  };
 
   Future<void> _syncTopics(String? stream, String today) async {
     final client = topics;

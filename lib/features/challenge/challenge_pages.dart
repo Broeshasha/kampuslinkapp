@@ -376,6 +376,7 @@ class _ChallengeShareViewState extends ConsumerState<ChallengeShareView> {
   Future<void> _share() async {
     final s = FhemtStrings.of(context);
     final url = 'https://kampus-link.com/c/${widget.challenge.code}';
+    final share = ref.read(challengeShareProvider); // before the awaits
     List<int>? png;
     try {
       final boundary =
@@ -385,7 +386,7 @@ class _ChallengeShareViewState extends ConsumerState<ChallengeShareView> {
       png = data?.buffer.asUint8List();
     } catch (_) {}
     Analytics.log('challenge_shared');
-    await ref.read(challengeShareProvider)(
+    await share(
       '${s.challengeShareText(widget.score, widget.challenge.size)}\n$url',
       png,
     );

@@ -35,25 +35,27 @@ bool remindersOn(WidgetRef ref) =>
 
 /// The prompt as a bottom sheet (after a finished «تحدي اليوم»).
 Future<void> askReminderSlot(BuildContext context, WidgetRef ref) async {
+  final prefs = ref.read(sharedPrefsProvider);
   final slot = await showModalBottomSheet<String?>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (sheet) => SingleChildScrollView(
       child: ReminderPromptView(
-        times: shownSlotTimes(ref.read(sharedPrefsProvider), DateTime.now()),
+        times: shownSlotTimes(prefs, DateTime.now()),
         onChoose: (s) => Navigator.of(sheet).pop(s ?? ''),
       ),
     ),
   );
   if (slot == null) return; // closed without a choice: ask again another day
+  if (!context.mounted) return; // the page is gone: ref is no longer usable
   await applyReminderSlot(ref, slot.isEmpty ? null : slot);
   final time = slot.isEmpty ? null : reminderSlotTimes[slot];
   if (time != null && context.mounted) {
     await askExactInContext(
       context,
       ref,
-      time: shownReminderTime(time, ref.read(sharedPrefsProvider), DateTime.now()),
+      time: shownReminderTime(time, prefs, DateTime.now()),
     );
   }
 }
@@ -76,6 +78,7 @@ Future<void> changeReminderSlot(BuildContext context, WidgetRef ref) async {
       ? slotForTime(now.studyTime)
       : null;
   final title = FhemtStrings.of(context).reminderTime;
+  final prefs = ref.read(sharedPrefsProvider);
   final slot = await showModalBottomSheet<String?>(
     context: context,
     isScrollControlled: true,
@@ -84,19 +87,20 @@ Future<void> changeReminderSlot(BuildContext context, WidgetRef ref) async {
       child: ReminderPromptView(
         title: title,
         initial: current,
-        times: shownSlotTimes(ref.read(sharedPrefsProvider), DateTime.now()),
+        times: shownSlotTimes(prefs, DateTime.now()),
         onChoose: (s) => Navigator.of(sheet).pop(s ?? ''),
       ),
     ),
   );
   if (slot == null || slot.isEmpty) return;
+  if (!context.mounted) return; // the page is gone: ref is no longer usable
   await applyReminderSlot(ref, slot);
   final time = reminderSlotTimes[slot];
   if (time != null && context.mounted) {
     await askExactInContext(
       context,
       ref,
-      time: shownReminderTime(time, ref.read(sharedPrefsProvider), DateTime.now()),
+      time: shownReminderTime(time, prefs, DateTime.now()),
     );
   }
 }
