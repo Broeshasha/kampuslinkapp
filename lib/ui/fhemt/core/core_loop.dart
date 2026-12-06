@@ -529,8 +529,8 @@ class _QuizGameViewState extends State<QuizGameView> {
               ),
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: a,
-                  foregroundColor: FhemtColors.onColor(a),
+                  backgroundColor: FhemtColors.mainFill(a),
+                  foregroundColor: FhemtColors.onMain,
                 ),
                 onPressed: _next,
                 child: Text(
@@ -1332,7 +1332,6 @@ class Daily5Card extends StatelessWidget {
     super.key,
     required this.state,
     this.done = 0,
-    this.streak = 0,
     this.offline = false,
     this.onStart,
     this.reminderTime,
@@ -1340,7 +1339,7 @@ class Daily5Card extends StatelessWidget {
   });
 
   final Daily5State state;
-  final int done, streak;
+  final int done;
   final bool offline;
   final VoidCallback? onStart;
 
@@ -1388,11 +1387,15 @@ class Daily5Card extends StatelessWidget {
                   style: FType.title.copyWith(color: fc.text),
                 ),
               ),
-              StreakFlame(
-                streak: streak,
-                todayDone: finished,
-                todayProgress: done / 5,
-              ),
+              // Progress only: the streak lives in the Home header (6 Dec).
+              if (finished)
+                Icon(Icons.check_circle_rounded, color: fc.success)
+              else
+                Text(
+                  '${fNum(done)}/5',
+                  key: const ValueKey('daily5-count'),
+                  style: FType.number(16, color: fc.textSoft),
+                ),
             ],
           ),
           Text(
@@ -1416,59 +1419,62 @@ class Daily5Card extends StatelessWidget {
             ],
           ),
           const SizedBox(height: KSpace.md),
-          if (!finished)
-            Row(
-              children: [
+          // one row: the main button + the reminder link beside it
+          // (compact: keeps «Continue» on the first screen at text 1.3)
+          Row(
+            children: [
+              if (!finished) ...[
                 FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: c,
-                    foregroundColor: FhemtColors.onColor(c),
+                    backgroundColor: FhemtColors.mainFill(c),
+                    foregroundColor: FhemtColors.onMain,
                   ),
                   onPressed: onStart ?? () {},
                   child: Text(
                     state == Daily5State.inProgress ? s.continueLabel : s.start,
                   ),
                 ),
-                const SizedBox(width: KSpace.md),
+                const SizedBox(width: KSpace.sm),
+              ],
+              if (onReminder != null)
+                Flexible(
+                  child: TextButton.icon(
+                    key: const ValueKey('daily5-reminder'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: fc.text,
+                      minimumSize: const Size(48, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+                    ),
+                    onPressed: onReminder,
+                    icon: Icon(
+                      reminderTime == null
+                          ? Icons.notifications_none_rounded
+                          : Icons.notifications_active_rounded,
+                      size: 20,
+                    ),
+                    label: Text(
+                      reminderTime == null
+                          ? s.setReminderTime
+                          : s.reminderAt(reminderTime!),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: FType.small.copyWith(color: fc.text),
+                    ),
+                  ),
+                )
+              else if (offline && !finished)
                 Flexible(
                   child: Text(
-                    state == Daily5State.inProgress
-                        ? s.daily5Progress(done)
-                        : offline
-                        ? s.worksWithoutNet
-                        : '',
+                    s.worksWithoutNet,
                     style: FType.caption.copyWith(color: fc.textSoft),
                   ),
                 ),
-              ],
-            ),
-          if (onReminder != null)
-            Padding(
-              padding: EdgeInsets.only(top: finished ? 0 : KSpace.xs),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  key: const ValueKey('daily5-reminder'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: fc.text,
-                    minimumSize: const Size(48, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
-                  ),
-                  onPressed: onReminder,
-                  icon: Icon(
-                    reminderTime == null
-                        ? Icons.notifications_none_rounded
-                        : Icons.notifications_active_rounded,
-                    size: 20,
-                  ),
-                  label: Text(
-                    reminderTime == null
-                        ? s.setReminderTime
-                        : s.reminderAt(reminderTime!),
-                    style: FType.small.copyWith(color: fc.text),
-                  ),
-                ),
-              ),
+            ],
+          ),
+          if (offline && !finished && onReminder != null)
+            Text(
+              s.worksWithoutNet,
+              style: FType.caption.copyWith(color: fc.textSoft),
             ),
         ],
       ),

@@ -172,7 +172,6 @@ class FhemtHomeView extends StatelessWidget {
                   ? Daily5State.loading
                   : daily5,
               done: daily5Done,
-              streak: streak,
               offline: load == FLoad.offline,
               onStart: onDaily5,
               reminderTime: daily5ReminderTime,
@@ -756,8 +755,8 @@ class _EventCard extends StatelessWidget {
                       : running
                       ? FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: fc.live,
-                            foregroundColor: FhemtColors.onColor(fc.live),
+                            backgroundColor: FhemtColors.mainFill(fc.live),
+                            foregroundColor: FhemtColors.onMain,
                             minimumSize: const Size(48, 44),
                           ),
                           onPressed: () {},

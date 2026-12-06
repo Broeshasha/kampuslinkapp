@@ -156,9 +156,10 @@ List<SpotSlide> orderSpotlight(
   return out;
 }
 
-/// Play-Store-style hero at the top of Home (founder, build 15): the
-/// biggest thing on the screen, full width (page margin only), about 40 %
-/// of the screen height, auto-advance every 5 s (paused on touch, off with
+/// Play-Store-style hero at the top of Home (founder, build 15): full width
+/// (page margin only), about 30 % of the screen height (compact since 6 Dec,
+/// so «Today's challenge» and «Continue» stay on the first screen at text
+/// 1.3), auto-advance every 5 s (paused on touch, off with
 /// reduce motion, off when scrolled away), dots, swipe, one action per slide.
 class SpotlightCarousel extends StatefulWidget {
   const SpotlightCarousel({
@@ -182,10 +183,10 @@ class SpotlightCarousel extends StatefulWidget {
   /// «Remind me»), or null for none.
   final Widget? Function(SpotSlide slide)? extraAction;
 
-  /// Hero height for a screen [screenHeight] high at [textScale]: 40 % of
-  /// the screen, a little more for large text, kept between 240 and 460.
+  /// Hero height for a screen [screenHeight] high at [textScale]: 30 % of
+  /// the screen, a little more for large text, kept between 200 and 360.
   static double heightFor(double screenHeight, double textScale) =>
-      (screenHeight * 0.40 * textScale.clamp(1.0, 1.2)).clamp(240.0, 460.0);
+      (screenHeight * 0.30 * textScale.clamp(1.0, 1.15)).clamp(200.0, 360.0);
 
   @override
   State<SpotlightCarousel> createState() => _SpotlightCarouselState();
@@ -668,7 +669,7 @@ class _SlideArt extends StatelessWidget {
           ),
           child: Icon(
             icon,
-            size: 140,
+            size: 96,
             color: Colors.white.withValues(alpha: 0.22),
           ),
         ),

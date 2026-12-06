@@ -495,8 +495,8 @@ class _MilestoneCelebrationState extends State<MilestoneCelebration>
                           width: double.infinity,
                           child: FilledButton(
                             style: FilledButton.styleFrom(
-                              backgroundColor: colour,
-                              foregroundColor: FhemtColors.onColor(colour),
+                              backgroundColor: FhemtColors.mainFill(colour),
+                              foregroundColor: FhemtColors.onMain,
                             ),
                             onPressed: widget.onContinue,
                             child: Text(s.continueLabel),

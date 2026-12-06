@@ -632,8 +632,8 @@ class _PlayButton extends StatelessWidget {
       height: 52,
       child: FilledButton.icon(
         style: FilledButton.styleFrom(
-          backgroundColor: accent,
-          foregroundColor: FhemtColors.onColor(accent),
+          backgroundColor: FhemtColors.mainFill(accent),
+          foregroundColor: FhemtColors.onMain,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(FRadius.pill)),
         ),

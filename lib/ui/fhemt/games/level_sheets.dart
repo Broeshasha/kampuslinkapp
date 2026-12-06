@@ -158,8 +158,8 @@ class _LevelStartSheetState extends State<LevelStartSheet> {
             const SizedBox(height: KSpace.md),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: a,
-                foregroundColor: FhemtColors.onColor(a),
+                backgroundColor: FhemtColors.mainFill(a),
+                foregroundColor: FhemtColors.onMain,
                 minimumSize: const Size.fromHeight(52),
               ),
               onPressed: () => widget.onPlay(
@@ -321,62 +321,39 @@ class _LevelResultViewState extends State<LevelResultView> {
                     ],
                   ),
                 ],
-                if (widget.reactions) ...[
-                  const SizedBox(height: KSpace.sm),
-                  Text(g.reactTitle, style: FType.label.copyWith(color: fc.textSoft)),
-                  const SizedBox(height: KSpace.xs),
-                  Wrap(
-                    spacing: KSpace.sm,
-                    runSpacing: KSpace.xs,
-                    children: [
-                      for (var i = 0; i < g.reactions.length; i++)
-                        ChoiceChip(
-                          label: Text(g.reactions[i]),
-                          selected: _sent == i,
-                          onSelected: _sent != null
-                              ? null
-                              : (_) {
-                                  setState(() => _sent = i);
-                                  widget.onReaction?.call(i);
-                                },
+                // Reactions to the bot: one small link that opens the
+                // fixed list (6 Dec: 1 main + 1 secondary button max).
+                if (widget.reactions && _sent == null)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: PopupMenuButton<int>(
+                      key: const ValueKey('result-react'),
+                      tooltip: g.reactTitle,
+                      onSelected: (i) {
+                        setState(() => _sent = i);
+                        widget.onReaction?.call(i);
+                      },
+                      itemBuilder: (_) => [
+                        for (var i = 0; i < g.reactions.length; i++)
+                          PopupMenuItem(value: i, child: Text(g.reactions[i])),
+                      ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: KSpace.sm, vertical: 12),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.add_reaction_outlined, size: 18, color: fc.brandText),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(g.reactTitle, style: FType.label.copyWith(color: fc.brandText)),
+                            ),
+                          ],
                         ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: KSpace.xl),
-                if (widget.onNext != null)
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: a,
-                      foregroundColor: FhemtColors.onColor(a),
-                      minimumSize: const Size.fromHeight(52),
+                      ),
                     ),
-                    onPressed: widget.onNext,
-                    child: Text(g.nextLevel),
                   ),
-                if (widget.onAgain != null) ...[
-                  const SizedBox(height: KSpace.sm),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                    onPressed: widget.onAgain,
-                    child: Text(g.playAgain),
-                  ),
-                ],
-                if (widget.onReview != null && widget.stars == 0) ...[
-                  const SizedBox(height: KSpace.sm),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                    onPressed: widget.onReview,
-                    icon: const Icon(Icons.menu_book_rounded),
-                    label: Text(g.reviewLesson),
-                  ),
-                ],
-                const SizedBox(height: KSpace.sm),
-                TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                  onPressed: widget.onMap,
-                  child: Text(g.backToMap),
-                ),
+                const SizedBox(height: KSpace.xl),
+                ..._actions(g, a),
               ],
             ),
           ),
@@ -384,6 +361,61 @@ class _LevelResultViewState extends State<LevelResultView> {
         if (celebrate) const Positioned.fill(child: IgnorePointer(child: ConfettiBurst())),
       ],
     );
+  }
+
+  /// One main button + at most one secondary; the rest are small links.
+  /// Main = next level (else play again). Secondary = review the lesson
+  /// after 0 stars, else play again.
+  List<Widget> _actions(GamesStrings g, Color a) {
+    final w = widget;
+    final review = w.onReview != null && w.stars == 0;
+    final (String, VoidCallback)? main = w.onNext != null
+        ? (g.nextLevel, w.onNext!)
+        : w.onAgain != null
+        ? (g.playAgain, w.onAgain!)
+        : null;
+    final again = w.onNext != null ? w.onAgain : null;
+    final (String, VoidCallback)? second = review
+        ? (g.reviewLesson, w.onReview!)
+        : again != null
+        ? (g.playAgain, again)
+        : null;
+    final links = <(String, VoidCallback)>[
+      (g.backToMap, w.onMap),
+      if (review && again != null) (g.playAgain, again),
+    ];
+    return [
+      if (main != null)
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: FhemtColors.mainFill(a),
+            foregroundColor: FhemtColors.onMain,
+            minimumSize: const Size.fromHeight(52),
+          ),
+          onPressed: main.$2,
+          child: Text(main.$1),
+        ),
+      if (second != null) ...[
+        const SizedBox(height: KSpace.sm),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: second.$2,
+          child: Text(second.$1),
+        ),
+      ],
+      const SizedBox(height: KSpace.xs),
+      Wrap(
+        alignment: WrapAlignment.center,
+        children: [
+          for (final (label, tap) in links)
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: tap,
+              child: Text(label),
+            ),
+        ],
+      ),
+    ];
   }
 }
 

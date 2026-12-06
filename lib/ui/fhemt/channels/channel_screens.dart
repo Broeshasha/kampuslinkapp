@@ -129,47 +129,94 @@ class _ChannelListViewState extends State<ChannelListView> {
           ),
         header(s.myChannels),
         if (mine.isEmpty)
-          StateNote(kind: StateNoteKind.empty, text: s.emptyChannels),
-        for (final c in mine) ...[
-          ChannelTile(
-            channel: c,
-            now: widget.now,
-            onTap: () => widget.onOpen?.call(c),
-          ),
-          if (_notifyAsked.contains(c.id))
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: 76,
-                end: KSpace.lg,
-              ),
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                // Joining never turns pushes on: off by default.
-                value: c.push,
-                onChanged: (v) => setState(() {
-                  _list = [
-                    for (final x in _list)
-                      x.id == c.id ? x.copyWith(push: v) : x,
-                  ];
-                  widget.onPush?.call(c, v);
-                }),
-                title: Text(
-                  s.notifySession,
-                  style: FType.small.copyWith(color: fc.text),
+          StateNote(kind: StateNoteKind.empty, text: s.emptyChannels)
+        else
+          _Group(
+            children: [
+              for (final c in mine) ...[
+                ChannelTile(
+                  channel: c,
+                  now: widget.now,
+                  inset: KSpace.md,
+                  onTap: () => widget.onOpen?.call(c),
                 ),
-              ),
-            ),
-        ],
-        if (suggested.isNotEmpty) header(s.channelsForYou),
-        for (final c in suggested)
-          ChannelTile(
-            channel: c,
-            now: widget.now,
-            onTap: () => widget.onOpen?.call(c),
-            onJoin: widget.load == FLoad.offline ? null : () => _join(c),
+                if (_notifyAsked.contains(c.id))
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 76,
+                      end: KSpace.md,
+                    ),
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      // Joining never turns pushes on: off by default.
+                      value: c.push,
+                      onChanged: (v) => setState(() {
+                        _list = [
+                          for (final x in _list)
+                            x.id == c.id ? x.copyWith(push: v) : x,
+                        ];
+                        widget.onPush?.call(c, v);
+                      }),
+                      title: Text(
+                        s.notifySession,
+                        style: FType.small.copyWith(color: fc.text),
+                      ),
+                    ),
+                  ),
+              ],
+            ],
           ),
+        if (suggested.isNotEmpty) ...[
+          header(s.channelsForYou),
+          _Group(
+            children: [
+              for (final c in suggested)
+                ChannelTile(
+                  channel: c,
+                  now: widget.now,
+                  inset: KSpace.md,
+                  onTap: () => widget.onOpen?.call(c),
+                  onJoin: widget.load == FLoad.offline ? null : () => _join(c),
+                ),
+            ],
+          ),
+        ],
       ],
+    );
+  }
+}
+
+/// A section of the channel list: one surface card (Fhemt look, like the
+/// Settings groups), rows split by a hairline.
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+      child: Material(
+        color: fc.surface,
+        borderRadius: BorderRadius.circular(KRadius.card),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0 && children[i] is ChannelTile)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 76,
+                  color: fc.hairline,
+                ),
+              children[i],
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -215,7 +262,12 @@ class ChannelFeedView extends StatelessWidget {
     final s = FhemtStrings.of(context);
     final c = channel.subject == FSubject.general
         ? fc.brand
-        : channel.subject.color;
+        : fc.subject(channel.subject);
+    // "Physics · Experimental sciences": the subject is the title, the
+    // rest goes on the small line (a 3-line title before).
+    final cut = channel.name.indexOf(' · ');
+    final title = cut < 0 ? channel.name : channel.name.substring(0, cut);
+    final more = cut < 0 ? '' : channel.name.substring(cut + 3);
     final sorted = [...posts]..sort((a, b) => a.at.compareTo(b.at));
     final children = <Widget>[];
     DateTime? lastDay;
@@ -262,7 +314,9 @@ class ChannelFeedView extends StatelessWidget {
     }
     return Column(
       children: [
-        // Header tinted with the subject colour.
+        // Fhemt inner-page header (6 Dec): page colour, the title in the
+        // app's one inner-page style (20 bold, one line), the subject colour
+        // on the avatar and a thin line under the bar.
         Container(
           padding: EdgeInsetsDirectional.fromSTEB(
             KSpace.xs,
@@ -270,7 +324,12 @@ class ChannelFeedView extends StatelessWidget {
             KSpace.xs,
             KSpace.sm,
           ),
-          color: fc.tint(c, 0.14),
+          decoration: BoxDecoration(
+            color: fc.bg,
+            border: Border(
+              bottom: BorderSide(color: fc.tint(c, 0.5), width: 2),
+            ),
+          ),
           child: Row(
             children: [
               IconButton(
@@ -285,11 +344,19 @@ class ChannelFeedView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      channel.name,
-                      style: FType.bodyStrong.copyWith(color: fc.text),
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: FType.title.copyWith(
+                        fontSize: 20,
+                        height: 28 / 20,
+                        color: fc.text,
+                      ),
                     ),
                     Text(
-                      s.official,
+                      more.isEmpty ? s.official : '$more · ${s.official}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: FType.caption.copyWith(color: fc.textSoft),
                     ),
                   ],

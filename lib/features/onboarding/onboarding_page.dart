@@ -234,12 +234,19 @@ class _WelcomeStep extends StatelessWidget {
         Text(l10n.languageLabel, style: TextStyle(color: kc.textSecondary)),
         const SizedBox(height: KSpace.sm),
         const LanguagePicker(),
-        const SizedBox(height: KSpace.xl),
-        const LegalLinksLine(),
       ],
-      // «ابدأ» = a guest account; the only other way in is the small link
+      // «ابدأ» = a guest account; the only other way in is the small link.
+      // The legal line sits in small type under the button (6 Dec).
       action: onContinue != null
-          ? FilledButton(onPressed: onContinue, child: Text(s.startNow))
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FilledButton(onPressed: onContinue, child: Text(s.startNow)),
+                const SizedBox(height: KSpace.sm),
+                const LegalLinksLine(),
+              ],
+            )
           : Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -253,6 +260,7 @@ class _WelcomeStep extends StatelessWidget {
                   ),
                   child: Text(s.haveAccountSignIn, textAlign: TextAlign.center),
                 ),
+                const LegalLinksLine(),
               ],
             ),
     );

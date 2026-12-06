@@ -263,8 +263,8 @@ class _EpisodeCardsViewState extends State<EpisodeCardsView> {
           ),
           child: FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: widget.accent,
-              foregroundColor: FhemtColors.onColor(widget.accent),
+              backgroundColor: FhemtColors.mainFill(widget.accent),
+              foregroundColor: FhemtColors.onMain,
               minimumSize: const Size.fromHeight(52),
             ),
             onPressed: last

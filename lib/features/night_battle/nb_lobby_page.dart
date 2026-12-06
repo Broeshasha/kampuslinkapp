@@ -134,14 +134,16 @@ class NbLobbyView extends StatelessWidget {
     final replay = tonight.replay;
     final children = <Widget>[
       if (g != null) ...[
-        _GameHero(game: g, now: now, onEnter: onEnter),
-        const SizedBox(height: KSpace.md),
-        _ReminderCard(
-          tonight: remind.remindOn(tonight.day),
+        _GameHero(
+          game: g,
+          now: now,
+          onEnter: onEnter,
+          reminded: remind.remindOn(tonight.day),
           everyNight: remind.everyNight,
-          onTonight: onRemindTonight,
-          onEveryNight: onEveryNight,
+          onRemindTonight: onRemindTonight,
         ),
+        const SizedBox(height: KSpace.md),
+        _ReminderCard(everyNight: remind.everyNight, onEveryNight: onEveryNight),
         const SizedBox(height: KSpace.md),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.xs),
@@ -171,11 +173,23 @@ extension on NbLobbyView {
   };
 }
 
+/// Tonight's game. Always one main button (6 Dec): «Remind me» before the
+/// room opens (then «Reminder set 20:20», tap again = off), «Enter» once
+/// it is open.
 class _GameHero extends StatelessWidget {
-  const _GameHero({required this.game, required this.now, this.onEnter});
+  const _GameHero({
+    required this.game,
+    required this.now,
+    this.onEnter,
+    this.reminded = false,
+    this.everyNight = false,
+    this.onRemindTonight,
+  });
   final NbGame game;
   final DateTime now;
   final void Function(NbGame game)? onEnter;
+  final bool reminded, everyNight;
+  final ValueChanged<bool>? onRemindTonight;
 
   @override
   Widget build(BuildContext context) {
@@ -228,31 +242,53 @@ class _GameHero extends StatelessWidget {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: started ? fc.live : fc.brand,
-                  foregroundColor: FhemtColors.onColor(started ? fc.live : fc.brand),
+                  backgroundColor: FhemtColors.mainFill(started ? fc.live : fc.brand),
+                  foregroundColor: FhemtColors.onMain,
                 ),
                 onPressed: onEnter == null ? null : () => onEnter!(game),
                 icon: const Icon(Icons.login_rounded),
                 label: Text(s.enter),
               ),
             )
-          else
+          else ...[
+            SizedBox(
+              width: double.infinity,
+              child: reminded
+                  ? OutlinedButton.icon(
+                      key: const ValueKey('nb-remind-tonight'),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                      // «every night» keeps tonight on: change it below
+                      onPressed: everyNight || onRemindTonight == null
+                          ? null
+                          : () => onRemindTonight!(false),
+                      icon: const Icon(Icons.notifications_active_rounded),
+                      label: Text(s.reminderSet(nbReminderTime(game))),
+                    )
+                  : FilledButton.icon(
+                      key: const ValueKey('nb-remind-tonight'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: FhemtColors.mainFill(fc.brand),
+                        foregroundColor: FhemtColors.onMain,
+                      ),
+                      onPressed: onRemindTonight == null ? null : () => onRemindTonight!(true),
+                      icon: const Icon(Icons.notifications_none_rounded),
+                      label: Text(s.remindMe),
+                    ),
+            ),
+            const SizedBox(height: KSpace.sm),
             Text(s.opensBefore, style: FType.small.copyWith(color: fc.textSoft)),
+          ],
         ],
       ),
     );
   }
 }
 
+/// «Remind me every night» (tonight's reminder is the hero's button).
 class _ReminderCard extends StatelessWidget {
-  const _ReminderCard({
-    required this.tonight,
-    required this.everyNight,
-    this.onTonight,
-    this.onEveryNight,
-  });
-  final bool tonight, everyNight;
-  final ValueChanged<bool>? onTonight, onEveryNight;
+  const _ReminderCard({required this.everyNight, this.onEveryNight});
+  final bool everyNight;
+  final ValueChanged<bool>? onEveryNight;
 
   @override
   Widget build(BuildContext context) {
@@ -262,24 +298,12 @@ class _ReminderCard extends StatelessWidget {
       color: fc.surface,
       borderRadius: BorderRadius.circular(KRadius.card),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          SwitchListTile(
-            key: const ValueKey('nb-remind-tonight'),
-            value: tonight || everyNight,
-            onChanged: everyNight ? null : onTonight,
-            secondary: const Icon(Icons.notifications_active_outlined),
-            title: Text(s.remindTonight),
-            subtitle: Text(s.remindHint),
-          ),
-          SwitchListTile(
-            key: const ValueKey('nb-remind-every'),
-            value: everyNight,
-            onChanged: onEveryNight,
-            secondary: const Icon(Icons.event_repeat_rounded),
-            title: Text(s.remindEveryNight),
-          ),
-        ],
+      child: SwitchListTile(
+        key: const ValueKey('nb-remind-every'),
+        value: everyNight,
+        onChanged: onEveryNight,
+        secondary: const Icon(Icons.event_repeat_rounded),
+        title: Text(s.remindEveryNight),
       ),
     );
   }

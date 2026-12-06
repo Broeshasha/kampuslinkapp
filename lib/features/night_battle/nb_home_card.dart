@@ -167,8 +167,8 @@ class _NbHomeCardViewState extends State<NbHomeCardView> {
               const SizedBox(width: KSpace.sm),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: live ? fc.live : accent,
-                  foregroundColor: FhemtColors.onColor(live ? fc.live : accent),
+                  backgroundColor: FhemtColors.mainFill(live ? fc.live : accent),
+                  foregroundColor: FhemtColors.onMain,
                   minimumSize: const Size(48, 48),
                   padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
                 ),
