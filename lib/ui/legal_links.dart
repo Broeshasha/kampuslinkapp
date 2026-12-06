@@ -20,23 +20,34 @@ class LegalLinksLine extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
     final small = Theme.of(context).textTheme.bodySmall;
+    // Small type, the two links side by side with a dot (6 Dec: no big gap
+    // between stacked links). Tap targets stay >= 48 dp (padded).
+    final link = TextButton.styleFrom(
+      minimumSize: const Size(48, 36),
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.xs),
+      textStyle: small?.copyWith(fontWeight: FontWeight.w600),
+      foregroundColor: kc.accentText,
+    );
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           l10n.legalAgree,
           textAlign: TextAlign.center,
           style: small?.copyWith(color: kc.textSecondary),
         ),
-        const SizedBox(height: KSpace.xs),
         Wrap(
           alignment: WrapAlignment.center,
-          spacing: KSpace.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             TextButton(
+              style: link,
               onPressed: () => openLegalPage(termsUrl),
               child: Text(l10n.legalTerms),
             ),
+            Text('·', style: small?.copyWith(color: kc.textSecondary)),
             TextButton(
+              style: link,
               onPressed: () => openLegalPage(privacyUrl),
               child: Text(l10n.legalPrivacy),
             ),
