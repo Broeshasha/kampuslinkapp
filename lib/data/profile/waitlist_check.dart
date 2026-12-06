@@ -23,12 +23,14 @@ const waitlistPayload = 'waitlist';
 const waitlistNotifiedKey = 'waitlist_notified_v1';
 const _waitlistNotificationId = 7200;
 
+/// University = FROZEN (founder, Dec 2026): only a bac stream (GE, LP, LE)
+/// can open now; an old university waitlist entry is never announced (its
+/// tap would lead to a bac-only onboarding).
 bool waitlistNowOffered(OnboardingOffers offers, WaitlistEntry? entry) =>
     entry != null &&
     entry.specialityId != null &&
-    (offers.offers(entry.specialityId, entry.year) ||
-        // a bac stream (GE, LP, LE): opened = its first subject is published
-        offers.bacStreams.any((b) => b.id == entry.specialityId && b.active));
+    // opened = its first subject is published
+    offers.bacStreams.any((b) => b.id == entry.specialityId && b.active);
 
 ({String title, String body}) waitlistTexts(
   String lang,

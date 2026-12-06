@@ -435,8 +435,10 @@ class SyncController extends Notifier<SyncState> {
   /// P1-ANALYTICS: allowed user properties + one streak_day per day.
   void _analyticsUser(Map<String, dynamic> me) {
     final year = me['academic_year'];
+    // was always 'univ' (bac students too); 'univ' is only the 1.4.0 accounts
+    final track = me['track'] ?? ref.read(catalogValueProvider)?.me['track'];
     Analytics.setUser(
-      track: 'univ',
+      track: track == 'bac' ? 'bac' : 'univ',
       year: year is String ? year : null,
       uiLang: ref.read(localeControllerProvider)?.languageCode,
     );

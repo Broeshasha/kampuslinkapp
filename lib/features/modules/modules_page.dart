@@ -126,6 +126,39 @@ class _ModulesBody extends ConsumerWidget {
   }
 }
 
+/// University = FROZEN: "Fhemt is now focused on the bac. Your university
+/// content stays available here." Top of the Study tab of a 1.4.0
+/// university account; no button, no offer.
+class UniversityFrozenNote extends StatelessWidget {
+  const UniversityFrozenNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final kc = context.kc;
+    return Container(
+      key: const ValueKey('university-frozen-note'),
+      padding: const EdgeInsets.all(KSpace.md),
+      decoration: BoxDecoration(
+        color: kc.surface,
+        borderRadius: BorderRadius.circular(KRadius.card),
+        border: Border.all(color: kc.border),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline_rounded, color: kc.textSecondary),
+          const SizedBox(width: KSpace.md),
+          Expanded(
+            child: Text(
+              FhemtStrings.of(context).universityFrozenNote,
+              style: TextStyle(color: kc.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ModuleList extends ConsumerWidget {
   const _ModuleList({required this.modules, required this.downloading});
 
@@ -143,6 +176,12 @@ class _ModuleList extends ConsumerWidget {
     final semester = ref.watch(currentSemesterProvider);
     final catalog = ref.watch(catalogValueProvider);
     final children = <Widget>[
+      // University = FROZEN (founder, Dec 2026): a calm note, nothing new
+      if (ref.watch(isUniversityProvider))
+        const Padding(
+          padding: EdgeInsets.only(top: KSpace.lg),
+          child: UniversityFrozenNote(),
+        ),
       Padding(
         padding: const EdgeInsetsDirectional.only(
           top: KSpace.lg,

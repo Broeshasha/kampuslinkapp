@@ -8,7 +8,8 @@ import 'package:kampuslink/core/config/phase2_flags.dart';
 import 'package:kampuslink/core/device/device_class.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/core/theme/app_theme.dart';
-import 'package:kampuslink/data/catalog/catalog.dart' show isBacProvider;
+import 'package:kampuslink/data/catalog/catalog.dart'
+    show isBacProvider, isUniversityProvider;
 import 'package:kampuslink/data/learning/feed_repository.dart';
 import 'package:kampuslink/data/learning/learning_providers.dart';
 import 'package:kampuslink/data/motivation/bac_readiness.dart';
@@ -44,6 +45,7 @@ Future<void> _pump(
   Size size = const Size(360, 800),
   double textScale = 1,
   String lang = 'en',
+  bool university = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -78,7 +80,8 @@ Future<void> _pump(
         sharedPrefsProvider.overrideWithValue(prefs),
         isSignedInProvider.overrideWithValue(true),
         isGuestProvider.overrideWithValue(guest),
-        isBacProvider.overrideWithValue(true),
+        isBacProvider.overrideWithValue(!university),
+        isUniversityProvider.overrideWithValue(university),
         founderToolsProvider.overrideWithValue(founder),
         phase2FlagsProvider.overrideWithValue(
           Phase2Flags(nightBattle: nightBattle, newLook: true, homeV2: true),
@@ -255,6 +258,44 @@ void main() {
     await _see(tester, find.byKey(const ValueKey('me-sign-out')));
     await _see(tester, find.byKey(const ValueKey('me-delete')));
     expect(find.textContaining('Shop'), findsNothing);
+  });
+
+  const frozenNote =
+      'Fhemt is now focused on the bac. '
+      'Your university content stays available here.';
+
+  testWidgets('university = frozen: My studies is read-only with the note', (
+    tester,
+  ) async {
+    await _pump(tester, university: true);
+    await _openSettings(tester);
+    final tile = find.byKey(const ValueKey('university-studies'));
+    expect(tile, findsOneWidget);
+    expect(find.textContaining(frozenNote), findsOneWidget);
+    // their own studies stay visible
+    expect(find.textContaining('Sciences expérimentales'), findsWidgets);
+    // read-only: no speciality change, a tap goes nowhere
+    expect(
+      find.descendant(
+        of: tile,
+        matching: find.byIcon(Icons.chevron_right_rounded),
+      ),
+      findsNothing,
+    );
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.byType(MeSettingsPage), findsOneWidget);
+  });
+
+  testWidgets('a bac student sees no university item in Settings', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _openSettings(tester);
+    expect(find.byKey(const ValueKey('university-studies')), findsNothing);
+    expect(find.textContaining(frozenNote), findsNothing);
+    expect(find.text('My year & semester'), findsNothing);
+    expect(find.textContaining('niversit'), findsNothing);
   });
 
   testWidgets('avatar: pick one, it stays (this phone)', (tester) async {

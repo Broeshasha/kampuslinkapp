@@ -216,6 +216,8 @@ class _SemesterBannerState extends ConsumerState<SemesterBanner> {
 
   @override
   Widget build(BuildContext context) {
+    // semesters are a university thing: never on a bac student's Home
+    if (!ref.watch(isUniversityProvider)) return const SizedBox.shrink();
     final now = widget.now ?? DateTime.now();
     final prefs = ref.watch(sharedPrefsProvider);
     final config = ref.watch(catalogValueProvider)?.config ?? const {};
