@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kampuslink/core/connectivity/connectivity.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/data/channels/channels_repository.dart';
 import 'package:kampuslink/data/core_loop/daily5_progress.dart';
@@ -107,6 +108,7 @@ void main() {
             sharedPrefsProvider.overrideWithValue(p),
             bacStreamProvider.overrideWithValue('se'),
             channelsRepositoryProvider.overrideWithValue(repo),
+            connectivityProvider.overrideWith((ref) => Stream.value(true)),
           ],
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
