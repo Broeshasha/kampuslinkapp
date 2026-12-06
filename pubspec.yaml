@@ -79,26 +79,10 @@ flutter:
       fonts:
         - asset: assets/fonts/NotoSansSymbols-Regular.ttf
 
-flutter_launcher_icons:
-  android: true
-  ios: false
-  image_path: "assets/icon/icon.png"
-  adaptive_icon_background: "#3E7BFA"
-  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
-  min_sdk_android: 21
-  web:
-    generate: true
-    image_path: "assets/icon/icon.png"
-    background_color: "#3E7BFA"
-    theme_color: "#3E7BFA"
-
-flutter_native_splash:
-  color: "#0E0F11"
-  image: "assets/icon/splash.png"
-  android_12:
-    image: "assets/icon/splash.png"
-    icon_background_color: "#0E0F11"
-  web: false
+# Fhemt brand (Dec 2026): the launcher icon (vector adaptive + monochrome), notification icons and the
+# animated Android 12 splash are made by `python tools/brand/build_brand.py`. The flutter_launcher_icons /
+# flutter_native_splash configs were removed on purpose: running those tools would overwrite the vector
+# icon and the animated splash. See docs/claude/SPLASH_BAC_YEAR.md.
 
 
 
