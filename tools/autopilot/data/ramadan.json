@@ -10,5 +10,6 @@
   "maghrib_quiet_before": 30,
   "maghrib_quiet_after": 30,
   "daily5_slots": {"after_school": "21:15", "after_dinner": "22:15", "late_evening": "22:45"},
-  "server_nudge": {"earliest": "22:00", "latest": "23:15"}
+  "server_nudge": {"earliest": "22:00", "latest": "23:15"},
+  "channel_window": {"from": "22:00", "to": "23:15"}
 }

@@ -58,7 +58,9 @@ List<String> channelTestLines(Map<String, dynamic>? r) {
     final why = <String>[
       if (c['switch_on'] != true) 'switch OFF',
       if (quiet != null) 'quiet time ($quiet)',
-      if (c['window_open'] != true) 'outside 13:05-21:59 / school hours',
+      if (c['window_open'] != true)
+        'outside the channel window (13:05-21:59, school hours; '
+            'Ramadan 22:00-23:15)',
       if ((c['bell_channels'] as num? ?? 0) == 0) 'no bell ON',
       if ((c['sent_today'] as num? ?? 0) >= (c['max_day'] as num? ?? 3))
         'already ${c['sent_today']} today',

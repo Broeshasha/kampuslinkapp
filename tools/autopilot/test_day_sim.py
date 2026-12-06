@@ -51,7 +51,7 @@ class Day(unittest.TestCase):
             for t, line in s.simulate(D(d), True):
                 if d == '2027-05-20' and line.startswith('Night Battle reminder'):
                     continue  # known: summer Maghrib vs 20:20 (seasonal NB time, part 2); the phone skips it
-                if line.startswith(('Server nudge', 'Phone reminder', 'Channel bell pushes start', 'Night Battle reminder')):
+                if line.startswith(('Server nudge', 'Phone reminder', 'Channel bell pushes start', 'Channel bell pushes 2', 'Night Battle reminder')):
                     self.assertIsNone(s.quiet_reason(D(d), t), f'{d} {s.fmt(t)} {line}')
 
     def test_maghrib_moves_the_after_school_reminder(self):
@@ -105,6 +105,25 @@ class Ramadan(unittest.TestCase):
         self.assertEqual(s.nudge_minute(d, None), 22 * 60)
         self.assertEqual(s.nudge_minute(D('2026-12-13'), 18 * 60 + 30, 'after_school'), 19 * 60 + 30)
         self.assertEqual(s.nudge_minute(D('2026-12-13'), 21 * 60, None), 21 * 60 + 30)
+
+    def test_channel_window(self):
+        # SQL 123: Ramadan channel bell pushes only 22:00-23:15; normal days 13:05-21:59 + school rule (unchanged)
+        r, n = D('2027-02-18'), D('2027-01-18')                                        # Thu in Ramadan, Mon normal
+        mg = s.maghrib(r)
+        self.assertFalse(s.channel_open(r, mg + 45))
+        self.assertFalse(s.channel_open(r, 21 * 60 + 59))
+        self.assertTrue(s.channel_open(r, 22 * 60) and s.channel_open(r, 22 * 60 + 30) and s.channel_open(r, 23 * 60 + 15))
+        self.assertFalse(s.channel_open(r, 23 * 60 + 16) or s.channel_open(r, 23 * 60 + 30))
+        self.assertFalse(s.channel_open(n, 13 * 60 + 5) or s.channel_open(n, 22 * 60))   # school Monday, night
+        self.assertTrue(s.channel_open(n, 17 * 60) and s.channel_open(n, 21 * 60 + 59))
+        self.assertTrue(s.channel_open(D('2027-01-19'), 13 * 60 + 5))                  # Tuesday afternoon
+        self.assertTrue(s.channel_open(D('2027-01-22'), 13 * 60 + 5) and not s.channel_open(D('2027-01-22'), 13 * 60 + 4))
+        cfg = dict(s.RAMADAN)
+        self.assertEqual(s.ramadan_cfg(r, {**cfg, 'channel_window': 'x'})['channel_window'], (1320, 1395))
+        self.assertEqual(s.ramadan_cfg(r, {**cfg, 'channel_window': {'from': '23:00', 'to': '22:00'}})['channel_window'], (1320, 1395))
+        self.assertIsNone(s.ramadan_cfg(r, {k: v for k, v in cfg.items() if k != 'channel_window'})['channel_window'])
+        lines = [(t, l) for t, l in s.simulate(r, True) if l.startswith('Channel bell pushes 22:00-23:15')]
+        self.assertEqual([t for t, _ in lines], [22 * 60])
 
     def test_broken_config_falls_back(self):
         self.assertIsNone(s.ramadan_cfg(D('2027-02-15'), {'from': 'x', 'to': '2027-03-09'}))

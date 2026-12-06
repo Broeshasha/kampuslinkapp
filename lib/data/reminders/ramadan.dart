@@ -52,9 +52,17 @@ class RamadanDay {
     required this.nbStart,
     required this.nbReminderBefore,
     required this.slots,
+    this.channelFrom,
+    this.channelTo,
   });
 
   final int nightFrom, maghribBefore, maghribAfter, nbStart, nbReminderBefore;
+
+  /// SQL 123 channel_window: channel bell pushes only between these minutes
+  /// (22:00-23:15). Both null = no channel_window in the setting: the normal
+  /// 13:05-21:59 window. A broken value = 22:00 / 23:15. SAME as SQL
+  /// _ramadan_cfg and tools/autopilot/day_sim.py.
+  final int? channelFrom, channelTo;
 
   /// slot id -> Ramadan minute ('after_school' -> 21:15).
   final Map<String, int> slots;
@@ -108,7 +116,16 @@ class RamadanConfig {
         if (m >= 0) slots['${e.key}'] = m;
       }
     }
+    int? cFrom, cTo;
+    if (raw.containsKey('channel_window')) {
+      final w = raw['channel_window'];
+      cFrom = hmOr(w is Map ? w['from'] : null, 22 * 60);
+      cTo = hmOr(w is Map ? w['to'] : null, 23 * 60 + 15);
+      if (cFrom > cTo) (cFrom, cTo) = (22 * 60, 23 * 60 + 15);
+    }
     return RamadanDay(
+      channelFrom: cFrom,
+      channelTo: cTo,
       nightFrom: hmOr(raw['night_quiet_from'], 22 * 60),
       maghribBefore: _minutesOr(raw['maghrib_quiet_before'], 30, 180),
       maghribAfter: _minutesOr(raw['maghrib_quiet_after'], 30, 180),

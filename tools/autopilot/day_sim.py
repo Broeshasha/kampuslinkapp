@@ -113,7 +113,29 @@ def ramadan_cfg(day: dt.date, cfg: dict | None = None) -> dict | None:
         'slots': {k: _hm_or(v, -1) for k, v in slots.items() if _hm_or(v, -1) >= 0},
         'nudge_earliest': _hm_or(nudge.get('earliest'), 22 * 60),
         'nudge_latest': _hm_or(nudge.get('latest'), 23 * 60 + 15),
+        'channel_window': _channel_window(r),
     }
+
+
+def _channel_window(r: dict) -> tuple[int, int] | None:
+    """SQL 123: channel bell pushes in Ramadan only channel_window from-to (22:00-23:15). No key = None (the normal
+    13:05-21:59 window); a broken value = 22:00 / 23:15 (SAME as SQL _ramadan_cfg and ramadan.dart)."""
+    if 'channel_window' not in r:
+        return None
+    w = r['channel_window'] if isinstance(r['channel_window'], dict) else {}
+    a, b = _hm_or(w.get('from'), 22 * 60), _hm_or(w.get('to'), 23 * 60 + 15)
+    return (a, b) if a <= b else (22 * 60, 23 * 60 + 15)
+
+
+def channel_open(day: dt.date, minute: int) -> bool:
+    """SAME as SQL public._push_channel_open (123) and the channel part of _push_batch_at: 13:05-21:59 (Ramadan with
+    a channel_window: from-to), never in school hours (Tue from 12:00, Fri/Sat any time, else from 17:00). The quiet
+    rule (night / school / Maghrib) is checked on top of this."""
+    r = ramadan_cfg(day)
+    cw = r['channel_window'] if r else None
+    a, b = cw if cw else (13 * 60 + 5, 21 * 60 + 59)
+    school_end = {1: 12 * 60, 4: 0, 5: 0}.get(day.weekday(), 17 * 60)
+    return a <= minute <= b and minute >= school_end
 
 
 def night_from(day: dt.date) -> int:
@@ -272,11 +294,17 @@ def simulate(day: dt.date, nb_on: bool | None = None) -> list[tuple[int, str]]:
                          + f', night quiet from {fmt(rcfg["night_from"])}, Night Battle {fmt(rcfg["nb_start"])}, '
                            'school hours unchanged')
     if PLAN['channel_pushes']['enabled']:
-        t = next_tick_allowed(day, hm(PLAN['channel_pushes']['from']))
-        if t is not None and t <= hm(PLAN['channel_pushes']['to']):
+        cw = rcfg['channel_window'] if rcfg else None
+        end = cw[1] if cw else hm(PLAN['channel_pushes']['to'])
+        t = next((x for x in range(0, 24 * 60, 15) if channel_open(day, x) and quiet_reason(day, x) is None), None)
+        if t is not None and cw:
+            add(t, f'Channel bell pushes {fmt(cw[0])}-{fmt(cw[1])} (Ramadan; bell ON only, max 3 a day per student, '
+                   'one per channel, every 15 min, never in a quiet time)')
+            add(end, 'Channel bell pushes end for today')
+        elif t is not None:
             add(t, 'Channel bell pushes start (bell ON only, max 3 a day per student, one per channel, every 15 min '
                    f'until {PLAN["channel_pushes"]["to"]}, never in a quiet time)')
-            add(hm(PLAN['channel_pushes']['to']), 'Channel bell pushes end for today')
+            add(end, 'Channel bell pushes end for today')
     add(hm(PLAN['home_phases']['evening']), 'Home switches to EVENING: sessions, Night Battle, challenges')
     m = maghrib(day)
     if m is not None:

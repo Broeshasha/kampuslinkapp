@@ -29,6 +29,24 @@ void main() {
     expect(d.slotMinuteFor('19:00'), isNull); // own time: unchanged
   });
 
+  test(
+    'SQL 123 channel window: 22:00-23:15, broken = default, none = normal',
+    () {
+      final d = DateTime(2027, 2, 15);
+      final w = cfg.on(d)!;
+      expect((w.channelFrom, w.channelTo), (22 * 60, 23 * 60 + 15));
+      RamadanDay on(Object? v) =>
+          RamadanConfig({...file, 'channel_window': v}).on(d)!;
+      expect((on('x').channelFrom, on('x').channelTo), (22 * 60, 23 * 60 + 15));
+      expect(on({'from': '22:30', 'to': '23:00'}).channelFrom, 22 * 60 + 30);
+      expect(on({'from': '22:30', 'to': 'x'}).channelTo, 23 * 60 + 15);
+      final swapped = on({'from': '23:00', 'to': '22:00'});
+      expect((swapped.channelFrom, swapped.channelTo), (22 * 60, 23 * 60 + 15));
+      final none = RamadanConfig({...file}..remove('channel_window')).on(d)!;
+      expect((none.channelFrom, none.channelTo), (null, null));
+    },
+  );
+
   test("the normal slot times are the app's slot times", () {
     expect(normalSlotTimes, reminderSlotTimes);
   });

@@ -127,7 +127,8 @@ Future<List<String>> remindDiagnostics({
     final today = r.on(algiersWall(DateTime.now()));
     return '${r.from} .. ${r.to}${r.estimated ? ' (estimated)' : ''}'
         '${r.enabled ? '' : ' SWITCHED OFF'}; today: '
-        '${today == null ? 'no' : 'YES (night quiet ${_hm(today.nightFrom)}, Night Battle ${_hm(today.nbStart)})'}';
+        '${today == null ? 'no' : 'YES (night quiet ${_hm(today.nightFrom)}, Night Battle ${_hm(today.nbStart)}, '
+                  'channel pushes ${today.channelFrom == null ? '13:05-21:59' : '${_hm(today.channelFrom!)}-${_hm(today.channelTo!)}'})'}';
   });
   await add('NB pushes received', () async {
     final log = prefs.getStringList(nbPushLogKey) ?? const [];
