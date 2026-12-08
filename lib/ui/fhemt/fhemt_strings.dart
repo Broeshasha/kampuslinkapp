@@ -44,6 +44,8 @@ class FhemtStrings {
   // ---------------------------------------------------------------- Tabs
   String get tabHome => _t('الرئيسية', 'Accueil', 'Home');
   String get tabStudy => _t('الدراسة', 'Étudier', 'Study');
+  // العب = "play" (the Play tab: games, Night Battle, league).
+  String get tabPlay => _t('العب', 'Jouer', 'Play');
   // مقاطع = "clips" (the Reels tab).
   String get tabReels => _t('مقاطع', 'Reels', 'Reels');
   // حسابي = "my account".

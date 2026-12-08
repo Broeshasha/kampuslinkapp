@@ -8,20 +8,13 @@ import '../core/config/app_config.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/tokens.dart';
 import '../features/daily5/fhemt_frame.dart';
+import '../features/play/resume_bar.dart';
 import '../ui/fhemt/fhemt_strings.dart';
 import '../ui/fhemt/nav_bar.dart';
 import '../ui/fhemt/tokens.dart' show FhemtThemeX;
 import '../ui/storage_banner.dart';
 import 'home_live_signal.dart';
-
-/// Tab order of the shell (router branches in the same order).
-abstract final class ShellTab {
-  static const home = 0;
-  static const study = 1;
-  static const reels = 2;
-  static const me = 3;
-  static const count = 4;
-}
+import 'shell_tabs.dart';
 
 /// How many pages are stacked in one tab's navigator. A tab shows the nav
 /// bar only on its first page: a module, a map, a settings page... pushed
@@ -66,16 +59,21 @@ class TabDepthObserver extends NavigatorObserver {
 
 /// One observer per tab, kept for the life of the router.
 class ShellObservers {
-  final tabs = List.generate(ShellTab.count, (_) => TabDepthObserver());
+  final tabs = List.generate(
+    AppTab.values.length,
+    (_) => TabDepthObserver(),
+  );
 
   /// true = the current tab shows a page above its root: no nav bar.
   bool fullScreen(int tab) => tabs[tab].depth.value > 1;
 }
 
-/// The 4-tab frame (Phase 2): Home / Study / Reels / Me.
-/// compact (<600): the floating Fhemt pill (icons, the active tab named).
-/// medium: rail with labels. expanded (>=840): extended rail.
-class AppShell extends StatefulWidget {
+/// The tab frame (Phase 2; Home v2 brief A): Home / Study / Play / Me by
+/// default, the list itself from the server (nav_tabs, [shellTabsProvider]).
+/// compact (<600): the floating Fhemt pill (icons, the active tab named)
+/// with the resume bar above it. medium: rail with labels. expanded
+/// (>=840): extended rail.
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({
     super.key,
     required this.navigationShell,
@@ -86,10 +84,10 @@ class AppShell extends StatefulWidget {
   final ShellObservers observers;
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends ConsumerState<AppShell> {
   final _hide = NavHideController();
 
   StatefulNavigationShell get _shell => widget.navigationShell;
@@ -100,15 +98,23 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  void _go(int index) {
+  /// [branch] = AppTab.branch (router branch index).
+  void _go(int branch) {
     _hide.show();
-    _shell.goBranch(index, initialLocation: index == _shell.currentIndex);
+    _shell.goBranch(branch, initialLocation: branch == _shell.currentIndex);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = FhemtStrings.of(context);
-    final tabs = fhemtTabs(s);
+    final visible = ref.watch(shellTabsProvider);
+    final tabs = fhemtTabs(s, visible);
+    // position of the current branch in the visible list (-1: a tab the
+    // server does not list any more, e.g. opened by a link)
+    final selected = visible.indexWhere(
+      (t) => t.branch == _shell.currentIndex,
+    );
+    void goVisible(int i) => _go(visible[i].branch);
     final depth = widget.observers.tabs[_shell.currentIndex].depth;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -118,23 +124,23 @@ class _AppShellState extends State<AppShell> {
             valueListenable: depth,
             builder: (context, _, _) {
               final full = widget.observers.fullScreen(_shell.currentIndex);
-              final index = _shell.currentIndex;
+              final home = _shell.currentIndex == AppTab.home.branch;
               return Scaffold(
                 // Home runs behind the floating pill (as before).
-                extendBody: !full && index == ShellTab.home,
+                extendBody: !full && home,
                 body: NotificationListener<ScrollNotification>(
                   // Home: the pill hides on scroll down, back on scroll up
                   // (other tabs keep it: they do not run behind it)
-                  onNotification: (n) =>
-                      index == ShellTab.home ? _hide.handle(n) : false,
+                  onNotification: (n) => home ? _hide.handle(n) : false,
                   child: _shell,
                 ),
                 bottomNavigationBar: full
                     ? null
                     : _BottomBar(
                         hide: _hide,
-                        selectedIndex: index,
-                        onSelected: _go,
+                        tabs: visible,
+                        selectedIndex: selected,
+                        onSelected: goVisible,
                       ),
               );
             },
@@ -148,20 +154,28 @@ class _AppShellState extends State<AppShell> {
                 // the rail stays on screen inside a subject: its colour
                 ValueListenableBuilder(
                   valueListenable: NavSubject.current,
-                  builder: (context, subject, _) => NavigationRail(
-                    indicatorColor: subject == null
+                  builder: (context, subject, _) {
+                    // Play: the amber pill (brief A)
+                    final play =
+                        selected >= 0 && visible[selected] == AppTab.play;
+                    return NavigationRail(
+                    indicatorColor: play
+                        ? playAmber
+                        : subject == null
                         ? null
                         : context.fc.subjectTint(subject),
-                    selectedIconTheme: subject == null
+                    selectedIconTheme: play
+                        ? const IconThemeData(color: onPlayAmber)
+                        : subject == null
                         ? null
                         : IconThemeData(color: context.fc.subject(subject)),
                     extended: extended,
-                    selectedIndex: _shell.currentIndex,
+                    selectedIndex: selected < 0 ? null : selected,
                     onDestinationSelected: (i) {
-                      if (i != _shell.currentIndex) {
+                      if (i != selected) {
                         HapticFeedback.selectionClick();
                       }
-                      _go(i);
+                      goVisible(i);
                     },
                     labelType: extended
                         ? NavigationRailLabelType.none
@@ -174,7 +188,8 @@ class _AppShellState extends State<AppShell> {
                           label: Text(t.label),
                         ),
                     ],
-                  ),
+                  );
+                  },
                 ),
                 VerticalDivider(
                   width: 1,
@@ -191,6 +206,17 @@ class _AppShellState extends State<AppShell> {
                         margin: EdgeInsets.all(KSpace.sm),
                       ),
                       Expanded(child: _shell),
+                      // the resume bar on tab roots only
+                      ValueListenableBuilder<int>(
+                        valueListenable: depth,
+                        builder: (context, _, _) =>
+                            widget.observers.fullScreen(_shell.currentIndex)
+                            ? const SizedBox.shrink()
+                            : const Padding(
+                                padding: EdgeInsets.only(top: KSpace.sm),
+                                child: FhemtFrame(child: ResumeBar()),
+                              ),
+                      ),
                     ],
                   ),
                 ),
@@ -208,11 +234,13 @@ class _AppShellState extends State<AppShell> {
 class _BottomBar extends ConsumerWidget {
   const _BottomBar({
     required this.hide,
+    required this.tabs,
     required this.selectedIndex,
     required this.onSelected,
   });
 
   final NavHideController hide;
+  final List<AppTab> tabs;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
@@ -236,15 +264,30 @@ class _BottomBar extends ConsumerWidget {
         FhemtFrame(
           child: ValueListenableBuilder<bool>(
             valueListenable: hide,
-            builder: (context, hidden, _) => ValueListenableBuilder(
-              valueListenable: NavSubject.current,
-              builder: (context, subject, _) => FhemtNavBar(
-                selectedIndex: selectedIndex,
-                onSelected: onSelected,
-                hidden: hidden,
-                live: live,
-                subject: subject,
-              ),
+            builder: (context, hidden, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // «Continue …» above the pill; leaves with it on scroll
+                IgnorePointer(
+                  ignoring: hidden,
+                  child: AnimatedOpacity(
+                    opacity: hidden ? 0 : 1,
+                    duration: KMotion.normal,
+                    child: const ResumeBar(),
+                  ),
+                ),
+                ValueListenableBuilder(
+                  valueListenable: NavSubject.current,
+                  builder: (context, subject, _) => FhemtNavBar(
+                    tabs: tabs,
+                    selectedIndex: selectedIndex,
+                    onSelected: onSelected,
+                    hidden: hidden,
+                    live: live,
+                    subject: subject,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

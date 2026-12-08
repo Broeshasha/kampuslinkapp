@@ -105,7 +105,7 @@ class ProfilePage extends ConsumerWidget {
         const SizedBox(height: KSpace.xl),
         const GuestSaveCard(),
         const _StreakCard(),
-        const _DivisionCard(),
+        const DivisionCard(),
         const _ThisWeek(),
         const _BacJourney(),
         const _Library(),
@@ -546,8 +546,8 @@ Color divisionColour(FhemtColors fc, Division d) => switch (d) {
 
 /// Only a REAL division (the weekly league row). None yet: an invitation
 /// to the Night Battle (when it is on), never a made-up «Bronze».
-class _DivisionCard extends ConsumerWidget {
-  const _DivisionCard();
+class DivisionCard extends ConsumerWidget {
+  const DivisionCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

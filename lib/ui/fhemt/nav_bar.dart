@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart' show HapticFeedback;
 
+import '../../app/shell_tabs.dart';
 import '../../core/theme/tokens.dart';
 import 'fhemt_strings.dart';
 import 'look.dart';
@@ -152,33 +153,70 @@ class _NavSubjectScopeState extends State<NavSubjectScope> {
 
 @immutable
 class FhemtTab {
-  const FhemtTab(this.icon, this.selectedIcon, this.label);
+  const FhemtTab(this.icon, this.selectedIcon, this.label, {this.id});
   final IconData icon, selectedIcon;
   final String label;
+
+  /// Which tab (null in old callers that only draw icons).
+  final AppTab? id;
+
+  /// Play is the highlighted tab (amber pill when active, brief A).
+  bool get highlighted => id == AppTab.play;
 }
 
-List<FhemtTab> fhemtTabs(FhemtStrings s) => [
-  FhemtTab(Icons.home_outlined, Icons.home_rounded, s.tabHome),
-  FhemtTab(Icons.menu_book_outlined, Icons.menu_book_rounded, s.tabStudy),
-  FhemtTab(
+/// The Play pill colour (founder brief 8 Dec: amber #FFB703).
+const playAmber = Color(0xFFFFB703);
+
+/// Dark text / icon on the amber pill (AA: about 10:1).
+const onPlayAmber = Color(0xFF1B1300);
+
+FhemtTab fhemtTab(FhemtStrings s, AppTab t) => switch (t) {
+  AppTab.home => FhemtTab(
+    Icons.home_outlined,
+    Icons.home_rounded,
+    s.tabHome,
+    id: t,
+  ),
+  AppTab.study => FhemtTab(
+    Icons.menu_book_outlined,
+    Icons.menu_book_rounded,
+    s.tabStudy,
+    id: t,
+  ),
+  AppTab.play => FhemtTab(
+    Icons.sports_esports_outlined,
+    Icons.sports_esports_rounded,
+    s.tabPlay,
+    id: t,
+  ),
+  AppTab.reels => FhemtTab(
     Icons.video_library_outlined,
     Icons.video_library_rounded,
     s.tabReels,
+    id: t,
   ),
-  FhemtTab(
+  AppTab.me => FhemtTab(
     Icons.account_circle_outlined,
     Icons.account_circle_rounded,
     s.tabMe,
+    id: t,
   ),
-];
+};
 
-/// Floating 4-tab pill (DESIGN_SPEC 5): 60 high, icons only, the active
+/// The nav items in [tabs] order (default Home · Study · Play · Me).
+List<FhemtTab> fhemtTabs(
+  FhemtStrings s, [
+  List<AppTab> tabs = defaultShellTabs,
+]) => [for (final t in tabs) fhemtTab(s, t)];
+
+/// Floating tab pill (DESIGN_SPEC 5; tabs from the server, brief A): 60 high, icons only, the active
 /// tab named inside a capsule in [accent]. Glass, or solid in lite mode.
 class FhemtNavBar extends StatelessWidget {
   const FhemtNavBar({
     super.key,
     required this.selectedIndex,
     required this.onSelected,
+    this.tabs = defaultShellTabs,
     this.accent,
     this.subject,
     this.live = const LiveSignalState.none(),
@@ -187,6 +225,9 @@ class FhemtNavBar extends StatelessWidget {
 
   static const double height = 60;
 
+  /// The tabs shown, in order; [selectedIndex] / [onSelected] are positions
+  /// in this list (-1 = none selected).
+  final List<AppTab> tabs;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
@@ -203,7 +244,7 @@ class FhemtNavBar extends StatelessWidget {
     final fc = context.fc;
     final look = FhemtLook.of(context);
     final s = FhemtStrings.of(context);
-    final tabs = fhemtTabs(s);
+    final tabs = fhemtTabs(s, this.tabs);
     final sub = subject == FSubject.general ? null : subject;
     final a = sub != null ? fc.subject(sub) : (accent ?? fc.brand);
     // active item: text/icon colour and its capsule fill
@@ -242,7 +283,9 @@ class FhemtNavBar extends StatelessWidget {
                           accent: a,
                           fg: fg,
                           fill: fill,
-                          live: i == 0 ? live : const LiveSignalState.none(),
+                          live: tabs[i].id == AppTab.home
+                              ? live
+                              : const LiveSignalState.none(),
                           onTap: () {
                             if (i != selectedIndex) {
                               HapticFeedback.selectionClick();
@@ -287,7 +330,12 @@ class _NavItem extends StatelessWidget {
     final fc = context.fc;
     final look = FhemtLook.of(context);
     final s = FhemtStrings.of(context);
-    final fg = selected ? this.fg : fc.textSoft;
+    // Play: amber pill when active, an amber icon when not (brief A)
+    final amber = tab.highlighted;
+    final fg = selected
+        ? (amber ? onPlayAmber : this.fg)
+        : (amber ? fc.readable(playAmber) : fc.textSoft);
+    final fill = amber ? playAmber : this.fill;
     final liveText = switch (live.kind) {
       LiveSignalKind.live => ', ${s.liveNow}',
       LiveSignalKind.countdown => ', ${s.liveIn(live.minutesLeft)}',
@@ -318,7 +366,9 @@ class _NavItem extends StatelessWidget {
             decoration: BoxDecoration(
               color: selected ? fill : Colors.transparent,
               borderRadius: BorderRadius.circular(FRadius.pill),
-              boxShadow: selected && look.glow ? FElev.glow(accent) : null,
+              boxShadow: selected && look.glow
+                  ? FElev.glow(amber ? playAmber : accent)
+                  : null,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
