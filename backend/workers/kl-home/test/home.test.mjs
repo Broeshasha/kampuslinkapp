@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHome, realCounts, verifiedUser, handle } from '../worker.js';
+import { buildHome, realCounts, verifiedUser, handle, v2Shelf, appRoute } from '../worker.js';
 
 const NOW = Date.parse('2026-12-15T17:00:00Z');
 const state = (o = {}) => ({
@@ -123,4 +123,68 @@ test('request: one Supabase call, then the cache; signed out -> 401', async () =
     { ...deps, fetch: async () => new Response('{}', { status: 401 }) });
   assert.equal(refused.status, 401);
   assert.equal((await handle(new Request('https://kl-home.test/other'), env, null, deps)).status, 404);
+});
+
+// ------------------------------------------------------------- Home v2 shelves (not deployed until founder yes)
+
+test('v2: no config -> no v2 shelf (local rules build the Home); shelves_v = 2', () => {
+  const h = buildHome(state(), {}, NOW);
+  assert.equal(h.shelves_v, 2);
+  assert.equal(h.shelves.length, 0);
+});
+
+test('v2: hero hint from today_plan of the stream, done from the server state', () => {
+  const cfg = { today_plan: { se: { subject: 'physics', chapter: '3002-ch2', minutes: 12, title: { ar: 'خطة', fr: 'Plan' } } } };
+  const h = buildHome(state({ daily5_today: true }), cfg, NOW);
+  const hero = h.shelves.find((s) => s.type === 'hero');
+  assert.deepEqual(hero.data, { done: true, subject: 'physics', chapter: '3002-ch2', minutes: 12 });
+  assert.deepEqual(hero.title, { ar: 'خطة', fr: 'Plan' });
+  assert.equal(buildHome(state({ stream: 'm' }), cfg, NOW).shelves.some((s) => s.type === 'hero'), false);
+});
+
+test('v2: bac papers of the stream only, items need a title, routes are app routes only', () => {
+  const cfg = {
+    bac_papers: {
+      se: [
+        { id: 'p1', title: 'Bac 2025 SVT', route: '/modules/3001' },
+        { id: 'p2', title: 'Bac 2024', route: 'https://evil.example/x' },
+        { id: 'p3' },
+      ],
+    },
+  };
+  const h = buildHome(state(), cfg, NOW);
+  const p = h.shelves.find((s) => s.type === 'bac_papers');
+  assert.deepEqual(p.items.map((i) => i.id), ['p1', 'p2']);
+  assert.equal(p.items[0].route, '/modules/3001');
+  assert.equal('route' in p.items[1], false);
+  assert.equal(p.items[0].kind, 'paper');
+  assert.equal(buildHome(state({ stream: 'm' }), cfg, NOW).shelves.length, 0);
+});
+
+test('v2: config shelves cleaned (caps, rank hints, counts, empty shelves dropped); old types unchanged', () => {
+  const many = Array.from({ length: 20 }, (_, i) => ({ id: `q${i}`, title: `Q${i}`, kind: 'question', count: 3 }));
+  const cfg = {
+    shelves: [
+      { id: 'fix', type: 'list_rows', title: 'Fix', items: many, rank: { position: 3, weight: 0.4, x: 1 }, see_all: '/review' },
+      { id: 'grid', type: 'quick_picks', items: many },
+      { id: 'season', type: 'seasonal', title: 'Ramadan', kicker: { ar: 'ك' }, items: [] },
+      { id: 'season2', type: 'seasonal', title: 'Winter', kicker: 'k', items: [{ id: 'a', title: 'A', minutes: 5, name: 'Sara' }] },
+      { id: 'bad', type: 'list_rows', see_all: '//evil', rank: { position: 99 }, items: [{ id: 'b', title: 'B' }] },
+      { id: 'mocks', type: 'mocks' },
+    ],
+  };
+  const h = buildHome(state(), cfg, NOW);
+  assert.deepEqual(h.shelves.map((s) => s.id), ['fix', 'grid', 'season2', 'bad', 'mocks']);
+  const fix = h.shelves[0];
+  assert.equal(fix.items.length, 12);
+  assert.deepEqual(fix.rank, { position: 3, weight: 0.4 });
+  assert.equal(fix.see_all, '/review');
+  assert.equal('count' in fix.items[0], false);
+  assert.equal(h.shelves[1].items.length, 9);
+  assert.deepEqual(h.shelves[2].items[0], { id: 'a', title: 'A', minutes: 5 }); // unknown keys (a name) never travel
+  assert.equal('see_all' in h.shelves[3], false);
+  assert.equal('rank' in h.shelves[3], false);
+  assert.equal(v2Shelf({ type: 'unknown' }), null);
+  assert.equal(appRoute('/reels?module=3002&lessons=1,2'), '/reels?module=3002&lessons=1,2');
+  assert.equal(appRoute('javascript:alert(1)'), null);
 });
