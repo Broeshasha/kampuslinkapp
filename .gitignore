@@ -74,3 +74,7 @@ backend/sql/local_test/*.log
 **/*.jks
 **/*.keystore
 **/key.properties
+
+# Play Store pictures: made on the PC by tools/store/make_screenshots.ps1 (big files, never committed)
+/store/play/screenshots/
+/store/play/feature_graphic/

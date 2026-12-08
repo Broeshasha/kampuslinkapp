@@ -6,20 +6,24 @@
 // 1. RAW: 8 app screens per language, 360x760 dp at 3x  -> build/store_raw/NN_<lang>.png (not committed)
 // 2. COMPOSE: navy #14213D frame, one big caption (white + amber #FFB703), the phone screen below
 //                                                         -> store/play/screenshots/<lang>/NN_<name>.png (1080x1920)
-// 3. FEATURE GRAPHIC: icon + "فهمت / Fhemt" + one line   -> store/play/feature_graphic/feature_graphic_<lang>.png
-//    (1024x500). The icon is store/play/icon/icon_512.png, else assets/brand/icon_full.svg, else a drawn
-//    placeholder (navy rounded square, thin amber frame, white Arabic ڡ with an amber 4-point sparkle as its dot).
+// 3. FEATURE GRAPHIC: the Fhemt mark (FhemtLogo, lib/ui/fhemt/fhemt_logo.dart, same drawing as the app icon)
+//    + "Fhemt | فهمت" + one line             -> store/play/feature_graphic/feature_graphic_<lang>.png (1024x500)
 //
-// HONESTY (users are minors): no fake player counts, no "#1". The Night Battle board shows only "You" and names
-// marked Demo / Démo / تجريبي. The bot is labelled as a bot by the app itself. Scores, streak and progress are SAMPLE
-// values of the one student on the screen. Content: real CDN content (physics 3002 lesson titles, lessons 500-501,
-// mock exam 73 exercise 1 = real bac 2025 exercise; tools/store/make_fixtures.py) and the reviewed SVT chapter 2
-// items (test_screens/fixtures/games_svt_ch2.json).
+// The 8 screens (app of Dec 2026: nav bar Home · Study · Play · Me): 01 Home (hero "Today's plan" + shelves),
+// 02 Play tab, 03 Night Battle live board, 04 a lesson opened offline, 05 Reels, 06 a subject channel opened at
+// "New messages", 07 Me (streak), 08 a mock exam with its solution.
+//
+// HONESTY (users are minors): no fake player counts, no "#1", no reaction / vote counts (the channel shows none).
+// The Night Battle board shows only "You" and names marked Demo / Démo / تجريبي. The bot is labelled as a bot by the
+// app itself. Scores, streak and progress are SAMPLE values of the one student on the screen (a generated
+// pseudonym, no real name, no school, no wilaya). Content: real CDN content (physics 3002 lesson titles, lessons
+// 500-501, mock exam 73 exercise 1 = real bac 2025 exercise; tools/store/make_fixtures.py), the reviewed SVT
+// chapter 2 items (test_screens/fixtures/games_svt_ch2.json) and the channel builder's real physics posts
+// (test_screens/fixtures/feed_se_physics.json).
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
@@ -28,23 +32,24 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:kampuslink/app/app.dart';
 import 'package:kampuslink/app/router.dart';
 import 'package:kampuslink/core/auth/auth_controller.dart';
-import 'package:kampuslink/core/auth/auth_repository.dart';
 import 'package:kampuslink/core/config/founder.dart';
 import 'package:kampuslink/core/config/phase2_flags.dart';
 import 'package:kampuslink/core/connectivity/connectivity.dart';
+import 'package:kampuslink/core/logging/logger.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/assess/assess_models.dart';
 import 'package:kampuslink/data/assess/assess_store.dart';
 import 'package:kampuslink/data/bundle/bundle_importer.dart';
 import 'package:kampuslink/data/catalog/catalog.dart';
+import 'package:kampuslink/data/channels/channel_reads.dart';
+import 'package:kampuslink/data/channels/channels_repository.dart';
 import 'package:kampuslink/data/core_loop/core_loop_repository.dart';
 import 'package:kampuslink/data/core_loop/daily5_progress.dart';
 import 'package:kampuslink/data/core_loop/streak_info.dart';
@@ -62,20 +67,18 @@ import 'package:kampuslink/data/reminders/exact_reminders.dart';
 import 'package:kampuslink/data/reminders/nb_alarms.dart';
 import 'package:kampuslink/data/reminders/reminder_controller.dart';
 import 'package:kampuslink/data/reminders/reminder_notifier.dart';
-import 'package:kampuslink/data/reminders/reminder_state.dart';
 import 'package:kampuslink/data/reminders/reminder_texts.dart';
 import 'package:kampuslink/data/sync/outbox_repository.dart';
 import 'package:kampuslink/data/unlock/unlock_stages.dart';
 import 'package:kampuslink/features/assess/exam_pages.dart';
-import 'package:kampuslink/features/daily5/daily5_page.dart';
 import 'package:kampuslink/features/daily5/fhemt_frame.dart';
 import 'package:kampuslink/features/night_battle/nb_game_page.dart';
 import 'package:kampuslink/features/night_battle/nb_models.dart';
 import 'package:kampuslink/features/night_battle/nb_repository.dart';
 import 'package:kampuslink/features/onboarding/onboarding_status.dart';
-import 'package:kampuslink/features/reminders/reminders_page.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:kampuslink/ui/fhemt/games/level_game_view.dart';
+import 'package:kampuslink/ui/fhemt/fhemt_logo.dart';
 import 'package:kampuslink/ui/fhemt/games_strings.dart';
 import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -92,52 +95,70 @@ const langs = ['ar', 'fr', 'en'];
 /// (file name, caption per language). [[...]] = the amber words. Each caption was checked against the code
 /// (see store/play/README.md, "Honesty check").
 const shots = <(String, Map<String, String>)>[
-  ('01_night_battle', {
-    'en': 'Live at [[20:30]], Saturday to Thursday, with students across Algeria',
-    'fr': "En direct à [[20:30]], du samedi au jeudi, avec des élèves de toute l'Algérie",
-    'ar': 'مباشرةً على [[20:30]]، من السبت إلى الخميس، مع تلاميذ من كل الجزائر',
+  // the new Home: hero "Today's plan" + shelves, nav bar Home · Study · Play · Me
+  ('01_home', {
+    'en': 'Every day, [[your plan]]: what to study next',
+    'fr': 'Chaque jour, [[ton plan]] : quoi réviser ensuite',
+    // "Every day, your plan: what to revise next"
+    'ar': 'كل يوم [[خطتك]]: ماذا تراجع الآن',
   }),
-  ('02_game_vs_bot', {
+  // the Play tab: tonight's Night Battle, quick match vs the (labelled) bot, the worlds of each subject
+  ('02_play', {
     'en': 'Learn by playing: [[levels]] chapter by chapter',
     'fr': 'Apprends en jouant : des [[niveaux]] chapitre par chapitre',
+    // "Learn while you play: levels for every unit"
     'ar': 'تعلّم وأنت تلعب: [[مستويات]] لكل وحدة',
   }),
-  ('03_daily5_streak', {
-    'en': '[[5]] bac-level questions a day. Build your habit',
-    'fr': '[[5]] questions niveau bac par jour. Prends l’habitude',
-    'ar': '[[5]] أسئلة بمستوى البكالوريا كل يوم. اجعلها عادة',
+  // Night Battle live board: "You" + Demo names only, no player count
+  ('03_night_battle', {
+    'en': 'Live at [[20:30]], Saturday to Thursday, with students across Algeria',
+    'fr': "En direct à [[20:30]], du samedi au jeudi, avec des élèves de toute l'Algérie",
+    // "Live at 20:30, from Saturday to Thursday, with students from all of Algeria"
+    'ar': 'مباشرةً على [[20:30]]، من السبت إلى الخميس، مع تلاميذ من كل الجزائر',
   }),
-  ('04_lessons_stream', {
-    'en': 'Lessons made for [[your stream]]',
-    'fr': 'Des cours faits pour [[ta filière]]',
-    'ar': 'دروس مصمَّمة [[لشعبتك]]',
+  // a physics lesson opened with the phone offline (the offline strip shows)
+  ('04_lesson_offline', {
+    'en': 'Lessons for [[your stream]]. Download once, study offline',
+    'fr': 'Des cours pour [[ta filière]]. Télécharge une fois, révise hors ligne',
+    // "Lessons for your stream. Download them once and study without internet"
+    'ar': 'دروس [[لشعبتك]]. حمّلها مرة واحدة وادرس دون إنترنت',
   }),
-  ('05_flash_cards', {
+  // Reels: the 2-minute cards, full screen
+  ('05_reels', {
     'en': 'Revise in [[2 minutes]], anywhere',
     'fr': 'Révise en [[2 minutes]], partout',
+    // "Revise in two minutes, wherever you are"
     'ar': 'راجع في [[دقيقتين]]، أينما كنت',
   }),
-  ('06_mock_exams', {
+  // a subject channel opened at the "New messages" line (read only: no chat)
+  ('06_channels', {
+    'en': 'Subject [[channels]]: questions and lessons. No chat',
+    'fr': 'Des [[chaînes]] par matière : questions et cours. Sans discussion',
+    // "Channels for your subjects: questions and lessons. No chat"
+    'ar': '[[قنوات]] لموادك: أسئلة ودروس، بدون دردشة',
+  }),
+  // Me: the streak (5 answers a day keep it), bac countdown, readiness
+  ('07_me_streak', {
+    'en': '[[5]] bac-level questions a day. Build your habit',
+    'fr': '[[5]] questions niveau bac par jour. Prends l’habitude',
+    // "5 bac-level questions every day. Make it a habit"
+    'ar': '[[5]] أسئلة بمستوى البكالوريا كل يوم. اجعلها عادة',
+  }),
+  // a mock exam after the self-check: the step-by-step solution
+  ('08_mock_exams', {
     'en': 'Mock bac exams with [[step-by-step solutions]]',
     'fr': 'Des bacs blancs avec [[corrigés détaillés]]',
+    // "Mock bac exams with detailed solutions"
     'ar': 'بكالوريا تجريبية مع [[حلول مفصّلة]]',
-  }),
-  ('07_offline', {
-    'en': 'Download once, study [[without internet]]',
-    'fr': 'Télécharge une fois, révise [[sans internet]]',
-    'ar': 'حمّل مرة واحدة، وادرس [[دون إنترنت]]',
-  }),
-  ('08_reminders', {
-    'en': 'Reminders at [[your time]]. Never at night, in class or at Maghrib',
-    'fr': 'Des rappels à [[ton heure]]. Jamais la nuit, en cours ou au Maghrib',
-    'ar': 'تذكير في [[وقتك]]: لا في الليل، ولا أثناء الدراسة، ولا عند المغرب',
   }),
 ];
 
+/// One line under the name on the feature graphic: what the app does, no promise of a result.
 const featureLine = {
-  'en': 'Bac 2027: learn, play, succeed',
-  'fr': 'Bac 2027 : apprends, joue, réussis',
-  'ar': 'بكالوريا 2027: تعلّم، العب، انجح',
+  'en': 'Bac 2027: learn, play, understand',
+  'fr': 'Bac 2027 : apprends, joue, comprends',
+  // "Bac 2027: learn, play, understand" (فهمت = "I understood")
+  'ar': 'بكالوريا 2027: تعلّم، العب، افهم',
 };
 
 /// Names on the Night Battle board: only "You" and names marked as demo.
@@ -329,6 +350,54 @@ DuelPoolStore _cdn(AppDatabase db) {
   );
 }
 
+// ------------------------------------------------------------------ channels
+
+/// The physics channel: the builder's real output (test_screens/fixtures/feed_se_physics.json) moved so that the
+/// newest post is one hour old. The student stopped reading after the 4th post: the feed opens at "New messages".
+/// Reaction / vote counts: none (empty), so the pictures show no made-up numbers.
+class _Channels {
+  _Channels() {
+    final raw = jsonDecode(File('test_screens/fixtures/feed_se_physics.json').readAsStringSync()) as Map<String, dynamic>;
+    final posts = (raw['posts'] as List).cast<Map<String, dynamic>>();
+    final last = DateTime.parse(posts.last['at'] as String);
+    final shift = DateTime.now().subtract(const Duration(hours: 1)).difference(last);
+    moved = [
+      for (final p in posts) {...p, 'at': DateTime.parse(p['at'] as String).add(shift).toUtc().toIso8601String()},
+    ];
+    feed = jsonEncode({...raw, 'posts': moved});
+  }
+
+  final index = File('test_screens/fixtures/channels_index.json').readAsStringSync();
+  late final List<Map<String, dynamic>> moved;
+  late final String feed;
+
+  Map<String, Object> prefs() => {
+    myChannelsKey: jsonEncode({'se-physics': true}),
+    ChannelReadStore.marksKey: jsonEncode({
+      'se-physics': {'at': moved[3]['at'], 'post': moved[3]['id']},
+    }),
+    'channels_cache:v1/channels/index.json': index,
+    'channels_cache:v1/channels/se-physics/feed.json': feed,
+  };
+
+  ChannelsRepository repo(SharedPreferences p) => ChannelsRepository(
+    prefs: p,
+    token: () => 'tok',
+    http: (method, url, headers, [body]) async => http.Response.bytes(
+      utf8.encode(
+        url.path.endsWith('index.json')
+            ? index
+            : url.path.endsWith('se-physics/feed.json')
+            ? feed
+            : url.path.endsWith('feed.json')
+            ? '{"posts":[]}'
+            : '{}',
+      ),
+      200,
+    ),
+  );
+}
+
 // ------------------------------------------------------------------ fakes
 
 class _Auth implements AuthGateway {
@@ -415,6 +484,8 @@ class _Exact implements NbAlarms {
 const _flags = Phase2Flags(
   newLook: true,
   homeV2: true,
+  channels: true,
+  challenge: true,
   streakV2: true,
   onboarding: true,
   nightBattle: true,
@@ -459,8 +530,10 @@ Future<AppDatabase> _app(WidgetTester t, String lang, {String? start, bool onlin
   _phone(t);
   final now = DateTime.now();
   final db = (await t.runAsync(_appDb))!;
+  final channels = _Channels();
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({
+    ...channels.prefs(),
     'ui_language': lang,
     SpotActed.key: ['g_nb_nb-store-se'],
     'server_stats': jsonEncode({'username': 'swift_comet42', 'xp': 0, 'current_streak': 6}),
@@ -491,6 +564,7 @@ Future<AppDatabase> _app(WidgetTester t, String lang, {String? start, bool onlin
         founderToolsProvider.overrideWithValue(false),
         appDatabaseProvider.overrideWithValue(db),
         duelPoolStoreProvider.overrideWithValue(_cdn(db)),
+        channelsRepositoryProvider.overrideWithValue(channels.repo(prefs)),
         streakProvider.overrideWith(_Streak.new),
         homeTokenProvider.overrideWithValue(() => 'tok'),
         homeFetchProvider.overrideWithValue(
@@ -597,8 +671,12 @@ Future<void> _view(WidgetTester t, String lang, Widget body, {bool page = false,
   await _frames(t, wait);
 }
 
-Future<void> _raw(WidgetTester t, String name) =>
-    expectLater(find.byType(MaterialApp).first, matchesGoldenFile('../build/store_raw/$name.png'));
+Future<void> _raw(WidgetTester t, String name) async {
+  // the DEBUG-only red strip (logged warnings of the faked platform) is never in a release build
+  appLog.lastProblem.value = null;
+  await t.pump();
+  await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('../build/store_raw/$name.png'));
+}
 
 // ------------------------------------------------------------------ the 8 screens
 
@@ -668,31 +746,30 @@ void main() {
   setUpAll(_loadFonts);
 
   for (final lang in langs) {
-    testWidgets('raw 01 night battle $lang', (t) async {
-      await _view(t, lang, nbBoard(lang), page: true, wait: 8);
+    testWidgets('raw 01 home $lang', (t) async {
+      final db = await _app(t, lang, start: '/home');
+      await _settle(t, n: 10);
       await _raw(t, '01_$lang');
-      await t.pumpWidget(const SizedBox());
-      await t.pump(const Duration(seconds: 3));
+      await _closeApp(t, db);
     });
 
-    testWidgets('raw 02 bot game $lang', (t) async {
-      await _view(t, lang, botGame(lang), wait: 6);
+    testWidgets('raw 02 play tab $lang', (t) async {
+      final db = await _app(t, lang, start: '/play');
+      await _settle(t, n: 10);
       await _raw(t, '02_$lang');
-      await t.pumpWidget(const SizedBox());
-      await t.pump(const Duration(seconds: 3));
+      await _closeApp(t, db);
     });
 
-    testWidgets('raw 03 daily5 done $lang', (t) async {
-      await _page(t, lang, const Daily5Page(), appTheme: false, wait: 25, prefs: {
-        daily5ProgressKey: jsonEncode({'day': '2026-12-15', 'answers': [0, 0, 0, 0, 1], 'done': true, 'score': 4}),
-      });
+    testWidgets('raw 03 night battle $lang', (t) async {
+      await _view(t, lang, nbBoard(lang), page: true, wait: 8);
       await _raw(t, '03_$lang');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 3));
     });
 
-    testWidgets('raw 04 physics lessons $lang', (t) async {
-      final db = await _app(t, lang, start: '/modules/$physics');
+    testWidgets('raw 04 offline lesson $lang', (t) async {
+      final db = await _app(t, lang, start: '/modules/$physics/lesson/501', online: false);
+      await _settle(t, n: 10);
       await _raw(t, '04_$lang');
       await _closeApp(t, db);
     });
@@ -704,40 +781,27 @@ void main() {
       await _closeApp(t, db);
     });
 
-    testWidgets('raw 06 exam correction $lang', (t) async {
-      await _page(t, lang, const ExamPage(paperId: 73, attemptId: 'a1'), seed: seedExam, wait: 10);
-      // the first question (I-1) at the top, its solution below it
-      final first = find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('(I-1)')).first;
-      await Scrollable.ensureVisible(t.element(first), alignment: 0.02);
-      await _frames(t, 6);
+    testWidgets('raw 06 channel feed $lang', (t) async {
+      final db = await _app(t, lang, start: '/home');
+      _router(t).push('/channels/se-physics');
+      await _settle(t, n: 12);
       await _raw(t, '06_$lang');
-      await t.pumpWidget(const SizedBox());
-      await t.pump(const Duration(seconds: 3));
+      await _closeApp(t, db);
     });
 
-    testWidgets('raw 07 offline lesson $lang', (t) async {
-      final db = await _app(t, lang, start: '/modules/$physics/lesson/501', online: false);
+    testWidgets('raw 07 me streak $lang', (t) async {
+      final db = await _app(t, lang, start: '/profile');
       await _settle(t, n: 10);
       await _raw(t, '07_$lang');
       await _closeApp(t, db);
     });
 
-    testWidgets('raw 08 reminders $lang', (t) async {
-      await _page(t, lang, const RemindersPage(), wait: 10, prefs: {
-        reminderStateKey: jsonEncode(const ReminderState(enabled: true, studyTime: '18:30').toJson()),
-      });
-      // the quiet line ("never at night, in class or at Maghrib") at the bottom edge: the DEBUG-only test button
-      // under it (hidden in release builds) stays off screen
-      final quiet = find.byWidgetPredicate((w) => w is RichText &&
-          RegExp('Maghrib|المغرب').hasMatch(w.text.toPlainText())).last;
-      await Scrollable.ensureVisible(t.element(quiet), alignment: 1.0);
-      await _frames(t, 4);
-      // a short page (Arabic) cannot scroll: end the picture just under the quiet line instead
-      final bottom = t.getRect(quiet).bottom + 14;
-      if (bottom < rawSize.height - 4) {
-        t.view.physicalSize = Size(rawSize.width, bottom) * rawDpr;
-        await _frames(t, 4);
-      }
+    testWidgets('raw 08 exam correction $lang', (t) async {
+      await _page(t, lang, const ExamPage(paperId: 73, attemptId: 'a1'), seed: seedExam, wait: 10);
+      // the first question (I-1) at the top, its solution below it
+      final first = find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('(I-1)')).first;
+      await Scrollable.ensureVisible(t.element(first), alignment: 0.02);
+      await _frames(t, 6);
       await _raw(t, '08_$lang');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 3));
@@ -768,11 +832,10 @@ void main() {
   // ---------------------------------------------------------------- feature graphic 1024x500
   for (final lang in langs) {
     testWidgets('feature graphic $lang', (t) async {
-      final icon = await _icon(t);
       t.view.physicalSize = const Size(1024, 500);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      await t.pumpWidget(FeatureGraphic(lang: lang, icon: icon));
+      await t.pumpWidget(FeatureGraphic(lang: lang));
       await t.pump();
       await expectLater(
         find.byType(FeatureGraphic),
@@ -788,26 +851,6 @@ Future<ui.Image> _decode(WidgetTester t, Uint8List bytes) async => (await t.runA
   final codec = await ui.instantiateImageCodec(bytes);
   return (await codec.getNextFrame()).image;
 }))!;
-
-/// The real icon when it exists (PNG from the icon job, else the brand SVG); null = the drawn placeholder.
-Future<ui.Image?> _icon(WidgetTester t) async {
-  final png = File('store/play/icon/icon_512.png');
-  if (png.existsSync()) return _decode(t, png.readAsBytesSync());
-  final svg = File('assets/brand/icon_full.svg');
-  if (svg.existsSync()) {
-    return t.runAsync(() async {
-      final info = await vg.loadPicture(SvgStringLoader(svg.readAsStringSync()), null);
-      final s = 512 / math.max(info.size.width, info.size.height);
-      final rec = ui.PictureRecorder();
-      Canvas(rec)
-        ..scale(s)
-        ..drawPicture(info.picture);
-      info.picture.dispose();
-      return rec.endRecording().toImage(512, 512);
-    });
-  }
-  return null;
-}
 
 /// "text [[amber]] text" -> spans.
 List<TextSpan> _spans(String caption, TextStyle base) {
@@ -922,22 +965,24 @@ class StoreFrame extends StatelessWidget {
   }
 }
 
-/// 1024x500: navy, the icon, فهمت / Fhemt and one line.
+/// 1024x500: navy, the Fhemt mark (lib/ui/fhemt/fhemt_logo.dart = the launcher icon's drawing), فهمت / Fhemt
+/// and one line.
 class FeatureGraphic extends StatelessWidget {
-  const FeatureGraphic({super.key, required this.lang, this.icon});
+  const FeatureGraphic({super.key, required this.lang});
 
   final String lang;
-  final ui.Image? icon;
 
   @override
   Widget build(BuildContext context) {
     final rtl = lang == 'ar';
-    final iconBox = SizedBox(
-      width: 300,
-      height: 300,
-      child: icon == null
-          ? const CustomPaint(painter: IconPlaceholder())
-          : ClipRRect(borderRadius: BorderRadius.circular(66), child: RawImage(image: icon, fit: BoxFit.contain)),
+    // a thin lighter ring so the navy tile stands out from the navy background
+    final iconBox = Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(70),
+        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 30, offset: Offset(0, 10))],
+        border: Border.all(color: const Color(0xFF2E4373), width: 3),
+      ),
+      child: const FhemtLogo(size: 300),
     );
     final text = Column(
       mainAxisSize: MainAxisSize.min,
@@ -981,50 +1026,4 @@ class FeatureGraphic extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Placeholder icon from the brand description: navy rounded square, thin amber frame, a white Arabic ڡ (feh
-/// without its dot) and an amber 4-point sparkle as the dot. The icon job replaces it (icon_512.png / icon_full.svg).
-class IconPlaceholder extends CustomPainter {
-  const IconPlaceholder();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width;
-    final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(s * 0.22));
-    canvas.drawRRect(r, Paint()..color = const Color(0xFF1B2B4F));
-    canvas.drawRRect(
-      r.deflate(s * 0.045),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = s * 0.018
-        ..color = amber,
-    );
-    final tp = TextPainter(
-      text: TextSpan(
-        text: 'ڡ',
-        style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700, fontSize: s * 0.62, height: 1,
-            color: Colors.white),
-      ),
-      textDirection: TextDirection.rtl,
-    )..layout();
-    tp.paint(canvas, Offset((s - tp.width) / 2, s * 0.5 - tp.height * 0.5 + s * 0.06));
-    tp.dispose();
-    _sparkle(canvas, Offset(s * 0.62, s * 0.26), s * 0.085);
-  }
-
-  void _sparkle(Canvas canvas, Offset c, double r) {
-    final k = r * 0.28;
-    final path = Path()
-      ..moveTo(c.dx, c.dy - r)
-      ..quadraticBezierTo(c.dx + k * 0.3, c.dy - k * 0.3, c.dx + r, c.dy)
-      ..quadraticBezierTo(c.dx + k * 0.3, c.dy + k * 0.3, c.dx, c.dy + r)
-      ..quadraticBezierTo(c.dx - k * 0.3, c.dy + k * 0.3, c.dx - r, c.dy)
-      ..quadraticBezierTo(c.dx - k * 0.3, c.dy - k * 0.3, c.dx, c.dy - r)
-      ..close();
-    canvas.drawPath(path, Paint()..color = amber);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
