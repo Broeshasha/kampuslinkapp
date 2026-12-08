@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/reels/reels_source.dart' show ReelScope;
+import '../../ui/fhemt/play_strings.dart';
+
 import '../../core/config/phase2_flags.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/failure_mapper.dart';
@@ -326,7 +329,23 @@ class _LessonList extends StatelessWidget {
             : null,
       ),
       AssessEntries(moduleId: module.id),
+      // Home v2 (brief A): the subject's cards as full-screen Reels
+      Padding(
+        padding: const EdgeInsets.only(top: KSpace.sm),
+        child: SwipeCardsButton(
+          key: const ValueKey('swipe-cards-module'),
+          route: ReelScope(moduleId: module.id).route(),
+          wide: true,
+        ),
+      ),
     ];
+    // each chapter's lessons (its «Swipe cards» deck)
+    final unitLessons = <String?, List<int>>{};
+    for (final item in items) {
+      unitLessons
+          .putIfAbsent(lessonHeadline(item.lesson, lang).unitKey, () => [])
+          .add(item.lesson.id);
+    }
     String? currentUnit;
     var number = 0;
     for (final item in items) {
@@ -346,12 +365,25 @@ class _LessonList extends StatelessWidget {
                 bottom: KSpace.sm,
                 start: KSpace.xs,
               ),
-              child: MathText(
-                title,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: kc.textSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: MathText(
+                      title,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: kc.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  SwipeCardsButton(
+                    key: ValueKey('swipe-cards-${content.unitKey}'),
+                    route: ReelScope(
+                      moduleId: module.id,
+                      lessons: unitLessons[content.unitKey] ?? const [],
+                    ).route(),
+                  ),
+                ],
               ),
             ),
           );
@@ -663,6 +695,41 @@ class _StatusBadge extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// «Swipe cards»: this subject's / chapter's cards as full-screen Reels.
+class SwipeCardsButton extends StatelessWidget {
+  const SwipeCardsButton({super.key, required this.route, this.wide = false});
+
+  final String route;
+
+  /// The whole subject: a full-width button (a chapter: a small link).
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      PlayStrings.of(context).swipeCards,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    const icon = Icon(Icons.style_rounded, size: 20);
+    void open() => context.push(route);
+    if (wide) {
+      return OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        onPressed: open,
+        icon: icon,
+        label: label,
+      );
+    }
+    return TextButton.icon(
+      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+      onPressed: open,
+      icon: icon,
+      label: label,
     );
   }
 }

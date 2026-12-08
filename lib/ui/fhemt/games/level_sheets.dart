@@ -5,6 +5,7 @@ import '../../../data/games/game_bot.dart';
 import '../../../data/games/world_builder.dart';
 import '../../confetti.dart';
 import '../games_strings.dart';
+import '../play_strings.dart';
 import '../look.dart';
 import '../tokens.dart';
 import 'robot.dart';
@@ -199,6 +200,7 @@ class LevelResultView extends StatefulWidget {
     this.onNext,
     this.onAgain,
     this.onReview,
+    this.onLockIn,
   });
 
   final int stars, gained, right, total, points, botLevel, botScore;
@@ -209,6 +211,9 @@ class LevelResultView extends StatefulWidget {
   final ValueChanged<int>? onReaction;
   final VoidCallback onMap;
   final VoidCallback? onNext, onAgain, onReview;
+
+  /// «Lock it in: 1 min of cards?» (the chapter's swipe cards); null = none.
+  final VoidCallback? onLockIn;
 
   @override
   State<LevelResultView> createState() => _LevelResultViewState();
@@ -415,6 +420,19 @@ class _LevelResultViewState extends State<LevelResultView> {
             ),
         ],
       ),
+      if (w.onLockIn != null)
+        Center(
+          child: TextButton.icon(
+            key: const ValueKey('lock-it-in'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: w.onLockIn,
+            icon: const Icon(Icons.style_rounded),
+            label: Text(
+              PlayStrings.of(context).lockItIn,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
     ];
   }
 }
