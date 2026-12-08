@@ -1141,6 +1141,13 @@ class _FounderTools extends ConsumerWidget {
             title: l10n.dlRunCheck,
             onTap: () => context.push('/doctor'),
           ),
+        if (ref.watch(founderToolsProvider))
+          _Row(
+            key: const ValueKey('me-diag'),
+            icon: Icons.monitor_heart_outlined,
+            title: 'Diagnostics (founder)',
+            onTap: () => context.push('/diag'),
+          ),
         if (kDebugMode) ...[
           // job 7 test: walk the stages in a simulated week
           _Row(

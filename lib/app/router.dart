@@ -24,6 +24,7 @@ import '../features/shop/shop_page.dart';
 import '../features/reminders/reminders_page.dart';
 import '../features/reminders/review_session_page.dart';
 import '../features/profile/download_doctor_page.dart';
+import '../features/profile/founder_diag_page.dart';
 import '../features/profile/renderer_preview_page.dart';
 import '../features/profile/downloads_page.dart';
 import '../features/profile/math_audit_page.dart';
@@ -91,6 +92,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, _) => const SplashPage()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
       GoRoute(path: '/doctor', builder: (_, _) => const DownloadDoctorPage()),
+      GoRoute(path: '/diag', builder: (_, _) => const FounderDiagPage()),
       GoRoute(path: '/review', builder: (_, _) => const ReviewSessionPage()),
       GoRoute(path: '/shop', builder: (_, _) => const ShopPage()),
       // Phase 2 design gallery: reachable only from a debug-build button.

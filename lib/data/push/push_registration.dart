@@ -31,6 +31,15 @@ import '../../core/net/host_fallback.dart';
 /// reminders. Sent again only when the token or the account changes.
 /// Reminders off -> token removed (the server also checks "stop").
 const _sentKey = 'push_token_sent_v1';
+
+/// Founder diagnostics: is a push token saved on the server for [uid]?
+/// Only yes / no (the token itself is never shown).
+String pushTokenSavedFor(SharedPreferences prefs, String? uid) {
+  final mark = prefs.getString(_sentKey);
+  if (mark == null) return 'NO (not sent, or removed: reminders off)';
+  if (uid == null) return 'yes, but nobody is signed in';
+  return mark.startsWith('$uid|') ? 'yes (this account)' : 'NO (saved for another account)';
+}
 const _testNotificationId = 7300;
 
 /// kl-push Worker test endpoint (SQL 66: push testers only, the server
