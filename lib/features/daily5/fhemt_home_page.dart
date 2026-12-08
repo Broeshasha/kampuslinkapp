@@ -313,15 +313,8 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     unawaited(ref.read(homeItemPrefsProvider.notifier).opened(item.id));
     final r = item.route;
     if (r == null) return;
-    if (item.kind == ItemKind.channel && item.id.startsWith('channel:')) {
-      // opened from Home: its posts up to now count as read (simple local
-      // rule until the channels job brings the real read position)
-      unawaited(
-        ref
-            .read(channelUnreadSourceProvider)
-            .markRead(item.id.substring(8), DateTime.now()),
-      );
-    }
+    // channels: posts count as read only when they are seen on screen
+    // inside the channel (ChannelReadStore), not when it is opened here
     switch (r) {
       case 'app:resume':
         final res = ref.read(resumeProvider);
