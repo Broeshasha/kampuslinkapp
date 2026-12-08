@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'haptics.dart';
 
 import '../../app/shell_tabs.dart';
 import '../../core/theme/tokens.dart';
@@ -288,7 +288,7 @@ class FhemtNavBar extends StatelessWidget {
                               : const LiveSignalState.none(),
                           onTap: () {
                             if (i != selectedIndex) {
-                              HapticFeedback.selectionClick();
+                              Haptics.selection();
                             }
                             onSelected(i);
                           },

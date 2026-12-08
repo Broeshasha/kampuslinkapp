@@ -11,6 +11,7 @@ import '../../data/profile/study_level.dart' show visibleModulesProvider;
 import '../../data/reels/reel_answers.dart';
 import '../../data/resume/resume_store.dart';
 import '../../data/reels/reels_source.dart';
+import '../../ui/fhemt/empty_state.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/look.dart';
 import '../../ui/fhemt/report_button.dart';
@@ -412,47 +413,17 @@ class ReelsEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fc = context.fc;
     final s = ShellStrings.of(context);
     return SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(KSpace.xxl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: fc.tint(fc.brand, 0.2),
-                ),
-                child: Icon(
-                  Icons.video_library_outlined,
-                  size: 44,
-                  color: fc.readable(fc.brand),
-                ),
-              ),
-              const SizedBox(height: KSpace.lg),
-              Text(
-                s.reelsEmptyTitle,
-                textAlign: TextAlign.center,
-                style: FType.title.copyWith(color: fc.text),
-              ),
-              const SizedBox(height: KSpace.sm),
-              Text(
-                s.reelsEmptyBody,
-                textAlign: TextAlign.center,
-                style: FType.body.copyWith(color: fc.textSoft),
-              ),
-              const SizedBox(height: KSpace.xl),
-              FilledButton.icon(
-                onPressed: () => context.go('/modules'),
-                icon: const Icon(Icons.menu_book_rounded),
-                label: Text(s.goStudy),
-              ),
-            ],
+          child: FhemtEmptyState(
+            art: EmptyArt.cards,
+            title: s.reelsEmptyTitle,
+            body: s.reelsEmptyBody,
+            actionLabel: s.goStudy,
+            actionIcon: Icons.menu_book_rounded,
+            onAction: () => context.go('/modules'),
           ),
         ),
       ),

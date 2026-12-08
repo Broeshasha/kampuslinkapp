@@ -13,8 +13,9 @@ import '../../data/games/games_providers.dart';
 import '../../data/profile/study_level.dart' show visibleModulesProvider;
 import '../../data/unlock/unlock_stages.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/fhemt/empty_state.dart';
 import '../../ui/fhemt/games_strings.dart';
-import '../../ui/fhemt/nav_bar.dart' show playAmber;
+import '../../ui/fhemt/motion.dart';
 import '../../ui/fhemt/play_strings.dart';
 import '../../ui/fhemt/tokens.dart';
 import '../daily5/fhemt_frame.dart';
@@ -59,7 +60,9 @@ class PlayPage extends ConsumerWidget {
 
   Future<void> _openMap(BuildContext context, int moduleId, String name) =>
       Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute<void>(
+        // the map grows out of the tapped tile (premium feel)
+        FhemtExpandRoute<void>(
+          origin: PressOrigin.take(),
           builder: (_) => GamesMapPage(moduleId: moduleId, title: name),
         ),
       );
@@ -142,6 +145,7 @@ class PlayPage extends ConsumerWidget {
                 : null,
             league: flags.nightBattle && bac ? const DivisionCard() : null,
             onStudy: () => context.go('/modules'),
+            entrance: true,
           ),
         ),
       ),
@@ -160,6 +164,7 @@ class PlayView extends StatelessWidget {
     this.onChallenge,
     this.league,
     this.onStudy,
+    this.entrance = false,
   });
 
   final Widget? nightBattle;
@@ -169,6 +174,9 @@ class PlayView extends StatelessWidget {
   final VoidCallback? onChallenge;
   final Widget? league;
   final VoidCallback? onStudy;
+
+  /// Rows come in one after the other (the real tab; tests: still).
+  final bool entrance;
 
   bool get isEmpty =>
       nightBattle == null &&
@@ -234,12 +242,16 @@ class PlayView extends StatelessWidget {
         KSpace.xxl * 3,
       ),
       children: [
-        for (final c in children)
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              // full width: titles start at the reading side (RTL / LTR)
-              child: SizedBox(width: double.infinity, child: c),
+        for (final (i, c) in children.indexed)
+          StaggeredEntrance(
+            index: i,
+            play: entrance,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                // full width: titles start at the reading side (RTL / LTR)
+                child: SizedBox(width: double.infinity, child: c),
+              ),
             ),
           ),
       ],
@@ -279,7 +291,9 @@ class PlayEntryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
-    return Material(
+    return Pressable(
+      enabled: onTap != null,
+      child: Material(
       color: fc.surface,
       borderRadius: BorderRadius.circular(KRadius.card),
       clipBehavior: Clip.antiAlias,
@@ -319,6 +333,7 @@ class PlayEntryTile extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -337,7 +352,8 @@ class _QuickMatchCard extends StatelessWidget {
     final g = GamesStrings.of(context);
     final subject = subjectForModule(match.moduleId);
     final accent = fc.subject(subject);
-    return Material(
+    return Pressable(
+      child: Material(
       key: const ValueKey('play-quick-match'),
       color: fc.tint(accent, 0.12),
       borderRadius: BorderRadius.circular(KRadius.card),
@@ -401,6 +417,7 @@ class _QuickMatchCard extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -412,48 +429,15 @@ class _PlaySoon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fc = context.fc;
     final p = PlayStrings.of(context);
-    return Padding(
+    return FhemtEmptyState(
       key: const ValueKey('play-soon'),
-      padding: const EdgeInsets.symmetric(vertical: KSpace.xxl),
-      child: Column(
-        children: [
-          Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: fc.tint(playAmber, 0.3),
-            ),
-            child: Icon(
-              Icons.sports_esports_rounded,
-              size: 44,
-              color: fc.readable(playAmber),
-            ),
-          ),
-          const SizedBox(height: KSpace.lg),
-          Text(
-            p.soonTitle,
-            textAlign: TextAlign.center,
-            style: FType.title.copyWith(color: fc.text),
-          ),
-          const SizedBox(height: KSpace.sm),
-          Text(
-            p.soonBody,
-            textAlign: TextAlign.center,
-            style: FType.body.copyWith(color: fc.textSoft),
-          ),
-          if (onStudy != null) ...[
-            const SizedBox(height: KSpace.xl),
-            FilledButton.icon(
-              onPressed: onStudy,
-              icon: const Icon(Icons.menu_book_rounded),
-              label: Text(FhemtStrings.of(context).tabStudy),
-            ),
-          ],
-        ],
-      ),
+      art: EmptyArt.games,
+      title: p.soonTitle,
+      body: p.soonBody,
+      actionLabel: onStudy == null ? null : FhemtStrings.of(context).tabStudy,
+      actionIcon: Icons.menu_book_rounded,
+      onAction: onStudy,
     );
   }
 }

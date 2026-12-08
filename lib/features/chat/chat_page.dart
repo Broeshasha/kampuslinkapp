@@ -20,6 +20,7 @@ import '../../data/providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/max_width.dart';
 import '../../ui/states.dart';
+import '../../ui/fhemt/haptics.dart';
 
 const _chatLangKey = 'chat_language';
 
@@ -191,7 +192,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final text = _input.text.trim();
     if (text.isEmpty) return;
     _input.clear();
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     await _repo.queue(_module, text);
     await _reloadLocal();
     await _flush();

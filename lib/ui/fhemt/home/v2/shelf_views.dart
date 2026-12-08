@@ -7,6 +7,7 @@ import '../../channels/channel_widgets.dart' show ChannelAvatar;
 import '../../fhemt_strings.dart';
 import '../../home_strings.dart';
 import '../../tokens.dart';
+import '../../motion.dart';
 import 'chapter_art.dart';
 
 /// What a shelf can ask the page to do.
@@ -278,11 +279,14 @@ class HeroPlanCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: KSpace.md),
-                  FilledButton(
-                    key: const ValueKey('hero-continue'),
-                    style: FhemtColors.mainButton(accent, minimumSize: const Size.fromHeight(52)),
-                    onPressed: actions.onHero,
-                    child: Text(stepsDone > 0 ? t.continueBtn : t.start),
+                  Pressable(
+                    enabled: actions.onHero != null,
+                    child: FilledButton(
+                      key: const ValueKey('hero-continue'),
+                      style: FhemtColors.mainButton(accent, minimumSize: const Size.fromHeight(52)),
+                      onPressed: actions.onHero,
+                      child: Text(stepsDone > 0 ? t.continueBtn : t.start),
+                    ),
                   ),
                   if (actions.onReminder != null)
                     Align(
@@ -309,21 +313,25 @@ class HeroPlanCard extends StatelessWidget {
                 ] else ...[
                   const SizedBox(height: KSpace.sm),
                   if (actions.onBonus != null)
-                    OutlinedButton.icon(
-                      key: const ValueKey('hero-bonus'),
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                      onPressed: actions.onBonus,
-                      icon: const Icon(Icons.style_rounded),
-                      label: Text(t.bonusCards),
+                    Pressable(
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('hero-bonus'),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                        onPressed: actions.onBonus,
+                        icon: const Icon(Icons.style_rounded),
+                        label: Text(t.bonusCards),
+                      ),
                     ),
                   if (nbTime != null) ...[
                     const SizedBox(height: KSpace.xs),
-                    OutlinedButton.icon(
-                      key: const ValueKey('hero-nb'),
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                      onPressed: () => actions.onRoute('/nb'),
-                      icon: Icon(Icons.nightlight_round, color: fc.night),
-                      label: Text(t.nbAt(nbTime)),
+                    Pressable(
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('hero-nb'),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                        onPressed: () => actions.onRoute('/nb'),
+                        icon: Icon(Icons.nightlight_round, color: fc.night),
+                        label: Text(t.nbAt(nbTime)),
+                      ),
                     ),
                   ],
                 ],
@@ -379,7 +387,8 @@ class QuickPicksGrid extends StatelessWidget {
               for (final it in items)
                 SizedBox(
                   width: w,
-                  child: InkWell(
+                  child: Pressable(
+                    child: InkWell(
                     key: ValueKey('item-${it.id}'),
                     borderRadius: BorderRadius.circular(KRadius.card),
                     onTap: () => actions.onItem(it),
@@ -426,6 +435,7 @@ class QuickPicksGrid extends StatelessWidget {
                       ],
                     ),
                   ),
+                  ),
                 ),
             ],
           );
@@ -458,7 +468,8 @@ class TallCardsRow extends StatelessWidget {
           final it = items[i];
           return SizedBox(
             width: width,
-            child: InkWell(
+            child: Pressable(
+              child: InkWell(
               key: ValueKey('item-${it.id}'),
               borderRadius: BorderRadius.circular(KRadius.card),
               onTap: () => actions.onItem(it),
@@ -521,6 +532,7 @@ class TallCardsRow extends StatelessWidget {
                 ),
               ),
             ),
+            ),
           );
         },
       ),
@@ -560,7 +572,7 @@ class ShelfListRows extends StatelessWidget {
                         subject: it.subject,
                         chapterId: it.chapterId,
                         icon: it.icon ?? _kindIcon(it.kind),
-                        radius: 12,
+                        radius: KRadius.chip,
                       ),
                     ),
                     const SizedBox(width: KSpace.md),

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../data/games/game_bot.dart' show botMomentFor;
@@ -16,6 +15,7 @@ import '../sounds.dart';
 import '../skeleton.dart';
 import '../streak.dart';
 import '../tokens.dart';
+import '../haptics.dart';
 
 /// One question of the first match or the Daily 5 (real bac questions from
 /// the reviewed banks).
@@ -122,22 +122,22 @@ enum GameMode { firstMatch, daily5 }
 /// silent on a silent phone or when turned off in Settings).
 abstract final class GameFeedback {
   static void right() {
-    HapticFeedback.lightImpact();
+    Haptics.success();
     GameSounds.right();
   }
 
   static void wrong() {
-    HapticFeedback.heavyImpact();
+    Haptics.error();
     GameSounds.wrong();
   }
 
   static void combo() {
-    HapticFeedback.mediumImpact();
+    Haptics.medium();
     GameSounds.combo();
   }
 
   static void win() {
-    HapticFeedback.mediumImpact();
+    Haptics.medium();
     GameSounds.win();
   }
 }

@@ -1,17 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/tokens.dart';
+import '../../../confetti.dart';
 import '../../../../data/home/shelves/shelf_model.dart';
 import '../../channels/channel_screens.dart' show FLoad;
+import '../../empty_state.dart';
 import '../../fhemt_logo.dart';
+import '../../fhemt_refresh.dart';
 import '../../fhemt_strings.dart';
 import '../../home_strings.dart';
+import '../../haptics.dart';
 import '../../me/me_view.dart' show FhemtAvatar;
+import '../../motion.dart';
 import '../../skeleton.dart';
 import '../../streak.dart';
 import '../../tokens.dart';
 import 'home_tint.dart';
 import 'shelf_views.dart';
+
+export '../../motion.dart' show StaggeredEntrance;
 
 /// The new Home (brief B): a feed of shelves, already filtered and ordered
 /// by a ShelfRanker. This widget only draws: top bar + chips + hero on the
@@ -41,6 +48,10 @@ class HomeV2View extends StatelessWidget {
     this.embeds = const {},
     this.legacy,
     this.controller,
+    this.onRefresh,
+    this.entrance = false,
+    this.celebrate = false,
+    this.onScroll,
   });
 
   /// Ranked shelves, top to bottom.
@@ -79,6 +90,19 @@ class HomeV2View extends StatelessWidget {
   final Widget Function(Map<String, dynamic> raw)? legacy;
   final ScrollController? controller;
 
+  /// Pull-to-refresh with the ف mark (null = none).
+  final Future<void> Function()? onRefresh;
+
+  /// Shelves come in one after the other (first show of Home only).
+  final bool entrance;
+
+  /// Confetti over the top: today's plan just done (once a day: the page
+  /// decides).
+  final bool celebrate;
+
+  /// Scroll notifications of the feed (frame-time measurement).
+  final bool Function(ScrollNotification n)? onScroll;
+
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
@@ -105,7 +129,7 @@ class HomeV2View extends StatelessWidget {
             avatarId: avatarId,
             onAvatar: onAvatar,
           ),
-          if (load == FLoad.offline || load == FLoad.error)
+          if ((load == FLoad.offline || load == FLoad.error) && shelves.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: KSpace.sm),
               child: Center(
@@ -139,21 +163,69 @@ class HomeV2View extends StatelessWidget {
     } else if (shelves.isEmpty) {
       slivers.add(
         SliverToBoxAdapter(
-          child: StateNote(kind: StateNoteKind.empty, text: s.emptyHome),
+          child: switch (load) {
+            FLoad.offline => FhemtEmptyState(
+              art: EmptyArt.offline,
+              title: s.offlineTitle,
+              body: s.worksOffline,
+              actionLabel: onRetry == null ? null : s.retry,
+              onAction: onRetry,
+            ),
+            FLoad.error => FhemtEmptyState(
+              art: EmptyArt.error,
+              title: s.couldntRefresh,
+              body: s.checkConnection,
+              actionLabel: s.retry,
+              onAction: onRetry ?? () {},
+            ),
+            _ => FhemtEmptyState(art: EmptyArt.empty, title: s.emptyHome),
+          },
         ),
       );
     } else {
       slivers.add(
         SliverList.builder(
           itemCount: rest.length,
-          itemBuilder: (context, i) => _shelf(context, rest[i]),
+          itemBuilder: (context, i) => StaggeredEntrance(
+            index: i,
+            play: entrance,
+            child: _shelf(context, rest[i]),
+          ),
         ),
       );
     }
     slivers.add(const SliverToBoxAdapter(child: SizedBox(height: 120)));
+    Widget feed = CustomScrollView(
+      key: const ValueKey('home-feed'),
+      controller: controller,
+      slivers: slivers,
+    );
+    if (onScroll != null) {
+      feed = NotificationListener<ScrollNotification>(
+        onNotification: onScroll,
+        child: feed,
+      );
+    }
+    if (onRefresh != null) {
+      feed = FhemtRefresh(onRefresh: onRefresh!, child: feed);
+    }
     return ColoredBox(
       color: fc.bg,
-      child: CustomScrollView(controller: controller, slivers: slivers),
+      child: celebrate
+          ? Stack(
+              children: [
+                feed,
+                const Positioned.fill(
+                  child: IgnorePointer(
+                    child: ConfettiBurst(
+                      key: ValueKey('home-confetti'),
+                      seed: 11,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : feed,
     );
   }
 
@@ -312,7 +384,10 @@ class _Chips extends StatelessWidget {
             child: InkWell(
               key: ValueKey('chip-${c.id}'),
               borderRadius: BorderRadius.circular(FRadius.pill),
-              onTap: () => onChip(c),
+              onTap: () {
+                Haptics.selection();
+                onChip(c);
+              },
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
                 child: Center(
@@ -381,26 +456,6 @@ class HomeSkeleton extends StatelessWidget {
         ],
       ),
     ),
-  );
-}
-
-/// Kept for part 3 (premium feel): a shelf that fades + slides in after
-/// [index] x 40 ms. Not used yet (the app-wide motion system decides).
-class StaggeredEntrance extends StatelessWidget {
-  const StaggeredEntrance({super.key, required this.index, required this.child});
-  final int index;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: FMotion.normal + Duration(milliseconds: 40 * index.clamp(0, 8)),
-    curve: FMotion.curveIn,
-    builder: (context, t, child) => Opacity(
-      opacity: t,
-      child: Transform.translate(offset: Offset(0, (1 - t) * 12), child: child),
-    ),
-    child: child,
   );
 }
 

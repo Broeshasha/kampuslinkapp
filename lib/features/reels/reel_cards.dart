@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../../ui/fhemt/haptics.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
@@ -160,13 +160,13 @@ class _FlashReelCardState extends State<FlashReelCard> {
   }
 
   void _flip() {
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     setState(() => _back = !_back);
   }
 
   void _answer(bool knewIt) {
     if (_choice != null) return;
-    knewIt ? GameFeedback.right() : HapticFeedback.lightImpact();
+    knewIt ? GameFeedback.right() : Haptics.light();
     setState(() => _choice = knewIt ? 1 : 0);
     widget.onAnswer(knewIt);
   }

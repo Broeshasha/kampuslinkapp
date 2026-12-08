@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/tokens.dart';
 import 'fhemt_strings.dart';
 import 'look.dart';
+import 'motion.dart';
 import 'tokens.dart';
 
 /// Milestones (PLAN_COMEBACK): 3, 7, 14, 30, 50, 66, 100, 200, 365.
@@ -64,6 +65,7 @@ class StreakFlame extends StatelessWidget {
         ? fc.textFaint
         : flameColor(fc, bestMilestoneFor(streak));
     final filled = todayDone && !paused && streak > 0;
+    final look = FhemtLook.of(context);
     return Semantics(
       button: onTap != null,
       label: paused
@@ -98,22 +100,51 @@ class StreakFlame extends StatelessWidget {
                           fc.hairline,
                         ),
                       ),
-                    Icon(
-                      paused
-                          ? Icons.pause_circle_outline_rounded
-                          : filled
-                          ? Icons.local_fire_department_rounded
-                          : Icons.local_fire_department_outlined,
-                      size: 20,
-                      color: colour,
+                    // the flame lights up with a spring pop when today is
+                    // done (still with reduce motion)
+                    AnimatedSwitcher(
+                      duration: look.d(FSpring.popTime),
+                      switchInCurve: FSpring.pop,
+                      transitionBuilder: (child, a) => ScaleTransition(
+                        scale: Tween<double>(begin: 0.4, end: 1).animate(a),
+                        child: FadeTransition(opacity: a, child: child),
+                      ),
+                      child: Icon(
+                        paused
+                            ? Icons.pause_circle_outline_rounded
+                            : filled
+                            ? Icons.local_fire_department_rounded
+                            : Icons.local_fire_department_outlined,
+                        key: ValueKey(paused ? 'p' : filled ? 'f' : 'o'),
+                        size: 20,
+                        color: colour,
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 2),
-              Text(
-                fNum(streak),
-                style: FType.number(16, color: paused ? fc.textSoft : fc.text),
+              // a new day counted: the number rolls up
+              AnimatedSwitcher(
+                duration: look.d(FMotion.normal),
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.4),
+                      end: Offset.zero,
+                    ).animate(a),
+                    child: child,
+                  ),
+                ),
+                child: Text(
+                  fNum(streak),
+                  key: ValueKey(streak),
+                  style: FType.number(
+                    16,
+                    color: paused ? fc.textSoft : fc.text,
+                  ),
+                ),
               ),
             ],
           ),

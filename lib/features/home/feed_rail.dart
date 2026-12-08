@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/app_localizations.dart';
 import '../profile/share_app.dart';
+import '../../ui/fhemt/haptics.dart';
 
 /// TikTok-style side rail of the Home feed. It stays still while the cards
 /// move; its buttons always act on the card on screen. In Arabic it sits on
@@ -210,7 +211,7 @@ class _PopButtonState extends State<_PopButton>
             onPressed: widget.onTap == null
                 ? null
                 : () {
-                    HapticFeedback.selectionClick();
+                    Haptics.selection();
                     widget.onTap!();
                   },
             icon: Icon(

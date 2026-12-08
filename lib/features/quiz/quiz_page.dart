@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../../ui/fhemt/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -92,9 +92,9 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     });
     final correct = choice == q.correctIndex;
     if (correct) {
-      HapticFeedback.lightImpact();
+      Haptics.light();
     } else {
-      HapticFeedback.heavyImpact();
+      Haptics.heavy();
     }
     await guard(() => _quiz.answer(widget.lessonId, q, choice));
   }

@@ -9,6 +9,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/config/app_config.dart' show packageInfoProvider;
 import '../../core/config/founder.dart';
 import '../../core/connectivity/connectivity.dart';
+import '../../core/diag/frame_stats.dart';
 import '../../core/diag/net_log.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/logging/logger.dart';
@@ -40,6 +41,7 @@ String founderReport({
   required List<String> phone,
   required List<String> problems,
   required List<NetCall> calls,
+  List<String> homeFrames = const [],
 }) {
   final b = StringBuffer()
     ..writeln('Fhemt diagnostics ${DateTime.now().toIso8601String()}')
@@ -47,6 +49,13 @@ String founderReport({
     ..writeln('Online: $online')
     ..writeln('Our servers: $probes')
     ..writeln('Push token saved: $tokenSaved')
+    ..writeln()
+    ..writeln('== Home scroll frames (this run, last 5 scrolls) ==')
+    ..writeln(
+      homeFrames.isEmpty
+          ? 'none yet: scroll Home, then come back and refresh'
+          : homeFrames.join('\n'),
+    )
     ..writeln()
     ..writeln('== Phone ==');
   for (final l in phone) {
@@ -137,6 +146,7 @@ class _FounderDiagState extends ConsumerState<FounderDiagPage> {
       phone: _phone,
       problems: problemLines(appLog.recent),
       calls: netLog.calls,
+      homeFrames: [for (final f in HomeScrollFrames.history) f.line()],
     );
   }
 

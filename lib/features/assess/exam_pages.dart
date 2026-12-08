@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../../ui/fhemt/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -323,7 +323,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     }
     if (!_warned && left <= const Duration(minutes: 10)) {
       _warned = true;
-      HapticFeedback.heavyImpact();
+      Haptics.heavy();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).examTenMinutes)),
       );
@@ -406,7 +406,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
   void _setScore(String key, double value, double max) {
     final a = _attempt;
     if (a == null) return;
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     final scores = {...a.scores, key: clampPoints(value, max)};
     _save(a.copyWith(scores: scores, at: _now()));
   }

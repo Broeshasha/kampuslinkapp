@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../../ui/fhemt/haptics.dart';
 
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
@@ -68,7 +68,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
 
   void _pick(int i) {
     if (_answer != null) return;
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     setState(() => _answer = i);
     widget.onAnswered(i == widget.correctIndex);
   }

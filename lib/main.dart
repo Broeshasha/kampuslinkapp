@@ -26,6 +26,8 @@ import 'data/push/push_registration.dart' show pushTokenSyncProvider;
 import 'data/unlock/unlock_stages.dart';
 import 'core/theme/font_licenses.dart';
 import 'data/providers.dart';
+import 'ui/fhemt/haptics.dart';
+import 'ui/fhemt/sounds.dart';
 
 /// Before the first frame: only the phone settings. The local database
 /// opens in parallel; Supabase and Firebase start in the background, so
@@ -46,6 +48,8 @@ void _main() {
     registerFontLicenses();
     final prefs = await SharedPreferences.getInstance();
     await initUnlock(prefs); // job 7: before any sign-in
+    GameSounds.init(prefs); // Settings: game sounds on / off
+    Haptics.init(prefs); // Settings: vibration on / off
     startupTrace.mark('settings read');
     final container = ProviderContainer(
       overrides: [sharedPrefsProvider.overrideWithValue(prefs)],

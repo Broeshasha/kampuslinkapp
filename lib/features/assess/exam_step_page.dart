@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../../ui/fhemt/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/analytics/analytics.dart';
@@ -187,7 +187,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
       return;
     }
     if (_used() >= _allowed(steps[s.index], paper)) {
-      HapticFeedback.heavyImpact();
+      Haptics.heavy();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).examQuestionTimeUp)),
       );

@@ -31,6 +31,7 @@ import '../../render/reader_settings.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/me/me_view.dart' show FhemtAvatar, avatarIcons;
 import '../../ui/fhemt/me_strings.dart';
+import '../../ui/fhemt/haptics.dart';
 import '../../ui/fhemt/sounds.dart';
 import '../../ui/fhemt/streak.dart';
 import '../../ui/fhemt/tokens.dart';
@@ -1109,6 +1110,8 @@ class _AppSettings extends ConsumerWidget {
         ),
         // Phase 2 (only behind p2_new_look): game sounds on/off.
         if (flags.newLook) const GameSoundsTile(),
+        // every vibration of the app on / off (premium feel)
+        if (flags.newLook) const HapticsTile(),
         // job 7: never forced step by step
         if (flags.homeV2)
           SwitchListTile(
