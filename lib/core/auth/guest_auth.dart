@@ -47,9 +47,18 @@ final guestAvailableProvider = FutureProvider<bool>((ref) async {
 });
 
 /// How long the invisible check may take before we give up (the student
-/// sees a spinner). If Cloudflare asks for a tap, [turnstileTapTimeout].
-const turnstileTimeout = Duration(seconds: 8);
+/// sees "one moment"). 6 Dec: 8 s was too short for a cold WebView +
+/// Cloudflare's script on a 2 GB phone (Villaon V30: 'cf_timeout' every
+/// time). If Cloudflare asks for a tap, [turnstileTapTimeout].
+const turnstileTimeout = Duration(seconds: 25);
 const turnstileTapTimeout = Duration(seconds: 60);
+
+/// The background check started when onboarding opens (no one waits on it).
+const turnstileWarmTimeout = Duration(seconds: 45);
+
+/// Cloudflare keeps a token valid 300 s; we use it within 290 s, once.
+const turnstileTokenLife = Duration(seconds: 290);
+
 
 /// The check's outcome: a [token], or an [error] code that is shown small
 /// under the failure message (Cloudflare's own number, e.g. 110200 = this
@@ -93,6 +102,80 @@ function go(){try{turnstile.render('#w',{sitekey:'$siteKey',retry:'never',
 </head><body style="margin:0;display:flex;justify-content:center;background:transparent">
 <div id="w"></div></body></html>''';
 
+
+/// A Turnstile token got ahead of time (pre-warm) and when it came.
+class WarmToken {
+  const WarmToken({this.token, this.at, this.running = false, this.error});
+
+  final String? token;
+  final DateTime? at;
+  final bool running;
+  final String? error;
+
+  /// A token still valid at [now] (Cloudflare: 300 s, we keep 290 s).
+  bool freshAt(DateTime now) =>
+      token != null && at != null && now.difference(at!) < turnstileTokenLife;
+}
+
+/// START (6 Dec): the invisible check starts in the background as soon as
+/// the onboarding opens, so «Start» usually finds a ready token. A token is
+/// used once (Cloudflare refuses a second use) and only while fresh.
+class TurnstileWarm extends Notifier<WarmToken> {
+  Completer<void>? _wait;
+
+  @override
+  WarmToken build() => const WarmToken();
+
+  void started() {
+    state = const WarmToken(running: true);
+    _wait ??= Completer<void>();
+  }
+
+  void finished(TurnstileResult r, {DateTime? now}) {
+    state = r.token != null && r.token!.isNotEmpty
+        ? WarmToken(token: r.token, at: now ?? DateTime.now())
+        : WarmToken(error: r.error);
+    _wait?.complete();
+    _wait = null;
+  }
+
+  /// The ready token (then forgotten: one use), or null.
+  String? take({DateTime? now}) {
+    final s = state;
+    if (!s.freshAt(now ?? DateTime.now())) return null;
+    state = const WarmToken();
+    return s.token;
+  }
+
+  /// A check still running: wait for it (at most [max]), then [take].
+  Future<String?> waitAndTake(Duration max) async {
+    final w = _wait;
+    if (state.running && w != null) {
+      await w.future.timeout(max, onTimeout: () {});
+    }
+    return take();
+  }
+}
+
+final turnstileWarmProvider = NotifierProvider<TurnstileWarm, WarmToken>(
+  TurnstileWarm.new,
+);
+
+/// Builds the hidden background check; null = no WebView here (web, tests).
+/// Tests replace it.
+typedef TurnstileWarmBuilder =
+    Widget Function(ValueChanged<TurnstileResult> onResult);
+
+final turnstileWarmBuilderProvider = Provider<TurnstileWarmBuilder?>(
+  (ref) => kIsWeb || WebViewPlatform.instance == null
+      ? null
+      : (onResult) => TurnstileView(
+          hidden: true,
+          timeout: turnstileWarmTimeout,
+          onResult: onResult,
+        ),
+);
+
 /// Shows a small sheet ("one moment") while the invisible Turnstile check
 /// runs. Never waits forever: [turnstileTimeout], or [turnstileTapTimeout]
 /// once Cloudflare shows a box to tap.
@@ -104,14 +187,53 @@ Future<TurnstileResult> askTurnstileToken(BuildContext context) async =>
     ) ??
     const TurnstileResult.failed('closed');
 
-class _TurnstileSheet extends StatefulWidget {
+class _TurnstileSheet extends StatelessWidget {
   const _TurnstileSheet();
 
   @override
-  State<_TurnstileSheet> createState() => _TurnstileSheetState();
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 80,
+            child: TurnstileView(
+              timeout: turnstileTimeout,
+              onResult: (r) {
+                if (context.mounted) Navigator.of(context).pop(r);
+              },
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
-class _TurnstileSheetState extends State<_TurnstileSheet> {
+/// The Turnstile page in a WebView. [hidden] = the background check: a box
+/// to tap cannot be shown there, so it ends ('interactive') and «Start»
+/// opens the visible sheet instead.
+class TurnstileView extends StatefulWidget {
+  const TurnstileView({
+    super.key,
+    required this.onResult,
+    this.timeout = turnstileTimeout,
+    this.hidden = false,
+  });
+
+  final ValueChanged<TurnstileResult> onResult;
+  final Duration timeout;
+  final bool hidden;
+
+  @override
+  State<TurnstileView> createState() => _TurnstileViewState();
+}
+
+class _TurnstileViewState extends State<TurnstileView> {
   final WebViewController _web = WebViewController();
   Timer? _timeout;
   bool _done = false;
@@ -121,9 +243,11 @@ class _TurnstileSheetState extends State<_TurnstileSheet> {
     _done = true;
     _timeout?.cancel();
     if (result.error != null) {
-      appLog.warn('turnstile: failed (${result.error})');
+      appLog.warn(
+        'turnstile${widget.hidden ? ' (warm)' : ''}: failed (${result.error})',
+      );
     }
-    Navigator.of(context).pop(result);
+    widget.onResult(result);
   }
 
   void _wait(Duration d) {
@@ -134,7 +258,7 @@ class _TurnstileSheetState extends State<_TurnstileSheet> {
   @override
   void initState() {
     super.initState();
-    _wait(turnstileTimeout);
+    _wait(widget.timeout);
     unawaited(_load());
   }
 
@@ -165,7 +289,12 @@ class _TurnstileSheetState extends State<_TurnstileSheet> {
         'Fhemt',
         onMessageReceived: (m) {
           if (m.message == 'interactive') {
-            _wait(turnstileTapTimeout); // a box to tap: give the student time
+            if (widget.hidden) {
+              // nobody can tap a hidden box: «Start» shows the sheet
+              _finish(const TurnstileResult.failed('interactive'));
+            } else {
+              _wait(turnstileTapTimeout); // a box to tap: give time
+            }
             return;
           }
           final r = turnstileMessage(m.message);
@@ -190,17 +319,5 @@ class _TurnstileSheetState extends State<_TurnstileSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const CircularProgressIndicator(),
-          const SizedBox(height: 12),
-          SizedBox(height: 80, child: WebViewWidget(controller: _web)),
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => WebViewWidget(controller: _web);
 }

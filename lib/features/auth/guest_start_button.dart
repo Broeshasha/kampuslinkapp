@@ -10,9 +10,11 @@ import '../../core/auth/guest_auth.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/logging/logger.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
+import 'google_sign_in_button.dart';
 
-/// The guest sign-up call may take this long before we say it failed.
-const guestSignUpTimeout = Duration(seconds: 8);
+/// The guest sign-up call may take this long before we say it failed
+/// (6 Dec: 8 s -> 15 s, a 2 GB phone at its first start is slow).
+const guestSignUpTimeout = Duration(seconds: 15);
 
 typedef TurnstileAsker = Future<TurnstileResult> Function(BuildContext context);
 
@@ -32,8 +34,14 @@ String guestErrorCode(Object error) {
 }
 
 /// First screen's main button «ابدأ» (Start): a guest account (Supabase
-/// anonymous + Turnstile). No Google here. Any failure shows a calm message,
-/// the error code and "Try again" (never a silent failure or a long spinner).
+/// anonymous + Turnstile). Any failure shows a calm message, the error code,
+/// "Try again" and "Continue with Google" side by side (never a silent
+/// failure or a long spinner).
+///
+/// START (founder 6 Dec, Villaon V30): the Turnstile check starts hidden in
+/// the background as soon as this screen opens; «Start» uses that token
+/// when it is ready (or waits for it calmly), else the visible check, with
+/// one automatic retry.
 class GuestStartButton extends ConsumerStatefulWidget {
   const GuestStartButton({super.key, this.askToken});
 
@@ -51,6 +59,48 @@ class _GuestStartButtonState extends ConsumerState<GuestStartButton> {
   String? _failed;
   bool _offline = false;
 
+  /// The hidden background check (a new key = a new check).
+  int _warmRun = 0;
+  bool _warming = false;
+  Timer? _rewarm;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _warm());
+  }
+
+  @override
+  void dispose() {
+    _rewarm?.cancel();
+    super.dispose();
+  }
+
+  /// Starts the hidden check (nothing on screen, no one waits on it).
+  void _warm() {
+    if (!mounted || _warming || _busy) return;
+    if (ref.read(turnstileWarmBuilderProvider) == null) return;
+    if (!ref.read(isOnlineProvider)) return;
+    if (ref.read(turnstileWarmProvider).freshAt(DateTime.now())) return;
+    ref.read(turnstileWarmProvider.notifier).started();
+    setState(() {
+      _warming = true;
+      _warmRun++;
+    });
+  }
+
+  void _onWarm(TurnstileResult r) {
+    ref.read(turnstileWarmProvider.notifier).finished(r);
+    if (!mounted) return;
+    // the WebView goes away (memory on a 2 GB phone)
+    setState(() => _warming = false);
+    if (r.token != null) {
+      // not used in time: a new one just before this one expires
+      _rewarm?.cancel();
+      _rewarm = Timer(turnstileTokenLife - const Duration(seconds: 10), _warm);
+    }
+  }
+
   void _fail(String code, {bool offline = false}) {
     if (!mounted) return;
     Analytics.log('guest_failed', {'code': code});
@@ -58,6 +108,24 @@ class _GuestStartButtonState extends ConsumerState<GuestStartButton> {
       _failed = code;
       _offline = offline;
     });
+  }
+
+  /// The ready background token, or the visible check (+ 1 automatic retry).
+  Future<TurnstileResult> _token(TurnstileAsker ask) async {
+    final warm = ref.read(turnstileWarmProvider.notifier);
+    final warmWasRunning = ref.read(turnstileWarmProvider).running;
+    final ready = await warm.waitAndTake(turnstileTimeout);
+    if (ready != null) return TurnstileResult.ok(ready);
+    if (!mounted) return const TurnstileResult.failed('closed');
+    // a background check that timed out counts as the first try
+    var tries = warmWasRunning ? 1 : 2;
+    while (true) {
+      final r = await ask(context);
+      tries--;
+      final ok = r.token != null && r.token!.isNotEmpty;
+      if (ok || r.error == 'closed' || tries == 0 || !mounted) return r;
+      appLog.warn('guest: check failed (${r.error}), trying once more');
+    }
   }
 
   Future<void> _start() async {
@@ -73,7 +141,7 @@ class _GuestStartButtonState extends ConsumerState<GuestStartButton> {
     try {
       final TurnstileAsker ask =
           widget.askToken ?? ref.read(turnstileAskerProvider);
-      final TurnstileResult check = await ask(context);
+      final TurnstileResult check = await _token(ask);
       final token = check.token;
       if (token == null || token.isEmpty) {
         appLog.warn('guest: no captcha token (${check.error})');
@@ -98,6 +166,18 @@ class _GuestStartButtonState extends ConsumerState<GuestStartButton> {
     final s = FhemtStrings.of(context);
     final theme = Theme.of(context);
     final failed = _failed;
+    final warmBuilder = ref.watch(turnstileWarmBuilderProvider);
+    final start = FilledButton(
+      key: const ValueKey('guest-start'),
+      onPressed: _busy ? null : _start,
+      child: _busy
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Text(failed == null ? s.startNow : s.tryAgain),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -119,16 +199,64 @@ class _GuestStartButtonState extends ConsumerState<GuestStartButton> {
             ),
           const SizedBox(height: 8),
         ],
-        FilledButton(
-          onPressed: _busy ? null : _start,
-          child: _busy
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(failed == null ? s.startNow : s.tryAgain),
-        ),
+        // after a real failure: "Try again" and Google side by side
+        if (failed != null && !_offline && !_busy)
+          LayoutBuilder(
+            // side by side when both labels fit; a tiny phone with big
+            // text stacks them (never an overflow)
+            builder: (context, box) =>
+                box.maxWidth / 2 >=
+                    MediaQuery.textScalerOf(context).scale(140)
+                ? Row(
+                    key: const ValueKey('guest-retry-row'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: start),
+                      const SizedBox(width: 8),
+                      const Expanded(child: GoogleSignInButton()),
+                    ],
+                  )
+                : Column(
+                    key: const ValueKey('guest-retry-row'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      start,
+                      const SizedBox(height: 8),
+                      const GoogleSignInButton(),
+                    ],
+                  ),
+          )
+        else
+          start,
+        if (_busy)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              s.oneMoment,
+              key: const ValueKey('guest-one-moment'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        // the hidden background check: 1 x 1, not tappable, not read aloud
+        if (_warming && warmBuilder != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ExcludeSemantics(
+              child: IgnorePointer(
+                child: SizedBox(
+                  width: 1,
+                  height: 1,
+                  child: KeyedSubtree(
+                    key: ValueKey('warm-$_warmRun'),
+                    child: warmBuilder(_onWarm),
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

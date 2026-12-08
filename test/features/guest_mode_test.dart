@@ -7,6 +7,7 @@ import 'package:kampuslink/core/auth/auth_repository.dart';
 import 'package:kampuslink/core/auth/guest_auth.dart';
 import 'package:kampuslink/core/connectivity/connectivity.dart';
 import 'package:kampuslink/features/auth/guest_start_button.dart';
+import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 class _Repo extends AuthRepository {
@@ -28,6 +29,8 @@ Widget _app(
   overrides: [...overrides],
   child: MaterialApp(
     locale: const Locale('en'),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
     home: Scaffold(body: GuestStartButton(askToken: ask)),
   ),
 );
@@ -65,7 +68,10 @@ void main() {
     expect(turnstileMessage('error:110200')?.error, '110200');
     expect(turnstileMessage('error:')?.error, 'unknown');
     expect(turnstileMessage('interactive'), isNull);
-    expect(turnstileTimeout, lessThanOrEqualTo(const Duration(seconds: 10)));
+    expect(turnstileMessage('interactive'), isNull);
+    // START (6 Dec): 8 s was too short on a 2 GB phone; still never endless
+    expect(turnstileTimeout, const Duration(seconds: 25));
+    expect(turnstileTokenLife, lessThan(const Duration(seconds: 300)));
   });
 
   test('guest error codes', () {
@@ -191,6 +197,186 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Code: timeout'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  startTests();
+}
+
+/// The hidden background check, driven by the test.
+class _Warm extends StatefulWidget {
+  const _Warm(this.onResult, this.result);
+  final ValueChanged<TurnstileResult> onResult;
+  final Future<TurnstileResult> result;
+
+  @override
+  State<_Warm> createState() => _WarmState();
+}
+
+class _WarmState extends State<_Warm> {
+  @override
+  void initState() {
+    super.initState();
+    widget.result.then(widget.onResult);
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
+void startTests() {
+  test('a background token is used once and only while fresh (290 s)', () {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final warm = c.read(turnstileWarmProvider.notifier);
+    final t0 = DateTime(2026, 12, 6, 21);
+    warm.finished(const TurnstileResult.ok('w'), now: t0);
+    expect(warm.take(now: t0.add(const Duration(seconds: 291))), isNull);
+    warm.finished(const TurnstileResult.ok('w2'), now: t0);
+    expect(warm.take(now: t0.add(const Duration(seconds: 200))), 'w2');
+    expect(warm.take(now: t0.add(const Duration(seconds: 201))), isNull);
+  });
+
+  testWidgets('pre-warm: the token from the background check is used, no '
+      'sheet', (t) async {
+    final repo = _Repo();
+    var asked = 0;
+    await t.pumpWidget(
+      _app(
+        [
+          isOnlineProvider.overrideWithValue(true),
+          authRepositoryProvider.overrideWithValue(repo),
+          turnstileWarmBuilderProvider.overrideWithValue(
+            (onResult) =>
+                _Warm(onResult, Future.value(const TurnstileResult.ok('warm1'))),
+          ),
+        ],
+        ask: (_) async {
+          asked++;
+          return const TurnstileResult.ok('sheet');
+        },
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    expect(repo.tokens, ['warm1']);
+    expect(asked, 0);
+  });
+
+  testWidgets('pre-warm still running: calm "One moment", then its token', (
+    t,
+  ) async {
+    final repo = _Repo();
+    final slow = Completer<TurnstileResult>();
+    var asked = 0;
+    await t.pumpWidget(
+      _app(
+        [
+          isOnlineProvider.overrideWithValue(true),
+          authRepositoryProvider.overrideWithValue(repo),
+          turnstileWarmBuilderProvider.overrideWithValue(
+            (onResult) => _Warm(onResult, slow.future),
+          ),
+        ],
+        ask: (_) async {
+          asked++;
+          return const TurnstileResult.ok('sheet');
+        },
+      ),
+    );
+    await t.pump();
+    await t.pump();
+    await t.tap(find.text('Start'));
+    await t.pump();
+    expect(find.text('One moment…'), findsOneWidget);
+    slow.complete(const TurnstileResult.ok('warm2'));
+    await t.pumpAndSettle();
+    expect(repo.tokens, ['warm2']);
+    expect(asked, 0);
+  });
+
+  testWidgets('one automatic retry: a timeout then a token = signed in with '
+      'one tap', (t) async {
+    final repo = _Repo();
+    final answers = [
+      const TurnstileResult.failed('timeout'),
+      const TurnstileResult.ok('tok2'),
+    ];
+    await t.pumpWidget(
+      _app([
+        isOnlineProvider.overrideWithValue(true),
+        authRepositoryProvider.overrideWithValue(repo),
+      ], ask: (_) async => answers.removeAt(0)),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    expect(repo.tokens, ['tok2']);
+    expect(find.byKey(const ValueKey('guest-failed')), findsNothing);
+  });
+
+  testWidgets('two failures -> message, code, "Try again" and "Continue with '
+      'Google" side by side', (t) async {
+    final repo = _Repo();
+    var asked = 0;
+    await t.pumpWidget(
+      _app([
+        isOnlineProvider.overrideWithValue(true),
+        authRepositoryProvider.overrideWithValue(repo),
+      ], ask: (_) async {
+        asked++;
+        return const TurnstileResult.failed('timeout');
+      }),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    expect(asked, 2, reason: 'one automatic retry, not more');
+    expect(find.text('Code: cf_timeout'), findsOneWidget);
+    final row = find.byKey(const ValueKey('guest-retry-row'));
+    expect(
+      find.descendant(of: row, matching: find.text('Try again')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: row, matching: find.text('Continue with Google')),
+      findsOneWidget,
+    );
+    final a = t.getCenter(find.text('Try again'));
+    final b = t.getCenter(find.text('Continue with Google'));
+    expect((a.dy - b.dy).abs(), lessThan(30), reason: 'side by side');
+    expect(t.getSize(find.byKey(const ValueKey('guest-start'))).height,
+        greaterThanOrEqualTo(40));
+  });
+
+  testWidgets('background check needs a tap -> the visible check is used', (
+    t,
+  ) async {
+    final repo = _Repo();
+    var asked = 0;
+    await t.pumpWidget(
+      _app(
+        [
+          isOnlineProvider.overrideWithValue(true),
+          authRepositoryProvider.overrideWithValue(repo),
+          turnstileWarmBuilderProvider.overrideWithValue(
+            (onResult) => _Warm(
+              onResult,
+              Future.value(const TurnstileResult.failed('interactive')),
+            ),
+          ),
+        ],
+        ask: (_) async {
+          asked++;
+          return const TurnstileResult.ok('sheet');
+        },
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    expect(repo.tokens, ['sheet']);
+    expect(asked, 1);
   });
 }
 

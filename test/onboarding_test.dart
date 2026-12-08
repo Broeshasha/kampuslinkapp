@@ -95,7 +95,9 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
     expect(find.text('Already have an account? Sign in'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.textContaining('Google'), findsNothing);
+    // START (founder 6 Dec): after a failure Google is offered next to
+    // "Try again" (the first screen itself still has no Google)
+    expect(find.text('Continue with Google'), findsOneWidget);
   });
 
   testWidgets('onboarding fits a tiny phone at 1.5x text', (tester) async {
@@ -109,6 +111,9 @@ void main() {
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    // after a failure the button area may scroll on this tiny phone
+    await tester.ensureVisible(find.text('Already have an account? Sign in'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Already have an account? Sign in'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
