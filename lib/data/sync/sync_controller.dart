@@ -323,6 +323,20 @@ class SyncController extends Notifier<SyncState> {
     await ref.read(sharedPrefsProvider).setBool(_pausedKey, true);
   }
 
+  /// The student's module list changed on the server (bac stream saved in
+  /// onboarding): a pass running on the OLD list stops between two lessons
+  /// and a forced pass fetches the new list (stale modules are removed).
+  /// Phone session 8 Dec: a pass started before set_bac_profile kept
+  /// downloading the old list -> 13x not_in_module.
+  Future<void> modulesChanged() async {
+    if (state.running) {
+      _stop = true;
+      _pendingForce = true;
+      return;
+    }
+    await syncNow(force: true);
+  }
+
   /// "Download now" / "Continue": resumes and checks everything at once.
   Future<void> downloadNow() async {
     _stop = false;
@@ -417,19 +431,23 @@ class SyncController extends Notifier<SyncState> {
         );
       }
       final me = value['me'];
-      if (me is Map) {
-        await learning.storeServerStats(
-          ref.read(sharedPrefsProvider),
-          me.cast<String, dynamic>(),
-        );
-        ref.invalidate(learning.serverStatsProvider);
-        _analyticsUser(me.cast<String, dynamic>());
-      }
+      if (me is Map) await applyMe(me.cast<String, dynamic>());
       return;
     }
     appLog.info('app_open failed, old calls: ${(r as Err).failure}');
     await wallet.refresh();
     await catalog.refresh();
+  }
+
+  /// The `me` part of app_open: saved on the phone, shown at once.
+  /// Never `ref.invalidate(serverStatsProvider)` here: that provider
+  /// watches this controller, so it is a provider loop
+  /// (CircularDependencyError, every syncNow crashed, 8 Dec).
+  @visibleForTesting
+  Future<void> applyMe(Map<String, dynamic> me) async {
+    await learning.storeServerStats(ref.read(sharedPrefsProvider), me);
+    ref.read(learning.serverStatsStoredProvider.notifier).bump();
+    _analyticsUser(me);
   }
 
   /// P1-ANALYTICS: allowed user properties + one streak_day per day.
@@ -516,7 +534,7 @@ class SyncController extends Notifier<SyncState> {
     Future<void>.microtask(() {
       if (!ref.mounted) return;
       for (final invalidate in <void Function()>[
-        () => ref.invalidate(learning.serverStatsProvider),
+        () => ref.read(learning.serverStatsStoredProvider.notifier).bump(),
         () => ref.invalidate(walletControllerProvider),
         () => ref.invalidate(catalogProvider),
         () => ref.invalidate(feedq.feedModuleProvider),
