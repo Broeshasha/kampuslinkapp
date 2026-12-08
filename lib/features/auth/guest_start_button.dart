@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import '../../core/analytics/analytics.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/auth/guest_auth.dart';
+import '../../core/config/app_config.dart' show guestCaptchaProvider;
 import '../../core/connectivity/connectivity.dart';
 import '../../core/logging/logger.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
@@ -34,7 +35,11 @@ String guestErrorCode(Object error) {
 }
 
 /// First screen's main button «ابدأ» (Start): a guest account (Supabase
-/// anonymous + Turnstile). Any failure shows a calm message, the error code,
+/// anonymous; + Turnstile only when app_config guest_captcha = true).
+///
+/// 9 Dec (founder): CAPTCHA is OFF in Supabase. With guest_captcha off (the
+/// default, also offline / key missing): no pre-warm, no WebView, no token,
+/// no captcha code on screen. The Turnstile path below is kept for «on». Any failure shows a calm message, the error code,
 /// "Try again" and "Continue with Google" side by side (never a silent
 /// failure or a long spinner).
 ///
@@ -79,6 +84,7 @@ class _GuestStartButtonState extends ConsumerState<GuestStartButton> {
   /// Starts the hidden check (nothing on screen, no one waits on it).
   void _warm() {
     if (!mounted || _warming || _busy) return;
+    if (!ref.read(guestCaptchaProvider)) return;
     if (ref.read(turnstileWarmBuilderProvider) == null) return;
     if (!ref.read(isOnlineProvider)) return;
     if (ref.read(turnstileWarmProvider).freshAt(DateTime.now())) return;
@@ -139,14 +145,17 @@ class _GuestStartButtonState extends ConsumerState<GuestStartButton> {
       _failed = null;
     });
     try {
-      final TurnstileAsker ask =
-          widget.askToken ?? ref.read(turnstileAskerProvider);
-      final TurnstileResult check = await _token(ask);
-      final token = check.token;
-      if (token == null || token.isEmpty) {
-        appLog.warn('guest: no captcha token (${check.error})');
-        _fail('cf_${check.error ?? 'unknown'}');
-        return;
+      String? token;
+      if (ref.read(guestCaptchaProvider)) {
+        final TurnstileAsker ask =
+            widget.askToken ?? ref.read(turnstileAskerProvider);
+        final TurnstileResult check = await _token(ask);
+        token = check.token;
+        if (token == null || token.isEmpty) {
+          appLog.warn('guest: no captcha token (${check.error})');
+          _fail('cf_${check.error ?? 'unknown'}');
+          return;
+        }
       }
       await ref
           .read(authRepositoryProvider)
@@ -166,7 +175,17 @@ class _GuestStartButtonState extends ConsumerState<GuestStartButton> {
     final s = FhemtStrings.of(context);
     final theme = Theme.of(context);
     final failed = _failed;
-    final warmBuilder = ref.watch(turnstileWarmBuilderProvider);
+    final captcha = ref.watch(guestCaptchaProvider);
+    // the switch arrives after the first frame (app_config is slow at a
+    // cold start): warm up then
+    ref.listen(guestCaptchaProvider, (_, on) {
+      if (on) _warm();
+    });
+    final warmBuilder = captcha ? ref.watch(turnstileWarmBuilderProvider) : null;
+    // captcha off: a captcha code (Supabase still asking) is never shown
+    final showCode =
+        failed != null &&
+        (captcha || !(failed.startsWith('cf_') || failed.contains('captcha')));
     final start = FilledButton(
       key: const ValueKey('guest-start'),
       onPressed: _busy ? null : _start,
@@ -189,7 +208,7 @@ class _GuestStartButtonState extends ConsumerState<GuestStartButton> {
             textAlign: TextAlign.center,
             style: TextStyle(color: theme.colorScheme.error),
           ),
-          if (!_offline)
+          if (!_offline && showCode)
             Text(
               s.errorCode(failed),
               textAlign: TextAlign.center,

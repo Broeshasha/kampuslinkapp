@@ -132,6 +132,7 @@ class ServerStatsController
       return const AsyncData(null);
     }
     ref.watch(syncControllerProvider.select((s) => s.lastSyncedAt));
+    ref.watch(serverStatsStoredProvider);
     final prefs = ref.read(sharedPrefsProvider);
     final api = ref.watch(kampusApiProvider);
     // B04: app_open already brought fresh stats a moment ago: no get_me.
@@ -173,6 +174,23 @@ Map<String, dynamic>? _cachedStats(SharedPreferences prefs) {
     return null;
   }
 }
+
+/// Bumped by the sync when it saved new stats on the phone (app_open,
+/// account switch): the stats provider shows them at once. The sync must
+/// never read / invalidate serverStatsProvider itself: that provider
+/// watches the sync, so it is a provider loop (CircularDependencyError in
+/// debug, every syncNow crashed, phone session 8 Dec). This tiny provider
+/// depends on nothing, so the sync may touch it.
+class ServerStatsStored extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+final serverStatsStoredProvider = NotifierProvider<ServerStatsStored, int>(
+  ServerStatsStored.new,
+);
 
 final serverStatsProvider =
     NotifierProvider<ServerStatsController, AsyncValue<Map<String, dynamic>?>>(

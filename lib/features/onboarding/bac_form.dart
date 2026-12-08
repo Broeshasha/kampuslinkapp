@@ -158,7 +158,8 @@ class _BacFormState extends ConsumerState<BacForm> {
       ),
     );
     if (result is Ok) {
-      await container.read(studyLevelProvider.notifier).save(year, null);
+      await container.read(studyLevelProvider.notifier)
+            .save(year, null, bac: true);
       await container.read(sharedPrefsProvider).remove(waitlistKey);
       await cancelWaitlistCheck();
       container.invalidate(catalogProvider);

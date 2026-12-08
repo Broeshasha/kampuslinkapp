@@ -164,7 +164,8 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
     );
     switch (r) {
       case Ok():
-        await container.read(studyLevelProvider.notifier).save(year, null);
+        await container.read(studyLevelProvider.notifier)
+            .save(year, null, bac: true);
         container.invalidate(catalogProvider);
         container.invalidate(meProvider);
         Analytics.log('username_set');

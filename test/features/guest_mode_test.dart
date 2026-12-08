@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/core/auth/auth_repository.dart';
 import 'package:kampuslink/core/auth/guest_auth.dart';
+import 'package:kampuslink/core/config/app_config.dart';
 import 'package:kampuslink/core/connectivity/connectivity.dart';
 import 'package:kampuslink/features/auth/guest_start_button.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
@@ -12,21 +13,24 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 class _Repo extends AuthRepository {
   _Repo() : super(null);
-  final tokens = <String>[];
+  final tokens = <String?>[];
   Object? fail;
 
   @override
-  Future<void> signInAsGuest(String captchaToken) async {
+  Future<void> signInAsGuest(String? captchaToken) async {
     if (fail != null) throw fail!;
     tokens.add(captchaToken);
   }
 }
 
+/// [captcha] = app_config guest_captcha. The Turnstile tests below are
+/// the «on» path (old behaviour); the default since 9 Dec is off.
 Widget _app(
   List overrides, {
   Future<TurnstileResult> Function(BuildContext)? ask,
+  bool captcha = true,
 }) => ProviderScope(
-  overrides: [...overrides],
+  overrides: [guestCaptchaProvider.overrideWithValue(captcha), ...overrides],
   child: MaterialApp(
     locale: const Locale('en'),
     supportedLocales: AppLocalizations.supportedLocales,
@@ -224,6 +228,67 @@ class _WarmState extends State<_Warm> {
 }
 
 void startTests() {
+  testWidgets('guest_captcha off (default): no Turnstile, no warm-up, '
+      'sign-in without a token', (t) async {
+    final repo = _Repo();
+    var asked = 0;
+    var warmed = 0;
+    await t.pumpWidget(
+      _app(
+        [
+          isOnlineProvider.overrideWithValue(true),
+          authRepositoryProvider.overrideWithValue(repo),
+          turnstileWarmBuilderProvider.overrideWithValue((onResult) {
+            warmed++;
+            return _Warm(onResult, Future.value(const TurnstileResult.ok('w')));
+          }),
+        ],
+        ask: (_) async {
+          asked++;
+          return const TurnstileResult.ok('sheet');
+        },
+        captcha: false,
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    expect(repo.tokens, [null]);
+    expect(asked, 0);
+    expect(warmed, 0);
+  });
+
+  testWidgets('guest_captcha off: a captcha refusal shows no captcha code, '
+      'Try again + Google', (t) async {
+    final repo = _Repo()
+      ..fail = const AuthException('x', code: 'captcha_failed');
+    await t.pumpWidget(
+      _app([
+        isOnlineProvider.overrideWithValue(true),
+        authRepositoryProvider.overrideWithValue(repo),
+      ], captcha: false),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('guest-failed')), findsOneWidget);
+    expect(find.textContaining('captcha'), findsNothing);
+    expect(find.textContaining('cf_'), findsNothing);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+  });
+
+  test('guest_captcha: missing / false = off, true = on', () {
+    expect(const VersionConfig().guestCaptcha, isFalse);
+    expect(VersionConfig.fromMap({}).guestCaptcha, isFalse);
+    expect(VersionConfig.fromMap({'guest_captcha': false}).guestCaptcha, isFalse);
+    expect(VersionConfig.fromMap({'guest_captcha': true}).guestCaptcha, isTrue);
+    final back = VersionConfig.fromMap(
+      VersionConfig.fromMap({'guest_captcha': true}).toMap(),
+    );
+    expect(back.guestCaptcha, isTrue, reason: 'the cached copy keeps it');
+  });
+
   test('a background token is used once and only while fresh (290 s)', () {
     final c = ProviderContainer();
     addTearDown(c.dispose);
@@ -385,5 +450,5 @@ class _HangingRepo extends AuthRepository {
   final Future<void> _wait;
 
   @override
-  Future<void> signInAsGuest(String captchaToken) => _wait;
+  Future<void> signInAsGuest(String? captchaToken) => _wait;
 }
