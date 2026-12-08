@@ -60,9 +60,26 @@ class MainActivity : FlutterActivity() {
                     )
                 }
                 "openAppSettings" -> result.success(openAppSettings())
+                "openNotificationSettings" -> result.success(openNotificationSettings())
                 else -> result.notImplemented()
             }
         }
+    }
+
+    // The app's own notification page (Android 8+); false = use openAppSettings.
+    private fun openNotificationSettings(): Boolean = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            true
+        } else {
+            false
+        }
+    } catch (e: Exception) {
+        false
     }
 
     private fun openAppSettings(): Boolean = try {

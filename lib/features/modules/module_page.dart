@@ -221,8 +221,10 @@ class _LessonsTab extends ConsumerWidget {
     final busy = ref.watch(
       syncControllerProvider.select((s) => s.downloading.contains(module.id)),
     );
+    // C11: THIS module now, progress at once, error + Retry on failure
+    // (it was a whole-plan syncNow that silently waited behind a pass)
     void download() =>
-        ref.read(syncControllerProvider.notifier).syncNow(force: true);
+        ref.read(syncControllerProvider.notifier).downloadModule(module.id);
 
     // A module with some lessons stored is usable (lead brief 2, B4).
     return switch (ref.watch(lessonsProvider(module.id))) {

@@ -200,24 +200,16 @@ class _FlashReelCardState extends State<FlashReelCard> {
           child: _KindLabel(icon: Icons.style_rounded, text: s.flashCard, a: a),
         ),
         Expanded(
-          child: Semantics(
-            button: true,
-            hint: l10n.tapToFlip,
-            child: InkWell(
-              key: const ValueKey('reel-flip'),
-              onTap: _flip,
-              child: _FitOrScroll(
-                children: [
-                  Directionality(
-                    textDirection: style.direction,
-                    child: RichBlockText(
-                      text: _back ? r.back : r.front,
-                      style: style,
-                    ),
-                  ),
-                ],
+          child: _FitOrScroll(
+            children: [
+              Directionality(
+                textDirection: style.direction,
+                child: RichBlockText(
+                  text: _back ? r.back : r.front,
+                  style: style,
+                ),
               ),
-            ),
+            ],
           ),
         ),
         Padding(
@@ -229,6 +221,7 @@ class _FlashReelCardState extends State<FlashReelCard> {
           ),
           child: !_back
               ? Row(
+                  key: const ValueKey('reel-flip-hint'),
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.touch_app_rounded, size: 18, color: fc.textSoft),
@@ -280,7 +273,7 @@ class _FlashReelCardState extends State<FlashReelCard> {
       key: ValueKey(_back),
       // lite / reduce motion: the other face at once
       tween: Tween(begin: look.animate && !look.lite ? math.pi / 2 : 0, end: 0),
-      duration: look.d(FMotion.normal),
+      duration: look.lite ? Duration.zero : look.d(FMotion.normal),
       curve: FMotion.curveIn,
       builder: (context, angle, child) => Transform(
         alignment: Alignment.center,
@@ -289,7 +282,22 @@ class _FlashReelCardState extends State<FlashReelCard> {
           ..rotateY(angle),
         child: child,
       ),
-      child: ReelSurface(tint: _back ? fc.tint(a, 0.2) : null, child: face),
+      // C10 (founder 6 Dec): the WHOLE card is the tap target (the hint line
+      // «Tap to see the answer» and the label were outside it before). The
+      // answer buttons on the back keep their own taps (they win the tap).
+      child: Semantics(
+        button: true,
+        hint: l10n.tapToFlip,
+        child: GestureDetector(
+          key: const ValueKey('reel-flip'),
+          behavior: HitTestBehavior.opaque,
+          onTap: _flip,
+          child: ReelSurface(
+            tint: _back ? fc.tint(a, 0.2) : null,
+            child: face,
+          ),
+        ),
+      ),
     );
   }
 }

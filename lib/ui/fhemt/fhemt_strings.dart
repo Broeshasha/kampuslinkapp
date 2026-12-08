@@ -983,6 +983,15 @@ class FhemtStrings {
   );
   // حاول مجددًا = "Try again"
   String get tryAgain => _t('حاول مجددًا', 'Réessayer', 'Try again');
+  // "Notifications are off for Fhemt, so the reminder can't ring. Turn them
+  // on in Settings." (after the student refused the Android permission)
+  String get notifOff => _t(
+    'الإشعارات متوقفة لتطبيق فهمت، لذلك لن يرنّ التذكير. فعّلها من الإعدادات.',
+    "Les notifications de Fhemt sont désactivées : le rappel ne peut pas sonner. Active-les dans les réglages.",
+    "Notifications are off for Fhemt, so the reminder can't ring. Turn them on in Settings.",
+  );
+  // "One moment…" (calm line while the first start checks the phone)
+  String get oneMoment => _t('لحظة من فضلك…', 'Un instant…', 'One moment…');
   // "Code" (small grey error code under a failure, for support)
   String errorCode(String code) => _t('رمز: $code', 'Code : $code', 'Code: $code');
   // "Couldn't start right now. Try again or use Google."

@@ -29,6 +29,24 @@ class AuthRepository {
   /// The session saved on the phone (may have an expired access token).
   Session? get session => _client?.auth.currentSession;
 
+  /// A new access token from the saved refresh token (null = cannot). Used
+  /// when one of our servers answers 401: the saved token had expired
+  /// (phone asleep, app opened after an hour) and the auto refresh had not
+  /// landed yet.
+  Future<String?> freshAccessToken() async {
+    final auth = _client?.auth;
+    if (auth == null || auth.currentSession == null) return null;
+    try {
+      final r = await auth.refreshSession().timeout(
+        const Duration(seconds: 15),
+      );
+      return r.session?.accessToken;
+    } catch (error) {
+      appLog.warn('auth: token refresh failed ($error)');
+      return null;
+    }
+  }
+
   /// Session changes; refresh errors are dropped here (AuthController
   /// decides what they mean).
   Stream<Session?> sessionChanges() =>

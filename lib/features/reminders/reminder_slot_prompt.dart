@@ -13,6 +13,7 @@ import '../../data/reminders/reminder_state.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import 'exact_ask.dart';
+import 'notif_permission.dart';
 
 /// The student's choice in «ذكّرني غدًا؟»: [slot] = after_school /
 /// after_dinner / late_evening, null = "not now". Saves the slot on the
@@ -49,6 +50,8 @@ Future<void> askReminderSlot(BuildContext context, WidgetRef ref) async {
   );
   if (slot == null) return; // closed without a choice: ask again another day
   if (!context.mounted) return; // the page is gone: ref is no longer usable
+  // a time chosen: the permission first; refused = the reminder stays off
+  if (slot.isNotEmpty && !await ensureNotifPermission(context, ref)) return;
   await applyReminderSlot(ref, slot.isEmpty ? null : slot);
   final time = slot.isEmpty ? null : reminderSlotTimes[slot];
   if (time != null && context.mounted) {
@@ -94,6 +97,8 @@ Future<void> changeReminderSlot(BuildContext context, WidgetRef ref) async {
   );
   if (slot == null || slot.isEmpty) return;
   if (!context.mounted) return; // the page is gone: ref is no longer usable
+  // the permission first; refused = nothing changes (message + Settings)
+  if (!await ensureNotifPermission(context, ref)) return;
   await applyReminderSlot(ref, slot);
   final time = reminderSlotTimes[slot];
   if (time != null && context.mounted) {
