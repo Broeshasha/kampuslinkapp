@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../haptics.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../render/math_text.dart';
@@ -334,7 +334,7 @@ class _PollPostCardState extends State<PollPostCard> {
               onTap: answered
                   ? null
                   : () {
-                      HapticFeedback.lightImpact();
+                      Haptics.light();
                       setState(() => _choice = i);
                       widget.onAnswer?.call(i);
                     },

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../haptics.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../channels/channel_screens.dart' show FLoad;
@@ -1038,7 +1038,7 @@ class _CheckQuestionCardState extends State<CheckQuestionCard> {
                 onTap: answered
                     ? null
                     : () {
-                        HapticFeedback.lightImpact();
+                        Haptics.light();
                         setState(() => _picked = i);
                         widget.onAnswer?.call(i == q.correct);
                       },

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/tokens.dart';
 import '../fhemt_strings.dart';
 import '../skeleton.dart';
+import '../haptics.dart';
 import '../sounds.dart';
 import '../streak.dart';
 import '../tokens.dart';
@@ -847,6 +848,12 @@ class _Settings extends StatelessWidget {
           color: fc.surface,
           borderRadius: BorderRadius.circular(KRadius.chip),
           child: const GameSoundsTile(),
+        ),
+        gap(),
+        Material(
+          color: fc.surface,
+          borderRadius: BorderRadius.circular(KRadius.chip),
+          child: const HapticsTile(),
         ),
         gap(),
         _Tile(

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../haptics.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../fhemt_strings.dart';
@@ -355,7 +355,7 @@ class _ReactionBarState extends State<ReactionBar> {
             child: InkWell(
               borderRadius: BorderRadius.circular(FRadius.pill),
               onTap: () {
-                HapticFeedback.lightImpact();
+                Haptics.light();
                 setState(() => _mine = _mine == e ? null : e);
                 widget.onChanged?.call(_mine);
               },

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../../ui/fhemt/haptics.dart';
 
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
@@ -97,7 +97,7 @@ class _FlashCardViewState extends State<FlashCardView>
   }
 
   void _toggle() {
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     if (_flip.status == AnimationStatus.completed ||
         _flip.status == AnimationStatus.forward) {
       _flip.reverse();
@@ -109,7 +109,7 @@ class _FlashCardViewState extends State<FlashCardView>
   void _answer(bool knewIt) {
     if (_answered) return;
     _answered = true;
-    HapticFeedback.lightImpact();
+    Haptics.light();
     widget.onAnswer(knewIt);
   }
 
@@ -558,7 +558,7 @@ class _RailButton extends StatelessWidget {
         tooltip: tooltip,
         iconSize: 26,
         onPressed: () {
-          HapticFeedback.selectionClick();
+          Haptics.selection();
           onTap();
         },
         icon: Icon(icon, color: color),

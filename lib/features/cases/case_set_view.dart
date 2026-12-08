@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../../ui/fhemt/haptics.dart';
 
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
@@ -136,7 +136,7 @@ class _CaseSetViewState extends State<CaseSetView>
     }
     if (_commit >= 0 && _p.guess == null && i > _commit) {
       setState(() => _needGuess = true);
-      HapticFeedback.mediumImpact();
+      Haptics.medium();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _pages.hasClients) {
           _pages.animateToPage(
@@ -167,7 +167,7 @@ class _CaseSetViewState extends State<CaseSetView>
   void _lock() {
     final choice = _choice;
     if (choice == null) return;
-    HapticFeedback.heavyImpact();
+    Haptics.heavy();
     setState(() => _needGuess = false);
     final correctIndex = _set.commitSlide?.correctIndex;
     _save(
@@ -181,7 +181,7 @@ class _CaseSetViewState extends State<CaseSetView>
 
   void _answer(CaseSlide s, int i) {
     if (_p.answers.containsKey(s.id)) return;
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     setState(() {});
     _save(_p.copyWith(answers: {..._p.answers, s.id: i}));
     // Quiz chains move on by themselves after each answer.
@@ -195,7 +195,7 @@ class _CaseSetViewState extends State<CaseSetView>
   }
 
   void _toggleSave() {
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     setState(() {});
     _save(_p.copyWith(saved: !_p.saved));
   }

@@ -11,6 +11,7 @@ import '../core/theme/theme_mode_controller.dart';
 import '../data/shop/shop_providers.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/fhemt/look.dart';
+import '../ui/fhemt/motion.dart' show FhemtScrollBehavior;
 import '../ui/offline_banner.dart';
 import 'router.dart';
 import 'sync_triggers.dart';
@@ -26,6 +27,8 @@ class KampusLinkApp extends ConsumerWidget {
       routerConfig: ref.watch(routerProvider),
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
+      // Android 12 stretch overscroll on every list (premium feel)
+      scrollBehavior: const FhemtScrollBehavior(),
       theme: AppTheme.lightWith(accent),
       darkTheme: AppTheme.darkWith(accent),
       themeMode: ref.watch(themeModeProvider),

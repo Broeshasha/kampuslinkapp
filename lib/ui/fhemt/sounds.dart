@@ -24,6 +24,15 @@ abstract final class GameSounds {
   static final Map<String, AudioPlayer> _players = {};
   static bool _loaded = false;
 
+  /// Read the saved choice at start-up (main(): prefs already open). Before
+  /// 8 Dec nothing read it, so "sounds off" came back on after a restart.
+  static void init(SharedPreferences prefs) {
+    _loaded = true;
+    try {
+      enabled.value = prefs.getBool(_prefsKey) ?? true;
+    } catch (_) {}
+  }
+
   static Future<void> load() async {
     if (_loaded) return;
     _loaded = true;

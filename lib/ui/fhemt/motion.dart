@@ -1,0 +1,325 @@
+import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+
+import '../../core/theme/tokens.dart';
+import 'haptics.dart';
+import 'look.dart';
+import 'tokens.dart';
+
+/// The motion kit of the premium feel (brief E). Every moving thing of the
+/// new look takes its numbers from here, and every one of them goes still
+/// with Android "remove animations" (FhemtLook.reduceMotion). Lite phones
+/// keep these (transforms and fades are cheap); only blur / glow go.
+abstract final class FSpring {
+  /// A pressed button / tile shrinks to this (and springs back).
+  static const double pressScale = 0.96;
+
+  /// Press-in time (quick, no bounce).
+  static const pressIn = Duration(milliseconds: 90);
+
+  /// Release: a soft spring, one small overshoot (damping ratio ~0.5).
+  static const release = SpringDescription(
+    mass: 1,
+    stiffness: 520,
+    damping: 22,
+  );
+
+  /// Implicit "spring" for one-shot pops (icons lighting up, badges).
+  static const pop = Curves.easeOutBack;
+  static const popTime = Duration(milliseconds: 420);
+
+  /// Staggered list entrance: each item [staggerStep] after the one above,
+  /// only the first [staggerMax] items (the rest are below the fold).
+  static const enter = Duration(milliseconds: 260);
+  static const staggerStep = Duration(milliseconds: 45);
+  static const staggerMax = 8;
+  static const double enterLift = 14;
+
+  /// A tile opening into its screen.
+  static const expand = Duration(milliseconds: 380);
+  static const expandBack = Duration(milliseconds: 300);
+  static const expandCurve = Curves.easeOutCubic;
+}
+
+/// Android stretch overscroll (Android 12 style) on every list of the app,
+/// whatever the page's theme says. Physics stay Android's own clamping
+/// scroll (the stretch needs it).
+class FhemtScrollBehavior extends MaterialScrollBehavior {
+  const FhemtScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    switch (getPlatform(context)) {
+      case TargetPlatform.android || TargetPlatform.fuchsia:
+        return StretchingOverscrollIndicator(
+          axisDirection: details.direction,
+          clipBehavior: details.decorationClipBehavior ?? Clip.hardEdge,
+          child: child,
+        );
+      default:
+        return super.buildOverscrollIndicator(context, child, details);
+    }
+  }
+}
+
+/// Where the last [Pressable] tap happened (global rect), for a tile that
+/// opens its screen with [FhemtExpandRoute]. Kept for 1 s.
+abstract final class PressOrigin {
+  static Rect? _rect;
+  static DateTime? _at;
+
+  static void record(Rect r) {
+    _rect = r;
+    _at = DateTime.now();
+  }
+
+  /// The last tap's rect if it is fresh, then forgotten.
+  static Rect? take() {
+    final r = _rect, at = _at;
+    _rect = null;
+    _at = null;
+    if (r == null || at == null) return null;
+    return DateTime.now().difference(at) < const Duration(seconds: 1)
+        ? r
+        : null;
+  }
+}
+
+/// The one press feel of the app: shrinks to 0.96 while pressed, springs
+/// back on release, light haptic on tap (Settings "Vibration" can turn it
+/// off). Two ways to use it:
+/// - with [onTap]: Pressable is the button (Semantics button, >= 48 dp is
+///   the caller's size);
+/// - without [onTap]: it only adds the feel around a child that is
+///   already a button (FilledButton, InkWell...); pass [enabled] = false
+///   when that button is disabled.
+/// Disabled: no shrink, no haptic, and (with [onTap] = null and
+/// [enabled] = false) the child at 45 % opacity.
+class Pressable extends StatefulWidget {
+  const Pressable({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.enabled = true,
+    this.haptic = true,
+    this.scale = FSpring.pressScale,
+    this.dimWhenDisabled = false,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final bool enabled;
+  final bool haptic;
+  final double scale;
+
+  /// Draw the disabled state (for a Pressable that is the button itself).
+  final bool dimWhenDisabled;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  );
+  Offset? _down;
+  bool _pressed = false;
+
+  bool get _enabled => widget.enabled;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  bool get _animate => FhemtLook.of(context).animate;
+
+  void _pressIn(PointerDownEvent e) {
+    if (!_enabled) return;
+    _down = e.position;
+    _pressed = true;
+    if (_animate) {
+      _c.animateTo(
+        widget.scale,
+        duration: FSpring.pressIn,
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  void _release({required bool tapped}) {
+    if (!_pressed) return;
+    _pressed = false;
+    _down = null;
+    if (tapped && widget.onTap == null) {
+      // wrapped button: its own onPressed runs; we add the haptic and
+      // remember where it was (a screen may grow out of it)
+      _recordOrigin();
+      if (widget.haptic) Haptics.light();
+    }
+    if (_animate) {
+      _c.animateWith(SpringSimulation(FSpring.release, _c.value, 1, 0));
+    } else {
+      _c.value = 1;
+    }
+  }
+
+  void _move(PointerMoveEvent e) {
+    final d = _down;
+    if (d != null && (e.position - d).distance > kTouchSlop) {
+      // the finger is scrolling, not pressing
+      _release(tapped: false);
+    }
+  }
+
+  void _recordOrigin() {
+    final box = context.findRenderObject();
+    if (box is RenderBox && box.hasSize && box.attached) {
+      PressOrigin.record(box.localToGlobal(Offset.zero) & box.size);
+    }
+  }
+
+  void _tap() {
+    _recordOrigin();
+    if (widget.haptic) Haptics.light();
+    widget.onTap?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget child = AnimatedBuilder(
+      animation: _c,
+      builder: (context, child) =>
+          Transform.scale(scale: _c.value, child: child),
+      child: widget.child,
+    );
+    if (widget.onTap != null || widget.onLongPress != null) {
+      child = Semantics(
+        button: true,
+        enabled: _enabled,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _enabled && widget.onTap != null ? _tap : null,
+          onLongPress: _enabled ? widget.onLongPress : null,
+          child: child,
+        ),
+      );
+    }
+    if (!_enabled && widget.dimWhenDisabled) {
+      child = Opacity(opacity: 0.45, child: child);
+    }
+    return Listener(
+      onPointerDown: _pressIn,
+      onPointerMove: _move,
+      onPointerUp: (_) => _release(tapped: true),
+      onPointerCancel: (_) => _release(tapped: false),
+      child: child,
+    );
+  }
+}
+
+/// A list item that fades + lifts in [index] x 45 ms after the one above
+/// (first screen only). Still when [play] is false or reduce motion is on.
+class StaggeredEntrance extends StatelessWidget {
+  const StaggeredEntrance({
+    super.key,
+    required this.index,
+    required this.child,
+    this.play = true,
+  });
+
+  final int index;
+  final Widget child;
+  final bool play;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!play || index >= FSpring.staggerMax) return child;
+    if (!FhemtLook.of(context).animate) return child;
+    final delay = FSpring.staggerStep * index;
+    final total = FSpring.enter + delay;
+    final start = delay.inMicroseconds / total.inMicroseconds;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: total,
+      curve: Interval(start, 1, curve: FMotion.curveIn),
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * FSpring.enterLift),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A screen that grows out of the tile that opened it (brief E "tile
+/// expands into its screen"). Works across navigators (it only needs the
+/// tile's rect: [PressOrigin.take]). No rect or reduce motion: a fade.
+class FhemtExpandRoute<T> extends PageRouteBuilder<T> {
+  FhemtExpandRoute({
+    required WidgetBuilder builder,
+    Rect? origin,
+    super.settings,
+  }) : super(
+         transitionDuration: FSpring.expand,
+         reverseTransitionDuration: FSpring.expandBack,
+         pageBuilder: (context, _, _) => builder(context),
+         transitionsBuilder: (context, animation, _, child) {
+           final reduce = !FhemtLook.of(context).animate;
+           final fade = CurvedAnimation(
+             parent: animation,
+             curve: const Interval(0, 0.5, curve: Curves.easeOut),
+           );
+           if (origin == null || reduce) {
+             return FadeTransition(opacity: fade, child: child);
+           }
+           final grow = CurvedAnimation(
+             parent: animation,
+             curve: FSpring.expandCurve,
+             reverseCurve: Curves.easeInCubic,
+           );
+           return AnimatedBuilder(
+             animation: grow,
+             child: child,
+             builder: (context, child) {
+               final size = MediaQuery.sizeOf(context);
+               final full = Offset.zero & size;
+               final r = Rect.lerp(origin, full, grow.value)!;
+               final radius = (1 - grow.value) * KRadius.card;
+               return ClipRRect(
+                 clipper: _RectClipper(r, radius),
+                 child: Opacity(opacity: fade.value, child: child),
+               );
+             },
+           );
+         },
+       );
+}
+
+class _RectClipper extends CustomClipper<RRect> {
+  _RectClipper(this.rect, this.radius);
+  final Rect rect;
+  final double radius;
+
+  @override
+  RRect getClip(Size size) =>
+      RRect.fromRectAndRadius(rect, Radius.circular(radius));
+
+  @override
+  bool shouldReclip(_RectClipper old) =>
+      old.rect != rect || old.radius != radius;
+}

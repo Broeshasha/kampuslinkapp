@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../empty_state.dart';
 import '../../../core/theme/tokens.dart';
 import '../fhemt_strings.dart';
 import '../models.dart';
@@ -129,7 +130,11 @@ class _ChannelListViewState extends State<ChannelListView> {
           ),
         header(s.myChannels),
         if (mine.isEmpty)
-          StateNote(kind: StateNoteKind.empty, text: s.emptyChannels)
+          FhemtEmptyState(
+            art: EmptyArt.channels,
+            title: s.emptyChannels,
+            compact: true,
+          )
         else
           _Group(
             children: [

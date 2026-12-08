@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
-    show HapticFeedback, SystemUiOverlayStyle;
+    show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -45,6 +45,7 @@ import 'feed_rail.dart';
 import 'flash_card.dart';
 import 'quick_question_card.dart';
 import 'study_activity.dart';
+import '../../ui/fhemt/haptics.dart';
 
 /// Home tab: Continue + Shuffle above the
 /// social-media style feed (known cards, due cards, new cards in chapter
@@ -402,7 +403,7 @@ class _FeedState extends ConsumerState<_Feed> {
 
   void _setLike(FeedCard c, bool on) {
     setState(() => _liked[c.card.id] = on);
-    if (on) HapticFeedback.lightImpact();
+    if (on) Haptics.light();
     guard(() => ref.read(feedRepositoryProvider).setLiked(c.card.id, on: on));
   }
 
@@ -413,7 +414,7 @@ class _FeedState extends ConsumerState<_Feed> {
 
   /// Double-tap a card = like, with a big heart in the middle.
   void _doubleLike(FeedCard c) {
-    HapticFeedback.mediumImpact();
+    Haptics.medium();
     if (!_isLiked(c)) _setLike(c, true);
     setState(() {
       _heart = true;

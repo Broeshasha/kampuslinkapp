@@ -783,6 +783,27 @@ class FhemtStrings {
     'Muets quand ton téléphone est en silencieux',
     'Silent when your phone is on silent',
   );
+  // الاهتزاز = "vibration" (Settings switch: every haptic of the app)
+  String get vibration => _t('الاهتزاز', 'Vibrations', 'Vibration');
+  // "A light buzz on taps and in games"
+  String get vibrationHint => _t(
+    'اهتزاز خفيف عند اللمس وفي الألعاب',
+    'Petite vibration au toucher et dans les jeux',
+    'A light buzz on taps and in games',
+  );
+
+  // ------------------------------------------- Empty / error states (E)
+  // "You're offline"
+  String get offlineTitle =>
+      _t('أنت دون اتصال', 'Tu es hors ligne', "You're offline");
+  // "Check your connection, then try again"
+  String get checkConnection => _t(
+    'تحقّق من الاتصال ثم أعد المحاولة',
+    'Vérifie ta connexion, puis réessaie',
+    'Check your connection, then try again',
+  );
+  // "Refreshing" (pull-to-refresh, read by TalkBack)
+  String get refreshing => _t('جارٍ التحديث', 'Actualisation', 'Refreshing');
 
   // --------------------------------------------------------------- Reels
   // هل تعلم؟ = "did you know?"

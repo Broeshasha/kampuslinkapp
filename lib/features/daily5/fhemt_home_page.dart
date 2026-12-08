@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
+import '../../core/config/founder.dart' show founderToolsProvider;
 import '../../core/config/phase2_flags.dart';
+import '../../core/diag/frame_stats.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../data/channels/channels_repository.dart'
     show channelsRepositoryProvider, myChannelsProvider;
@@ -30,7 +33,9 @@ import '../../data/reminders/reminder_controller.dart';
 import '../../data/resume/resume_store.dart';
 import '../../data/unlock/unlock_stages.dart';
 import '../../ui/fhemt/channels/channel_screens.dart' show FLoad;
+import '../../ui/fhemt/celebrate.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/fhemt/haptics.dart';
 import '../../ui/fhemt/home/game_spots.dart';
 import '../../ui/fhemt/home/home_view.dart' show HomeShelfView;
 import '../../ui/fhemt/home/spotlight.dart';
@@ -40,6 +45,7 @@ import '../../ui/fhemt/home/v2/item_menu.dart';
 import '../../ui/fhemt/home/v2/shelf_views.dart';
 import '../../ui/fhemt/home_strings.dart';
 import '../../ui/fhemt/models.dart' show HomeShelf;
+import '../../ui/fhemt/motion.dart' show FhemtExpandRoute, PressOrigin;
 import '../../ui/fhemt/play_strings.dart';
 import '../../ui/fhemt/streak.dart';
 import '../../ui/fhemt/tokens.dart' show FSubject, subjectForModule;
@@ -96,6 +102,35 @@ class FhemtHomePage extends ConsumerStatefulWidget {
 class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
   bool _celebrating = false;
   HomeChip _chip = HomeChip.forYou;
+
+  /// Shelves come in one after the other only in Home's first moments.
+  final DateTime _shownAt = DateTime.now();
+
+  /// Today's plan done: confetti once a day (null = not decided yet).
+  bool? _confetti;
+
+  /// The confetti decision: the first time this screen sees today's plan
+  /// done, and only if not shown yet today (any screen, any run).
+  bool _planConfetti(bool done) {
+    if (!done) return _confetti ?? false;
+    if (_confetti != null) return _confetti!;
+    final show = takeOncePerDay(
+      ref.read(sharedPrefsProvider),
+      planConfettiKey,
+      DateTime.now(),
+    );
+    if (show) Haptics.success();
+    return _confetti = show;
+  }
+
+  /// Home scroll frame times (founder diagnostics): founder / debug only.
+  bool _onFeedScroll(ScrollNotification n) {
+    if (n.depth != 0) return false;
+    if (!(kDebugMode || ref.read(founderToolsProvider))) return false;
+    if (n is ScrollStartNotification) HomeScrollFrames.start();
+    if (n is ScrollEndNotification) HomeScrollFrames.stop();
+    return false;
+  }
 
   /// Decided once per screen (the rule counts days, not rebuilds).
   bool? _suggestChannels;
@@ -259,8 +294,12 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
 
   // ------------------------------------------------------------- opening
 
+  // the map grows out of the tile that opened it (premium feel)
   void _openMap(int moduleId) => Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute<void>(builder: (_) => GamesMapPage(moduleId: moduleId)),
+    FhemtExpandRoute<void>(
+      origin: PressOrigin.take(),
+      builder: (_) => GamesMapPage(moduleId: moduleId),
+    ),
   );
 
   void _route(String r) {
@@ -592,13 +631,8 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
 
     return FhemtFrame(
       child: Scaffold(
-        body: RefreshIndicator(
-          onRefresh: () => Future.wait([
-            ref.read(streakProvider.notifier).refresh(),
-            ref.read(homeProvider.notifier).refresh(lang: lang),
-          ]),
-          // nothing spins for more than 5 s (shared rule, ui/states.dart)
-          child: SlowSwitch(
+        // nothing spins for more than 5 s (shared rule, ui/states.dart)
+        body: SlowSwitch(
             waiting:
                 !homeAsync.hasError &&
                 (home?.load ?? FLoad.loading) == FLoad.loading &&
@@ -609,6 +643,16 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
               loader: ref.watch(artLoaderProvider),
               child: HomeV2View(
                 shelves: shelves,
+                // pull down: the ف mark (brief E), refreshes Home + streak
+                onRefresh: () => Future.wait([
+                  ref.read(streakProvider.notifier).refresh(),
+                  ref.read(homeProvider.notifier).refresh(lang: lang),
+                ]),
+                entrance:
+                    DateTime.now().difference(_shownAt) <
+                    const Duration(milliseconds: 1500),
+                celebrate: _planConfetti(hero?.data['done'] == true),
+                onScroll: _onFeedScroll,
                 chips: isBac
                     ? homeChips(t, [
                         for (final m in modules) (subjectForModule(m.id), m.name),
@@ -663,7 +707,6 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
               ),
             ),
           ),
-        ),
       ),
     );
   }

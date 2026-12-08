@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../../ui/fhemt/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -134,7 +134,7 @@ class _NbReplayViewState extends State<NbReplayView> {
 
   void _pick(int c) {
     if (_phase != _RPhase.answer) return;
-    HapticFeedback.mediumImpact();
+    Haptics.medium();
     _choice = c;
     _reveal();
   }

@@ -118,6 +118,32 @@ class ShelfSkeleton extends StatelessWidget {
   );
 }
 
+/// A list loading (Study subjects...): [rows] card-shaped rows, one
+/// shimmer (premium feel: no spinner on lists).
+class ListSkeleton extends StatelessWidget {
+  const ListSkeleton({super.key, this.rows = 5, this.rowHeight = 76});
+
+  final int rows;
+  final double rowHeight;
+
+  @override
+  Widget build(BuildContext context) => SkeletonShimmer(
+    key: const ValueKey('list-skeleton'),
+    child: ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(KSpace.lg),
+      children: [
+        const SkeletonBlock(width: 160, height: 22),
+        const SizedBox(height: KSpace.lg),
+        for (var i = 0; i < rows; i++) ...[
+          SkeletonBlock(height: rowHeight, radius: KRadius.card),
+          const SizedBox(height: KSpace.md),
+        ],
+      ],
+    ),
+  );
+}
+
 enum StateNoteKind { offline, error, empty }
 
 /// Small, calm note: offline chip, error + retry, or an empty message.

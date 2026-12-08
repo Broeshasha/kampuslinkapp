@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/fhemt/skeleton.dart' show ListSkeleton;
 import '../../ui/fhemt/tokens.dart' show FType, FhemtThemeX;
 import '../../core/auth/auth_repository.dart';
 import '../../core/connectivity/connectivity.dart';
@@ -87,15 +88,20 @@ class _ModulesBody extends ConsumerWidget {
     Future<void> refresh() =>
         ref.read(syncControllerProvider.notifier).syncNow(force: true);
     return modules.when(
-      loading: () =>
-          LoadingView(onRetry: () => ref.invalidate(modulesStreamProvider)),
+      // shimmering rows, not a spinner (premium feel); 5 s rule kept
+      loading: () => SlowGuard(
+        onRetry: () => ref.invalidate(modulesStreamProvider),
+        child: const ListSkeleton(),
+      ),
       error: (error, stack) => ErrorView(
         failure: mapError(error),
         onRetry: () => ref.invalidate(modulesStreamProvider),
       ),
       data: (list) {
         if (list.isEmpty) {
-          if (sync.running) return LoadingView(onRetry: refresh);
+          if (sync.running) {
+            return SlowGuard(onRetry: refresh, child: const ListSkeleton());
+          }
           return RefreshIndicator(
             onRefresh: refresh,
             child: ListView(

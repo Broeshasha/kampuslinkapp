@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../haptics.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../core/core_loop.dart' show GameFeedback, contentDirection;
@@ -321,7 +321,7 @@ class _ReelFlashCardState extends State<ReelFlashCard> {
     final text = _t(widget.item.data, _back ? 'back' : 'front', s.lang);
     return GestureDetector(
       onTap: () {
-        HapticFeedback.selectionClick();
+        Haptics.selection();
         setState(() => _back = !_back);
       },
       child: TweenAnimationBuilder<double>(
