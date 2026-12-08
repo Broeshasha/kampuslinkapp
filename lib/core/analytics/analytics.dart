@@ -91,6 +91,9 @@ class Analytics {
     'episode_cards_opened',
     'episode_game_played',
     'reaction_sent',
+    // 9 Dec (phone session): Home v2 + Play tab (kind code / module id only)
+    'home_item',
+    'play_quick_match',
   };
 
   static const userProps = {'track', 'stream', 'year', 'ui_lang'};
