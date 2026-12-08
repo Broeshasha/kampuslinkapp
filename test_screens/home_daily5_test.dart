@@ -15,7 +15,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/core/config/phase2_flags.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
+import 'package:kampuslink/data/home/art_manifest.dart';
 import 'package:kampuslink/data/home/home_repository.dart';
+import 'package:kampuslink/data/motivation/motivation_providers.dart' show bacReadinessProvider;
+import 'package:kampuslink/data/profile/live_division.dart';
+import 'package:kampuslink/data/profile/study_level.dart' show visibleModulesProvider;
 import 'package:kampuslink/data/unlock/unlock_stages.dart';
 import 'package:kampuslink/data/core_loop/core_loop_repository.dart';
 import 'package:kampuslink/data/core_loop/daily5_progress.dart';
@@ -151,6 +155,11 @@ void main() {
                 ),
               ),
             ],
+            // Home v2: the phone's Study data / readiness / art (no database here)
+            visibleModulesProvider.overrideWithValue(const AsyncData([])),
+            bacReadinessProvider.overrideWith((ref) async => const []),
+            liveDivisionProvider.overrideWith((ref) async => null),
+            artManifestProvider.overrideWith((ref) async => ArtManifest.empty),
             // never the real network: Home falls back to its offline copy / default
             homeFetchProvider.overrideWithValue(
               (u, h) async => throw Exception('offline'),
