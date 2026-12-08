@@ -124,9 +124,26 @@ class StudyLevelController extends Notifier<StudyLevel> {
     });
   }
 
-  Future<Result<void>> save(String year, int? semester) async {
+  Future<Result<void>> save(
+    String year,
+    int? semester, {
+    bool bac = false,
+  }) async {
     final prefs = ref.read(sharedPrefsProvider);
     final before = state;
+    // University is FROZEN: set_study_level is the university call (year +
+    // semester). A bac account gets its year from set_bac_profile; sending
+    // it again was refused (400 invalid_speciality, phone session 8 Dec).
+    if (bac || ref.read(isBacProvider)) {
+      await prefs.remove(_pendingKey);
+      state = StudyLevel(year: year, semester: semester);
+      if (before.semester != semester || before.year != year) _refreshFeed();
+      // [bac] = called right after set_bac_profile: new module list
+      if (bac) {
+        unawaited(ref.read(syncControllerProvider.notifier).modulesChanged());
+      }
+      return const Ok(null);
+    }
     await prefs.setString(
       _pendingKey,
       jsonEncode({'year': year, 'semester': semester}),
@@ -157,6 +174,12 @@ class StudyLevelController extends Notifier<StudyLevel> {
     final year = pending?.year;
     final semester = pending?.semester;
     if (pending == null || year == null || year.isEmpty) {
+      return const Ok(null);
+    }
+    if (ref.read(isBacProvider)) {
+      // a university level left from before: never sent for a bac account
+      await prefs.remove(_pendingKey);
+      appLog.info('study level: bac account, pending level dropped');
       return const Ok(null);
     }
     final api = ref.read(kampusApiProvider);
