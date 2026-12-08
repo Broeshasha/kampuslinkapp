@@ -63,10 +63,9 @@ release_notes/en.txt notes    457 / 500  OK
 ```
 
 ## Before you upload: fix in the APP first (seen on the pictures)
-- The reminders screen still says **"KampusLink"** in the battery tip (`remindersBatteryTip` in
-  `lib/l10n/app_{ar,fr,en}.arb`), and so do about 10 other app texts (`appTitle`, `updateAvailable`, `shareApp`,
-  `shareMessage`, `bacConsent`, `howTitle`, ...). When the rename job fixes them, run the script again: picture 8
-  then shows "Fhemt".
+- None of the 8 pictures shows the old name any more (the reminders screen was dropped from the pictures).
+  But about 10 app texts still say **"KampusLink"** (`appTitle`, `updateAvailable`, `shareApp`, `shareMessage`,
+  `bacConsent`, `howTitle`, `remindersBatteryTip`, ... in `lib/l10n/app_{ar,fr,en}.arb`): fix them in the rename job.
 
 ## Click by click on launch day (the founder)
 Play Console > choose the app (package `com.kampuslink.kampuslink`, unchanged).
