@@ -1,6 +1,6 @@
 -- 132_TEST_CHANNEL_READS.sql - run AFTER 131 (any time). Changes nothing (ends with an error on purpose, so every
 -- change made by the test is rolled back). Expected last line:
--- "CHANNEL READS TEST: ALL 6 PASSED (rolled back on purpose)".
+-- "CHANNEL READS TEST: ALL 7 PASSED (rolled back on purpose)".
 do $t$
 declare
   v_uid uuid; v_other uuid; r jsonb; v_ok int := 0; v_err text;
@@ -65,6 +65,15 @@ begin
     if exists (select 1 from jsonb_array_elements(r) x where x ->> 'channel' like 'zz-test-%') then
       reset role; raise exception 'CHANNEL READS TEST T6 FAILED: sees another student''s rows'; end if;
   end if;
+  reset role;
+  v_ok := v_ok + 1;
+
+  -- T7: a signed-in user with no profile row yet gets ok=false / no_profile, no error, nothing saved
+  perform set_config('request.jwt.claims', json_build_object('sub', '99999999-9999-9999-9999-999999999999', 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  r := public.set_channel_reads('[{"channel":"zz-test-physics","read_at":"2026-12-08T10:00:00Z"}]');
+  if (r ->> 'ok')::boolean or r ->> 'reason' <> 'no_profile' then
+    reset role; raise exception 'CHANNEL READS TEST T7 FAILED: %', r; end if;
   reset role;
   v_ok := v_ok + 1;
 

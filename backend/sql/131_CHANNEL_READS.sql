@@ -35,6 +35,10 @@ begin
   if uid is null then raise exception 'not_authenticated'; end if;
   if p_reads is null or jsonb_typeof(p_reads) <> 'array' then raise exception 'invalid_reads'; end if;
   if jsonb_array_length(p_reads) > 50 then raise exception 'too_many_reads'; end if;
+  -- a signed-in student whose profile row is not created yet (mid-onboarding): nothing saved, no error (the app retries)
+  if not exists (select 1 from public.profiles where id = uid) then
+    return jsonb_build_object('ok', false, 'reason', 'no_profile');
+  end if;
   for e in select * from jsonb_array_elements(p_reads) loop
     v_ch := e ->> 'channel';
     if v_ch is null or v_ch !~ '^[a-z0-9-]{2,40}$' then continue; end if;

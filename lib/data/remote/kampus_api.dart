@@ -144,9 +144,14 @@ class KampusApi {
   /// SQL 131: read positions [{channel, read_at, post}] (max 50 a call;
   /// the server only moves them forward).
   Future<void> setChannelReads(List<Map<String, dynamic>> reads) async {
-    await _client
+    final r = await _client
         .rpc('set_channel_reads', params: {'p_reads': reads})
         .timeout(_timeout);
+    // {ok:false, reason:'no_profile'}: profile not created yet (onboarding):
+    // nothing saved, so the marks stay in the outbox (retried later).
+    if (r is Map && r['ok'] == false) {
+      throw StateError('set_channel_reads: ${r['reason'] ?? 'not saved'}');
+    }
   }
 
   /// SQL 131: [{channel, read_at, post}] of this student.
