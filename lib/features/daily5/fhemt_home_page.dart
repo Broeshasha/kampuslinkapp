@@ -9,37 +9,51 @@ import '../../core/config/phase2_flags.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../data/channels/channels_repository.dart'
     show channelsRepositoryProvider, myChannelsProvider;
-import '../channels/channels_pages.dart' show joinedChannels;
-import '../../data/unlock/unlock_stages.dart';
-import '../channels/channels_suggest.dart';
-import '../night_battle/nb_home_card.dart';
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
-import '../../data/games/game_bot.dart';
 import '../../data/games/games_providers.dart';
+import '../../data/home/art_manifest.dart';
 import '../../data/home/home_repository.dart';
+import '../../data/home/shelves/channel_unread.dart';
+import '../../data/home/shelves/home_item_prefs.dart';
+import '../../data/home/shelves/local_shelves.dart';
+import '../../data/home/shelves/shelf_merge.dart';
+import '../../data/home/shelves/shelf_model.dart';
+import '../../data/home/shelves/shelf_ranker.dart';
 import '../../data/home/spot_acted.dart';
-import '../../ui/fhemt/home/game_spots.dart';
-import '../../ui/fhemt/nb_strings.dart';
-import '../night_battle/nb_models.dart' show algiersDay;
-import '../night_battle/nb_remind.dart';
-import '../night_battle/nb_reminder_pref.dart';
-import '../night_battle/nb_repository.dart' show nbTonightProvider;
-import '../reminders/reminder_slot_prompt.dart' show changeReminderSlot;
+import '../../data/motivation/motivation_providers.dart' show bacReadinessProvider;
+import '../../data/profile/live_division.dart' show liveDivisionProvider;
+import '../../data/profile/study_level.dart' show visibleModulesProvider;
 import '../../data/reminders/ramadan.dart' show shownReminderTime;
 import '../../data/reminders/reminder_controller.dart';
-import '../../ui/fhemt/home/spotlight.dart'
-    show SpotSideButton, SpotSlide, SpotType;
-import '../../ui/fhemt/games/episode_widgets.dart' show ContinuePlayingCard;
-import '../../ui/fhemt/tokens.dart' show FSubject, subjectForModule;
-import '../games/games_pages.dart' show GamesMapPage;
+import '../../data/resume/resume_store.dart';
+import '../../data/unlock/unlock_stages.dart';
 import '../../ui/fhemt/channels/channel_screens.dart' show FLoad;
-import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
-import '../../ui/fhemt/home/home_view.dart';
+import '../../ui/fhemt/home/game_spots.dart';
+import '../../ui/fhemt/home/home_view.dart' show HomeShelfView;
+import '../../ui/fhemt/home/spotlight.dart';
+import '../../ui/fhemt/home/v2/chapter_art.dart';
+import '../../ui/fhemt/home/v2/home_v2_view.dart';
+import '../../ui/fhemt/home/v2/item_menu.dart';
+import '../../ui/fhemt/home/v2/shelf_views.dart';
+import '../../ui/fhemt/home_strings.dart';
+import '../../ui/fhemt/models.dart' show HomeShelf;
+import '../../ui/fhemt/play_strings.dart';
 import '../../ui/fhemt/streak.dart';
+import '../../ui/fhemt/tokens.dart' show FSubject, subjectForModule;
 import '../../ui/states.dart';
+import '../cases/report_sheet.dart' show showReportMistake;
+import '../channels/channels_pages.dart' show joinedChannels;
+import '../channels/channels_suggest.dart';
+import '../games/games_pages.dart' show GamesMapPage;
+import '../night_battle/nb_home_card.dart';
+import '../night_battle/nb_models.dart' show algiersTime;
+import '../night_battle/nb_repository.dart' show nbTonightProvider;
+import '../play/resume_bar.dart' show openResume, resumeLevel;
+import '../profile/profile_page.dart' show DivisionCard, meAvatarProvider;
+import '../reminders/reminder_slot_prompt.dart' show changeReminderSlot;
 import 'fhemt_frame.dart';
 
 /// Week strip labels, Monday first (the server's week: freezes, surprise).
@@ -49,11 +63,29 @@ List<String> weekLabelsMonFirst(String lang) => switch (lang) {
   _ => const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
 };
 
-/// The new Home (switch p2_home_v2) on real data: spotlight + shelves from
-/// the kl-home Worker (home.json, last copy kept offline), streak flame +
-/// sheet from get_streak, «تحدي اليوم» card from today's file and this
-/// phone's progress. Nothing sample: what the server does not send is not
-/// shown.
+/// App screens a Home item may open (server routes outside this list are
+/// ignored: never a dead end, never an unknown screen).
+const homeRoutePrefixes = [
+  '/daily5',
+  '/reels',
+  '/channels',
+  '/challenge/new',
+  '/nb',
+  '/review',
+  '/modules',
+  '/play',
+  '/profile',
+  '/question/',
+  '/case/',
+];
+
+bool homeRouteAllowed(String r) =>
+    homeRoutePrefixes.any((p) => r == p || r.startsWith(p.endsWith('/') ? p : '$p/') || r.startsWith('$p?'));
+
+/// The new Home (switch p2_home_v2, Home v2 part 2): local shelves from
+/// this phone + server shelves from kl-home (home.json, last copy kept
+/// offline), merged, filtered by the chip and ordered by the ShelfRanker.
+/// Nothing sample: what neither knows is not shown.
 class FhemtHomePage extends ConsumerStatefulWidget {
   const FhemtHomePage({super.key});
 
@@ -63,6 +95,7 @@ class FhemtHomePage extends ConsumerStatefulWidget {
 
 class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
   bool _celebrating = false;
+  HomeChip _chip = HomeChip.forYou;
 
   /// Decided once per screen (the rule counts days, not rebuilds).
   bool? _suggestChannels;
@@ -130,205 +163,6 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
     });
   }
 
-  /// Under «تحدي اليوم»: the channels suggestion and «تحدَّ صديقًا» (each only
-  /// when its switch is on).
-  Widget? _belowDaily5() {
-    final channels = _channelsCard();
-    final challenge =
-        ref.watch(phase2FlagsProvider).challenge &&
-        ref.watch(unlockProvider).has(3);
-    // Night Battle: one card, only when tonight has a game (or a replay)
-    // (not twice: while tonight's game is a spotlight slide, no card)
-    final nb = _nbSpot();
-    final nightBattle =
-        ref.watch(phase2FlagsProvider).nightBattle &&
-        ref.watch(bacStreamProvider) != null &&
-        (nb == null ||
-            ref.watch(spotActedProvider).contains(nbSpotId(nb.gameId)) ||
-            (ref.watch(homeProvider).value?.feed?.newStudent ?? false));
-    final games = _continueCard();
-    if (channels == null && !challenge && !nightBattle && games == null) {
-      return null;
-    }
-    return Column(
-      children: [
-        ?games,
-        if (nightBattle) const NbHomeCard(),
-        ?channels,
-        if (challenge)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: OutlinedButton.icon(
-              onPressed: () => context.push('/challenge/new'),
-              icon: const Icon(Icons.sports_kabaddi_rounded),
-              label: Text(FhemtStrings.of(context).challengeFriend),
-            ),
-          ),
-      ],
-    );
-  }
-
-  /// Games (switch p2_world_map): ONE «Continue» card to the last level
-  /// played; nothing before the first game (Home stays light).
-  Widget? _continueCard() {
-    if (!ref.watch(phase2FlagsProvider).worldMap) return null;
-    if (ref.watch(bacStreamProvider) == null) return null;
-    final last = ref.watch(lastPlayedProvider);
-    if (last == null) return null;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: ContinuePlayingCard(
-        subject: FSubject.parse(last.subject),
-        worldNumber: last.worldNumber,
-        worldTitle: last.worldTitle,
-        level: last.level,
-        onTap: () => Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute<void>(
-            builder: (_) => GamesMapPage(moduleId: last.moduleId),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Game slides for the spotlight (founder 4 Dec): only what this student
-  /// has unlocked; nothing before the switches are on.
-  List<SpotSlide> _gameSlides(String lang) {
-    if (ref.watch(bacStreamProvider) == null) return const [];
-    final flags = ref.watch(phase2FlagsProvider);
-    int? botLevel, botModule;
-    NewWorldSpot? world;
-    if (flags.worldMap) {
-      final last = ref.watch(lastPlayedProvider);
-      if (last != null) {
-        final progress = ref.watch(gameProgressProvider);
-        botLevel = GameBot.suggest(
-          studentAccuracy: progress.accuracy,
-          recentWins: progress.recentWins,
-        );
-        botModule = last.moduleId;
-        final module = ref
-            .watch(gameModuleProvider((last.moduleId, lang)))
-            .value;
-        final i = module?.newlyOpenedIndex(progress);
-        if (module != null && i != null) {
-          final w = module.worlds[i];
-          world = NewWorldSpot(
-            moduleId: module.moduleId,
-            chapterRef: w.chapterRef,
-            number: w.number,
-            title: w.title,
-            subject: subjectForModule(module.moduleId),
-          );
-        }
-      }
-    }
-    return gameSpotSlides(
-      now: DateTime.now(),
-      botLevel: botLevel,
-      botModuleId: botModule,
-      newWorld: world,
-      nightBattle: _nbSpot(),
-      challengeFriend: flags.challenge && ref.watch(unlockProvider).has(3),
-    );
-  }
-
-  /// Tonight's Night Battle (switch p2_night_battle), from the day file.
-  NbSpot? _nbSpot() {
-    if (!ref.watch(phase2FlagsProvider).nightBattle) return null;
-    final g = ref.watch(nbTonightProvider).value?.game;
-    if (g == null) return null;
-    final subject = g.subject == 'hg'
-        ? FSubject.historyGeo
-        : FSubject.parse(g.subject);
-    return NbSpot(
-      gameId: g.id,
-      subject: subject,
-      subjectLabel: NbStrings.of(context).subject(g.subject),
-      startsAt: g.startsAt.toLocal(),
-      endsAt: g.over.toLocal(),
-      bacNight: g.bacNight,
-    );
-  }
-
-  /// Night Battle slide before the game: «Remind me» right on the slide
-  /// (the lobby's own code path); then «Reminder set 20:20 ✓» (tap = off).
-  Widget? Function(SpotSlide)? _spotExtra() {
-    if (!ref.watch(phase2FlagsProvider).nightBattle) return null;
-    final tonight = ref.watch(nbTonightProvider).value;
-    final game = tonight?.game;
-    if (game == null) return null;
-    final day = (tonight?.day ?? '').isEmpty
-        ? algiersDay(DateTime.now())
-        : tonight!.day;
-    final on = ref.watch(nbReminderPrefsProvider).remindOn(day);
-    final time = nbReminderTime(game);
-    final s = NbStrings.of(context);
-    return (slide) {
-      if (slide.type != SpotType.nightBattle &&
-          slide.type != SpotType.bacNight) {
-        return null;
-      }
-      final start = slide.startsAt;
-      if (start == null || !DateTime.now().isBefore(start)) return null;
-      return SpotSideButton(
-        key: ValueKey(on ? 'spot-nb-reminded' : 'spot-nb-remind'),
-        icon: on
-            ? Icons.notifications_active_rounded
-            : Icons.notifications_none_rounded,
-        label: on ? '${s.reminderSet(time)} ✓' : s.remindMe,
-        onPressed: () =>
-            setNbRemindTonight(context, ref, day: day, on: !on, time: time),
-      );
-    };
-  }
-
-  void _onSpot(SpotSlide slide) {
-    Analytics.log('spot_tap', {'type': slide.type.name});
-    unawaited(ref.read(spotActedProvider.notifier).add(slide.id));
-    final module = slide.params['module'];
-    if ((slide.type == SpotType.playBot || slide.type == SpotType.newWorld) &&
-        module is int) {
-      Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute<void>(builder: (_) => GamesMapPage(moduleId: module)),
-      );
-      return;
-    }
-    final a = slide.action;
-    // only the app's own screens; anything else is ignored
-    if (a != null &&
-        const ['/daily5', '/channels', '/challenge/new', '/nb'].contains(a)) {
-      context.push(a);
-    }
-  }
-
-  /// Joined channels (onboarding or the list): a small "My channels" row,
-  /// read from the phone, at every unlock stage (bug 5 Dec: Home showed
-  /// nothing of them before stage 2). Not joined yet: the suggestion card
-  /// (stage 2).
-  Widget? _channelsCard() {
-    if (!ref.watch(phase2FlagsProvider).channels) return null;
-    final mine = ref.watch(myChannelsProvider);
-    if (mine.isNotEmpty) {
-      final lang = FhemtStrings.of(context).lang;
-      return MyChannelsRow(
-        channels: joinedChannels(
-          ref.read(channelsRepositoryProvider).savedIndex(),
-          mine,
-          lang,
-        ),
-        onOpen: (c) => context.push('/channels/${c.id}'),
-        onAll: () => context.push('/channels'),
-      );
-    }
-    if (!ref.watch(unlockProvider).has(2)) return null;
-    final joinedAny = mine.isNotEmpty;
-    _suggestChannels ??= ChannelsSuggestRule(ref.read(sharedPrefsProvider))
-        .showToday(joinedAny: joinedAny);
-    if (joinedAny || !_suggestChannels!) return null;
-    return ChannelsSuggestCard(onOpen: () => context.push('/channels'));
-  }
-
   /// One "New" moment per session, never blocking: a quiet note.
   void _maybeNew() {
     final n = ref.watch(unlockProvider).newStage;
@@ -352,84 +186,480 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
 
   static bool _newShownThisSession = false;
 
+  // ------------------------------------------------------------ spotlight
+
+  /// Spotlight game slides: only a newly opened world (the bot match,
+  /// tonight's Night Battle and challenge a friend have their own Home
+  /// tiles / card now: never twice on Home).
+  List<SpotSlide> _gameSlides(String lang) {
+    if (ref.watch(bacStreamProvider) == null) return const [];
+    NewWorldSpot? world;
+    if (ref.watch(phase2FlagsProvider).worldMap) {
+      final last = ref.watch(lastPlayedProvider);
+      if (last != null) {
+        final progress = ref.watch(gameProgressProvider);
+        final module = ref.watch(gameModuleProvider((last.moduleId, lang))).value;
+        final i = module?.newlyOpenedIndex(progress);
+        if (module != null && i != null) {
+          final w = module.worlds[i];
+          world = NewWorldSpot(
+            moduleId: module.moduleId,
+            chapterRef: w.chapterRef,
+            number: w.number,
+            title: w.title,
+            subject: subjectForModule(module.moduleId),
+          );
+        }
+      }
+    }
+    return gameSpotSlides(now: DateTime.now(), newWorld: world);
+  }
+
+  void _onSpot(SpotSlide slide) {
+    Analytics.log('spot_tap', {'type': slide.type.name});
+    unawaited(ref.read(spotActedProvider.notifier).add(slide.id));
+    final module = slide.params['module'];
+    if ((slide.type == SpotType.playBot || slide.type == SpotType.newWorld) &&
+        module is int) {
+      _openMap(module);
+      return;
+    }
+    final a = slide.action;
+    // only the app's own screens; anything else is ignored
+    if (a != null &&
+        const ['/daily5', '/channels', '/challenge/new', '/nb'].contains(a)) {
+      context.push(a);
+    }
+  }
+
+  Widget? _spotlight(HomeData? home, bool joined, String lang) {
+    final feed = home?.feed;
+    final acted = joined
+        ? {...ref.watch(spotActedProvider), 'join_channels'}
+        : ref.watch(spotActedProvider);
+    final spots = orderSpotlight(
+      [
+        for (final j in feed?.spotlight ?? const <Map<String, dynamic>>[])
+          ?SpotSlide.fromJson(j),
+        ..._gameSlides(lang),
+      ],
+      DateTime.now(),
+      actedOn: acted,
+      newStudent: feed?.newStudent ?? false,
+      max: ref.watch(unlockProvider).has(2) ? 5 : 2,
+    );
+    if (spots.isEmpty) return null;
+    return SpotlightCarousel(
+      slides: spots,
+      now: DateTime.now(),
+      offline: home?.load == FLoad.offline,
+      onAction: _onSpot,
+    );
+  }
+
+  // ------------------------------------------------------------- opening
+
+  void _openMap(int moduleId) => Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(builder: (_) => GamesMapPage(moduleId: moduleId)),
+  );
+
+  void _route(String r) {
+    if (!r.startsWith('app:') && homeRouteAllowed(r)) {
+      unawaited(context.push(r));
+    }
+  }
+
+  Future<void> _openItem(ShelfItem item) async {
+    Analytics.log('home_item', {'kind': item.kind.name});
+    unawaited(ref.read(homeItemPrefsProvider.notifier).opened(item.id));
+    final r = item.route;
+    if (r == null) return;
+    if (item.kind == ItemKind.channel && item.id.startsWith('channel:')) {
+      // opened from Home: its posts up to now count as read (simple local
+      // rule until the channels job brings the real read position)
+      unawaited(
+        ref
+            .read(channelUnreadSourceProvider)
+            .markRead(item.id.substring(8), DateTime.now()),
+      );
+    }
+    switch (r) {
+      case 'app:resume':
+        final res = ref.read(resumeProvider);
+        if (res != null) await openResume(context, ref, res);
+      case 'app:level':
+        final last = ref.read(lastPlayedProvider);
+        if (last != null) {
+          await resumeLevel(
+            context,
+            ref,
+            moduleId: last.moduleId,
+            chapterRef: last.chapterRef,
+            level: last.level,
+          );
+        }
+      case 'app:bot':
+        final last = ref.read(lastPlayedProvider);
+        final modules = ref.read(visibleModulesProvider).value ?? const [];
+        final id = last?.moduleId ?? (modules.isEmpty ? null : modules.first.id);
+        if (id != null) _openMap(id);
+      default:
+        if (r.startsWith('app:map:')) {
+          final id = int.tryParse(r.substring(8));
+          if (id != null) _openMap(id);
+        } else {
+          _route(r);
+        }
+    }
+  }
+
+  Future<void> _menu(ShelfItem item) async {
+    final prefs = ref.read(homeItemPrefsProvider);
+    final challengeOn =
+        ref.read(phase2FlagsProvider).challenge && ref.read(unlockProvider).has(3);
+    final a = await showItemMenu(
+      context,
+      item,
+      challengeOn: challengeOn,
+      saved: prefs.isSaved(item.id),
+    );
+    if (a == null || !mounted) return;
+    final t = HomeStrings.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    switch (a) {
+      case ItemMenuAction.save:
+        final now = await ref.read(homeItemPrefsProvider.notifier).toggleSaved(item);
+        messenger?.showSnackBar(
+          SnackBar(content: Text(now ? t.savedToast : t.unsavedToast)),
+        );
+      case ItemMenuAction.notNow:
+        await ref.read(homeItemPrefsProvider.notifier).notNow(item.id);
+        messenger?.showSnackBar(SnackBar(content: Text(t.hiddenWeek)));
+      case ItemMenuAction.report:
+        final r = item.report;
+        if (r != null && mounted) {
+          await showReportMistake(context, ref, targetType: r.type, targetId: r.id);
+        }
+      case ItemMenuAction.challenge:
+        if (!mounted) return;
+        unawaited(
+          context.push(
+            Uri(
+              path: '/challenge/new',
+              queryParameters: item.subject == null ? null : {'subject': item.subject!.name},
+            ).toString(),
+          ),
+        );
+    }
+  }
+
+  // --------------------------------------------------------------- inputs
+
+  LocalHomeInputs _inputs({
+    required String lang,
+    required bool isBac,
+    required FSubject? planSubject,
+    required String? planChapter,
+    required bool joined,
+    required bool spotlight,
+  }) {
+    final flags = ref.watch(phase2FlagsProvider);
+    final progress = ref.watch(daily5ProgressProvider);
+    final info = ref.watch(streakProvider).value;
+    final t = HomeStrings.of(context);
+    final modules = isBac
+        ? ref.watch(visibleModulesProvider).value ?? const []
+        : const [];
+    final subjects = [
+      for (final m in modules) HomeSubject(moduleId: m.id, name: m.name),
+    ];
+    final names = {for (final m in modules) m.id: m.name};
+
+    // Continue: the resume bar's thing + the last level played
+    final resume = <HomeResume>[];
+    final res = ref.watch(resumeProvider);
+    final p = PlayStrings(lang);
+    String kind(ResumeKind k) => switch (k) {
+      ResumeKind.lesson => p.kindLesson,
+      ResumeKind.game => p.kindGame,
+      ResumeKind.cards => p.kindCards,
+    };
+    if (res != null && res.fresh(DateTime.now())) {
+      resume.add(
+        HomeResume(
+          id: 'resume',
+          title: res.title.isNotEmpty ? res.title : names[res.moduleId] ?? kind(res.kind),
+          subtitle: [kind(res.kind), ?names[res.moduleId]].join(' · '),
+          route: 'app:resume',
+          kind: switch (res.kind) {
+            ResumeKind.lesson => ItemKind.lesson,
+            ResumeKind.cards => ItemKind.cards,
+            ResumeKind.game => ItemKind.level,
+          },
+          subject: res.moduleId > 0 ? subjectForModule(res.moduleId) : null,
+          chapterId: res.chapterRef == null ? null : '${res.moduleId}-${res.chapterRef}',
+        ),
+      );
+    }
+    HomeResume? lastLevel;
+    final last = flags.worldMap && isBac ? ref.watch(lastPlayedProvider) : null;
+    if (last != null) {
+      lastLevel = HomeResume(
+        id: 'level',
+        title: last.worldTitle,
+        subtitle: t.level(last.level),
+        route: 'app:level',
+        kind: ItemKind.level,
+        subject: FSubject.parse(last.subject),
+        chapterId: '${last.moduleId}-${last.chapterRef}',
+      );
+      if (res?.kind != ResumeKind.game) resume.add(lastLevel);
+    }
+
+    // Night Battle tonight (switch p2_night_battle), from the day file
+    final nbGame = flags.nightBattle && isBac
+        ? ref.watch(nbTonightProvider).value?.game
+        : null;
+
+    // Channels: joined ones with their real unread state
+    final channels = <HomeChannel>[];
+    var unread = const <String, ChannelUnread>{};
+    if (flags.channels && joined) {
+      for (final c in joinedChannels(
+        ref.read(channelsRepositoryProvider).savedIndex(),
+        ref.watch(myChannelsProvider),
+        lang,
+      )) {
+        channels.add(HomeChannel(id: c.id, name: c.name, subject: c.subject));
+      }
+      unread = ref
+          .watch(channelUnreadSourceProvider)
+          .unread(channels.map((c) => c.id), lang);
+    }
+
+    final readiness = <HomeReadiness>[
+      if (isBac)
+        for (final r in ref.watch(bacReadinessProvider).value ?? const [])
+          if (r.subject.modules.isNotEmpty)
+            HomeReadiness(
+              key: r.subject.key,
+              name: names[r.subject.modules.first] ?? r.subject.key,
+              subject: subjectForModule(r.subject.modules.first),
+              value: r.value,
+            ),
+    ];
+
+    return LocalHomeInputs(
+      bac: isBac,
+      daily5Answered: progress.answers.length,
+      daily5Done: progress.done || (info?.daily5Today ?? false),
+      planSubject: planSubject,
+      planChapter: planChapter,
+      subjects: subjects,
+      resume: resume,
+      lastLevel: lastLevel,
+      worldMap: flags.worldMap,
+      challenge: flags.challenge && ref.watch(unlockProvider).has(3),
+      nbTonight: nbGame != null,
+      nbSubject: nbGame == null
+          ? null
+          : nbGame.subject == 'hg'
+          ? FSubject.historyGeo
+          : FSubject.parse(nbGame.subject),
+      nbTime: nbGame == null ? null : algiersTime(nbGame.startsAt),
+      channels: channels,
+      unread: unread,
+      readiness: readiness,
+      league: flags.nightBattle && ref.watch(liveDivisionProvider).value != null,
+      spotlight: spotlight,
+      saved: ref.watch(homeItemPrefsProvider).savedItems(lang),
+    );
+  }
+
+  /// Not joined any channel yet (unlock stage 2): the quiet suggestion card
+  /// as the channels shelf (kept from the old Home).
+  Widget? _channelsSuggest(bool joined) {
+    if (!ref.watch(phase2FlagsProvider).channels || joined) return null;
+    if (!ref.watch(unlockProvider).has(2)) return null;
+    _suggestChannels ??= ChannelsSuggestRule(
+      ref.read(sharedPrefsProvider),
+    ).showToday(joinedAny: false);
+    if (!_suggestChannels!) return null;
+    return ChannelsSuggestCard(onOpen: () => context.push('/channels'));
+  }
+
+  Widget? _nbCard() {
+    if (!ref.watch(phase2FlagsProvider).nightBattle) return null;
+    final tonight = ref.watch(nbTonightProvider).value;
+    if (tonight?.game == null) return null;
+    return const NbHomeCard();
+  }
+
   @override
   Widget build(BuildContext context) {
     _maybeNew();
     final info = ref.watch(streakProvider).value;
     final homeAsync = ref.watch(homeProvider);
     final home = homeAsync.value;
-    final lang = FhemtStrings.of(context).lang;
-    final progress = ref.watch(daily5ProgressProvider);
+    final fs = FhemtStrings.of(context);
+    final t = HomeStrings.of(context);
+    final lang = fs.lang;
     final isBac = ref.watch(bacStreamProvider) != null;
-    final reminder = ref.watch(reminderControllerProvider);
-    final joined =
-        ref.watch(phase2FlagsProvider).channels &&
-        ref.watch(myChannelsProvider).isNotEmpty;
+    final flags = ref.watch(phase2FlagsProvider);
+    final joined = flags.channels && ref.watch(myChannelsProvider).isNotEmpty;
+    final itemPrefs = ref.watch(homeItemPrefsProvider);
     _maybeCelebrate(info);
-    final Daily5State daily5 = progress.done || (info?.daily5Today ?? false)
-        ? Daily5State.done
-        : progress.answers.isNotEmpty
-        ? Daily5State.inProgress
-        : Daily5State.ready;
+
+    // server shelves (cached copy first, then the fresh one)
+    final server = serverShelves(home?.feed, lang);
+    HomeShelfV2? serverHero;
+    for (final s in server) {
+      if (s.kind == ShelfKind.hero) serverHero = s;
+    }
+    final last = ref.watch(lastPlayedProvider);
+    final res = ref.watch(resumeProvider);
+    // today's main subject: the server's plan, else what the student did last
+    final planSubject = serverHero?.subject ??
+        (serverHero?.data['subject'] is String
+            ? FSubject.parse(serverHero!.data['subject'])
+            : null) ??
+        (res != null && res.moduleId > 0 ? subjectForModule(res.moduleId) : null) ??
+        (last == null ? null : FSubject.parse(last.subject));
+    final planChapter = serverHero?.data['chapter'] is String
+        ? serverHero!.data['chapter'] as String
+        : null;
+
+    final spotlight = _spotlight(home, joined, lang);
+    final suggest = _channelsSuggest(joined);
+    final local = [
+      ...buildLocalShelves(
+        _inputs(
+          lang: lang,
+          isBac: isBac,
+          planSubject: planSubject,
+          planChapter: planChapter,
+          joined: joined,
+          spotlight: spotlight != null,
+        ),
+        t,
+      ),
+      if (suggest != null)
+        const HomeShelfV2(id: 'channels_suggest', kind: ShelfKind.channels, embed: 'channels_suggest'),
+    ];
+    final nbGame = flags.nightBattle ? ref.watch(nbTonightProvider).value?.game : null;
+    final unread = <String, int>{
+      for (final s in local)
+        if (s.kind == ShelfKind.channels)
+          for (final it in s.items)
+            if (it.id.startsWith('channel:')) it.id.substring(8): it.unread ?? 0,
+    };
+    final ctx = ShelfContext(
+      now: DateTime.now(),
+      chip: _chip,
+      planSubject: planSubject,
+      nbSubject: nbGame == null
+          ? null
+          : nbGame.subject == 'hg'
+          ? FSubject.historyGeo
+          : FSubject.parse(nbGame.subject),
+      unread: {
+        for (final e in unread.entries) 'channel:${e.key}': e.value,
+      },
+      recentOpens: itemPrefs.opens,
+      hidden: itemPrefs.hiddenAt(DateTime.now()),
+      newStudent: home?.feed?.newStudent ?? false,
+    );
+    final shelves = ref
+        .watch(shelfRankerProvider)
+        .rank(mergeShelves(local, server), ctx);
+    HomeShelfV2? hero;
+    for (final s in shelves) {
+      if (s.kind == ShelfKind.hero) hero = s;
+    }
+
+    final modules = isBac
+        ? ref.watch(visibleModulesProvider).value ?? const []
+        : const [];
+    final reminder = ref.watch(reminderControllerProvider);
+    final reminderTime = isBac && reminder != null && reminder.active
+        ? shownReminderTime(
+            reminder.studyTime,
+            ref.watch(sharedPrefsProvider),
+            DateTime.now(),
+          )
+        : null;
+    final manifest = ref.watch(artManifestProvider).value ?? ArtManifest.empty;
+
     return FhemtFrame(
       child: Scaffold(
-        body: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: () => Future.wait([
-              ref.read(streakProvider.notifier).refresh(),
-              ref.read(homeProvider.notifier).refresh(lang: lang),
-            ]),
-            // nothing spins for more than 5 s (shared rule, ui/states.dart)
-            child: SlowSwitch(
-              waiting:
-                  !homeAsync.hasError &&
-                  (home?.load ?? FLoad.loading) == FLoad.loading,
-              onRetry: () =>
-                  ref.read(homeProvider.notifier).refresh(lang: lang),
-              builder: (context, slow, retry) => FhemtHomeView(
-                feed: home?.feed,
+        body: RefreshIndicator(
+          onRefresh: () => Future.wait([
+            ref.read(streakProvider.notifier).refresh(),
+            ref.read(homeProvider.notifier).refresh(lang: lang),
+          ]),
+          // nothing spins for more than 5 s (shared rule, ui/states.dart)
+          child: SlowSwitch(
+            waiting:
+                !homeAsync.hasError &&
+                (home?.load ?? FLoad.loading) == FLoad.loading &&
+                shelves.isEmpty,
+            onRetry: () => ref.read(homeProvider.notifier).refresh(lang: lang),
+            builder: (context, slow, retry) => ArtScope(
+              manifest: manifest,
+              loader: ref.watch(artLoaderProvider),
+              child: HomeV2View(
+                shelves: shelves,
+                chips: isBac
+                    ? homeChips(t, [
+                        for (final m in modules) (subjectForModule(m.id), m.name),
+                      ])
+                    : const [],
+                chip: _chip,
+                onChip: (c) => setState(() => _chip = c == _chip ? HomeChip.forYou : c),
+                tintSubject: _chip.subject ?? hero?.subject ?? planSubject,
+                now: DateTime.now(),
                 // a failed Home is shown as such, never as endless skeletons
                 load: slow || (homeAsync.hasError && home == null)
-                    ? FLoad.error
+                    ? (shelves.isEmpty ? FLoad.error : FLoad.ready)
                     : home?.load ?? FLoad.loading,
                 savedAt: home?.savedAt,
-                newStudent: home?.feed?.newStudent ?? false,
                 onRetry: retry,
-                onSpotAction: _onSpot,
-                gameSlides: _gameSlides(lang),
-                spotExtra: _spotExtra(),
-                // joined already (e.g. in onboarding): no «join channels» slide
-                actedOn: joined
-                    ? {...ref.watch(spotActedProvider), 'join_channels'}
-                    : ref.watch(spotActedProvider),
-                now: DateTime.now(),
-                onChannels:
-                    ref.watch(phase2FlagsProvider).channels &&
-                        (ref.watch(unlockProvider).has(2) || joined)
-                    ? () => context.push('/channels')
-                    : null,
-                maxSlides: ref.watch(unlockProvider).has(2) ? 5 : 2,
-                afterDaily5: _belowDaily5(),
                 streak: info?.current ?? 0,
                 streakToday: info?.todayProgress ?? 0,
                 streakDone: info?.todayDone ?? false,
                 onStreakTap: info == null ? null : () => _openSheet(info),
-                showDaily5: isBac,
-                daily5: daily5,
-                daily5Done: progress.done
-                    ? 5
-                    : progress.answers.length.clamp(0, 5),
-                onDaily5: isBac ? () => context.push('/daily5') : null,
-                daily5ReminderTime: reminder != null && reminder.active
-                    ? shownReminderTime(
-                        reminder.studyTime,
-                        ref.watch(sharedPrefsProvider),
-                        DateTime.now(),
-                      )
+                unreadTotal: ctx.totalUnread,
+                onBell: flags.channels && (ref.watch(unlockProvider).has(2) || joined)
+                    ? () => context.push('/channels')
                     : null,
-                onDaily5Reminder: isBac
-                    ? () => changeReminderSlot(context, ref)
-                    : null,
+                avatarId: ref.watch(meAvatarProvider),
+                onAvatar: () => context.go('/profile'),
+                actions: ShelfActions(
+                  onItem: _openItem,
+                  onMenu: _menu,
+                  onRoute: _route,
+                  onHero: () => _route(
+                    hero?.data['route'] is String ? hero!.data['route'] as String : '/daily5',
+                  ),
+                  onBonus: () => _route('/reels'),
+                  reminderTime: reminderTime,
+                  onReminder: isBac ? () => changeReminderSlot(context, ref) : null,
+                ),
+                embeds: {
+                  'nb': ?_nbCard(),
+                  'league': const DivisionCard(),
+                  'spotlight': ?spotlight,
+                  'channels_suggest': ?suggest,
+                },
+                legacy: (raw) => HomeShelfView(
+                  shelf: HomeShelf(
+                    id: '${raw['id'] ?? raw['type']}',
+                    type: '${raw['type']}',
+                    raw: raw,
+                  ),
+                  now: DateTime.now(),
+                  offline: home?.load == FLoad.offline,
+                ),
               ),
             ),
           ),

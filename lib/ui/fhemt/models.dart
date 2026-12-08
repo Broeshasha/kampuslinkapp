@@ -63,7 +63,12 @@ class HomeFeed {
     this.theme = 'default',
     this.spotlight = const [],
     this.newStudent = false,
+    this.rawShelves = const [],
   });
+
+  /// Every shelf of home.json as sent (Home v2 reads its own types from
+  /// here; [shelves] keeps the old known types only).
+  final List<Map<String, dynamic>> rawShelves;
 
   /// The Worker says this student has done nothing yet (spotlight = first
   /// match only).
@@ -85,6 +90,7 @@ class HomeFeed {
     theme: j['theme'] is String ? j['theme'] as String : 'default',
     spotlight: asMaps(j['spotlight']),
     newStudent: j['new_student'] == true,
+    rawShelves: asMaps(j['shelves']),
     shelves: [
       for (final s in asMaps(j['shelves']))
         if (s['type'] is String && knownShelfTypes.contains(s['type']))

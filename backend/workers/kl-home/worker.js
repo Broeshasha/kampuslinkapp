@@ -11,6 +11,8 @@
 // - Honest by design: counts only when real and >= 10 (smaller ones are removed, never shown as 0), no countdown
 //   in days while the bac date is not confirmed, a new student sees only the first match (+ join channels when
 //   channels are on). The app applies the same spotlight rules again (orderSpotlight).
+// - Home v2 (app 1.4.1+): v2 shelves (hero hint, bac papers, seasonal, list rows ...) in the same `shelves` list,
+//   cleaned by v2Shelf (known types, app routes only, items capped, rank hints clamped, counts honest).
 // No cron (the 5 crons are used): nothing scheduled here.
 
 export const CACHE_SECONDS = 900;
@@ -103,6 +105,97 @@ export function realCounts(obj) {
 
 const clean = ({ streams, ...rest }) => realCounts(rest);
 
+// ------------------------------------------------------------------ Home v2 shelves (app 1.4.1+, brief B)
+// Old apps skip shelf types they do not know, so v2 shelves travel in the same `shelves` list.
+export const V2_TYPES = [
+  'hero', 'quick_picks', 'tall_cards', 'list_rows', 'event', 'progress', 'bac_papers', 'continue',
+  'ready_to_learn', 'review_soon', 'your_channels', 'friends_league', 'seasonal',
+];
+/// Most items a shelf may carry (the app draws no more than this anyway).
+export const MAX_ITEMS = { quick_picks: 9, tall_cards: 12, list_rows: 12, bac_papers: 12, seasonal: 12 };
+const DEFAULT_MAX_ITEMS = 10;
+const ITEM_KINDS = ['level', 'question', 'cards', 'lesson', 'review', 'paper', 'bot', 'nb', 'challenge', 'daily5', 'other'];
+
+/// Only the app's own screens: "/daily5", "/reels?module=3002" ... never a web address.
+export const appRoute = (r) =>
+  typeof r === 'string' && /^\/[A-Za-z0-9/_\-?=&,.%:]*$/.test(r) && !r.startsWith('//') && r.length <= 200 ? r : null;
+
+const text = (v) => {
+  if (typeof v === 'string') return v.slice(0, 140);
+  if (!v || typeof v !== 'object') return null;
+  const out = {};
+  for (const l of LANGS) if (typeof v[l] === 'string') out[l] = v[l].slice(0, 140);
+  return Object.keys(out).length ? out : null;
+};
+
+/// A v2 item kept only with a title; unknown keys dropped (no names of people, no school, no wilaya travel here).
+function v2Item(it) {
+  if (!it || typeof it !== 'object') return null;
+  const title = text(it.title);
+  if (!title || !it.id) return null;
+  const out = { id: String(it.id).slice(0, 80), title };
+  const sub = text(it.subtitle);
+  if (sub) out.subtitle = sub;
+  if (typeof it.subject === 'string') out.subject = it.subject;
+  if (typeof it.chapter === 'string') out.chapter = it.chapter.slice(0, 60);
+  const route = appRoute(it.route);
+  if (route) out.route = route;
+  if (ITEM_KINDS.includes(it.kind)) out.kind = it.kind;
+  if (Number.isInteger(it.minutes) && it.minutes > 0 && it.minutes <= 120) out.minutes = it.minutes;
+  if (typeof it.progress === 'number' && it.progress >= 0 && it.progress <= 1) out.progress = it.progress;
+  if (it.report && typeof it.report === 'object' && ['question', 'card', 'set', 'lesson'].includes(it.report.type)) {
+    out.report = { type: it.report.type, id: String(it.report.id) };
+  }
+  return realCounts(out);
+}
+
+/// Rank hint for the app's ranker: a slot (0 = first) and/or a weight (-1..1). Anything else dropped.
+function rankHint(r) {
+  if (!r || typeof r !== 'object') return null;
+  const out = {};
+  if (Number.isInteger(r.position) && r.position >= 0 && r.position <= 30) out.position = r.position;
+  if (typeof r.weight === 'number' && r.weight >= -1 && r.weight <= 1) out.weight = r.weight;
+  return Object.keys(out).length ? out : null;
+}
+
+/// A v2 shelf from the founder's config, cleaned: known type, app routes only, items capped, counts honest.
+/// Shelves that must show real content and have no items are dropped (the app hides empty shelves too).
+export function v2Shelf(s) {
+  if (!s || !V2_TYPES.includes(s.type)) return null;
+  const out = { id: String(s.id || s.type).slice(0, 60), type: s.type };
+  const title = text(s.title);
+  if (title) out.title = title;
+  const kicker = text(s.kicker);
+  if (kicker) out.kicker = kicker;
+  const seeAll = appRoute(s.see_all);
+  if (seeAll) out.see_all = seeAll;
+  const rank = rankHint(s.rank);
+  if (rank) out.rank = rank;
+  if (typeof s.subject === 'string') out.subject = s.subject;
+  if (s.data && typeof s.data === 'object') out.data = realCounts(s.data);
+  const max = MAX_ITEMS[s.type] || DEFAULT_MAX_ITEMS;
+  out.items = (Array.isArray(s.items) ? s.items : []).map(v2Item).filter(Boolean).slice(0, max);
+  // hero / event / progress / friends_league / your_channels: the app fills them; others need items
+  const appFilled = ['hero', 'event', 'progress', 'friends_league', 'your_channels', 'continue'];
+  if (!appFilled.includes(s.type) && out.items.length === 0) return null;
+  return out;
+}
+
+/// Today's plan hint (config today_plan[stream]): the subject (hero tint), chapter (hero art) and title. The app
+/// keeps its own live step progress (Daily 5 on the phone); done today comes from the server state.
+function heroHint(state, cfg) {
+  const plan = cfg.today_plan && typeof cfg.today_plan === 'object' ? cfg.today_plan[state?.stream] : null;
+  if (!plan || typeof plan !== 'object') return null;
+  const data = { done: !!state?.daily5_today };
+  if (typeof plan.subject === 'string') data.subject = plan.subject;
+  if (typeof plan.chapter === 'string') data.chapter = plan.chapter.slice(0, 60);
+  if (Number.isInteger(plan.minutes) && plan.minutes > 0 && plan.minutes <= 120) data.minutes = plan.minutes;
+  const out = { id: 'hero', type: 'hero', data, items: [] };
+  const title = text(plan.title);
+  if (title) out.title = title;
+  return out;
+}
+
 /// Pure: state (get_home_state) + config (R2) -> home.json. Tested in test/home.test.mjs.
 export function buildHome(state, config, now = Date.now()) {
   const cfg = config && typeof config === 'object' ? config : {};
@@ -142,8 +235,22 @@ export function buildHome(state, config, now = Date.now()) {
   for (const s of Array.isArray(cfg.spotlight) ? cfg.spotlight : []) {
     if (s && s.id && s.type && forStream(s, stream) && inWindow(s, now)) spotlight.push(clean(s));
   }
+  const hero = stream ? heroHint(state, cfg) : null;
+  if (hero) shelves.push(hero);
+  // Bac papers of the student's stream (config bac_papers[stream]: items with route + title)
+  const papers = stream && cfg.bac_papers && typeof cfg.bac_papers === 'object' ? cfg.bac_papers[stream] : null;
+  if (Array.isArray(papers)) {
+    const p = v2Shelf({ id: 'bac_papers', type: 'bac_papers', items: papers.map((x) => ({ kind: 'paper', ...x })) });
+    if (p) shelves.push(p);
+  }
   for (const s of Array.isArray(cfg.shelves) ? cfg.shelves : []) {
-    if (s && s.type && forStream(s, stream) && inWindow(s, now)) shelves.push(clean(s));
+    if (!s || !s.type || !forStream(s, stream) || !inWindow(s, now)) continue;
+    if (V2_TYPES.includes(s.type)) {
+      const v2 = v2Shelf(s);
+      if (v2) shelves.push(v2);
+    } else {
+      shelves.push(clean(s));
+    }
   }
 
   return {
@@ -152,6 +259,8 @@ export function buildHome(state, config, now = Date.now()) {
     ttl_s: CACHE_SECONDS,
     theme: typeof cfg.theme === 'string' ? cfg.theme : 'default',
     new_student: !!state?.new_student,
+    // Home v2 (app 1.4.1+): v2 shelf types are inside `shelves`; old apps skip them
+    shelves_v: 2,
     spotlight: spotlight.slice(0, 8),
     shelves,
   };
