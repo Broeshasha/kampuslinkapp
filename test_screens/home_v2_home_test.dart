@@ -33,7 +33,6 @@ import 'package:kampuslink/data/home/shelves/shelf_ranker.dart';
 import 'package:kampuslink/data/profile/live_division.dart';
 import 'package:kampuslink/data/profile/study_level.dart' show visibleModulesProvider;
 import 'package:kampuslink/data/providers.dart' show appDatabaseProvider;
-import 'package:kampuslink/data/reels/reel.dart';
 import 'package:kampuslink/data/reels/reels_source.dart';
 import 'package:kampuslink/features/night_battle/nb_home_card.dart';
 import 'package:kampuslink/features/profile/profile_page.dart' show DivisionCard;
@@ -292,6 +291,7 @@ void main() {
           t.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(t.view.reset);
           addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+          // ignore: invalid_use_of_visible_for_testing_member
           SharedPreferences.setMockInitialValues({});
           final prefs = await SharedPreferences.getInstance();
           final db = AppDatabase(
