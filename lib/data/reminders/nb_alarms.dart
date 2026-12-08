@@ -110,7 +110,11 @@ Future<void> zonedScheduleSafe(
   }
 }
 
-const nbChannelId = 'night_battle';
+/// HIGH importance (heads-up + sound: the game starts in 10 minutes). A
+/// channel keeps the importance it was created with, so the old
+/// 'night_battle' channel (default importance) is replaced, not edited.
+const nbChannelId = 'night_battle_v2';
+const nbOldChannelId = 'night_battle';
 
 /// flutter_local_notifications. In a background isolate (FCM, WorkManager)
 /// it initialises the plugin itself ([initPlugin]); in the app the plugin
@@ -132,6 +136,13 @@ class LocalNbAlarms implements NbAlarms {
     // Every time is converted with the explicit Algiers zone; tz.local is set
     // too so no code path can fall back to UTC (diagnostics show it).
     tz.setLocalLocation(_algiers!);
+    try {
+      await _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.deleteNotificationChannel(nbOldChannelId);
+    } catch (_) {}
     if (initPlugin) {
       await _plugin.initialize(
         const InitializationSettings(
@@ -145,22 +156,7 @@ class LocalNbAlarms implements NbAlarms {
   }
 
   NotificationDetails _details(String name, String description) =>
-      NotificationDetails(
-        android: AndroidNotificationDetails(
-          nbChannelId,
-          name,
-          channelDescription: description,
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-          icon: reminderSmallIcon,
-          largeIcon: const DrawableResourceAndroidBitmap(reminderLargeIcon),
-          color: const Color(0xFF3E7BFA),
-          // the local 20:20 reminder and the FCM backup share the id: an
-          // update never rings twice
-          onlyAlertOnce: true,
-          timeoutAfter: 40 * 60 * 1000,
-        ),
-      );
+      nbNotificationDetails(name, description);
 
   @override
   Future<bool?> exactAllowed() async {
@@ -308,3 +304,22 @@ class NbFiles {
     return r.known ? NbGame.listFromDayFile(r.file) : null;
   }
 }
+
+/// The Night Battle notification (channel [nbChannelId], HIGH importance).
+NotificationDetails nbNotificationDetails(String name, String description) =>
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          nbChannelId,
+          name,
+          channelDescription: description,
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: reminderSmallIcon,
+          largeIcon: const DrawableResourceAndroidBitmap(reminderLargeIcon),
+          color: const Color(0xFF3E7BFA),
+          // the local 20:20 reminder and the FCM backup share the id: an
+          // update never rings twice
+          onlyAlertOnce: true,
+          timeoutAfter: 40 * 60 * 1000,
+        ),
+      );
