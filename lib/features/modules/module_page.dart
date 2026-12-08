@@ -26,6 +26,7 @@ import '../../ui/fhemt/games_strings.dart';
 import '../../ui/states.dart';
 import '../../render/math_text.dart';
 import '../assess/assess_entries.dart';
+import '../channels/channels_entry.dart';
 import '../games/games_pages.dart';
 import '../preview/preview_page.dart';
 import 'download_status.dart';
@@ -108,7 +109,11 @@ class _ModuleScaffold extends ConsumerWidget {
             child: Scaffold(
               appBar: AppBar(
                 title: title,
-                actions: [?drafts],
+                actions: [
+                  ?drafts,
+                  // this subject's channel + its unread badge (if joined)
+                  ChannelsEntryButton(subject: subjectForModule(module.id)),
+                ],
                 bottom: _SubjectTabs(
                   accent: accent,
                   labels: [g.tabLessons, g.tabPlay],
@@ -125,7 +130,13 @@ class _ModuleScaffold extends ConsumerWidget {
         );
       }
       return Scaffold(
-        appBar: AppBar(title: title, actions: [?drafts]),
+        appBar: AppBar(
+          title: title,
+          actions: [
+            ?drafts,
+            ChannelsEntryButton(subject: subjectForModule(module.id)),
+          ],
+        ),
         body: _LessonsTab(module: module),
       );
     }

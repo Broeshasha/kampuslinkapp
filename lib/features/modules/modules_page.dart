@@ -19,6 +19,7 @@ import '../../ui/max_width.dart';
 import '../../ui/states.dart';
 import '../../ui/sync_chip.dart';
 import '../auth/google_sign_in_button.dart';
+import '../channels/channels_entry.dart';
 import '../profile/semester_sheet.dart';
 import 'module_card.dart';
 
@@ -37,7 +38,8 @@ class ModulesPage extends ConsumerWidget {
           FhemtStrings.of(context).tabStudy,
           style: FType.title.copyWith(color: context.fc.text),
         ),
-        actions: const [SyncChip()],
+        // channels with their unread badge (only when joined: brief B7)
+        actions: const [ChannelsEntryButton(), SyncChip()],
       ),
       body: signedIn ? const _ModulesBody() : const _SignInPrompt(),
     );

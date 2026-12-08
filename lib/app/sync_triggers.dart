@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/auth/auth_repository.dart';
 import '../core/config/phase2_flags.dart';
+import '../data/channels/channel_reads.dart';
 import '../data/channels/channels_repository.dart';
 import '../core/connectivity/connectivity.dart';
 import '../core/device/device_class.dart';
@@ -103,6 +104,9 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       _saveFeed();
+      if (mounted && ref.read(phase2FlagsProvider).channels) {
+        unawaited(ref.read(channelReadStoreProvider).flush(force: true));
+      }
     }
   }
 
@@ -118,6 +122,8 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     if (ref.read(phase2FlagsProvider).channels) {
       unawaited(ref.read(myChannelsProvider.notifier).flush(force: true));
       unawaited(ref.read(channelsRepositoryProvider).flush());
+      // read positions (SQL 131): batched, quiet before the SQL runs
+      unawaited(ref.read(channelReadStoreProvider).flush(force: true));
     }
   }
 

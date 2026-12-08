@@ -104,15 +104,31 @@ class ChannelsRepository {
   }
 
   /// The posts visible now (from 7 days ago up to now), oldest first.
+  /// "pinned" posts (e.g. the welcome note) stay after the 7 days.
   Future<List<Map<String, dynamic>>?> feed(String channel) async {
     final d = await _cdn('v1/channels/$channel/feed.json');
-    if (d == null) return null;
+    return d == null ? null : _visible(d);
+  }
+
+  /// The same from the file saved on the phone (no network; null = none).
+  List<Map<String, dynamic>>? savedFeed(String channel) {
+    try {
+      final v = jsonDecode(
+        prefs.getString('channels_cache:v1/channels/$channel/feed.json') ?? '',
+      );
+      return v is Map<String, dynamic> ? _visible(v) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<Map<String, dynamic>> _visible(Map<String, dynamic> d) {
     final now = _now();
     final from = now.subtract(const Duration(days: channelBackDays));
     final out = [
       for (final p in asMaps(d['posts']))
         if (parseTime(p['at']) case final at?)
-          if (!at.isAfter(now) && at.isAfter(from)) p,
+          if (!at.isAfter(now) && (at.isAfter(from) || p['pinned'] == true)) p,
     ];
     out.sort((a, b) => '${a['at']}'.compareTo('${b['at']}'));
     return out;

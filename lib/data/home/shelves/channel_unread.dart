@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../../ui/fhemt/models.dart' show asMaps, parseTime, pickText;
+import '../../channels/channel_reads.dart';
 
 /// One channel's unread state for the Home "Your channels" shelf.
 class ChannelUnread {
@@ -24,20 +24,22 @@ class ChannelUnread {
   final DateTime? lastOpened;
 }
 
-/// Where unread counts come from. Today: [LocalChannelUnreadSource] (the
-/// channel feeds cached on the phone + a "last read" time per channel). The
-/// channels job (CHANNELS_WA_BRIEF A2/B7) replaces it with the per-channel
-/// read position (local store + server sync, SQL 131) by overriding
-/// [channelUnreadSourceProvider]; Home and the ranker do not change.
+/// Where unread counts come from: the per-channel read position
+/// ([ChannelReadStore]: phone first, synced with SQL 131) over the channel
+/// feeds cached on the phone. Home, the channels list and the badges all
+/// read [channelUnreadSourceProvider]; a test or a later "brain" overrides
+/// it without touching the screens.
 abstract interface class ChannelUnreadSource {
   /// Unread state of each channel in [ids] (unknown channels: count 0).
   Map<String, ChannelUnread> unread(Iterable<String> ids, String lang);
 
-  /// The student opened [id] (from Home): everything up to [at] is read.
-  Future<void> markRead(String id, DateTime at);
+  /// Everything of [id] up to [at] (post [post]) was seen on screen.
+  /// Forward only.
+  Future<void> markRead(String id, DateTime at, {String? post});
 }
 
-/// Simple local rule: posts in the cached feed newer than the locally
+/// Home part 2's simple local rule (kept for tests; the app uses
+/// [ChannelReadStore]): posts in the cached feed newer than the locally
 /// saved "last read" time. A channel never opened counts only posts of the
 /// last [firstLook] (not a whole week as a wall of unread). Posts in the
 /// future (scheduled) never count.
@@ -74,13 +76,13 @@ class LocalChannelUnreadSource implements ChannelUnreadSource {
       var count = 0;
       DateTime? last;
       var preview = '';
-      for (final p in _posts(id)) {
+      for (final p in cachedPosts(prefs, id)) {
         final at = parseTime(p['at']);
         if (at == null || at.isAfter(now)) continue;
         if (at.isAfter(since)) count++;
         if (last == null || at.isAfter(last)) {
           last = at;
-          preview = _preview(p, lang);
+          preview = previewOf(p, lang);
         }
       }
       out[id] = ChannelUnread(
@@ -93,7 +95,11 @@ class LocalChannelUnreadSource implements ChannelUnreadSource {
     return out;
   }
 
-  List<Map<String, dynamic>> _posts(String id) {
+  /// The posts of [id]'s feed file as saved on the phone (any time).
+  static List<Map<String, dynamic>> cachedPosts(
+    SharedPreferences prefs,
+    String id,
+  ) {
     try {
       final v = jsonDecode(prefs.getString(feedKey(id)) ?? '{}');
       return v is Map ? asMaps(v['posts']) : const [];
@@ -103,7 +109,7 @@ class LocalChannelUnreadSource implements ChannelUnreadSource {
   }
 
   /// First line of the post's text (whatever field the post type uses).
-  static String _preview(Map<String, dynamic> p, String lang) {
+  static String previewOf(Map<String, dynamic> p, String lang) {
     for (final k in ['title', 'concept', 'question', 'text']) {
       final t = pickText(p[k], lang).trim();
       if (t.isNotEmpty) {
@@ -115,7 +121,7 @@ class LocalChannelUnreadSource implements ChannelUnreadSource {
   }
 
   @override
-  Future<void> markRead(String id, DateTime at) async {
+  Future<void> markRead(String id, DateTime at, {String? post}) async {
     final m = _marks();
     final old = DateTime.tryParse(m[id] ?? '');
     if (old != null && !at.isAfter(old)) return; // forward only
@@ -124,6 +130,23 @@ class LocalChannelUnreadSource implements ChannelUnreadSource {
   }
 }
 
-final channelUnreadSourceProvider = Provider<ChannelUnreadSource>(
-  (ref) => LocalChannelUnreadSource(ref.watch(sharedPrefsProvider)),
-);
+/// A new object on every change of a read mark (so what watches it
+/// redraws); reads go to the one [ChannelReadStore].
+final channelUnreadSourceProvider = Provider<ChannelUnreadSource>((ref) {
+  final version = ref.watch(channelReadsProvider);
+  return _Snapshot(ref.read(channelReadsProvider.notifier).store, version);
+});
+
+class _Snapshot implements ChannelUnreadSource {
+  _Snapshot(this.store, this.version);
+  final ChannelReadStore store;
+  final int version;
+
+  @override
+  Map<String, ChannelUnread> unread(Iterable<String> ids, String lang) =>
+      store.unread(ids, lang);
+
+  @override
+  Future<void> markRead(String id, DateTime at, {String? post}) =>
+      store.markRead(id, at, post: post);
+}

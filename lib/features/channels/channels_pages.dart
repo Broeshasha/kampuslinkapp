@@ -5,8 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
+import '../../data/channels/channel_reads.dart';
 import '../../data/channels/channels_repository.dart';
+import '../../data/home/shelves/channel_unread.dart';
 import '../../data/core_loop/daily5_progress.dart' show bacStreamProvider;
+import '../../ui/fhemt/channels/channel_feed_list.dart' show FeedReadMark;
 import '../../ui/fhemt/channels/channel_screens.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/models.dart';
@@ -14,23 +17,47 @@ import '../../ui/states.dart';
 import '../daily5/fhemt_frame.dart';
 
 /// The channels a student sees: the official ones, their stream's subject
-/// channels as suggestions, and every channel they joined.
+/// channels as suggestions, and every channel they joined. Joined channels
+/// carry their real unread state ([unread]); those with unread posts move
+/// up, most recent post first (brief B8). Official / countdown channels
+/// stay where they are (first, in the list's order).
 List<FhemtChannel> channelsFor(
   List<Map<String, dynamic>> index,
   Map<String, bool> mine,
   String? stream,
-  String lang,
-) => [
-  for (final c in index)
-    if (mine.containsKey('${c['id']}') ||
-        c['kind'] != 'subject' ||
-        c['stream'] == stream)
-      FhemtChannel.fromJson({
-        ...c,
-        'joined': mine.containsKey('${c['id']}'),
-        'push': mine['${c['id']}'] == true,
-      }, lang),
-];
+  String lang, {
+  Map<String, ChannelUnread> unread = const {},
+}) {
+  final fixed = <FhemtChannel>[], fresh = <FhemtChannel>[], rest = <FhemtChannel>[];
+  for (final c in index) {
+    final id = '${c['id']}';
+    final joined = mine.containsKey(id);
+    if (!joined && c['kind'] == 'subject' && c['stream'] != stream) continue;
+    final u = joined ? unread[id] : null;
+    final ch = FhemtChannel.fromJson({
+      ...c,
+      'joined': joined,
+      'push': mine[id] == true,
+      if (u != null) ...{
+        'unread': u.count,
+        if (u.lastPreview.isNotEmpty) 'latest': u.lastPreview,
+        if (u.lastAt != null) 'latest_at': u.lastAt!.toIso8601String(),
+      },
+    }, lang);
+    if (c['kind'] == 'official' || c['kind'] == 'countdown') {
+      fixed.add(ch);
+    } else if ((ch.unread ?? 0) > 0) {
+      fresh.add(ch);
+    } else {
+      rest.add(ch);
+    }
+  }
+  final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+  fresh.sort(
+    (a, b) => (b.latestAt ?? epoch).compareTo(a.latestAt ?? epoch),
+  );
+  return [...fixed, ...fresh, ...rest];
+}
 
 /// The joined channels for Home, in the index order (names from the list
 /// saved on the phone; an id the saved list does not know yet still shows).
@@ -76,6 +103,7 @@ class _ChannelsPageState extends ConsumerState<ChannelsPage> {
     final s = FhemtStrings.of(context);
     final mine = ref.watch(myChannelsProvider);
     final stream = ref.watch(bacStreamProvider);
+    final unreadSource = ref.watch(channelUnreadSourceProvider);
     return FhemtFrame(
       child: Scaffold(
         // «Channels» (the list's first section is «My channels»)
@@ -86,7 +114,15 @@ class _ChannelsPageState extends ConsumerState<ChannelsPage> {
             final loading = snap.connectionState != ConnectionState.done;
             final index = snap.data;
             final view = ChannelListView(
-              channels: index == null ? const [] : channelsFor(index, mine, stream, s.lang),
+              channels: index == null
+                  ? const []
+                  : channelsFor(
+                      index,
+                      mine,
+                      stream,
+                      s.lang,
+                      unread: unreadSource.unread(mine.keys, s.lang),
+                    ),
               now: DateTime.now(),
               load: loading
                   ? FLoad.loading
@@ -134,10 +170,47 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
 
   ChannelsRepository get _repo => ref.read(channelsRepositoryProvider);
 
+  /// The read position store (kept: dispose sends its marks).
+  late final ChannelReadStore _reads = ref.read(channelReadStoreProvider);
+
+  /// Where the student stopped at open (the "New messages" line stays
+  /// there for this visit, like WhatsApp).
+  FeedReadMark? _openMark;
+
+  /// Scheduled posts become visible at their time (the feed file already
+  /// holds them): the saved feed is read again every minute, no network.
+  Timer? _tick;
+
   @override
   void initState() {
     super.initState();
+    final m = _reads.mark(widget.channelId); // fixed now, before any post is seen
+    _openMark = m == null ? null : FeedReadMark(m.at, m.post);
+    // the posts saved on the phone at once (offline too), then the network
+    _posts = _repo.savedFeed(widget.channelId);
+    if (_posts != null) _load = FLoad.ready;
     unawaited(_refresh());
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) => _reloadSaved());
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    // channel closed: its read marks go out now (batched with the others)
+    unawaited(_reads.flush(force: true));
+    super.dispose();
+  }
+
+  void _reloadSaved() {
+    final posts = _repo.savedFeed(widget.channelId);
+    if (!mounted || posts == null || _posts == null) return;
+    final old = _posts!;
+    if (posts.length == old.length &&
+        (posts.isEmpty || posts.last['id'] == old.last['id'])) {
+      return;
+    }
+    setState(() => _posts = posts);
+    _reads.feedChanged();
   }
 
   Future<void> _refresh() async {
@@ -150,10 +223,14 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
         (c) => c['id'] == widget.channelId,
         orElse: () => {'id': widget.channelId},
       );
-      _posts = posts;
-      _load = posts == null ? FLoad.error : FLoad.ready;
+      // offline: the posts saved on the phone, at their place
+      _posts = posts ?? _posts;
+      _load = posts == null
+          ? (_posts == null ? FLoad.error : FLoad.offline)
+          : FLoad.ready;
     });
     if (posts == null) return;
+    _reads.feedChanged();
     final counts = await _repo.counts(widget.channelId, [
       for (final p in posts) '${p['id']}',
     ]);
@@ -202,6 +279,10 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
             load: _load,
             onBack: () => Navigator.of(context).maybePop(),
             onRetry: _refresh,
+            openMark: _openMark,
+            onSeen: (p) => unawaited(
+              _reads.markRead(id, p.at, post: p.id),
+            ),
             onBell: (on) => ref.read(myChannelsProvider.notifier).setPush(id, on),
             onLeave: () {
               ref.read(myChannelsProvider.notifier).leave(id);

@@ -6,6 +6,7 @@ import '../fhemt_strings.dart';
 import '../models.dart';
 import '../skeleton.dart';
 import '../tokens.dart';
+import 'channel_feed_list.dart';
 import 'channel_widgets.dart';
 import 'post_cards.dart';
 
@@ -243,10 +244,20 @@ class ChannelFeedView extends StatelessWidget {
     this.onAnswer,
     this.onReport,
     this.onOpenLesson,
+    this.openMark,
+    this.onSeen,
+    this.listKey,
   });
 
   final FhemtChannel channel;
   final List<ChannelPost> posts;
+
+  /// The read mark when the channel was opened (the "New messages" line).
+  final FeedReadMark? openMark;
+
+  /// The newest post seen on screen (null = no read marks, e.g. gallery).
+  final ValueChanged<ChannelPost>? onSeen;
+  final Key? listKey;
   final DateTime now;
   final FLoad load;
   final VoidCallback? onBack;
@@ -274,49 +285,6 @@ class ChannelFeedView extends StatelessWidget {
     final title = cut < 0 ? channel.name : channel.name.substring(0, cut);
     final more = cut < 0 ? '' : channel.name.substring(cut + 3);
     final sorted = [...posts]..sort((a, b) => a.at.compareTo(b.at));
-    final children = <Widget>[];
-    DateTime? lastDay;
-    for (final p in sorted) {
-      final day = DateTime(p.at.year, p.at.month, p.at.day);
-      if (lastDay != day) {
-        lastDay = day;
-        final today = DateTime(now.year, now.month, now.day);
-        final label = day == today
-            ? s.today
-            : today.difference(day).inDays == 1
-            ? s.yesterday
-            : '${day.day}/${day.month}';
-        children.add(
-          Center(
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: KSpace.sm),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-              decoration: BoxDecoration(
-                color: fc.surfaceRaised,
-                borderRadius: BorderRadius.circular(FRadius.pill),
-              ),
-              child: Text(
-                label,
-                style: FType.caption.copyWith(color: fc.textSoft),
-              ),
-            ),
-          ),
-        );
-      }
-      children.add(
-        ChannelPostView(
-          key: ValueKey(p.id),
-          post: p,
-          subject: channel.subject,
-          now: now,
-          onReact: onReact == null ? null : (e) => onReact!(p, e),
-          onReply: onReply == null ? null : (k) => onReply!(p, k),
-          onAnswer: onAnswer == null ? null : (c) => onAnswer!(p, c),
-          onReport: onReport == null ? null : () => onReport!(p),
-          onOpenLesson: onOpenLesson == null ? null : () => onOpenLesson!(p),
-        ),
-      );
-    }
     return Column(
       children: [
         // Fhemt inner-page header (6 Dec): page colour, the title in the
@@ -424,9 +392,26 @@ class ChannelFeedView extends StatelessWidget {
                 )
               : sorted.isEmpty
               ? StateNote(kind: StateNoteKind.empty, text: s.firstPostAt)
-              : ListView(
-                  padding: const EdgeInsets.only(bottom: 96),
-                  children: children,
+              : ChannelFeedList(
+                  key: listKey,
+                  posts: sorted,
+                  now: now,
+                  openMark: openMark,
+                  tracking: onSeen != null,
+                  onSeen: onSeen,
+                  postBuilder: (context, p) => ChannelPostView(
+                    key: ValueKey(p.id),
+                    post: p,
+                    subject: channel.subject,
+                    now: now,
+                    onReact: onReact == null ? null : (e) => onReact!(p, e),
+                    onReply: onReply == null ? null : (k) => onReply!(p, k),
+                    onAnswer: onAnswer == null ? null : (c) => onAnswer!(p, c),
+                    onReport: onReport == null ? null : () => onReport!(p),
+                    onOpenLesson: onOpenLesson == null
+                        ? null
+                        : () => onOpenLesson!(p),
+                  ),
                 ),
         ),
       ],

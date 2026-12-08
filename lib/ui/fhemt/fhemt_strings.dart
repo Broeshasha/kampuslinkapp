@@ -148,6 +148,19 @@ class FhemtStrings {
   String get homeQotd =>
       _t('سؤال اليوم', 'Question du jour', 'Question of the day');
   String get myChannels => _t('قنواتي', 'Mes chaînes', 'My channels');
+  // NEEDS NATIVE CHECK. رسائل جديدة = "new messages" (the line above the
+  // first unread post of a channel, like WhatsApp)
+  String get newPosts =>
+      _t('رسائل جديدة', 'Nouveaux messages', 'New messages');
+  // NEEDS NATIVE CHECK. "N new messages, go to the newest" (screen reader
+  // label of the round ↓ button; N = 0: "go to the newest")
+  String toNewest(int n) => n > 0
+      ? _t('رسائل جديدة: $n، انزل إلى الأحدث', '$n nouveaux messages, aller au plus récent',
+          '$n new messages, go to the newest')
+      : _t('انزل إلى الأحدث', 'Aller au plus récent', 'Go to the newest');
+  // NEEDS NATIVE CHECK. "N unread" (a channel's badge, screen reader)
+  String unreadN(int n) =>
+      _t('غير مقروءة: $n', '$n non lus', '$n unread');
   // قنوات مقترحة لك = "channels suggested for you"
   String get channelsForYou =>
       _t('قنوات مقترحة لك', 'Chaînes pour toi', 'Channels for you');
