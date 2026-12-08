@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/core/auth/auth_controller.dart';
 import 'package:kampuslink/core/connectivity/connectivity.dart';
+import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/db/app_database.dart';
 import 'package:kampuslink/data/profile/study_level.dart'
@@ -20,6 +21,7 @@ import 'package:kampuslink/features/reels/reel_cards.dart'
     show QuestionReelCard, reelLanguageFor;
 import 'package:kampuslink/features/reels/reels_page.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _card = FlashReel(
   cardId: 11,
@@ -63,11 +65,14 @@ Future<AppDatabase> _pump(
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final db = AppDatabase(NativeDatabase.memory());
   if (seed != null) await tester.runAsync(() => seed(db));
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
       key: UniqueKey(), // a fresh app each time (new overrides)
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
+        sharedPrefsProvider.overrideWithValue(prefs),
         isSignedInProvider.overrideWithValue(true),
         connectivityProvider.overrideWith((ref) => Stream.value(online)),
         visibleModulesProvider.overrideWithValue(const AsyncData([])),

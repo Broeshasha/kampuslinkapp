@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
@@ -16,6 +17,8 @@ import '../../data/games/game_timers.dart';
 import '../../data/games/games_providers.dart';
 import '../../data/games/play_question.dart';
 import '../../data/games/world_builder.dart';
+import '../../data/reels/reels_source.dart' show ReelScope;
+import '../../data/resume/resume_store.dart';
 import '../../ui/fhemt/nav_bar.dart' show NavSubjectScope;
 import '../../ui/fhemt/events.dart';
 import '../../ui/fhemt/games/episode_widgets.dart';
@@ -438,15 +441,46 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
         seed: seed ^ 0x5bd1e995,
       ),
     );
+    // the resume bar: this level until its result is saved (after the
+    // first frame: providers are not changed while the tree builds)
+    final resume = _resumeItem;
+    if (resume != null) {
+      final store = ref.read(resumeProvider.notifier);
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(store.started(resume)));
+    }
     unawaited(P2Events.levelStarted(_subject.name, widget.spec.number, _mode.name));
     unawaited(P2Events.modePlayed(_mode.name, items.length, widget.choice.botLevel));
   }
 
   bool get _botTalks => _flags.botPersonality && !widget.choice.quietBot;
 
+  /// A map level (not an episode game) = «the last unfinished game».
+  ResumeItem? get _resumeItem {
+    final world = widget.world;
+    if (_episode || world == null) return null;
+    return ResumeItem(
+      kind: ResumeKind.game,
+      moduleId: widget.module.moduleId,
+      chapterRef: world.chapterRef,
+      level: widget.spec.number,
+      title: world.title,
+      at: DateTime.now(),
+    );
+  }
+
+  /// The chapter's lessons for «Lock it in» (cards of this world).
+  List<int> get _chapterLessons {
+    final ref = widget.world?.chapterRef;
+    final byLesson = widget.episodeLessonId;
+    if (byLesson != null) return [byLesson];
+    return ref == null ? const [] : widget.module.lessonsByChapter[ref] ?? const [];
+  }
+
   Future<void> _finished(GameSession s) async {
     final p = _progress;
     final tick = ref.read(gameProgressTickProvider.notifier); // before the await
+    final resume = _resumeItem;
+    if (resume != null) unawaited(ref.read(resumeProvider.notifier).finished(resume));
     final shown = [for (var i = 0; i < s.answers.length; i++) s.items[i].source.id];
     final seenSome = shown.any(s.seenBefore.contains);
     final world = widget.world;
@@ -564,6 +598,12 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
         onNext: nextOpen ? () => Navigator.of(context).pop('next') : null,
         onAgain: _episode ? null : () => Navigator.of(context).pop('again'),
         onMap: () => Navigator.of(context).pop(),
+        // «Lock it in: 1 min of cards?» (this chapter's swipe cards)
+        onLockIn: _chapterLessons.isEmpty
+            ? null
+            : () => context.push(
+                ReelScope(moduleId: widget.module.moduleId, lessons: _chapterLessons).route(),
+              ),
       );
     }
     return NavSubjectScope(

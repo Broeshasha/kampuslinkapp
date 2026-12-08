@@ -9,6 +9,7 @@ import '../../core/errors/result.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/profile/study_level.dart' show visibleModulesProvider;
 import '../../data/reels/reel_answers.dart';
+import '../../data/resume/resume_store.dart';
 import '../../data/reels/reels_source.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/look.dart';
@@ -22,42 +23,109 @@ import '../daily5/fhemt_frame.dart';
 import '../home/study_activity.dart';
 import 'reel_cards.dart';
 
-/// The Reels tab (Phase 2) before the videos exist: a vertical, full-screen
-/// pager of real flash cards and lesson questions from the phone (works
-/// offline). Answers are kept on the phone and sent like every other
-/// answer. Ends honestly; never an empty screen.
+/// Reels (Phase 2) before the videos exist: a vertical, full-screen pager
+/// of real flash cards and lesson questions from the phone (works offline).
+/// Answers are kept on the phone and sent like every other answer. Ends
+/// honestly; never an empty screen. Home v2 (brief A): not a tab any more,
+/// a full-screen page (/reels) opened for today's feed or for one subject /
+/// chapter ([scope]), at card [start] (resume bar).
 class ReelsPage extends ConsumerWidget {
-  const ReelsPage({super.key});
+  const ReelsPage({super.key, this.scope, this.start = 0});
+
+  /// null = today's feed.
+  final ReelScope? scope;
+  final int start;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = Localizations.localeOf(context).languageCode;
-    final async = ref.watch(reelsProvider(lang));
+    final scope = this.scope;
+    final async = scope == null
+        ? ref.watch(reelsProvider(lang))
+        : ref.watch(scopedReelsProvider((lang, scope)));
+    void retry() => scope == null
+        ? ref.invalidate(reelsProvider(lang))
+        : ref.invalidate(scopedReelsProvider((lang, scope)));
     final Widget body = switch (async) {
       AsyncValue(:final value?) when value.isNotEmpty => StudyActivity(
-        child: ReelsPager(reels: value),
+        child: ReelsPager(
+          reels: value,
+          start: start,
+          resume: ResumeItem(
+            kind: ResumeKind.cards,
+            moduleId: scope?.moduleId ?? 0,
+            lessons: scope?.lessons ?? const [],
+            at: DateTime.now(),
+          ),
+        ),
       ),
       AsyncValue(:final value?) when value.isEmpty => const ReelsEmpty(),
       AsyncValue(hasError: true) => const ReelsEmpty(),
-      _ => LoadingView(onRetry: () => ref.invalidate(reelsProvider(lang))),
+      _ => LoadingView(onRetry: retry),
     };
-    return FhemtFrame(child: Scaffold(body: body));
+    return FhemtFrame(
+      child: Scaffold(
+        body: Stack(
+          children: [
+            body,
+            // full screen now: one way out (48 dp), top start corner
+            PositionedDirectional(
+              top: MediaQuery.paddingOf(context).top,
+              start: 0,
+              child: const _ReelsClose(),
+            ),
+          ],
+        ),
+      ),
+    );
   }
+}
+
+class _ReelsClose extends StatelessWidget {
+  const _ReelsClose();
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    key: const ValueKey('reels-close'),
+    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+    icon: Icon(Icons.close_rounded, color: context.fc.text),
+    onPressed: () {
+      final nav = Navigator.of(context);
+      if (nav.canPop()) {
+        nav.pop();
+      } else {
+        GoRouter.maybeOf(context)?.go('/home');
+      }
+    },
+  );
 }
 
 /// The pager itself (also used by tests with a fixed list).
 class ReelsPager extends ConsumerStatefulWidget {
-  const ReelsPager({super.key, required this.reels});
+  const ReelsPager({
+    super.key,
+    required this.reels,
+    this.start = 0,
+    this.resume,
+  });
 
   final List<Reel> reels;
+
+  /// First card shown (the resume bar brings the student back here).
+  final int start;
+
+  /// Kept as «the last unfinished cards session» until the honest end
+  /// card is reached (null = not recorded, tests).
+  final ResumeItem? resume;
 
   @override
   ConsumerState<ReelsPager> createState() => _ReelsPagerState();
 }
 
 class _ReelsPagerState extends ConsumerState<ReelsPager> {
-  final _page = PageController();
-  int _index = 0;
+  late final _page = PageController(initialPage: _index);
+  late int _index = widget.start.clamp(0, widget.reels.length - 1);
 
   /// reel id -> choice (question) / 1 knew it, 0 again (card). From the
   /// phone at start, then updated as the student answers.
@@ -67,6 +135,25 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
   void initState() {
     super.initState();
     unawaited(_loadSaved());
+    final r = widget.resume;
+    if (r != null) {
+      final resume = ref.read(resumeProvider.notifier);
+      // after the first frame: providers are not changed while building
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(resume.started(r.copyWith(index: _index))),
+      );
+    }
+  }
+
+  void _moved(int i) {
+    setState(() => _index = i);
+    final r = widget.resume;
+    if (r == null) return;
+    final resume = ref.read(resumeProvider.notifier);
+    // the honest end = the session is finished: gone from the resume bar
+    unawaited(
+      i >= widget.reels.length ? resume.finished(r) : resume.moved(r, i),
+    );
   }
 
   Future<void> _loadSaved() async {
@@ -171,7 +258,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
             controller: _page,
             scrollDirection: Axis.vertical,
             itemCount: count,
-            onPageChanged: (i) => setState(() => _index = i),
+            onPageChanged: _moved,
             itemBuilder: (context, i) {
               if (i == widget.reels.length) {
                 return _ReelFrame(
@@ -199,7 +286,8 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
           // Title bar over the feed: name + offline note + position.
           PositionedDirectional(
             top: top + KSpace.sm,
-            start: KSpace.lg,
+            // after the close button (48 dp)
+            start: 48 + KSpace.xs,
             end: KSpace.lg,
             child: Row(
               children: [

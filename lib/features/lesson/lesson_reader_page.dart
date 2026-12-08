@@ -28,6 +28,10 @@ import '../../render/math_text.dart';
 import '../../core/config/phase2_flags.dart';
 import '../../data/unlock/unlock_stages.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/fhemt/play_strings.dart';
+import '../../data/games/games_providers.dart' show lessonCardCountProvider;
+import '../../data/reels/reels_source.dart' show ReelScope;
+import '../../data/resume/resume_store.dart';
 import '../cases/report_sheet.dart';
 import '../challenge/challenge_pages.dart' show challengeRouteFor;
 import '../daily5/fhemt_frame.dart';
@@ -128,6 +132,33 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
       _resumeId = position?.blockId;
       _loading = false;
     });
+    if (row != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _recordResume(row));
+    }
+  }
+
+  ResumeItem _resumeItem(String title) => ResumeItem(
+    kind: ResumeKind.lesson,
+    moduleId: widget.moduleId,
+    lessonId: widget.lessonId,
+    title: title,
+    at: DateTime.now(),
+  );
+
+  /// The resume bar: an opened lesson that is not done yet is «the last
+  /// unfinished lesson» (title in the language the student reads).
+  Future<void> _recordResume(LessonRow row) async {
+    if (!mounted) return;
+    final store = ref.read(resumeProvider.notifier);
+    final lang = Localizations.localeOf(context).languageCode;
+    final title = _contentFor(row, _i18n, _contentLang ?? lang).title;
+    final done = await guard(() => ref.read(lessonDoneProvider(row.id).future));
+    if (!mounted) return;
+    if (done case Ok(value: false)) {
+      await store.started(_resumeItem(title));
+    } else if (done case Ok(value: true)) {
+      await store.finished(_resumeItem(title));
+    }
   }
 
   void _onPosition(String blockId, double progress) {
@@ -157,7 +188,9 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
 
   Future<void> _markDone(LessonRow row) async {
     final unlock = ref.read(unlockProvider.notifier); // before the await
+    final resume = ref.read(resumeProvider.notifier);
     await guard(() => _progress.completeLesson(row.id));
+    unawaited(resume.finished(_resumeItem(''))); // gone from the resume bar
     unawaited(unlock.studied()); // job 7
     if (mounted) setState(() => _celebrations++);
   }
@@ -349,6 +382,18 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                         challengeRouteFor(widget.moduleId, row.unitJson),
                       )
                     : null,
+                // «Lock it in: 1 min of cards?» (this lesson's swipe cards)
+                onLockIn:
+                    (ref.watch(lessonCardCountProvider(row.id)).value ?? 0) >
+                            0 ||
+                        _questions > 0
+                    ? () => context.push(
+                        ReelScope(
+                          moduleId: widget.moduleId,
+                          lessons: [row.id],
+                        ).route(),
+                      )
+                    : null,
                 onTestYourself: episode && _questions >= 3
                     ? () => startEpisodeGame(
                         context,
@@ -465,6 +510,7 @@ class _LessonFooter extends StatelessWidget {
     required this.onNext,
     this.onChallenge,
     this.onTestYourself,
+    this.onLockIn,
   });
 
   final bool done;
@@ -478,6 +524,9 @@ class _LessonFooter extends StatelessWidget {
 
   /// Games C: «Test yourself now» (the episode game).
   final VoidCallback? onTestYourself;
+
+  /// Home v2: «Lock it in: 1 min of cards?» once the lesson is done.
+  final VoidCallback? onLockIn;
 
   @override
   Widget build(BuildContext context) {
@@ -546,6 +595,17 @@ class _LessonFooter extends StatelessWidget {
                 child: Text(hasNext ? l10n.nextLesson : l10n.backToModule),
               ),
             ),
+            if (onLockIn != null)
+              TextButton.icon(
+                key: const ValueKey('lesson-lock-it-in'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: onLockIn,
+                icon: const Icon(Icons.style_rounded),
+                label: Text(
+                  PlayStrings.of(context).lockItIn,
+                  textAlign: TextAlign.center,
+                ),
+              ),
             if (onChallenge != null)
               TextButton.icon(
                 onPressed: onChallenge,

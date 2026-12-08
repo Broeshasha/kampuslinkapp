@@ -181,3 +181,122 @@ final reelsProvider = FutureProvider.autoDispose.family<List<Reel>, String>((
       if (r is! VideoReel || reelsVideosEnabled) r,
   ];
 });
+
+/// A deck opened for one subject or one chapter (Study «Swipe cards»,
+/// «Lock it in» after a game / lesson, the resume bar). [lessons] empty =
+/// the whole subject.
+class ReelScope {
+  const ReelScope({required this.moduleId, this.lessons = const []});
+
+  final int moduleId;
+  final List<int> lessons;
+
+  /// /reels?module=..&lessons=1,2 (null = the daily feed).
+  static ReelScope? fromQuery(Map<String, String> q) {
+    final m = int.tryParse(q['module'] ?? '');
+    if (m == null || m <= 0) return null;
+    final ls = [
+      for (final s in (q['lessons'] ?? '').split(','))
+        ?int.tryParse(s.trim()),
+    ];
+    return ReelScope(moduleId: m, lessons: ls);
+  }
+
+  /// The route that opens this deck (at card [start]).
+  String route({int start = 0}) {
+    final q = <String, String>{
+      'module': '$moduleId',
+      if (lessons.isNotEmpty) 'lessons': lessons.join(','),
+      if (start > 0) 'start': '$start',
+    };
+    return Uri(path: '/reels', queryParameters: q).toString();
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReelScope &&
+      other.moduleId == moduleId &&
+      other.lessons.length == lessons.length &&
+      Iterable<int>.generate(
+        lessons.length,
+      ).every((i) => other.lessons[i] == lessons[i]);
+
+  @override
+  int get hashCode => Object.hash(moduleId, Object.hashAll(lessons));
+}
+
+/// The cards + questions of one subject / chapter stored on the phone (all
+/// of its cards, not only today's due ones), in a daily order. Same mix
+/// and limits as the daily feed; offline; nothing invented.
+Future<List<Reel>> loadScopedReels(
+  AppDatabase db,
+  ReelScope scope,
+  String lang, {
+  DateTime? now,
+}) async {
+  final cardsQ = db.select(db.cards)
+    ..where(
+      (t) => scope.lessons.isEmpty
+          ? t.moduleId.equals(scope.moduleId)
+          : t.lessonId.isIn(scope.lessons),
+    )
+    ..limit(400);
+  final questionsQ = db.select(db.questions)
+    ..where(
+      (t) => scope.lessons.isEmpty
+          ? t.moduleId.equals(scope.moduleId)
+          : t.lessonId.isIn(scope.lessons),
+    )
+    ..limit(400);
+  final seed = _daySeed(now ?? DateTime.now());
+  final cardRows = (await cardsQ.get())..shuffle(math.Random(seed));
+  final questionRows = (await questionsQ.get())
+    ..shuffle(math.Random(seed + 1));
+  final cards = <Reel>[];
+  for (final c in cardRows) {
+    final item = reelFromCardRow(c, lang);
+    if (item != null) cards.add(item);
+    if (cards.length >= reelsMaxItems) break;
+  }
+  final questions = <Reel>[];
+  for (final q in questionRows) {
+    final item = reelFromQuestion(q, lang);
+    if (item != null) questions.add(item);
+    if (questions.length >= reelsMaxQuestions) break;
+  }
+  return mixReels(cards, questions);
+}
+
+/// A flash card reel straight from a stored card row.
+FlashReel? reelFromCardRow(CardRow c, String lang) {
+  final i18n = _decode(c.i18nJson);
+  final code = pickLanguage(i18n.keys, lang);
+  final t = _map(i18n[code]);
+  if (t['figure'] != null) return null;
+  final front = '${t['front'] ?? ''}'.trim();
+  final back = '${t['back'] ?? ''}'.trim();
+  if (front.isEmpty || back.isEmpty) return null;
+  return FlashReel(
+    cardId: c.id,
+    moduleId: c.moduleId,
+    lessonId: c.lessonId,
+    front: front,
+    back: back,
+    language: code,
+  );
+}
+
+/// One subject / chapter deck in the app language (videos dropped).
+final scopedReelsProvider = FutureProvider.autoDispose
+    .family<List<Reel>, (String, ReelScope)>((ref, key) async {
+      final (lang, scope) = key;
+      final all = await loadScopedReels(
+        ref.watch(appDatabaseProvider),
+        scope,
+        lang,
+      );
+      return [
+        for (final r in all)
+          if (r is! VideoReel || reelsVideosEnabled) r,
+      ];
+    });

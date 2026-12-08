@@ -14,10 +14,10 @@ const screens = [
   Size(1280, 800),
 ];
 
-/// Unselected icons of the 4 Phase 2 tabs (Home / Study / Reels / Me).
+/// Unselected icons of the 4 tabs (Home / Study / Play / Me, brief A).
 const tabIcons = [
   Icons.menu_book_outlined,
-  Icons.video_library_outlined,
+  Icons.sports_esports_outlined,
   Icons.account_circle_outlined,
   Icons.home_outlined,
 ];

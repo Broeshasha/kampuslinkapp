@@ -32,6 +32,8 @@ import '../features/profile/saved_cards_page.dart';
 import '../features/profile/states_demo_page.dart';
 import '../features/home/study_activity.dart';
 import '../features/reels/reels_page.dart';
+import '../features/play/play_page.dart';
+import '../data/reels/reels_source.dart' show ReelScope;
 import '../ui/fhemt/gallery/design_gallery_page.dart';
 import '../core/config/phase2_flags.dart';
 import '../data/push/push_registration.dart' show pendingPushRoute;
@@ -46,13 +48,15 @@ import '../features/night_battle/nb_lobby_page.dart';
 import '../features/night_battle/nb_replay_page.dart';
 import '../features/night_battle/nb_report_page.dart';
 import 'app_shell.dart';
+import 'shell_tabs.dart';
 import 'pending_link.dart';
 import 'splash_page.dart';
 
 int _id(GoRouterState state, String name) =>
     int.tryParse(state.pathParameters[name] ?? '') ?? 0;
 
-/// 4 tab branches (Home / Study / Reels / Me) + onboarding gate. The gate
+/// Tab branches (AppTab: Home / Study / Play / Reels / Me; the nav bar
+/// shows the server's list) + onboarding gate. The gate
 /// only ever sends you INTO onboarding (or splash while checking); onboarding leaves by itself.
 final routerProvider = Provider<GoRouter>((ref) {
   final rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -158,6 +162,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) =>
             ChannelFeedPage(channelId: state.pathParameters['id'] ?? ''),
       ),
+      // Reels (Home v2 brief A): a full-screen page, not a tab. No query =
+      // today's feed; ?module=ID[&lessons=1,2] = one subject / chapter;
+      // &start=N = back at card N (resume bar).
+      GoRoute(
+        path: '/reels',
+        builder: (_, state) {
+          final q = state.uri.queryParameters;
+          final scope = ReelScope.fromQuery(q);
+          return ReelsPage(
+            key: ValueKey('reels-${state.uri}'),
+            scope: scope,
+            start: int.tryParse(q['start'] ?? '') ?? 0,
+          );
+        },
+      ),
       GoRoute(
         path: '/question/:id',
         builder: (_, state) => QuestionPage(
@@ -167,9 +186,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) =>
             AppShell(navigationShell: shell, observers: shellObservers),
+        // branch order = AppTab order (shell_tabs.dart); the nav bar shows
+        // the server's list of them (nav_tabs)
         branches: [
           StatefulShellBranch(
-            observers: [shellObservers.tabs[ShellTab.home]],
+            observers: [shellObservers.tabs[AppTab.home.branch]],
             routes: [
               GoRoute(
                 path: '/home',
@@ -183,7 +204,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
-            observers: [shellObservers.tabs[ShellTab.study]],
+            observers: [shellObservers.tabs[AppTab.study.branch]],
             routes: [
               GoRoute(
                 path: '/modules',
@@ -245,15 +266,27 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          // Reels (Phase 2): real cards + questions until videos exist
+          // Play (Home v2 brief A): worlds, quick bot match, Night Battle,
+          // challenge a friend, league
           StatefulShellBranch(
-            observers: [shellObservers.tabs[ShellTab.reels]],
+            observers: [shellObservers.tabs[AppTab.play.branch]],
             routes: [
-              GoRoute(path: '/reels', builder: (_, _) => const ReelsPage()),
+              GoRoute(path: '/play', builder: (_, _) => const PlayPage()),
+            ],
+          ),
+          // the old Reels tab: only when the server lists "reels" in
+          // nav_tabs (rollback); the page is the same as /reels
+          StatefulShellBranch(
+            observers: [shellObservers.tabs[AppTab.reels.branch]],
+            routes: [
+              GoRoute(
+                path: '/reels-tab',
+                builder: (_, _) => const ReelsPage(),
+              ),
             ],
           ),
           StatefulShellBranch(
-            observers: [shellObservers.tabs[ShellTab.me]],
+            observers: [shellObservers.tabs[AppTab.me.branch]],
             routes: [
               GoRoute(
                 path: '/profile',

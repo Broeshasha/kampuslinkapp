@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kampuslink/app/app_shell.dart';
 import 'package:kampuslink/app/router.dart';
+import 'package:kampuslink/app/shell_tabs.dart';
+import 'package:kampuslink/data/resume/resume_store.dart';
+import 'package:kampuslink/features/play/play_page.dart';
 import 'package:kampuslink/features/profile/profile_page.dart';
 import 'package:kampuslink/features/reels/reels_page.dart';
 import 'package:kampuslink/ui/fhemt/fhemt_strings.dart';
@@ -24,15 +29,15 @@ void _phone(WidgetTester tester) {
 
 void main() {
   testWidgets(
-    'the shell has 4 tabs: Home / Study / Reels / Me (Phase 2 pill)',
+    'the shell has 4 tabs: Home / Study / Play / Me (Home v2 brief A)',
     (tester) async {
       _phone(tester);
-    await pumpApp(tester);
+      await pumpApp(tester);
       expect(find.byType(FhemtNavBar), findsOneWidget);
       expect(fhemtTabs(const FhemtStrings('en')).map((t) => t.label), [
         'Home',
         'Study',
-        'Reels',
+        'Play',
         'Me',
       ]);
       // the 4 tab buttons (Semantics hint "i/4")
@@ -44,12 +49,23 @@ void main() {
           findsOneWidget,
         );
       }
-      await tester.tap(find.byIcon(Icons.video_library_outlined));
+      // no Reels tab any more
+      expect(find.byIcon(Icons.video_library_outlined), findsNothing);
+      await tester.tap(find.byIcon(Icons.sports_esports_outlined));
       await tester.pumpAndSettle();
-      expect(find.byType(ReelsPage), findsOneWidget);
+      expect(find.byType(PlayPage), findsOneWidget);
       expect(
         _router(tester).routerDelegate.currentConfiguration.uri.path,
-        '/reels',
+        '/play',
+      );
+      // the active Play item is the amber pill
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is AnimatedContainer &&
+              (w.decoration as BoxDecoration?)?.color == playAmber,
+        ),
+        findsOneWidget,
       );
       await tester.tap(find.byIcon(Icons.account_circle_outlined));
       await tester.pumpAndSettle();
@@ -57,15 +73,78 @@ void main() {
     },
   );
 
-  testWidgets('Reels never shows an empty screen (no videos, nothing stored)', (
+  testWidgets('Reels is a full-screen page (/reels), never an empty screen', (
     tester,
   ) async {
     _phone(tester);
     await pumpApp(tester);
-    await tester.tap(find.byIcon(Icons.video_library_outlined));
+    unawaited(_router(tester).push('/reels'));
     await tester.pumpAndSettle();
+    expect(find.byType(ReelsPage), findsOneWidget);
+    expect(find.byType(FhemtNavBar), findsNothing);
     expect(find.byType(ReelsEmpty), findsOneWidget);
     expect(find.byIcon(Icons.menu_book_rounded), findsOneWidget); // Go to Study
+    // the way out
+    await tester.tap(find.byKey(const ValueKey('reels-close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReelsPage), findsNothing);
+    expect(find.byType(FhemtNavBar), findsOneWidget);
+    // one subject / chapter deck from a route
+    unawaited(_router(tester).push('/reels?module=3001&lessons=5,6&start=2'));
+    await tester.pumpAndSettle();
+    final page = tester.widget<ReelsPage>(find.byType(ReelsPage));
+    expect(page.scope?.moduleId, 3001);
+    expect(page.scope?.lessons, [5, 6]);
+    expect(page.start, 2);
+  });
+
+  testWidgets('the server tab list is followed (rollback to a Reels tab)', (
+    tester,
+  ) async {
+    _phone(tester);
+    await pumpApp(tester);
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(FhemtNavBar)),
+    );
+    expect(c.read(shellTabsProvider), defaultShellTabs);
+    final bar = tester.widget<FhemtNavBar>(find.byType(FhemtNavBar));
+    expect(bar.tabs, defaultShellTabs);
+    expect(bar.selectedIndex, 0);
+  });
+
+  testWidgets('resume bar above the nav on a tab root, not on full screens', (
+    tester,
+  ) async {
+    _phone(tester);
+    await pumpApp(tester);
+    expect(find.byKey(const ValueKey('resume-bar')), findsNothing);
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(FhemtNavBar)),
+    );
+    await c
+        .read(resumeProvider.notifier)
+        .started(
+          ResumeItem(
+            kind: ResumeKind.cards,
+            moduleId: 0,
+            at: DateTime.now(),
+          ),
+        );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('resume-bar')), findsOneWidget);
+    // above the pill
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('resume-bar'))).dy,
+      lessThan(tester.getTopLeft(find.byType(FhemtNavBar)).dy),
+    );
+    await tester.tap(find.byIcon(Icons.sports_esports_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('resume-bar')), findsOneWidget);
+    // tap = resume: today's cards, full screen, no bar
+    await tester.tap(find.byKey(const ValueKey('resume-bar')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReelsPage), findsOneWidget);
+    expect(find.byKey(const ValueKey('resume-bar')), findsNothing);
   });
 
   testWidgets('nav bar hidden inside a module (full screen, back arrow)', (
