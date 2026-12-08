@@ -77,7 +77,21 @@ export function errorLabel(status, text) {
   return `${status} ${code ? code[1] : m ? m[1] : text.slice(0, 60).replace(/[^\w .:-]/g, '')}`;
 }
 
+// SQL 129: a Night Battle reminder (kind 'nb') is HIGH priority on the HIGH-importance channel night_battle_v2 (the
+// app's own Night Battle channel), lives 30 minutes (useless after the start), one per night (tag kl_nb) and carries
+// day + source so the app drops its own alarm for that night. A tap opens the Night Battle lobby (app: pushTarget
+// kind 'nb' -> '/nb'). Every other kind is unchanged.
+// SQL 125: a Ramadan combined channel push has a 'channels' LIST and no 'channel': tag kl_ch_multi (never
+// "kl_ch_undefined"), data {kind:'channel'} only -> the app opens Home (see test/worker.test.mjs E).
+function tagOf(m) {
+  if (m.kind === 'test') return 'kl_test';
+  if (m.kind === 'nb') return 'kl_nb';
+  if (m.kind === 'channel') return m.channel ? `kl_ch_${m.channel}` : 'kl_ch_multi';
+  return 'kl_study';
+}
+
 export function fcmMessage(token, m) {
+  const nb = m.kind === 'nb';
   return {
     message: {
       token,
@@ -88,13 +102,16 @@ export function fcmMessage(token, m) {
         kind: String(m.kind || 'comeback'),
         ...(m.question_id != null ? { question_id: String(m.question_id) } : {}),
         ...(m.channel ? { channel: String(m.channel) } : {}),
+        ...(nb ? { source: 'server', ...(m.day ? { day: String(m.day) } : {}) } : {}),
+        ...(m.test === true ? { test: '1' } : {}),
       },
       android: {
         priority: 'high',
-        ttl: m.kind === 'test' ? '600s' : '21600s',
+        ttl: m.kind === 'test' ? '600s' : nb ? '1800s' : '21600s',
         // one notification per channel; never replaces the study reminder
-        notification: { channel_id: 'study_reminders', icon: 'ic_stat_kampuslink',
-          tag: m.kind === 'test' ? 'kl_test' : m.kind === 'channel' ? `kl_ch_${m.channel}` : 'kl_study' },
+        notification: nb
+          ? { channel_id: 'night_battle_v2', icon: 'ic_stat_kampuslink', tag: tagOf(m), notification_priority: 'PRIORITY_HIGH' }
+          : { channel_id: 'study_reminders', icon: 'ic_stat_kampuslink', tag: tagOf(m) },
       },
     },
   };
