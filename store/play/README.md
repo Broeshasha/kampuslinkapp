@@ -7,8 +7,8 @@ by itself.** Default listing language: **Arabic (ar)**; translations: French (fr
 | Folder / file | What | Play Console place |
 |---|---|---|
 | `icon/` | `icon_512.png` comes from the icon job (not made yet, see `icon/README.md`) | Main store listing > App icon |
-| `feature_graphic/feature_graphic_{ar,fr,en}.png` | 1024x500, no alpha | Main store listing > Feature graphic (one per language) |
-| `screenshots/{ar,fr,en}/01..08_*.png` | 8 per language, 1080x1920, no alpha | Main store listing > Phone screenshots |
+| `feature_graphic/feature_graphic_{ar,fr,en}.png` | 1024x500, no alpha (made by the script, not in git) | Main store listing > Feature graphic (one per language) |
+| `screenshots/{ar,fr,en}/01..08_*.png` | 8 per language, 1080x1920, no alpha (made by the script, not in git) | Main store listing > Phone screenshots |
 | `listing/{ar,fr,en}.txt` | `[title]`, `[short]`, `[full]` texts | Main store listing > App name / Short description / Full description |
 | `release_notes/{ar,fr,en}.txt` + `ALL_FOR_PLAY_CONSOLE.txt` | "KampusLink is now Fhemt" + new things in 1.4.1 | Release > Release notes |
 | `DATA_SAFETY.md` | what to tick, NEW items marked | App content > Data safety |
@@ -18,10 +18,31 @@ by itself.** Default listing language: **Arabic (ar)**; translations: French (fr
 ```
 powershell -ExecutionPolicy Bypass -File tools\store\make_screenshots.ps1
 ```
-About 5 minutes. It runs `test_store/store_screens_test.dart` (the REAL app screens, network faked), writes the 24
+About 5 minutes. The pictures are **made on your PC** and are not kept in git (big files): run this command first,
+then the folders `store\play\screenshots\` and `store\play\feature_graphic\` exist. Old pictures are deleted first.
+It runs `test_store/store_screens_test.dart` (the REAL app screens, network faked), writes the 24
 screenshots + 3 feature graphics, removes the alpha channel and checks every size (`tools/store/finish_images.py`),
-then counts the listing characters (`tools/store/count_listing.py`). When the real icon arrives, put it in
-`icon/icon_512.png` and run the same command: the feature graphics pick it up.
+then counts the listing characters (`tools/store/count_listing.py`). The feature graphic draws the Fhemt mark from
+`lib/ui/fhemt/fhemt_logo.dart` (the same drawing as the app icon), so it always matches the app.
+
+## The 8 pictures (app of Dec 2026: nav bar Home · Study · Play · Me)
+Upload in this order. Arabic caption meaning in English in brackets.
+| File | Screen | en | fr | ar |
+|---|---|---|---|---|
+| `01_home.png` | Home: hero "Today's plan" + shelves | Every day, your plan: what to study next | Chaque jour, ton plan : quoi réviser ensuite | كل يوم خطتك: ماذا تراجع الآن (every day your plan: what to revise now) |
+| `02_play.png` | Play tab: tonight's Night Battle, quick match vs the bot (says "it is a computer program"), worlds | Learn by playing: levels chapter by chapter | Apprends en jouant : des niveaux chapitre par chapitre | تعلّم وأنت تلعب: مستويات لكل وحدة (learn while you play: levels for every unit) |
+| `03_night_battle.png` | Night Battle live board: "You" + Demo names only, no player count | Live at 20:30, Saturday to Thursday, with students across Algeria | En direct à 20:30, du samedi au jeudi, avec des élèves de toute l'Algérie | مباشرةً على 20:30، من السبت إلى الخميس، مع تلاميذ من كل الجزائر (same) |
+| `04_lesson_offline.png` | A physics lesson, phone offline (the offline strip shows) | Lessons for your stream. Download once, study offline | Des cours pour ta filière. Télécharge une fois, révise hors ligne | دروس لشعبتك. حمّلها مرة واحدة وادرس دون إنترنت (same) |
+| `05_reels.png` | Reels (2-minute cards, full screen) | Revise in 2 minutes, anywhere | Révise en 2 minutes, partout | راجع في دقيقتين، أينما كنت (same) |
+| `06_channels.png` | Physics channel opened at "New messages" (no reaction counts) | Subject channels: questions and lessons. No chat | Des chaînes par matière : questions et cours. Sans discussion | قنوات لموادك: أسئلة ودروس، بدون دردشة (channels for your subjects: questions and lessons, no chat) |
+| `07_me_streak.png` | Me: 6-day streak (SAMPLE), freezes, this week | 5 bac-level questions a day. Build your habit | 5 questions niveau bac par jour. Prends l’habitude | 5 أسئلة بمستوى البكالوريا كل يوم. اجعلها عادة (same) |
+| `08_mock_exams.png` | Mock exam correction (real bac 2025 exercise) | Mock bac exams with step-by-step solutions | Des bacs blancs avec corrigés détaillés | بكالوريا تجريبية مع حلول مفصّلة (same) |
+
+Feature graphic line: "Bac 2027: learn, play, understand" / "Bac 2027 : apprends, joue, comprends" /
+"بكالوريا 2027: تعلّم، العب، افهم" (was "... succeed": a promise of a result, removed).
+
+Note: lessons, Reels cards and channel posts are in Arabic (and English), like the content; on the French pictures
+they stay in Arabic. That is how the app really looks in French.
 
 ## Character counts (Play limits: title 30, short 80, full 4000, release notes 500)
 Printed by `python tools/store/count_listing.py`:
@@ -59,8 +80,10 @@ Play Console > choose the app (package `com.kampuslink.kampuslink`, unchanged).
 5. **Full description**: `[full]` of `listing/ar.txt` (everything under `[full]`).
 6. **Graphics**:
    - App icon: `icon/icon_512.png` (when the icon job is done).
-   - Feature graphic: `feature_graphic/feature_graphic_ar.png`.
-   - Phone screenshots: delete the old KampusLink ones, then upload `screenshots/ar/01_…` to `08_…` **in this order**.
+   - Feature graphic: drag `C:\kampuslink\store\play\feature_graphic\feature_graphic_ar.png` into the box.
+   - Phone screenshots: delete the old KampusLink ones (trash icon on each), then drag the 8 files of
+     `C:\kampuslink\store\play\screenshots\ar\` (`01_home.png` ... `08_mock_exams.png`) **in this order**.
+     If Play mixes the order, drag the pictures in the row until it is 01 to 08.
    - Tablet screenshots: optional, leave empty (or reuse the same files: Play accepts them).
 7. **Save**.
 
@@ -93,7 +116,13 @@ children" = **No** (`CONTENT_RATING.md` section 2). **App content > Ads**: **No 
 ### G. Send for review
 **Publishing overview > Send changes for review.** The new name, pictures, forms and release go together.
 
-## Honesty check of the 8 captions (checked against the code, 6 Dec 2026)
+## Honesty check of the captions (6 Dec 2026; updated 8 Dec for the new screens)
+8 Dec: captions 1 (Home) and 6 (channels) are new. Home: the hero is the student's own "Today's plan" (built on
+the phone from their stream and progress). Channels: the builder posts a question, the lesson of the day, a card
+and the answer (`tools/channels/build_channels.py`); posts are read only, reactions are emoji, there is no chat.
+Dropped from the pictures (still true, still in the description): the game against the bot (the bot is on the
+Play tab picture), the Daily 5 done screen, the reminders screen.
+Old table (6 Dec, numbers are the OLD picture order):
 | # | Asked caption (en) | True as written? | Caption used |
 |---|---|---|---|
 | 1 | Every night at 20:30, all of Algeria plays together | **No**: no game on **Friday** (`tools/nb/build_nb.py`: "Friday: no Night Battle"), **21:45 in Ramadan**, and games are per **stream** (not one game for all of Algeria). | "Live at 20:30, Saturday to Thursday, with students across Algeria" (Ramadan 21:45 not in the caption; it is in the description) |
@@ -105,6 +134,7 @@ children" = **No** (`CONTENT_RATING.md` section 2). **App content > Ads**: **No 
 | 7 | Study without internet | True after a download (lessons must be downloaded once). | "Download once, study without internet" |
 | 8 | Reminders at your time, never during class or prayer | **No**: the quiet rule (`lib/data/reminders/quiet_rule.dart`, same as the server) avoids **night** (22:00-07:00), **school hours** and **Maghrib ±30 min** only. Not Fajr, Dhuhr, Asr or Isha. | "Reminders at your time. Never at night, in class or at Maghrib" |
 
-Screenshot data: the student on the pictures has SAMPLE scores, streak and progress. The Night Battle board shows
+Screenshot data: the student on the pictures has SAMPLE scores, streak and progress (pseudonym `swift_comet42`,
+no real name, no school, no wilaya). The channel shows no reaction or vote counts. The Night Battle board shows
 only "You" and names marked **Demo / Démo / تجريبي**, and no player count. The bot is labelled by the app itself.
 Lesson titles, the physics lesson and the mock exam exercise (bac 2025) are real Fhemt content.
