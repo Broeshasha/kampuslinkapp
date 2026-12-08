@@ -84,8 +84,9 @@ class AuthRepository {
     );
   }
 
-  /// Guest = Supabase anonymous user; [captchaToken] from Turnstile.
-  Future<void> signInAsGuest(String captchaToken) async {
+  /// Guest = Supabase anonymous user; [captchaToken] from Turnstile, or
+  /// null when app_config guest_captcha is off (the default, 9 Dec).
+  Future<void> signInAsGuest(String? captchaToken) async {
     final client = _client;
     if (client == null) throw const ServerFailure('supabase_not_ready');
     await client.auth.signInAnonymously(captchaToken: captchaToken);

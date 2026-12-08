@@ -30,22 +30,35 @@ String _toStr(Object? v) => v == null ? '' : '$v'.replaceAll('"', '').trim();
 /// The update settings (lead WP17/18-4): min_supported_build (blocking
 /// screen), latest_build (small banner) and update_url.
 class VersionConfig {
-  const VersionConfig({this.min = 0, this.latest = 0, this.updateUrl = ''});
+  const VersionConfig({
+    this.min = 0,
+    this.latest = 0,
+    this.updateUrl = '',
+    this.guestCaptcha = false,
+  });
 
   factory VersionConfig.fromMap(Map<String, dynamic> m) => VersionConfig(
     min: _toInt(m['min_supported_build']),
     latest: _toInt(m['latest_build']),
     updateUrl: _toStr(m['update_url']),
+    guestCaptcha: m['guest_captcha'] == true || _toStr(m['guest_captcha']) == 'true',
   );
 
   final int min;
   final int latest;
   final String updateUrl;
 
+  /// app_config `guest_captcha` (founder 9 Dec): true = the guest start
+  /// asks Cloudflare Turnstile for a captcha token (old behaviour). Missing,
+  /// offline or anything else = OFF: plain anonymous sign-in (CAPTCHA is
+  /// off in Supabase; Turnstile timed out on the 2 GB phone, 8 Dec).
+  final bool guestCaptcha;
+
   Map<String, Object> toMap() => {
     'min_supported_build': min,
     'latest_build': latest,
     'update_url': updateUrl,
+    'guest_captcha': guestCaptcha,
   };
 }
 
@@ -93,6 +106,7 @@ final versionConfigProvider = FutureProvider<VersionConfig>((ref) async {
           'min_supported_build',
           'latest_build',
           'update_url',
+          'guest_captcha',
         ])
         .timeout(const Duration(seconds: 10));
     return await keep(
@@ -103,6 +117,12 @@ final versionConfigProvider = FutureProvider<VersionConfig>((ref) async {
     return cached();
   }
 });
+
+/// Guest start uses Turnstile only when app_config guest_captcha = true
+/// (see [VersionConfig.guestCaptcha]); false while loading / offline.
+final guestCaptchaProvider = Provider<bool>(
+  (ref) => ref.watch(versionConfigProvider).value?.guestCaptcha ?? false,
+);
 
 int? _build(WidgetRef ref) =>
     int.tryParse(ref.watch(packageInfoProvider).value?.buildNumber ?? '');
