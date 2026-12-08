@@ -141,6 +141,24 @@ class KampusApi {
     ];
   }
 
+  /// SQL 131: read positions [{channel, read_at, post}] (max 50 a call;
+  /// the server only moves them forward).
+  Future<void> setChannelReads(List<Map<String, dynamic>> reads) async {
+    await _client
+        .rpc('set_channel_reads', params: {'p_reads': reads})
+        .timeout(_timeout);
+  }
+
+  /// SQL 131: [{channel, read_at, post}] of this student.
+  Future<List<Map<String, dynamic>>> getChannelReads() async {
+    final r = await _client.rpc('get_channel_reads').timeout(_timeout);
+    return [
+      if (r is List)
+        for (final x in r)
+          if (x is Map) x.cast<String, dynamic>(),
+    ];
+  }
+
   /// SQL 129: «Remind me» Night Battle on the server ('every' / 'tonight'
   /// + Algiers day / 'off'). Answers get_nb_reminder().
   Future<Map<String, dynamic>> setNbReminder(String mode, String? day) async =>
