@@ -718,21 +718,59 @@ class SyncController extends Notifier<SyncState> {
   }
 
   /// "Retry" on one module (module page / onboarding).
-  Future<void> retryModule(int moduleId) async {
+  Future<void> retryModule(int moduleId) => downloadModule(moduleId);
+
+  /// C11 (founder 6 Dec): the module page's «Download» = THIS module, now,
+  /// with its progress at once, then the lessons or a clear error + Retry.
+  /// Never silent: it no longer waits for (or hides behind) a whole-plan
+  /// pass, and it ignores the semester filter of the automatic pass (the
+  /// student asked for this module). Same sources as the pass: our CDN
+  /// (files.kampus-link.com) first, our Supabase API second.
+  Future<void> downloadModule(int moduleId) async {
+    if (state.downloading.contains(moduleId)) return; // already on screen
+    void fail(Object error, String step) {
+      state = state.copyWith(
+        failures: {
+          ...state.failures,
+          moduleId: DownloadFailure.from(error, moduleId: moduleId, step: step),
+        },
+      );
+    }
+
+    final failures = {...state.failures}..remove(moduleId);
+    state = state.copyWith(
+      failures: failures,
+      progress: {...state.progress}..remove(moduleId),
+    );
+    if (!ref.read(isOnlineProvider)) return fail(const OfflineFailure(), 'start');
     final downloader = _downloader();
-    if (downloader == null || state.downloading.contains(moduleId)) return;
+    if (downloader == null || !ref.read(isSignedInProvider)) {
+      // no server yet (signed out / backend not started): say so
+      return fail(const OfflineFailure(), 'not connected');
+    }
     _stop = false;
     _busy(moduleId, true);
-    final result = await downloader.download(
-      moduleId,
-      _firstLanguages(),
-      onProgress: (done, total) => _progress(moduleId, done, total),
-    );
-    _busy(moduleId, false);
-    final failures = {...state.failures}..remove(moduleId);
-    final failure = result.failure;
-    if (failure != null) failures[moduleId] = failure;
-    state = state.copyWith(failures: failures);
+    try {
+      final result = await downloader.download(
+        moduleId,
+        _firstLanguages(),
+        onProgress: (done, total) => _progress(moduleId, done, total),
+      );
+      if (!ref.mounted) return;
+      final failure = result.failure;
+      if (failure != null) {
+        state = state.copyWith(
+          failures: {...state.failures, moduleId: failure},
+        );
+      } else {
+        Analytics.log('module_download_complete');
+      }
+    } catch (error, stack) {
+      appLog.error(error, stack, reason: 'download module $moduleId');
+      if (ref.mounted) fail(error, 'start');
+    } finally {
+      if (ref.mounted) _busy(moduleId, false);
+    }
   }
 
   /// The reader picked a language this lesson does not have yet.
