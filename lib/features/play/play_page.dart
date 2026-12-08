@@ -238,7 +238,8 @@ class PlayView extends StatelessWidget {
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
-              child: c,
+              // full width: titles start at the reading side (RTL / LTR)
+              child: SizedBox(width: double.infinity, child: c),
             ),
           ),
       ],
@@ -311,12 +312,8 @@ class PlayEntryTile extends StatelessWidget {
                     style: FType.bodyStrong.copyWith(color: fc.text),
                   ),
                 ),
-                Icon(
-                  Directionality.of(context) == TextDirection.rtl
-                      ? Icons.chevron_left_rounded
-                      : Icons.chevron_right_rounded,
-                  color: fc.textSoft,
-                ),
+                // mirrors itself in RTL (points to the reading end)
+                Icon(Icons.chevron_right_rounded, color: fc.textSoft),
               ],
             ),
           ),
