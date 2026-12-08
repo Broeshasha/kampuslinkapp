@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { algiers, dueDispatches, findProblems, circuitBreak, alertOnce, summaryText, autopilotTick,
-  telegramSentToday, dispatch } from '../autopilot.js';
+  telegramSentToday, dispatch, signupSpike } from '../autopilot.js';
 
 // 2026-12-06 is a Sunday. Times are UTC (Algiers = UTC+1).
 const at = (day, utc) => new Date(`${day}T${utc}:00Z`);
@@ -137,4 +137,39 @@ test('Night Battle job at 05:00 and 13:00 Algiers', () => {
   assert.deepEqual(wf(dueDispatches(at(MON, '04:00'), good(MON))), ['night_battle.yml']);
   assert.deepEqual(wf(dueDispatches(at(MON, '12:05'), good(MON))), ['night_battle.yml', 'telegram_daily.yml']);
   assert.deepEqual(wf(dueDispatches(at(MON, '12:20'), good(MON))), ['telegram_daily.yml']);
+});
+
+// SQL 133 (captcha OFF): guest sign-up spike alert
+test('signupSpike: above max, above ratio x avg, quiet app, missing data', () => {
+  const cfg = { max_hour: 1000, ratio: 5, min_hour: 30 };
+  assert.match(signupSpike({ last_hour: 1001, avg_hour_7d: 900, cfg }), /1001 new guest accounts.*more than 1000/);
+  assert.match(signupSpike({ last_hour: 60, avg_hour_7d: 10, cfg }), /5x the usual 10/);
+  assert.equal(signupSpike({ last_hour: 40, avg_hour_7d: 10, cfg }), null); // 4x
+  assert.equal(signupSpike({ last_hour: 20, avg_hour_7d: 1, cfg }), null);  // under min_hour: no noise
+  assert.equal(signupSpike({ last_hour: 1000, avg_hour_7d: 300, cfg }), null);
+  assert.equal(signupSpike(null), null);
+  assert.match(signupSpike({ last_hour: 1200, avg_hour_7d: 0 }), /more than 1000/); // defaults without cfg
+});
+
+test('autopilotTick: spike alert once per Algiers hour, also at night; no SQL 133 = nothing', async () => {
+  const calls = [];
+  const rpc = async (_env, fn, args) => {
+    calls.push([fn, args]);
+    if (fn === 'autopilot_signup_state') return { last_hour: 2000, avg_hour_7d: 5, cfg: {} };
+    if (fn === 'autopilot_alert_once') return true;
+    return null;
+  };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{}', { status: 404 });
+  try {
+    const log = await autopilotTick({}, rpc, at(MON, '01:20')); // 02:20 Algiers, night
+    assert.ok(log.problems.some((p) => p.key === 'signup_spike'));
+    const keys = calls.filter(([f]) => f === 'autopilot_alert_once').map(([, a]) => a.p_key);
+    assert.deepEqual(keys, ['signup_spike:2026-12-07T02']);
+    const quiet = await autopilotTick({}, async (_e, fn) => { if (fn === 'autopilot_signup_state') throw new Error('no fn'); return null; }, at(MON, '01:20'));
+    assert.ok(!quiet.problems.some((p) => p.key === 'signup_spike'));
+    assert.equal(quiet.error, undefined);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

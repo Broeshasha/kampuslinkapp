@@ -217,6 +217,20 @@ export function summaryText(s) {
   return `Weekly summary\n${head}\n· ${s?.students_3plus_days ?? '?'} students studied 3+ days this week (${s?.students_any_day ?? '?'} studied at least once)\n· ${s?.fixed_7d ?? 0} problems fixed automatically`;
 }
 
+// ------------------------------------------------------------------ 5) guest sign-up spike (SQL 133, captcha OFF)
+// Every tick (day and night: bot waves often come at night). One alert per Algiers hour at most.
+export function signupSpike(s) {
+  if (!s || s.last_hour == null) return null;
+  const cfg = s.cfg || {};
+  const maxHour = Number(cfg.max_hour ?? 1000), ratio = Number(cfg.ratio ?? 5), minHour = Number(cfg.min_hour ?? 30);
+  const last = Number(s.last_hour), avg = Number(s.avg_hour_7d || 0);
+  const why = last > maxHour ? `more than ${maxHour}`
+    : (last >= minHour && last > ratio * avg) ? `${ratio}x the usual ${avg} an hour` : null;
+  if (!why) return null;
+  return `Guest sign-ups spike: ${last} new guest accounts in the last hour (${why}). Captcha is OFF, so this may be bots. `
+    + 'Check Supabase > Authentication; if it looks like abuse, turn captcha back on (app_config guest_captcha = true + Supabase Bot protection) and tell Claude.';
+}
+
 // ------------------------------------------------------------------ the cron tick
 export async function autopilotTick(env, rpc, now = new Date()) {
   const log = { dispatched: [], problems: [] };
@@ -228,6 +242,12 @@ export async function autopilotTick(env, rpc, now = new Date()) {
       const facts = await gatherFacts(env, now, rpc);
       log.problems = findProblems(now, facts);
       for (const p of log.problems) await alertOnce(env, rpc, p.key, p.text);
+    }
+    const su = await rpc(env, 'autopilot_signup_state', {}).catch(() => null);
+    const spike = signupSpike(su);
+    if (spike) {
+      log.problems.push({ key: 'signup_spike', text: spike });
+      await alertOnce(env, rpc, `signup_spike:${day}T${String(Math.floor(minute / 60)).padStart(2, '0')}`, spike);
     }
     if (dow === 0 && minute >= hm(9) && minute < hm(9, 15)) {
       const s = await rpc(env, 'autopilot_weekly_summary', {}).catch(() => null);
