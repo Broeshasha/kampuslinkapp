@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors/app_failure.dart';
+import '../../core/logging/logger.dart';
 import '../sync/server_merge.dart';
 
 /// The backend calls used so far (BACKEND_CONTRACT A, B, C). Each has a
@@ -375,11 +377,34 @@ class KampusApi {
 
   /// File 55 (CDN-2): the library list of a module alone (same rows as
   /// "resources" in get_module_extras).
+  /// not_in_module (a module that is no longer the student's) = none.
   Future<List<Object?>> getModuleResources(int moduleId) async {
-    final rows = await _client
-        .rpc('get_module_resources', params: {'p_module': moduleId})
-        .timeout(_timeout);
+    final rows = await notInModuleIsEmpty(
+      'get_module_resources',
+      moduleId,
+      () => _client
+          .rpc('get_module_resources', params: {'p_module': moduleId})
+          .timeout(_timeout),
+    );
     return rows is List ? rows : const <Object?>[];
+  }
+
+  /// Phone session 8 Dec: 13x 400 not_in_module (resources / attempts of a
+  /// module the student no longer has). Not an error: an empty answer,
+  /// logged as info.
+  @visibleForTesting
+  static Future<Object?> notInModuleIsEmpty(
+    String call,
+    int moduleId,
+    Future<Object?> Function() run,
+  ) async {
+    try {
+      return await run();
+    } on PostgrestException catch (e) {
+      if (e.message != 'not_in_module') rethrow;
+      appLog.info('$call: module $moduleId is not in the student list (none)');
+      return const <Object?>[];
+    }
   }
 
   /// Contract file 15: the practice items of one chapter (all languages
@@ -414,9 +439,13 @@ class KampusApi {
 
   /// Contract file 15: the student's attempts of a module (new phone).
   Future<List<Map<String, dynamic>>> getMyExamAttempts(int moduleId) async {
-    final rows = await _client
-        .rpc('get_my_exam_attempts', params: {'p_module': moduleId})
-        .timeout(_timeout);
+    final rows = await notInModuleIsEmpty(
+      'get_my_exam_attempts',
+      moduleId,
+      () => _client
+          .rpc('get_my_exam_attempts', params: {'p_module': moduleId})
+          .timeout(_timeout),
+    );
     return [
       if (rows is List)
         for (final r in rows)
