@@ -74,6 +74,26 @@ class Day(unittest.TestCase):
         self.assertFalse([l for t, l in s.simulate(D('2027-02-19'), True) if 'NIGHT BATTLE starts' in l])
 
 
+class NbServer(unittest.TestCase):
+    """SQL 129: the server Night Battle reminder (crosscheck_sql.py compares it with SQL, every day of the year)."""
+
+    def test_times(self):
+        self.assertEqual(s.nb_server_push(D('2026-12-14')), 20 * 60 + 15)   # Monday
+        self.assertIsNone(s.nb_server_push(D('2026-12-18')))                 # Friday
+        self.assertEqual(s.nb_server_push(D('2027-02-15')), 21 * 60 + 30)   # Ramadan, start 21:45
+        self.assertIsNone(s.nb_server_cfg(D('2026-12-14'), {'enabled': False}))
+        self.assertIsNone(s.nb_server_cfg(D('2026-12-15'), {'off_days': ['2026-12-15']}))
+        self.assertEqual(s.nb_server_cfg(D('2026-12-14'), {'minutes_before': 'x'})['remind_at'], 20 * 60 + 15)
+
+    def test_line_and_quiet(self):
+        lines = [t for t, l in s.simulate(D('2026-12-14'), True) if l.startswith('Server Night Battle reminder')]
+        self.assertEqual(lines, [20 * 60 + 15])
+        for d in ('2026-12-13', '2027-02-15', '2026-12-21'):
+            for t, l in s.simulate(D(d), True):
+                if l.startswith('Server Night Battle reminder'):
+                    self.assertIsNone(s.quiet_reason(D(d), t))
+
+
 class Ramadan(unittest.TestCase):
     def test_dates_and_edges(self):
         self.assertFalse(s.ramadan(D('2027-02-07')))

@@ -1,6 +1,6 @@
 """Proves the day simulator's quiet-time rule == SQL public._push_quiet_reason (115), every 5 minutes of the whole
 school year (105,120 moments), and (123) the channel push window
-= SQL public._push_channel_open. Needs a local Postgres with 115 applied (engineer PC only, not CI):
+= SQL public._push_channel_open, (129) the server Night Battle reminder time. Needs a local Postgres with 115 applied (engineer PC only, not CI):
   python tools/autopilot/crosscheck_sql.py --db t115 --port 5499
 """
 import argparse
@@ -94,4 +94,55 @@ if not a.no_spacing:
         bad += 1
         print('no channel push from SQL at all:', res.stderr[-300:])
     print(f'channel push times: {days} days compared ({len(rows)} pushes), {bad} different in total')
+
+# 129: the server Night Battle reminder TIME (one student, every night) = SQL _push_batch_at run every 15 minutes
+# from 19:00 to 23:45, every day of the year. Only when 129 is applied. In a transaction, rolled back.
+nb_sql = """
+begin;
+insert into public.profiles (id, preferred_language) values ('00000000-0000-0000-0000-0000000000c2', 'fr') on conflict do nothing;
+insert into public.push_tokens (token, user_id) values ('zz-crosscheck-nb', '00000000-0000-0000-0000-0000000000c2') on conflict do nothing;
+insert into public.kl_nb_reminders (user_id, mode) values ('00000000-0000-0000-0000-0000000000c2', 'every')
+on conflict (user_id) do update set mode = 'every', tonight_day = null;
+insert into public.app_config (key, value) values ('nb_server_reminder', '{"enabled": true, "minutes_before": 15}')
+on conflict (key) do update set value = excluded.value;
+create temp table cn (at timestamp);
+do $c$
+declare t timestamptz; r jsonb;
+begin
+  for t in select generate_series(timestamptz '2026-09-01 19:00+01', timestamptz '2027-08-31 23:45+01', interval '15 minutes') loop
+    continue when extract(hour from t at time zone 'Africa/Algiers') < 19;
+    r := public._push_batch_at(100, t);
+    insert into cn select t at time zone 'Africa/Algiers'
+      from jsonb_array_elements(r) x where x -> 'tokens' ? 'zz-crosscheck-nb' and x ->> 'kind' = 'nb';
+  end loop;
+end $c$;
+select to_char(at, 'YYYY-MM-DD HH24:MI') from cn order by at;
+rollback;
+"""
+has_nb = subprocess.run([a.psql, '-p', a.port, '-U', 'postgres', '-d', a.db, '-At', '-c',
+                         "select to_regclass('public.kl_nb_reminders') is not null"],
+                        capture_output=True, text=True).stdout.strip() == 't'
+if has_nb and not a.no_spacing:
+    res = subprocess.run([a.psql, '-p', a.port, '-U', 'postgres', '-d', a.db, '-At', '-q'],
+                         input=nb_sql, capture_output=True, text=True, encoding='utf-8')
+    got: dict[str, list[int]] = {}
+    for line in res.stdout.splitlines():
+        if len(line) == 16 and line[4] == '-':
+            t = dt.datetime.strptime(line, '%Y-%m-%d %H:%M')
+            got.setdefault(t.date().isoformat(), []).append(t.hour * 60 + t.minute)
+    nb_bad = 0
+    d = dt.date(2026, 9, 1)
+    while d <= dt.date(2027, 8, 31):
+        m = day_sim.nb_server_push(d)
+        mine = [] if m is None else [m]
+        if mine != got.get(d.isoformat(), []):
+            nb_bad += 1
+            if nb_bad <= 10:
+                print(f'DIFFERENT server NB reminder {d}: sql={got.get(d.isoformat(), [])} simulator={mine}')
+        d += dt.timedelta(days=1)
+    if not got:
+        nb_bad += 1
+        print('no server NB reminder from SQL at all:', res.stderr[-300:])
+    bad += nb_bad
+    print(f'server NB reminder: 365 days compared ({sum(len(v) for v in got.values())} pushes), {nb_bad} different')
 sys.exit(1 if bad or not out else 0)

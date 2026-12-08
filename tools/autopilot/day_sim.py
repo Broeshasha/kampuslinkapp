@@ -197,6 +197,42 @@ def nb_reminder_before(day: dt.date) -> int:
     return r['nb_reminder_before'] if r else NB['reminder_minutes_before']
 
 
+# SQL 129: app_config 'nb_server_reminder' (the default the SQL inserts). Change it here when the founder changes it.
+NB_SERVER = {'enabled': True, 'minutes_before': 15}
+
+
+def nb_server_cfg(day: dt.date, cfg: dict | None = None) -> dict | None:
+    """SAME as SQL public._nb_server_cfg (129): the server Night Battle reminder of [day] in minutes, None = none.
+    Never Friday, never an off_day of the switch; start 20:30 (Ramadan nb_start 21:45); minutes_before 15 (broken = 15).
+    The database cannot read schedule.json, so a bac week / schedule off day is NOT known here (simulate warns)."""
+    v = NB_SERVER if cfg is None else cfg
+    if not isinstance(v, dict):
+        v = {}
+    if v.get('enabled') is False or day.isoweekday() == 5:
+        return None
+    if isinstance(v.get('off_days'), list) and day.isoformat() in v['off_days']:
+        return None
+    r = ramadan_cfg(day)
+    start = r['nb_start'] if r else _hm_or(v.get('start'), 20 * 60 + 30)
+    b = v.get('minutes_before')
+    b = b if isinstance(b, int) and not isinstance(b, bool) and 1 <= b <= 120 else 15
+    return {'start': start, 'remind_at': start - b, 'minutes_before': b}
+
+
+def nb_server_push(day: dt.date) -> int | None:
+    """SAME as the NB part of SQL _push_batch_at (129), run every 15 minutes: the first run from remind_at to before
+    the start that is not in a quiet time; None = no server Night Battle reminder that night."""
+    c = nb_server_cfg(day)
+    if c is None:
+        return None
+    t = -(-c['remind_at'] // 15) * 15
+    while t < c['start']:
+        if quiet_reason(day, t) is None:
+            return t
+        t += 15
+    return None
+
+
 def slot_time(day: dt.date, slot: str) -> int:
     """Daily 5 reminder time of a slot (Ramadan: later, after tarawih)."""
     r = ramadan_cfg(day)
@@ -361,10 +397,18 @@ def simulate(day: dt.date, nb_on: bool | None = None) -> list[tuple[int, str]]:
         why = quiet_reason(day, r)
         add(r, f'{prefix}Night Battle reminder: phones that asked (local, exact) + FCM topic message (backup)'
                + (f' -- WARNING: this is inside the {why} quiet time' if why else ''))
+        t_srv = nb_server_push(day)
+        if t_srv is not None:
+            add(t_srv, f'{prefix}Server Night Battle reminder (SQL 129, kl-push): students who asked (every night / '
+                       'tonight) get ONE push «starts in 15 minutes»; their phone then drops its own alarm')
         add(start - NB['lobby_minutes'], f'{prefix}Night Battle lobby opens')
         add(start, f'{prefix}NIGHT BATTLE starts: ' + ' | '.join(games))
         if quiet_reason(day, start) == 'maghrib':
             add(start, 'WARNING: Night Battle starts inside the Maghrib window: move the start time for this season')
+    if not games and nb_server_push(day) is not None:
+        add(nb_server_push(day), 'WARNING: the server Night Battle reminder (SQL 129) would go out but there is no game '
+                                 f'tonight ({"; ".join(notes) or "no game"}): add this day to app_config '
+                                 'nb_server_reminder off_days')
     for n in notes:
         add(start, f'Night Battle note: {n}')
     add(hm(PLAN['telegram']['solution']), 'Telegram channel: full solution of the poll (reply)')
