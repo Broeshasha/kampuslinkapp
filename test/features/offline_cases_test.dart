@@ -16,7 +16,6 @@ import 'package:kampuslink/data/core_loop/core_loop_repository.dart';
 import 'package:kampuslink/data/db/app_database.dart';
 import 'package:kampuslink/data/sync/outbox_repository.dart';
 import 'package:kampuslink/data/unlock/unlock_stages.dart';
-import 'package:kampuslink/features/channels/channels_suggest.dart';
 import 'package:kampuslink/features/daily5/daily5_page.dart';
 import 'package:kampuslink/features/night_battle/nb_game_page.dart';
 import 'package:kampuslink/features/night_battle/nb_session.dart';
@@ -194,12 +193,29 @@ void main() {
       }),
     };
 
+    // The shelf Home (Home v2): the joined channels are the "Your channels"
+    // shelf, built from what is saved on the phone (no network).
+    final channelsShelf = find.byKey(const ValueKey('shelf-your_channels'));
+    final physicsItem = find.byKey(const ValueKey('item-channel:se-physics'));
+
     testWidgets(
       'Home (stage 1) shows the channels joined in onboarding + the strip',
       (t) async {
         await pumpOffline(t, saved);
-        expect(find.byType(MyChannelsRow), findsOneWidget);
-        expect(find.text('Physics'), findsOneWidget);
+        // the Home itself, not its loading skeleton or a spinner
+        expect(find.byKey(const ValueKey('home-feed')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-skeleton')), findsNothing);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        await t.scrollUntilVisible(
+          physicsItem,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(channelsShelf, findsOneWidget);
+        expect(
+          find.descendant(of: physicsItem, matching: find.textContaining('Physics')),
+          findsWidgets,
+        );
         expect(find.text(_offlineStrip), findsOneWidget);
         expect(find.byType(OfflineBanner), findsOneWidget);
         expect(t.takeException(), isNull);
@@ -208,7 +224,7 @@ void main() {
 
     testWidgets('the strip stays on pages opened over the tabs', (t) async {
       await pumpOffline(t, saved);
-      GoRouter.of(t.element(find.byType(MyChannelsRow))).push('/channels');
+      GoRouter.of(t.element(find.byKey(const ValueKey('home-feed')))).push('/channels');
       await t.pumpAndSettle();
       expect(find.text('My channels'), findsWidgets);
       expect(find.text(_offlineStrip), findsOneWidget);
