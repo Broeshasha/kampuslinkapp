@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform, ValueNotifier;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/analytics/analytics.dart';
 import '../../core/auth/auth_repository.dart';
@@ -16,7 +18,10 @@ import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/logging/logger.dart';
 import '../providers.dart';
+import '../../features/night_battle/nb_reminder_pref.dart';
+import '../reminders/exact_plan.dart' show algiersDayKey;
 import '../reminders/exact_reminders.dart' show serverNudgesOffKey;
+import '../reminders/nb_server_reminder.dart' show nbServerMode;
 import '../reminders/reminder_controller.dart';
 import '../reminders/reminder_notifier.dart';
 import '../../core/net/host_fallback.dart';
@@ -44,6 +49,10 @@ Future<void> syncPushToken(Ref ref) async {
   final uid = ref.read(authControllerProvider).userId;
   final api = ref.read(kampusApiProvider);
   if (uid == null || api == null || !ref.read(isOnlineProvider)) return;
+  // D16: Firebase starts after the first frame (main.dart); before that
+  // every FirebaseMessaging call throws. main.dart calls this again once
+  // Firebase is ready, sign-in / backend ready call it too (sync_triggers).
+  if (!_firebaseUp()) return;
   final prefs = ref.read(sharedPrefsProvider);
   // Phase 1 step 2: a student who never chose (no reminder state yet) but
   // allows notifications on the phone gets a token too; only an explicit
@@ -54,27 +63,27 @@ Future<void> syncPushToken(Ref ref) async {
   // Switch p2_exact_reminders: "Messages from Fhemt" off = no server push.
   final nudgesOff =
       (prefs.getBool(serverNudgesOffKey) ?? false) && _exactRemindersOn(ref);
+  // SQL 129 (D16): a student who asked for the Night Battle reminder keeps
+  // the token even with the study reminders off: the server sends that
+  // reminder (the comeback / Daily 5 pushes still check "stop" on the server).
+  final nbAsked = nbReminderWanted(prefs, DateTime.now());
   final bool? active = nudgesOff
       ? false
       : saved != null
-      ? saved.active
+      ? (saved.active || nbAsked)
+      : nbAsked
+      ? true
       : (await ref.read(reminderNotifierProvider).enabled().catchError((_) => false) ? true : null);
-  final r = await guard(() async {
-    if (active == null) return;
-    final token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 10));
-    if (token == null) return;
-    if (!active) {
-      if (prefs.getString(_sentKey) != null) {
-        await api.unregisterPushToken(token);
-        await prefs.remove(_sentKey);
-      }
-      return;
-    }
-    final mark = '$uid|$token';
-    if (prefs.getString(_sentKey) == mark) return;
-    await api.registerPushToken(token);
-    await prefs.setString(_sentKey, mark);
-  });
+  final r = await guard(
+    () => pushTokenStep(
+      prefs: prefs,
+      uid: uid,
+      active: active,
+      getToken: () => FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 10)),
+      register: api.registerPushToken,
+      unregister: api.unregisterPushToken,
+    ),
+  );
   if (r case Err(:final failure)) appLog.warn('push token: $failure');
   if (!_openWired) {
     _openWired = true;
@@ -118,6 +127,48 @@ Future<void> syncPushToken(Ref ref) async {
     await syncPushToken(ref);
   });
 }
+
+bool _firebaseUp() {
+  try {
+    return Firebase.apps.isNotEmpty;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// D16: the token on the server for THIS account (pure, tested in
+/// test/data/push_token_test.dart). Sent when the account or the token is
+/// new (sign-in, a new account on the phone, FCM token refresh: the mark is
+/// "account|token"), removed when reminders are off. [active] null = not
+/// known yet: nothing changes. Returns what it did.
+Future<String> pushTokenStep({
+  required SharedPreferences prefs,
+  required String uid,
+  required bool? active,
+  required Future<String?> Function() getToken,
+  required Future<void> Function(String token) register,
+  required Future<void> Function(String token) unregister,
+}) async {
+  if (active == null) return 'unknown';
+  final token = await getToken();
+  if (token == null || token.isEmpty) return 'no_token';
+  if (!active) {
+    if (prefs.getString(_sentKey) == null) return 'off';
+    await unregister(token);
+    await prefs.remove(_sentKey);
+    return 'removed';
+  }
+  final mark = '$uid|$token';
+  if (prefs.getString(_sentKey) == mark) return 'same';
+  await register(token);
+  await prefs.setString(_sentKey, mark);
+  return 'sent';
+}
+
+/// SQL 129: the student asked for a Night Battle reminder (every night, or
+/// a night from today on).
+bool nbReminderWanted(SharedPreferences prefs, DateTime now) =>
+    nbServerMode(NbReminderPrefs.read(prefs), algiersDayKey(now)).$1 != 'off';
 
 bool _exactRemindersOn(Ref ref) {
   try {

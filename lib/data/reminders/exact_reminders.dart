@@ -16,14 +16,19 @@ import '../../core/l10n/locale_controller.dart'
 import '../../core/logging/logger.dart';
 import '../../features/night_battle/nb_reminder_pref.dart';
 import '../../ui/fhemt/events.dart';
+import '../../ui/fhemt/reminder_strings.dart';
 import '../catalog/catalog.dart' show catalogValueProvider;
 import '../core_loop/daily5_progress.dart'
     show daily5ProgressProvider, bacStreamProvider;
 import '../profile/waitlist_check.dart' show waitlistCallbackDispatcher;
+import '../../core/auth/auth_controller.dart' show authControllerProvider;
+import '../../core/connectivity/connectivity.dart' show isOnlineProvider;
+import '../providers.dart' show kampusApiProvider;
 import '../push/push_registration.dart' show pushTokenSyncProvider;
 import 'exact_plan.dart';
 import 'nb_alarms.dart';
 import 'nb_reminder_runner.dart';
+import 'nb_server_reminder.dart';
 import 'quiet_rule.dart';
 import 'ramadan.dart';
 import 'reminder_controller.dart';
@@ -89,6 +94,51 @@ final exactCatalogReadyProvider = Provider<bool>((ref) {
   } catch (_) {
     return true; // tests without a catalog: the overridden switches count
   }
+});
+
+/// SQL 129: app_config 'nb_server_reminder' is in the catalog and not
+/// switched off = the server sends the Night Battle reminder (the FCM topics
+/// are then dropped: D14). No key (129 not run) = the old topic backup.
+final nbServerReminderOnProvider = Provider<bool>((ref) {
+  try {
+    final v = ref.watch(catalogValueProvider)?.config['nb_server_reminder'];
+    return v is Map && v['enabled'] != false;
+  } catch (_) {
+    return false;
+  }
+});
+
+/// SQL 129: the «Remind me» Night Battle choice on the server (queued,
+/// retried, read back at start).
+final nbServerSyncProvider = Provider<NbServerSync>((ref) {
+  final sync = NbServerSync(
+    prefs: ref.read(sharedPrefsProvider),
+    set: () {
+      final api = ref.read(kampusApiProvider);
+      if (api == null || ref.read(authControllerProvider).userId == null) {
+        return null;
+      }
+      return api.setNbReminder;
+    },
+    get: () {
+      final api = ref.read(kampusApiProvider);
+      if (api == null || ref.read(authControllerProvider).userId == null) {
+        return null;
+      }
+      return api.getNbReminder;
+    },
+    now: () => ref.read(exactClockProvider)(),
+    applyToPhone: (mode, day) async {
+      final n = ref.read(nbReminderPrefsProvider.notifier);
+      if (mode == 'every') {
+        await n.setEveryNight(true);
+      } else if (mode == 'tonight' && day != null) {
+        await n.setTonight(day, true);
+      }
+    },
+  );
+  ref.onDispose(sync.dispose);
+  return sync;
 });
 
 /// What the last planning run did (founder diagnostics), one line.
@@ -170,6 +220,10 @@ class ExactRemindersController extends Notifier<ExactStatus> {
     await ref.read(reminderControllerProvider.notifier).refreshPlan();
     final flags = _flags();
     if (flags.nightBattle || flags.exactReminders) _logFired();
+    // SQL 129: send what waited + read the server's choice (background)
+    try {
+      unawaited(ref.read(nbServerSyncProvider).start());
+    } catch (_) {}
   }
 
   /// Settings changed, Daily 5 done, stream or switches changed.
@@ -246,15 +300,14 @@ class ExactRemindersController extends Notifier<ExactStatus> {
       if (!idle) {
         // (the app's plugin start: its tap handler must stay)
         await ref.read(reminderControllerProvider.notifier).permissionGranted();
-        final topics = ref.read(nbTopicsProvider);
         final runner = NbReminderRunner(
           prefs: _prefs,
           alarms: ref.read(nbAlarmsProvider),
           files: NbFiles(_prefs, ref.read(nbFetchProvider), _now),
           quiet: await QuietRule.load(null, RamadanConfig.read(_prefs)),
           now: _now,
-          // Firebase not started yet: topics on the next run (firebaseReady)
-          topics: topics is FcmNbTopics && !firebaseUp() ? null : topics,
+          // D14 (8 Dec): no FCM topic call inside the planning run
+          topics: null,
           onScheduled: _logScheduled,
         );
         _last = await runner.run(
@@ -262,6 +315,11 @@ class ExactRemindersController extends Notifier<ExactStatus> {
           stream: stream,
           lang: lang,
           daily5DoneToday: daily5DoneIn(_prefs, algiersDayKey(_now())),
+        );
+        _topicsLater(
+          flags.nightBattle && stream != null && _last.choice.any
+              ? stream
+              : null,
         );
       }
       final plan = readNbPlan(_prefs)
@@ -397,6 +455,42 @@ class ExactRemindersController extends Notifier<ExactStatus> {
     } catch (_) {}
   }
 
+  Future<void>? _topicJob;
+
+  /// D14 (8 Dec, crash logs: threads stuck in subscribeToTopic on budget
+  /// phones): the FCM topics are never on the start / planning path. Fire
+  /// and forget, only once Firebase is up, one job at a time, 30 s max.
+  /// The server reminder on (SQL 129) = no topic wanted: the recorded ones
+  /// are left once (kl-live keeps sending to them for old app versions).
+  void _topicsLater(String? stream) {
+    final topics = ref.read(nbTopicsProvider);
+    if (topics == null || _topicJob != null) return;
+    if (topics is FcmNbTopics && !firebaseUp()) return; // firebaseReady
+    final serverOn = ref.read(nbServerReminderOnProvider);
+    final want = serverOn ? null : stream;
+    final today = algiersDayKey(_now());
+    final have = _prefs.getStringList(nbTopicsKey) ?? const <String>[];
+    // nothing to subscribe, nothing recorded: no plugin call at all
+    if (want == null && have.isEmpty) return;
+    if (want == null && _prefs.getString(nbTopicsDayKey) == 'left $today') {
+      return; // tried to leave today already
+    }
+    final runner = NbReminderRunner(
+      prefs: _prefs,
+      alarms: ref.read(nbAlarmsProvider),
+      files: NbFiles(_prefs, ref.read(nbFetchProvider), _now),
+      quiet: QuietRule.nightOnly(),
+      now: _now,
+      topics: topics,
+    );
+    _topicJob = Future(() async {
+      if (want == null) await _prefs.setString(nbTopicsDayKey, 'left $today');
+      await runner.syncTopics(want, today);
+    }).timeout(const Duration(seconds: 30)).catchError((Object e) {
+      appLog.warn('nb topics: $e');
+    }).whenComplete(() => _topicJob = null);
+  }
+
   void _wireFcm(bool nb) {
     if (_fcmWired || !nb || !_android) return;
     try {
@@ -405,6 +499,23 @@ class ExactRemindersController extends Notifier<ExactStatus> {
       // App open: Android shows no push by itself; a data message never does.
       FirebaseMessaging.onMessage.listen((m) async {
         if (m.data['kind'] != 'nb') return;
+        if (isServerNbPush(m.data)) {
+          // SQL 129, app open: Android shows nothing by itself
+          final s = ReminderStrings.forCode(_lang());
+          final shown = await handleServerNbPush(
+            m.data,
+            prefs: _prefs,
+            alarms: ref.read(nbAlarmsProvider),
+            now: DateTime.now(),
+            title: m.notification?.title,
+            body: m.notification?.body,
+            show: true,
+            channelName: s.nbChannel,
+            channelDescription: s.nbChannelDescription,
+          );
+          if (shown) _logFired();
+          return;
+        }
         final shown = await handleNbPush(
           m.data,
           prefs: _prefs,
@@ -469,7 +580,22 @@ void listenExactReminderTriggers(WidgetRef ref) {
   void again() =>
       unawaited(ref.read(exactRemindersProvider.notifier).changed());
   ref.listen(nbReminderPrefsProvider, (prev, next) {
-    if (prev != next) again();
+    if (prev != next) {
+      again();
+      // SQL 129: the same choice on the server (queued while offline)
+      unawaited(ref.read(nbServerSyncProvider).changed(next));
+      // D16: a Night Battle reminder needs the push token on the server
+      unawaited(ref.read(pushTokenSyncProvider)());
+    }
+  });
+  // SQL 129: sign-in / network back -> what waited is sent
+  ref.listen(kampusApiProvider, (prev, next) {
+    if (prev == null && next != null) {
+      unawaited(ref.read(nbServerSyncProvider).start());
+    }
+  });
+  ref.listen(isOnlineProvider, (prev, next) {
+    if (prev == false && next) unawaited(ref.read(nbServerSyncProvider).flush());
   });
   ref.listen(daily5ProgressProvider.select((p) => p.done), (prev, next) {
     if (next && prev != true) again();
@@ -518,11 +644,23 @@ Future<void> runExactRemindersTask() async {
 /// Battle backup message. Registered in main.dart after Firebase starts.
 @pragma('vm:entry-point')
 Future<void> nbPushBackgroundHandler(RemoteMessage message) async {
-  if (message.data['kind'] != 'nb') return;
   try {
     WidgetsFlutterBinding.ensureInitialized();
     DartPluginRegistrant.ensureInitialized();
     final prefs = await SharedPreferences.getInstance();
+    // D18: every push that reaches the phone (founder diagnostics)
+    await recordPushArrival(prefs, message.data, DateTime.now());
+    if (message.data['kind'] != 'nb') return;
+    if (isServerNbPush(message.data)) {
+      // SQL 129: Android shows the push itself; tonight's own alarm goes
+      await handleServerNbPush(
+        message.data,
+        prefs: prefs,
+        alarms: LocalNbAlarms(),
+        now: DateTime.now(),
+      );
+      return;
+    }
     await handleNbPush(
       message.data,
       prefs: prefs,
@@ -533,12 +671,23 @@ Future<void> nbPushBackgroundHandler(RemoteMessage message) async {
   } catch (_) {}
 }
 
+var _arrivalsWired = false;
+
 /// main.dart, once Firebase is ready (Android only).
 void registerNbPushHandler() {
   if (!_android) return;
   try {
     if (Firebase.apps.isEmpty) return;
     FirebaseMessaging.onBackgroundMessage(nbPushBackgroundHandler);
+    if (_arrivalsWired) return;
+    _arrivalsWired = true;
+    // D18: app open = the foreground stream (every kind)
+    FirebaseMessaging.onMessage.listen((m) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await recordPushArrival(prefs, m.data, DateTime.now(), foreground: true);
+      } catch (_) {}
+    });
   } catch (error) {
     appLog.warn('nb push handler: $error');
   }

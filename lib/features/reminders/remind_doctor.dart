@@ -11,12 +11,13 @@ import '../../core/config/founder.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/supabase/supabase_bootstrap.dart'
     show supabaseClientProvider;
-import '../../data/push/channel_push_test.dart';
+import '../../data/push/push_test_me.dart';
 import '../../data/push/push_registration.dart' show sendTestPush;
 import '../../data/reminders/exact_plan.dart' show nbFirstId, nbIdSpan;
 import '../../data/reminders/exact_reminders.dart';
 import '../../data/reminders/nb_alarms.dart';
 import '../../data/reminders/nb_reminder_runner.dart';
+import '../../data/reminders/nb_server_reminder.dart';
 import '../../data/reminders/phone_power.dart';
 import '../../data/reminders/ramadan.dart';
 import '../../data/reminders/reminder_state.dart' show algiersWall;
@@ -130,6 +131,17 @@ Future<List<String>> remindDiagnostics({
         '${today == null ? 'no' : 'YES (night quiet ${_hm(today.nightFrom)}, Night Battle ${_hm(today.nbStart)}, '
                   'channel pushes ${today.channelFrom == null ? '13:05-21:59' : '${_hm(today.channelFrom!)}-${_hm(today.channelTo!)}'})'}';
   });
+  await add('Last push received', () async {
+    final log = prefs.getStringList(pushReceivedLogKey) ?? const [];
+    return log.isEmpty ? 'none yet' : '${log.last}  (before: ${log.length > 1 ? log.sublist(0, log.length - 1).reversed.join(' | ') : '-'})';
+  });
+  await add('NB on the server', () async {
+    final last = prefs.getString(nbServerLastKey) ?? 'never answered';
+    final waiting = prefs.getString(nbServerPendingKey);
+    final day = prefs.getString(nbServerPushDayKey) ?? '-';
+    return '$last; ${waiting == null ? 'nothing waiting' : 'WAITING to be sent'}; '
+        'last server reminder night $day';
+  });
   await add('NB pushes received', () async {
     final log = prefs.getStringList(nbPushLogKey) ?? const [];
     return log.isEmpty ? 'none yet' : log.join(' | ');
@@ -181,6 +193,7 @@ class _RemindDoctorTileState extends ConsumerState<RemindDoctorTile> {
     final reminders = ref.read(reminderControllerProvider.notifier);
     final power = ref.read(phonePowerProvider);
     final alarms = ref.read(nbAlarmsProvider);
+    final client = ref.read(supabaseClientProvider);
     try {
       // the app's plugin start (its tap handler) + Android 13+ permission
       await reminders.permissionGranted();
@@ -206,9 +219,12 @@ class _RemindDoctorTileState extends ConsumerState<RemindDoctorTile> {
         channelDescription: description,
       );
       final exact = await alarms.exactAllowed();
+      // D17: the SAME server path as the real Night Battle reminder
+      final server = await pushTestMe(client, 'nb', token: await _token());
       _status =
           'Planned for ${algiersHm(at)} (${exact == false ? 'INEXACT: may be late' : 'exact'}). '
-          'Now close the app (swipe it away) and lock the phone.';
+          'Now close the app (swipe it away) and lock the phone.\n'
+          'Server: ${server.join('\n')}';
     } catch (e) {
       _status = 'Error: ${e.runtimeType}';
     }
@@ -216,27 +232,28 @@ class _RemindDoctorTileState extends ConsumerState<RemindDoctorTile> {
     if (mounted) setState(() => _busy = false);
   }
 
-  /// SQL 121: the server checks the founder, answers what a real channel
-  /// push would do now, and queues one channel push to this phone (sent at
-  /// the next 15-minute server run).
-  Future<void> _channelTest() async {
-    setState(() {
-      _busy = true;
-      _status = 'Channel push test...';
-    });
-    final client = ref.read(supabaseClientProvider); // before the awaits
-    String? token;
+  Future<String?> _token() async {
     try {
       if (firebaseUp()) {
-        token = await FirebaseMessaging.instance.getToken().timeout(
+        return await FirebaseMessaging.instance.getToken().timeout(
           const Duration(seconds: 10),
         );
       }
     } catch (_) {}
-    final lines = await channelPushTest(
-      client,
-      token: token,
-    );
+    return null;
+  }
+
+  /// SQL 129 push_test_me (channel: SQL 121 channel_push_test_me): the
+  /// server checks the founder, queues ONE push of [kind] to this phone
+  /// through the real path (next 15-minute server run, also in a quiet
+  /// time) and says what the real push would do.
+  Future<void> _serverTest(String kind) async {
+    setState(() {
+      _busy = true;
+      _status = '${pushTestLabel(kind)} server test...';
+    });
+    final client = ref.read(supabaseClientProvider); // before the awaits
+    final lines = await pushTestMe(client, kind, token: await _token());
     if (mounted) {
       setState(() {
         _busy = false;
@@ -274,11 +291,17 @@ class _RemindDoctorTileState extends ConsumerState<RemindDoctorTile> {
               label: const Text('Test reminder now'),
             ),
             const SizedBox(height: 4),
-            OutlinedButton.icon(
-              key: const Key('remind_test_channel'),
-              onPressed: _busy ? null : _channelTest,
-              icon: const Icon(Icons.campaign_outlined),
-              label: const Text('Test channel push'),
+            Text('Server test push (next 15-min run):', style: small),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final kind in pushTestKinds)
+                  OutlinedButton(
+                    key: Key('remind_test_server_$kind'),
+                    onPressed: _busy ? null : () => _serverTest(kind),
+                    child: Text(pushTestLabel(kind)),
+                  ),
+              ],
             ),
             const SizedBox(height: 4),
             Row(

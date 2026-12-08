@@ -6,6 +6,7 @@ import '../../features/night_battle/nb_reminder_pref.dart';
 import '../../ui/fhemt/reminder_strings.dart';
 import 'exact_plan.dart';
 import 'nb_alarms.dart';
+import 'nb_server_reminder.dart' show serverPushedOn;
 import 'notification_ledger.dart' show shortHash;
 import 'quiet_rule.dart';
 import 'reminder_state.dart' show algiersWall;
@@ -165,6 +166,9 @@ class NbReminderRunner {
           ];
           known[day] = mine.isNotEmpty;
           if (!choice.remindOn(day)) continue;
+          // SQL 129: the server reminder for that night already arrived:
+          // no local alarm (the student gets ONE notification)
+          if (serverPushedOn(prefs, day)) continue;
           for (final g in mine) {
             final at = planNbReminder(
               g,
@@ -182,7 +186,7 @@ class NbReminderRunner {
       }
     }
     await _apply(t, wanted, lang);
-    await _syncTopics(active && _anyFrom(choice, today) ? stream : null, today);
+    await syncTopics(active && _anyFrom(choice, today) ? stream : null, today);
     return NbRunResult(
       active: active,
       schedule: schedule,
@@ -278,7 +282,10 @@ class NbReminderRunner {
             line.substring(line.lastIndexOf('|') + 1),
   };
 
-  Future<void> _syncTopics(String? stream, String today) async {
+  /// [stream] null = no topic wanted (all recorded ones are left).
+  /// The app calls this OFF the planning run (D14, 8 Dec: subscribeToTopic
+  /// hung on budget phones), the runner only when it was given [topics].
+  Future<void> syncTopics(String? stream, String today) async {
     final client = topics;
     if (client == null) return;
     final want = stream == null ? <String>{} : {'nb_$stream', 'nb_shared'};
@@ -340,6 +347,11 @@ Future<bool> handleNbPush(
     final inTray = !shownBefore && await alarms.isShowing(id);
     final remindOn = NbReminderPrefs.read(prefs)
         .remindOn(algiersDayKey(startsAt));
+    // SQL 129: the server reminder for that night already arrived
+    if (serverPushedOn(prefs, algiersDayKey(startsAt))) {
+      why = 'skip:server_push';
+      return false;
+    }
     final quietReason = quiet.reason(
       DateTime(w.year, w.month, w.day),
       w.hour * 60 + w.minute,

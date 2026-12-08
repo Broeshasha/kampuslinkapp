@@ -22,6 +22,7 @@ import 'core/supabase/supabase_bootstrap.dart';
 import 'data/core_loop/core_loop_repository.dart' show PrefsCoreLoopCache;
 import 'data/reminders/exact_reminders.dart'
     show exactRemindersProvider, registerNbPushHandler;
+import 'data/push/push_registration.dart' show pushTokenSyncProvider;
 import 'data/unlock/unlock_stages.dart';
 import 'core/theme/font_licenses.dart';
 import 'data/providers.dart';
@@ -87,6 +88,10 @@ void _main() {
           // topics skipped by a run that came before Firebase: now
           unawaited(
             container.read(exactRemindersProvider.notifier).firebaseReady(),
+          );
+          // D16: the token upload skipped before Firebase was up: now
+          unawaited(
+            container.read(pushTokenSyncProvider)().catchError((Object _) {}),
           );
         }),
       );

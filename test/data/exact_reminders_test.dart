@@ -458,6 +458,21 @@ void main() {
     });
   });
 
+  test('SQL 129: the server reminder of tonight arrived -> no local alarm '
+      'tonight (planned again from tomorrow)', () async {
+    await prefs.setBool(nbRemindEveryNightKey, true);
+    await prefs.setString('nb_server_push_day_v1', '2026-12-13');
+    await run();
+    expect(
+      alarms.scheduled.keys,
+      isNot(contains(nbNotificationId('nb-2026-12-13-se'))),
+    );
+    expect(
+      alarms.scheduled.keys,
+      contains(nbNotificationId('nb-2026-12-14-se')),
+    );
+  });
+
   test('context round trip', () async {
     await writeExactContext(prefs, (
       nb: true,

@@ -13,6 +13,7 @@ import '../core/supabase/supabase_bootstrap.dart';
 import '../data/learning/feed_queue_provider.dart';
 import '../core/l10n/locale_controller.dart';
 import '../data/profile/waitlist_check.dart';
+import '../data/providers.dart' show kampusApiProvider;
 import '../data/push/push_registration.dart';
 import '../data/reminders/exact_reminders.dart';
 import '../data/reminders/reminder_controller.dart';
@@ -133,6 +134,19 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
   @override
   Widget build(BuildContext context) {
     listenExactReminderTriggers(ref);
+    // D16: the push token reaches the server for the account as soon as
+    // there is one (sign-in after start, a guest becoming an account, the
+    // backend ready after the 1 s start on a slow phone)
+    ref.listen(authControllerProvider.select((a) => a.userId), (prev, next) {
+      if (next != null && prev != next) {
+        unawaited(ref.read(pushTokenSyncProvider)());
+      }
+    });
+    ref.listen(kampusApiProvider, (prev, next) {
+      if (prev == null && next != null) {
+        unawaited(ref.read(pushTokenSyncProvider)());
+      }
+    });
     ref.listen<bool>(isOnlineProvider, (previous, next) {
       if (previous == false && next) {
         _sync();

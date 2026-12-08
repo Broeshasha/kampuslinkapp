@@ -141,6 +141,19 @@ class KampusApi {
     ];
   }
 
+  /// SQL 129: «Remind me» Night Battle on the server ('every' / 'tonight'
+  /// + Algiers day / 'off'). Answers get_nb_reminder().
+  Future<Map<String, dynamic>> setNbReminder(String mode, String? day) async =>
+      _map(
+        await _client
+            .rpc('set_nb_reminder', params: {'p_mode': mode, 'p_day': day})
+            .timeout(_timeout),
+      );
+
+  /// SQL 129: {ok, mode, day, server: {on_tonight, remind_at, start}}.
+  Future<Map<String, dynamic>> getNbReminder() async =>
+      _map(await _client.rpc('get_nb_reminder').timeout(_timeout));
+
   /// SQL 81: 'after_school' / 'after_dinner' / 'late_evening', or null =
   /// "not now" (the server remembers it and does not ask again soon).
   Future<void> setReminderSlot(String? slot) async {
