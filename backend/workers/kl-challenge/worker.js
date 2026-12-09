@@ -48,11 +48,19 @@ async function hashUser(uid, salt) {
 
 let sourcesCache = { at: 0, modules: {} };
 
-async function modulePaths(env, fetchImpl) {
-  if (Date.now() - sourcesCache.at < 3600_000 && Object.keys(sourcesCache.modules).length) return sourcesCache.modules;
+/// Supabase key migration (9 Dec): the new public key (sb_publishable_...) is not a JWT, so it goes in `apikey`
+/// only. A legacy JWT key (eyJ...) is also sent as Bearer, as before.
+export function publicKeyHeaders(key) {
+  const h = { apikey: key, 'content-type': 'application/json' };
+  if (String(key || '').startsWith('eyJ')) h.authorization = `Bearer ${key}`;
+  return h;
+}
+
+export async function modulePaths(env, fetchImpl, { fresh = false } = {}) {
+  if (!fresh && Date.now() - sourcesCache.at < 3600_000 && Object.keys(sourcesCache.modules).length) return sourcesCache.modules;
   const r = await fetchImpl(`${env.SB_URL}/rest/v1/rpc/daily5_sources`, {
     method: 'POST',
-    headers: { apikey: env.SB_ANON, authorization: `Bearer ${env.SB_ANON}`, 'content-type': 'application/json' },
+    headers: publicKeyHeaders(env.SB_ANON),
     body: '{}',
   });
   if (!r.ok) return sourcesCache.modules;

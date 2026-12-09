@@ -290,3 +290,33 @@ class FigureTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SupabaseKeyHeadersTest(unittest.TestCase):
+    """Key migration (9 Dec): new sb_ keys in `apikey` only; legacy JWT keys also as Bearer."""
+
+    def test_both_key_kinds(self):
+        self.assertEqual(b.supabase_headers('sb_publishable_FAKE'), {'apikey': 'sb_publishable_FAKE'})
+        self.assertEqual(b.supabase_headers('eyJFAKE.FAKE.FAKE'),
+                         {'apikey': 'eyJFAKE.FAKE.FAKE', 'authorization': 'Bearer eyJFAKE.FAKE.FAKE'})
+
+    def test_load_ramadan_sends_those_headers(self):
+        import os
+        from unittest import mock
+        seen = []
+
+        class _R:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return b'[]'
+
+        def fake_open(req, timeout=0):
+            seen.append({k.lower(): v for k, v in req.header_items()})
+            return _R()
+
+        for key, bearer in (('sb_publishable_FAKE', False), ('eyJFAKE.FAKE.FAKE', True)):
+            with mock.patch.dict(os.environ, {'SUPABASE_URL': 'https://x.test', 'SUPABASE_ANON_KEY': key}), \
+                    mock.patch('urllib.request.urlopen', fake_open):
+                b.load_ramadan([])
+            self.assertEqual(seen[-1]['apikey'], key)
+            self.assertEqual('authorization' in seen[-1], bearer)

@@ -95,6 +95,15 @@ class Fetcher:
         return data
 
 
+def supabase_headers(key: str) -> dict:
+    """Supabase key migration (9 Dec): the new keys (sb_publishable_ / sb_secret_) are not JWTs, so they go in
+    `apikey` only. A legacy JWT key (starts with eyJ) is also sent as Bearer, as before."""
+    h = {'apikey': key, 'Content-Type': 'application/json'}
+    if key.startswith('eyJ'):
+        h['Authorization'] = 'Bearer ' + key
+    return h
+
+
 def load_sources(args) -> dict:
     if args.sources_json:
         return json.loads(Path(args.sources_json).read_text(encoding='utf-8'))
@@ -102,7 +111,7 @@ def load_sources(args) -> dict:
     key = os.environ['SUPABASE_ANON_KEY']
     req = urllib.request.Request(
         url, data=b'{}', method='POST',
-        headers={'apikey': key, 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
+        headers=supabase_headers(key))
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode('utf-8'))
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ChallengeDO, handle, shuffleFor, newCode, CODE } from '../worker.js';
+import { ChallengeDO, handle, shuffleFor, newCode, CODE, publicKeyHeaders, modulePaths } from '../worker.js';
 
 class MapStorage {
   constructor() {
@@ -132,5 +132,20 @@ test('create: new subject names (arabic, french, islamic, tamazight, mixed) acce
   for (const subject of ['arabic', 'french', 'islamic', 'tamazight', 'mixed']) {
     const r = await handle(req('POST', '/v1/challenges', 'tok-a', { title: 'beat_me', subject, items: items(5), score: 2 }), env, world());
     assert.equal(r.status, 200, subject);
+  }
+});
+
+test('key migration: public key in apikey only when sb_publishable_, also Bearer when a legacy JWT', async () => {
+  assert.deepEqual(publicKeyHeaders('sb_publishable_FAKE'), { apikey: 'sb_publishable_FAKE', 'content-type': 'application/json' });
+  assert.equal(publicKeyHeaders('eyJFAKE.FAKE.FAKE').authorization, 'Bearer eyJFAKE.FAKE.FAKE');
+  // modulePaths (rpc daily5_sources) uses it: what the fetch receives, for both kinds
+  for (const [key, bearer] of [['sb_publishable_FAKE', false], ['eyJFAKE.FAKE.FAKE', true]]) {
+    const seen = [];
+    const w = world();
+    const f = async (url, init) => { seen.push(init.headers); return w.fetch(url, init); };
+    const mods = await modulePaths({ ...env, SB_ANON: key }, f, { fresh: true });
+    assert.equal(mods[3002].path, 'v1/m/3002/manifest.json');
+    assert.equal(seen[0].apikey, key);
+    assert.equal('authorization' in seen[0], bearer);
   }
 });

@@ -69,6 +69,15 @@ def day_start_ms(day: dt.date) -> int:
     return starts_at_ms(day, day_sim.fmt(day_sim.nb_start(day)))
 
 
+def supabase_headers(key: str) -> dict:
+    """Supabase key migration (9 Dec): new sb_ keys are not JWTs -> `apikey` only; a legacy JWT (eyJ...) also as
+    Bearer, as before."""
+    h = {'apikey': key}
+    if key.startswith('eyJ'):
+        h['authorization'] = f'Bearer {key}'
+    return h
+
+
 def load_ramadan(log: list[str]) -> None:
     """app_config 'ramadan' (live dates, SQL 121) when Supabase answers, else data/ramadan.json. Sets day_sim.RAMADAN
     so every time below follows it."""
@@ -78,7 +87,7 @@ def load_ramadan(log: list[str]) -> None:
         return
     try:
         req = urllib.request.Request(f'{url}/rest/v1/app_config?key=eq.ramadan&select=value',
-                                     headers={'apikey': key, 'authorization': f'Bearer {key}'})
+                                     headers=supabase_headers(key))
         with urllib.request.urlopen(req, timeout=30) as r:
             rows = json.loads(r.read().decode('utf-8'))
         if rows and isinstance(rows[0].get('value'), dict):
