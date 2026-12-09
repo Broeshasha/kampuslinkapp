@@ -8,7 +8,7 @@
 //   Answer: {"ok":true,"sent":1,"failed":0,"errors":[]} - never a token.
 // Settings (Worker > Settings > Variables and Secrets):
 //   SB_URL       text    https://<project>.supabase.co
-//   SB_SECRET    secret  the Supabase SECRET key (sb_secret_...)
+//   SUPABASE_SECRET_KEY secret  the Supabase SECRET key (sb_secret_...); old name SB_SECRET still read (sb_key.js)
 //   FCM_SA       secret  the whole Firebase service-account JSON file
 //   ADMIN_TOKEN  secret  long random text, only for the founder PC test script
 // Visiting the Worker URL only says "kl-push ok" (no data, no secrets).
@@ -18,6 +18,7 @@
 // Service binding HOME (wrangler.toml) = kl-home, checked hourly by the autopilot.
 
 import { autopilotTick, circuitBreak, alertOnce } from './autopilot.js';
+import { sbSecret, serviceHeaders } from './sb_key.js';
 
 const enc = new TextEncoder();
 const b64url = (buf) =>
@@ -55,7 +56,7 @@ async function googleToken(sa) {
 async function rpc(env, name, body) {
   const res = await fetch(`${env.SB_URL}/rest/v1/rpc/${name}`, {
     method: 'POST',
-    headers: { apikey: env.SB_SECRET, 'content-type': 'application/json' },
+    headers: serviceHeaders(env, { 'content-type': 'application/json' }),
     body: JSON.stringify(body),
   });
   const text = await res.text();
@@ -206,7 +207,7 @@ async function sqlTests(env) {
 async function userFromJwt(env, jwt) {
   if (!jwt || jwt.length < 20) return null;
   const res = await fetch(`${env.SB_URL}/auth/v1/user`, {
-    headers: { apikey: env.SB_SECRET, authorization: `Bearer ${jwt}` },
+    headers: { apikey: sbSecret(env), authorization: `Bearer ${jwt}` },
   });
   if (!res.ok) return null;
   const u = await res.json();

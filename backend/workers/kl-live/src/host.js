@@ -7,6 +7,7 @@ import {
 } from './scoring.js';
 import { nbReminderDue, sendNbReminder } from './nb_push.js';
 import { armStatus } from './schedule.js';
+import { sbSecret, serviceHeaders } from './sb_key.js';
 
 const LOBBY_OPEN_MS = 10 * 60 * 1000;
 const LOBBY_TICK_MS = 2000;
@@ -243,11 +244,11 @@ export class LiveHost extends DurableObject {
           starts_at: g.starts_at, n, podium: results.top50.slice(0, 3), top50: results.top50, wilayas: wil.slice(0, 10) }),
         { httpMetadata: { contentType: 'application/json', cacheControl: 'public, max-age=60' } });
       }
-      if (this.env.SB_URL && this.env.SB_SECRET && !g.id.startsWith('test-')) {
+      if (this.env.SB_URL && sbSecret(this.env) && !g.id.startsWith('test-')) {
         const rows = list.map((p) => ({ u: p.uid, s: p.score, r: p.rank, c: p.correct, gd: p.golden }));
         const r = await fetch(`${this.env.SB_URL}/rest/v1/rpc/live_finish`, {
           method: 'POST',
-          headers: { apikey: this.env.SB_SECRET, 'content-type': 'application/json' },
+          headers: serviceHeaders(this.env, { 'content-type': 'application/json' }),
           body: JSON.stringify({ p_game_id: g.id, p_n: n, p_rows: rows }),
         });
         if (!r.ok) throw new Error('live_finish ' + r.status + ' ' + (await r.text()).slice(0, 200));

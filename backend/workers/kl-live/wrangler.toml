@@ -10,7 +10,7 @@ keep_vars = true   # a deploy never removes values set in the dashboard
 SB_URL = "https://fumhbixyhdflfkweabir.supabase.co"   # project URL, not a secret (the app has it too)
 SHARDS = "4"            # ~1000 sockets per shard; 4 = 4,000 players. Change only between games.
 
-# Secrets (set once, never in this file): SB_SECRET, ADMIN_TOKEN, LOADTEST_KEY
+# Secrets (set once, never in this file): SUPABASE_SECRET_KEY (old: SB_SECRET), ADMIN_TOKEN, LOADTEST_KEY
 #   Cloudflare dashboard > Workers > kl-live > Settings > Variables and Secrets > Add (type: Secret)
 #   FCM_SA (optional): the Firebase service-account JSON, same as kl-push. Night Battle reminder backup at 20:20
 #   (src/nb_push.js). Missing = no backup message, nothing else changes.

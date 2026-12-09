@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DIVS, weekOf, makeGroups, settleGroup, seasonReset, higher, moveCounts, GROUP_MAX } from './league.js';
 import { divisionGamePoints } from './scoring.js';
+import { sbSecret, serviceHeaders } from './sb_key.js';
 
 export class LeagueDO extends DurableObject {
   constructor(ctx, env) {
@@ -121,11 +122,11 @@ export class LeagueDO extends DurableObject {
   }
 
   async pushToSupabase(week, changes, seasonClosed) {
-    if (!this.env.SB_URL || !this.env.SB_SECRET || this.ctx.id.name === 'test' || !changes.length) return;
+    if (!this.env.SB_URL || !sbSecret(this.env) || this.ctx.id.name === 'test' || !changes.length) return;
     const seasonRows = seasonClosed
       ? this.sql.exec('SELECT uid AS u, div FROM season_results WHERE season = ?', seasonClosed).toArray() : [];
     const r = await fetch(`${this.env.SB_URL}/rest/v1/rpc/live_week_finish`, {
-      method: 'POST', headers: { apikey: this.env.SB_SECRET, 'content-type': 'application/json' },
+      method: 'POST', headers: serviceHeaders(this.env, { 'content-type': 'application/json' }),
       body: JSON.stringify({ p_week: week, p_rows: changes, p_season: seasonClosed, p_season_rows: seasonRows }),
     });
     if (!r.ok) {

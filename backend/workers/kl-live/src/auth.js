@@ -1,3 +1,5 @@
+import { sbSecret, serviceHeaders } from './sb_key.js';
+
 // Supabase JWT check + player profile lookup (cached). Zero Supabase calls when the project signs with
 // asymmetric keys (JWKS, cached 10 min). Legacy HS256 tokens fall back to GET /auth/v1/user (one call per token,
 // cached in memory for the token's life).
@@ -55,7 +57,7 @@ export async function verifyUser(token, env) {
     claims = await verifyAsym(token, header, env);
   } else {
     const r = await fetch(`${env.SB_URL}/auth/v1/user`, {
-      headers: { apikey: env.SB_SECRET, authorization: `Bearer ${token}` },
+      headers: { apikey: sbSecret(env), authorization: `Bearer ${token}` },
     });
     if (r.ok) {
       const u = await r.json();
@@ -83,7 +85,7 @@ export async function getPlayer(uid, env) {
   if (cached) { playerCache.set(uid, { at: Date.now(), card: cached }); return cached; }
   const r = await fetch(`${env.SB_URL}/rest/v1/rpc/live_player`, {
     method: 'POST',
-    headers: { apikey: env.SB_SECRET, 'content-type': 'application/json' }, // new sb_secret_ key: apikey header only
+    headers: serviceHeaders(env, { 'content-type': 'application/json' }), // sb_secret_: apikey only (sb_key.js)
     body: JSON.stringify({ p_uid: uid }),
   });
   if (!r.ok) throw new Error('live_player ' + r.status);

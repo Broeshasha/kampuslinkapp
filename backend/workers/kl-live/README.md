@@ -7,7 +7,7 @@ Design: docs/claude/LIVE_DESIGN.md (local). Supabase side: backend/sql/68_LIVE.s
   (unit tests, then `wrangler deploy --config wrangler.toml`). Never by dashboard paste.
 - Load test: a commit message that STARTS with `LOADTEST` also runs 300 labelled bots ("bot..." names, game id
   `test-...`, never written to Supabase) and prints the free-plan usage.
-- Secrets (Cloudflare dashboard, typed by the founder): SB_SECRET, ADMIN_TOKEN, LOADTEST_KEY.
+- Secrets (Cloudflare dashboard, typed by the founder): SUPABASE_SECRET_KEY (new sb_secret_ key; old name SB_SECRET still read until removed), ADMIN_TOKEN, LOADTEST_KEY.
   GitHub secrets for the load test: KL_LIVE_ADMIN_TOKEN, KL_LIVE_LOADTEST_KEY (same values).
 - No cron: the weekly division rollover runs on the first request of each Algiers week (src/index.js).
 - keep_vars = true: a deploy never removes values set in the dashboard.
