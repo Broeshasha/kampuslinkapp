@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -318,12 +319,12 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.timer_outlined, color: urgent ? kc.danger : kc.textPrimary),
+                Icon(Icons.timer_outlined, color: urgent ? context.fc.wrong : kc.textPrimary),
                 const SizedBox(width: KSpace.xs),
                 Text(
                   _clock(left),
                   style: TextStyle(
-                    color: urgent ? kc.danger : kc.textPrimary,
+                    color: urgent ? context.fc.wrong : kc.textPrimary,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -346,7 +347,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
             child: LinearProgressIndicator(
               value: allowed <= 0 ? 0 : (left / allowed).clamp(0.0, 1.0),
               minHeight: 4,
-              color: urgent ? kc.danger : kc.accent,
+              color: urgent ? context.fc.wrong : kc.accent,
               backgroundColor: kc.border,
             ),
           ),
@@ -481,7 +482,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
                       ? Icons.skip_next_rounded
                       : Icons.check_circle_outline,
                   color: s.late.contains(steps[i].key)
-                      ? kc.danger
+                      ? context.fc.wrong
                       : s.skipped.contains(steps[i].key)
                       ? kc.textSecondary
                       : kc.success,

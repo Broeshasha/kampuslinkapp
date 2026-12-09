@@ -1,5 +1,5 @@
+import 'package:kampuslink/core/theme/palette.dart';
 import 'dart:convert';
-import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -316,7 +316,7 @@ NotificationDetails nbNotificationDetails(String name, String description) =>
           priority: Priority.high,
           icon: reminderSmallIcon,
           largeIcon: const DrawableResourceAndroidBitmap(reminderLargeIcon),
-          color: const Color(0xFF3E7BFA),
+          color: FPalette.legacyBlue,
           // the local 20:20 reminder and the FCM backup share the id: an
           // update never rings twice
           onlyAlertOnce: true,

@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
 
-/// Fhemt Phase 2 colour tokens (docs/claude/DESIGN_SPEC.md section 1).
-/// Read with `context.fc`. Lives next to the old KampusColors in the theme.
+export '../../core/theme/palette.dart';
+
+/// Fhemt colour tokens (docs/claude/COLOURS.md; values: FPalette in
+/// lib/core/theme/palette.dart, the only place with colour codes).
+/// Read with `context.fc`. KampusColors (old screens) uses the same values.
 @immutable
 class FhemtColors extends ThemeExtension<FhemtColors> {
   const FhemtColors({
@@ -19,6 +23,7 @@ class FhemtColors extends ThemeExtension<FhemtColors> {
     required this.brand,
     required this.brandText,
     required this.success,
+    required this.wrong,
     required this.danger,
     required this.warning,
     required this.live,
@@ -34,67 +39,79 @@ class FhemtColors extends ThemeExtension<FhemtColors> {
   final Color text, textSoft, textFaint, brand, brandText;
   final Color success, danger, warning, live, night, xp, ice, flame, bot;
 
+  /// Wrong answer / low time: soft muted coral (with a shake), never the
+  /// alarm red [danger], which is kept for real errors.
+  final Color wrong;
+
+  /// The one amber spark (Play tab, streak flame): a fill / icon colour.
+  Color get spark => FPalette.spark;
+
+  /// Text and icons ON [spark].
+  Color get onSpark => FPalette.onSpark;
+
   bool get isDark => brightness == Brightness.dark;
 
   static const dark = FhemtColors(
     brightness: Brightness.dark,
-    bg: Color(0xFF0B0D12),
-    surface: Color(0xFF141720),
-    surfaceRaised: Color(0xFF1C202B),
-    surfaceSunken: Color(0xFF0F1118),
-    hairline: Color(0xFF252A36),
-    text: Color(0xFFF3F4F7),
-    textSoft: Color(0xFFA9AEBB),
-    textFaint: Color(0xFF737A8A),
-    brand: Color(0xFF4D7CFF),
-    brandText: Color(0xFF7FA2FF),
-    success: Color(0xFF34C27A),
-    danger: Color(0xFFFF5C5C),
-    warning: Color(0xFFFFB020),
-    live: Color(0xFFFF3B4E),
-    night: Color(0xFF8B5CF6),
-    xp: Color(0xFFF5B83D),
-    ice: Color(0xFF7DD3FC),
-    flame: Color(0xFFFF8A2B),
-    bot: Color(0xFF9AA3B5),
+    bg: FPalette.dBg,
+    surface: FPalette.dSurface,
+    surfaceRaised: FPalette.dRaised,
+    surfaceSunken: FPalette.dSunken,
+    hairline: FPalette.dHairline,
+    text: FPalette.dText,
+    textSoft: FPalette.dTextSoft,
+    textFaint: FPalette.dTextFaint,
+    brand: FPalette.dBrand,
+    brandText: FPalette.dBrandText,
+    success: FPalette.dSuccess,
+    wrong: FPalette.dWrong,
+    danger: FPalette.dDanger,
+    warning: FPalette.dWarning,
+    live: FPalette.dWrong,
+    night: FPalette.dNight,
+    xp: FPalette.dXp,
+    ice: FPalette.dIce,
+    flame: FPalette.spark,
+    bot: FPalette.dBot,
   );
 
   static const light = FhemtColors(
     brightness: Brightness.light,
-    bg: Color(0xFFF4F5F8),
-    surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFFFFFFF),
-    surfaceSunken: Color(0xFFECEEF2),
-    hairline: Color(0xFFE1E4EA),
-    text: Color(0xFF11131A),
-    textSoft: Color(0xFF545A66),
-    textFaint: Color(0xFF8A909C),
-    brand: Color(0xFF2F5FE0),
-    brandText: Color(0xFF2F5FE0),
-    success: Color(0xFF1E8A55),
-    danger: Color(0xFFC93636),
-    warning: Color(0xFFB26B00),
-    live: Color(0xFFD91E33),
-    night: Color(0xFF6D3FE0),
-    xp: Color(0xFF9A6A00),
-    ice: Color(0xFF0E7FB0),
-    flame: Color(0xFFD2600A),
-    bot: Color(0xFF5E6676),
+    bg: FPalette.lBg,
+    surface: FPalette.lSurface,
+    surfaceRaised: FPalette.lRaised,
+    surfaceSunken: FPalette.lSunken,
+    hairline: FPalette.lHairline,
+    text: FPalette.lText,
+    textSoft: FPalette.lTextSoft,
+    textFaint: FPalette.lTextFaint,
+    brand: FPalette.lBrand,
+    brandText: FPalette.lBrandText,
+    success: FPalette.lSuccess,
+    wrong: FPalette.lWrong,
+    danger: FPalette.lDanger,
+    warning: FPalette.lWarning,
+    live: FPalette.lWrong,
+    night: FPalette.lNight,
+    xp: FPalette.lXp,
+    ice: FPalette.lIce,
+    flame: FPalette.lFlame,
+    bot: FPalette.lBot,
   );
 
   /// White or near-black, whichever reads better on [background].
   static Color onColor(Color background) {
     final l = background.computeLuminance();
-    const dark = Color(0xFF0B0D12);
+    const dark = FPalette.ink;
     final dl = dark.computeLuminance();
     final onWhite = 1.05 / (l + 0.05);
     final onDark = (l + 0.05) / (dl + 0.05);
-    return onWhite >= onDark ? const Color(0xFFFFFFFF) : dark;
+    return onWhite >= onDark ? FPalette.white : dark;
   }
 
   /// Label colour of every main (filled) button: white (one style app-wide,
   /// 6 Dec). Put it on [mainFill], never on a raw accent.
-  static const onMain = Color(0xFFFFFFFF);
+  static const onMain = FPalette.white;
 
   /// Fill of a main button in [c]'s colour: [c] made darker until white
   /// text on it reads >= 4.5:1 (AA). Colours already dark enough are kept.
@@ -121,11 +138,10 @@ class FhemtColors extends ThemeExtension<FhemtColors> {
   Color subject(FSubject s) => isDark ? s.dark : s.light;
 
   /// Text and icons drawn ON [subject] (white in light, near-black in dark).
-  Color onSubject(FSubject s) =>
-      isDark ? const Color(0xFF0B0D12) : const Color(0xFFFFFFFF);
+  Color onSubject(FSubject s) => isDark ? FPalette.ink : FPalette.white;
 
   /// Soft subject fill (chips, header cards); [subject] reads on it.
-  Color subjectTint(FSubject s) => tint(subject(s), 0.16);
+  Color subjectTint(FSubject s) => tint(subject(s), 0.12);
 
   /// A module's colour: its subject's for bac modules, today's accent for
   /// university modules (unchanged).
@@ -161,14 +177,15 @@ class FhemtColors extends ThemeExtension<FhemtColors> {
     return hsl.toColor();
   }
 
-  /// [accent] mixed over the surface: soft fills for chips and card tints.
-  Color tint(Color accent, [double amount = 0.16]) =>
+  /// [accent] mixed over the surface: soft fills for chips and card tints
+  /// (calm: 5-12 % of the colour, colour pass 9 Dec).
+  Color tint(Color accent, [double amount = 0.12]) =>
       Color.alphaBlend(accent.withValues(alpha: amount), surface);
 
   /// The accent made readable as text on this theme's surfaces.
   Color readable(Color accent) => isDark
-      ? (Color.lerp(accent, const Color(0xFFFFFFFF), 0.18) ?? accent)
-      : (Color.lerp(accent, const Color(0xFF000000), 0.45) ?? accent);
+      ? (Color.lerp(accent, FPalette.white, 0.18) ?? accent)
+      : (Color.lerp(accent, FPalette.shade, 0.45) ?? accent);
 
   @override
   FhemtColors copyWith({Color? brand, Color? night, Color? live}) =>
@@ -185,6 +202,7 @@ class FhemtColors extends ThemeExtension<FhemtColors> {
         brand: brand ?? this.brand,
         brandText: brand == null ? brandText : readable(brand),
         success: success,
+        wrong: wrong,
         danger: danger,
         warning: warning,
         live: live ?? this.live,
@@ -224,18 +242,26 @@ extension FhemtThemeX on BuildContext {
 /// (near-black text on it; it reads as text on the dark surfaces).
 /// Read it with `context.fc.subject(s)`. Flat colours: fine in lite mode.
 enum FSubject {
-  maths(Color(0xFFAC4400), Color(0xFFFF8A3D), Icons.functions_rounded),
-  physics(Color(0xFF0054F2), Color(0xFF5590FF), Icons.bolt_rounded),
-  chemistry(Color(0xFF7A22FF), Color(0xFFAD76FF), Icons.science_rounded),
-  svt(Color(0xFF1B744A), Color(0xFF2BB673), Icons.eco_rounded),
-  arabic(Color(0xFF816115), Color(0xFFE0B040), Icons.menu_book_rounded),
-  french(Color(0xFF1C6F7B), Color(0xFF3EC1D3), Icons.translate_rounded),
-  english(Color(0xFFC0124D), Color(0xFFF06292), Icons.language_rounded),
-  philosophy(Color(0xFF4A4FB8), Color(0xFF9AA0FF), Icons.psychology_rounded),
-  historyGeo(Color(0xFF8F592F), Color(0xFFC98B5A), Icons.public_rounded),
-  islamic(Color(0xFF277067), Color(0xFF3FB8A8), Icons.auto_stories_rounded),
-  tamazight(Color(0xFFB13E1A), Color(0xFFE5734F), Icons.text_fields_rounded),
-  general(Color(0xFF2550D0), Color(0xFF658EFF), Icons.school_rounded);
+  maths(FPalette.mathsL, FPalette.mathsD, Icons.functions_rounded),
+  physics(FPalette.physicsL, FPalette.physicsD, Icons.bolt_rounded),
+  chemistry(FPalette.chemistryL, FPalette.chemistryD, Icons.science_rounded),
+  svt(FPalette.svtL, FPalette.svtD, Icons.eco_rounded),
+  arabic(FPalette.arabicL, FPalette.arabicD, Icons.menu_book_rounded),
+  french(FPalette.frenchL, FPalette.frenchD, Icons.translate_rounded),
+  english(FPalette.englishL, FPalette.englishD, Icons.language_rounded),
+  philosophy(
+    FPalette.philosophyL,
+    FPalette.philosophyD,
+    Icons.psychology_rounded,
+  ),
+  historyGeo(FPalette.historyGeoL, FPalette.historyGeoD, Icons.public_rounded),
+  islamic(FPalette.islamicL, FPalette.islamicD, Icons.auto_stories_rounded),
+  tamazight(
+    FPalette.tamazightL,
+    FPalette.tamazightD,
+    Icons.text_fields_rounded,
+  ),
+  general(FPalette.generalL, FPalette.generalD, Icons.school_rounded);
 
   const FSubject(this.light, this.dark, this.icon);
 
@@ -293,7 +319,7 @@ Color? parseHexColor(String? hex) {
   final h = hex.trim().replaceFirst('#', '');
   if (h.length != 6) return null;
   final v = int.tryParse(h, radix: 16);
-  return v == null ? null : Color(0xFF000000 | v);
+  return v == null ? null : Color(FPalette.shade.toARGB32() | v);
 }
 
 /// Type scale (DESIGN_SPEC 2). Line heights are generous for Arabic.
@@ -365,7 +391,7 @@ abstract final class FRadius {
 abstract final class FElev {
   static List<BoxShadow> float(FhemtColors c) => [
     BoxShadow(
-      color: Colors.black.withValues(alpha: c.isDark ? 0.35 : 0.12),
+      color: FPalette.shade.withValues(alpha: c.isDark ? 0.30 : 0.08),
       blurRadius: 24,
       offset: const Offset(0, 8),
     ),
@@ -373,7 +399,7 @@ abstract final class FElev {
 
   static List<BoxShadow> glow(Color accent) => [
     BoxShadow(
-      color: accent.withValues(alpha: 0.30),
+      color: accent.withValues(alpha: 0.20),
       blurRadius: 20,
       offset: const Offset(0, 4),
     ),

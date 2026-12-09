@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../core/analytics/analytics.dart';
@@ -96,7 +97,7 @@ class BlockView extends StatelessWidget {
           extra: extra(),
           label: style.labels.noteMistake,
           icon: Icons.error_outline,
-          color: kc.danger,
+          color: context.fc.wrong,
           style: style,
           child: rich(),
         ),

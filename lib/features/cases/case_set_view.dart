@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
@@ -756,8 +757,8 @@ class _SlideBody extends StatelessWidget {
           if (!locked)
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: accent,
-                foregroundColor: Colors.white,
+                backgroundColor: FhemtColors.mainFill(accent),
+                foregroundColor: FhemtColors.onMain,
                 minimumSize: const Size.fromHeight(52),
               ),
               onPressed: choice == null ? null : onLock,
@@ -995,7 +996,7 @@ class _Option extends StatelessWidget {
     final kc = context.kc;
     final color = switch (state) {
       _OptState.right => kc.success,
-      _OptState.wrong => kc.danger,
+      _OptState.wrong => context.fc.wrong,
       _ => selected ? accent : kc.border,
     };
     return Padding(
@@ -1023,7 +1024,7 @@ class _Option extends StatelessWidget {
                 else if (state == _OptState.right)
                   Icon(Icons.check_circle_rounded, color: kc.success)
                 else if (state == _OptState.wrong)
-                  Icon(Icons.cancel_rounded, color: kc.danger),
+                  Icon(Icons.cancel_rounded, color: context.fc.wrong),
               ],
             ),
           ),

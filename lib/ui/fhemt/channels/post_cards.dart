@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/motion.dart' show WrongShake;
 import 'package:flutter/material.dart';
 import '../haptics.dart';
 
@@ -375,11 +376,13 @@ class _PollOption extends StatelessWidget {
     final fc = context.fc;
     final colour = switch (state) {
       _OptState.right => fc.success,
-      _OptState.wrong => fc.danger,
+      _OptState.wrong => fc.wrong,
       _ => fc.textSoft,
     };
     final r = BorderRadius.circular(KRadius.chip);
-    return Semantics(
+    return WrongShake(
+      active: state == _OptState.wrong,
+      child: Semantics(
       button: onTap != null,
       label: [
         label,
@@ -423,7 +426,7 @@ class _PollOption extends StatelessWidget {
                                 (state == _OptState.right
                                         ? fc.success
                                         : state == _OptState.wrong
-                                        ? fc.danger
+                                        ? fc.wrong
                                         : fc.textFaint)
                                     .withValues(alpha: 0.18),
                             borderRadius: r,
@@ -471,6 +474,7 @@ class _PollOption extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -527,7 +531,7 @@ class _MistakeCardState extends State<MistakeCard> {
                 ),
                 decoration: BoxDecoration(
                   color: done && i == wrong
-                      ? fc.tint(fc.danger, 0.2)
+                      ? fc.tint(fc.wrong, 0.2)
                       : done && i == _tapped
                       ? fc.tint(fc.warning, 0.15)
                       : fc.surfaceSunken,
@@ -551,7 +555,7 @@ class _MistakeCardState extends State<MistakeCard> {
                       ),
                     ),
                     if (done && i == wrong)
-                      Icon(Icons.close_rounded, color: fc.danger, size: 18),
+                      Icon(Icons.close_rounded, color: fc.wrong, size: 18),
                   ],
                 ),
               ),

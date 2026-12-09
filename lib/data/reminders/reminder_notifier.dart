@@ -1,5 +1,6 @@
+import 'package:kampuslink/core/theme/palette.dart';
 import 'dart:async';
-import 'dart:ui' show Color, DartPluginRegistrant;
+import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -176,7 +177,7 @@ class LocalReminderNotifier implements ReminderNotifier {
         priority: Priority.defaultPriority,
         icon: reminderSmallIcon,
         largeIcon: const DrawableResourceAndroidBitmap(reminderLargeIcon),
-        color: const Color(0xFF3E7BFA),
+        color: FPalette.legacyBlue,
         actions: [
           AndroidNotificationAction(
             reminderActionStart,

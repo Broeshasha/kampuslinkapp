@@ -1,3 +1,4 @@
+import 'package:kampuslink/core/theme/palette.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -33,7 +34,7 @@ class DebugErrorBanner extends StatelessWidget {
               child: SafeArea(
                 bottom: false,
                 child: Material(
-                  color: const Color(0xFFB00020),
+                  color: FPalette.debugRed,
                   child: InkWell(
                     onTap: () => appLog.lastProblem.value = null,
                     child: Padding(
@@ -44,7 +45,7 @@ class DebugErrorBanner extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         textDirection: TextDirection.ltr,
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: FPalette.white,
                           fontSize: 11,
                         ),
                       ),

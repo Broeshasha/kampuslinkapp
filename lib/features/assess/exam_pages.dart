@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -447,7 +448,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
                     Icon(
                       Icons.timer_outlined,
                       color: left <= const Duration(minutes: 10)
-                          ? kc.danger
+                          ? context.fc.wrong
                           : kc.textPrimary,
                     ),
                     const SizedBox(width: KSpace.xs),
@@ -455,7 +456,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
                       _clock(left),
                       style: TextStyle(
                         color: left <= const Duration(minutes: 10)
-                            ? kc.danger
+                            ? context.fc.wrong
                             : kc.textPrimary,
                         fontWeight: FontWeight.w800,
                       ),

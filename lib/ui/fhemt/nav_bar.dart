@@ -165,10 +165,10 @@ class FhemtTab {
 }
 
 /// The Play pill colour (founder brief 8 Dec: amber #FFB703).
-const playAmber = Color(0xFFFFB703);
+const playAmber = FPalette.spark;
 
 /// Dark text / icon on the amber pill (AA: about 10:1).
-const onPlayAmber = Color(0xFF1B1300);
+const onPlayAmber = FPalette.onSpark;
 
 FhemtTab fhemtTab(FhemtStrings s, AppTab t) => switch (t) {
   AppTab.home => FhemtTab(

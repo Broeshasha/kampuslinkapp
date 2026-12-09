@@ -109,7 +109,8 @@ class _ChapterArtState extends State<ChapterArt> {
               return TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 1),
                 duration: look.d(FMotion.slow),
-                builder: (context, t, child) => Opacity(opacity: t, child: child),
+                builder: (context, t, child) =>
+                    Opacity(opacity: t, child: child),
                 child: SvgPicture.memory(
                   b,
                   fit: BoxFit.cover,
@@ -148,11 +149,12 @@ class ArtFallbackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final base = tint ?? (subject == null ? fc.brand : fc.subject(subject!));
-    final deep = HSLColor.fromColor(base);
-    final dark = deep
-        .withLightness((deep.lightness * 0.62).clamp(0.08, 1.0))
-        .toColor();
-    final glyph = FhemtColors.onColor(base).withValues(alpha: 0.9);
+    // calm tinted tile (colour pass 9 Dec): the subject colour mixed into
+    // the surface, the subject colour itself only on the icon
+    final look = FhemtLook.of(context);
+    final light = fc.tint(base, 0.24);
+    final soft = look.lite ? light : fc.tint(base, 0.10);
+    final glyph = fc.readable(base);
     final ic = icon ?? subject?.icon ?? Icons.school_rounded;
     return LayoutBuilder(
       builder: (context, box) {
@@ -169,7 +171,7 @@ class ArtFallbackTile extends StatelessWidget {
               gradient: LinearGradient(
                 begin: AlignmentDirectional.topStart,
                 end: AlignmentDirectional.bottomEnd,
-                colors: [base, dark],
+                colors: [light, soft],
               ),
             ),
             child: Stack(
@@ -178,12 +180,18 @@ class ArtFallbackTile extends StatelessWidget {
                 PositionedDirectional(
                   end: -side * 0.18,
                   top: -side * 0.18,
-                  child: _Disc(size: side * 0.7, color: glyph.withValues(alpha: 0.10)),
+                  child: _Disc(
+                    size: side * 0.7,
+                    color: base.withValues(alpha: 0.10),
+                  ),
                 ),
                 PositionedDirectional(
                   start: -side * 0.12,
                   bottom: -side * 0.22,
-                  child: _Disc(size: side * 0.55, color: Colors.black.withValues(alpha: 0.10)),
+                  child: _Disc(
+                    size: side * 0.55,
+                    color: base.withValues(alpha: 0.06),
+                  ),
                 ),
                 Align(
                   alignment: shape == ArtShape.wide

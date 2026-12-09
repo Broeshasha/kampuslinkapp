@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:flutter/material.dart';
 import '../../ui/fhemt/haptics.dart';
 
@@ -226,7 +227,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
         : right
         ? kc.success
         : i == answer
-        ? kc.danger
+        ? context.fc.wrong
         : kc.border;
     return Material(
       key: ValueKey<String>('option-$i'),

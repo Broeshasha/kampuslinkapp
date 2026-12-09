@@ -8,7 +8,7 @@ import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
-import '../../ui/fhemt/tokens.dart' show FhemtThemeX;
+import '../../ui/fhemt/tokens.dart' show FhemtColors, FhemtThemeX;
 import '../../data/db/app_database.dart';
 import '../../data/learning/learning_providers.dart';
 import '../../data/learning/progress_repository.dart';
@@ -547,8 +547,8 @@ class _LessonFooter extends StatelessWidget {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.white,
+                  backgroundColor: FhemtColors.mainFill(accent),
+                  foregroundColor: FhemtColors.onMain,
                   padding: const EdgeInsets.symmetric(vertical: KSpace.md),
                 ),
                 onPressed: onQuiz,
@@ -563,8 +563,8 @@ class _LessonFooter extends StatelessWidget {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.white,
+                  backgroundColor: FhemtColors.mainFill(accent),
+                  foregroundColor: FhemtColors.onMain,
                   padding: const EdgeInsets.symmetric(vertical: KSpace.md),
                 ),
                 onPressed: onDone,

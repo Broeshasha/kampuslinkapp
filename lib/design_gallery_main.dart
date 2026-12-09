@@ -1,3 +1,4 @@
+import 'package:kampuslink/core/theme/palette.dart';
 import 'package:flutter/material.dart';
 
 import 'ui/fhemt/gallery/design_gallery_page.dart';
@@ -32,7 +33,7 @@ class _PhoneFrame extends StatelessWidget {
     if (mq.size.width < 600) return child;
     final h = mq.size.height.clamp(600.0, 915.0) - 24;
     return ColoredBox(
-      color: const Color(0xFF2A2D35),
+      color: FPalette.galleryBg,
       child: Center(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(28),

@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/motion.dart' show WrongShake;
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -380,7 +381,7 @@ class _QuizGameViewState extends State<QuizGameView> {
                               color: i < _answers.length
                                   ? (_answers[i] == widget.questions[i].correct
                                         ? fc.success
-                                        : fc.danger)
+                                        : fc.wrong)
                                   : i == _index
                                   ? fc.text
                                   : fc.surfaceSunken,
@@ -643,11 +644,11 @@ class _TimerRing extends StatelessWidget {
               value: done ? 1 : left / total,
               strokeWidth: 3.5,
               backgroundColor: fc.surfaceSunken,
-              color: low ? fc.danger : fc.text,
+              color: low ? fc.wrong : fc.text,
             ),
             Text(
               '$left',
-              style: FType.number(14, color: low ? fc.danger : fc.text),
+              style: FType.number(14, color: low ? fc.wrong : fc.text),
             ),
           ],
         ),
@@ -748,17 +749,19 @@ class _Option extends StatelessWidget {
     final look = FhemtLook.of(context);
     final c = switch (state) {
       _OptState.right => fc.success,
-      _OptState.wrong => fc.danger,
+      _OptState.wrong => fc.wrong,
       _ => fc.hairline,
     };
-    return AnimatedOpacity(
+    return WrongShake(
+      active: state == _OptState.wrong,
+      child: AnimatedOpacity(
       duration: look.d(FMotion.fast),
       opacity: state == _OptState.dim ? 0.5 : 1,
       child: Material(
         color: state == _OptState.right
             ? fc.tint(fc.success, 0.18)
             : state == _OptState.wrong
-            ? fc.tint(fc.danger, 0.16)
+            ? fc.tint(fc.wrong, 0.16)
             : fc.surface,
         borderRadius: BorderRadius.circular(KRadius.button),
         child: InkWell(
@@ -811,12 +814,13 @@ class _Option extends StatelessWidget {
                 if (state == _OptState.right)
                   Icon(Icons.check_circle_rounded, color: fc.success),
                 if (state == _OptState.wrong)
-                  Icon(Icons.cancel_rounded, color: fc.danger),
+                  Icon(Icons.cancel_rounded, color: fc.wrong),
               ],
             ),
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -1877,7 +1881,7 @@ class PushPreview extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               'ف',
-              style: FType.headline.copyWith(color: Colors.white, height: 1),
+              style: FType.headline.copyWith(color: FPalette.white, height: 1),
             ),
           ),
           const SizedBox(width: KSpace.md),

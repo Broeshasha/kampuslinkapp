@@ -332,23 +332,23 @@ class ChallengeCard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(challenge.subject.icon, color: Colors.white, size: 40),
+          Icon(challenge.subject.icon, color: FPalette.white, size: 40),
           const SizedBox(height: KSpace.sm),
           Text(
             s.challengeTitle(challenge.title),
             textAlign: TextAlign.center,
-            style: FType.title.copyWith(color: Colors.white),
+            style: FType.title.copyWith(color: FPalette.white),
           ),
           const SizedBox(height: KSpace.md),
           Text(
             '$score/${challenge.size}',
-            style: FType.display.copyWith(color: Colors.white, fontSize: 56),
+            style: FType.display.copyWith(color: FPalette.white, fontSize: 56),
           ),
           const SizedBox(height: KSpace.sm),
           Text(
             'فهمت · Fhemt',
             style: FType.label.copyWith(
-              color: Colors.white.withValues(alpha: 0.85),
+              color: FPalette.white.withValues(alpha: 0.85),
             ),
           ),
         ],

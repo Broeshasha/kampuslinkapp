@@ -538,10 +538,10 @@ class _StreakCard extends ConsumerWidget {
 }
 
 Color divisionColour(FhemtColors fc, Division d) => switch (d) {
-  Division.bronze => const Color(0xFFCD7F32),
-  Division.silver => const Color(0xFFAEB8C4),
+  Division.bronze => FPalette.bronze,
+  Division.silver => FPalette.silver,
   Division.gold => fc.xp,
-  Division.diamond => const Color(0xFF4FC3F7),
+  Division.diamond => FPalette.diamond,
   Division.legend => fc.night,
 };
 
@@ -1383,8 +1383,8 @@ class _DeleteDialogState extends State<_DeleteDialog> {
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: kc.danger,
-            foregroundColor: Colors.white,
+            backgroundColor: FhemtColors.mainFill(kc.danger),
+            foregroundColor: FhemtColors.onMain,
           ),
           onPressed: _understood ? () => Navigator.of(context).pop(true) : null,
           child: Text(l10n.deleteAccountConfirm),

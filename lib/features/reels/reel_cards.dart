@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/motion.dart' show WrongShake;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -460,11 +461,13 @@ class _Option extends StatelessWidget {
     final look = FhemtLook.of(context);
     final (Color bg, Color mark) = switch (state) {
       _OptState.right => (fc.tint(fc.success, 0.22), fc.success),
-      _OptState.wrong => (fc.tint(fc.danger, 0.2), fc.danger),
+      _OptState.wrong => (fc.tint(fc.wrong, 0.2), fc.wrong),
       _OptState.off => (fc.surfaceSunken, fc.textFaint),
       _OptState.open => (fc.surfaceSunken, fc.readable(accent)),
     };
-    return AnimatedContainer(
+    return WrongShake(
+      active: state == _OptState.wrong,
+      child: AnimatedContainer(
       duration: look.d(FMotion.fast),
       decoration: BoxDecoration(
         color: bg,
@@ -508,13 +511,14 @@ class _Option extends StatelessWidget {
                   if (state == _OptState.right)
                     Icon(Icons.check_circle_rounded, color: fc.success)
                   else if (state == _OptState.wrong)
-                    Icon(Icons.cancel_rounded, color: fc.danger),
+                    Icon(Icons.cancel_rounded, color: fc.wrong),
                 ],
               ),
             ),
           ),
         ),
       ),
+    ),
     );
   }
 }
