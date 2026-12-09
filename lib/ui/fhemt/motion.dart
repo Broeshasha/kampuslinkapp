@@ -42,6 +42,14 @@ abstract final class FSpring {
   static const expand = Duration(milliseconds: 380);
   static const expandBack = Duration(milliseconds: 300);
   static const expandCurve = Curves.easeOutCubic;
+
+  /// A swiped card settling on its page (Reels, flash cards, episode
+  /// cards): critically damped (no bounce-back), ~0.2 s (Flutter's
+  /// default page spring: stiffness 100, ~0.6-0.9 s). See swipe.dart.
+  static final swipe = SpringDescription.withDampingRatio(
+    mass: 0.5,
+    stiffness: 450,
+  );
 }
 
 /// Android stretch overscroll (Android 12 style) on every list of the app,

@@ -751,7 +751,7 @@ class EpisodeCardsPage extends ConsumerWidget {
               lessonId: lessonId,
             ),
           ),
-          AsyncLoading() => const LoadingView(),
+          AsyncLoading() => const EpisodeCardsSkeleton(),
           _ => Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(g.noCards, textAlign: TextAlign.center))),
         },
       ),

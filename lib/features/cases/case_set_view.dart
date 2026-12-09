@@ -5,6 +5,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import '../../ui/fhemt/haptics.dart';
+import '../../ui/fhemt/swipe.dart';
 
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
@@ -157,12 +158,16 @@ class _CaseSetViewState extends State<CaseSetView>
       _page = i;
       _needGuess = _needGuess && i == _commit;
     });
-    _save(
-      _p.copyWith(
-        reached: math.max(_p.reached, i),
-        finished: _p.finished || i == _last,
-      ),
-    );
+  }
+
+  /// After the swipe has settled (never in its frames): save how far the
+  /// student got (swipe kit, founder 9 Dec).
+  void _onSettled(int i) {
+    if (_commit >= 0 && _p.guess == null && i > _commit) return;
+    final reached = math.max(_p.reached, i);
+    final finished = _p.finished || i == _last;
+    if (reached == _p.reached && finished == _p.finished) return;
+    _save(_p.copyWith(reached: reached, finished: finished));
   }
 
   void _lock() {
@@ -327,9 +332,11 @@ class _CaseSetViewState extends State<CaseSetView>
                           end: widget.fullBleed ? widget.endInset : 0,
                           bottom: widget.bottomInset,
                         ),
-                        child: PageView.builder(
+                        child: SwipePager(
+                          label: 'case slides',
                           controller: _pages,
                           onPageChanged: _onPage,
+                          onSettled: _onSettled,
                           itemCount: count,
                           itemBuilder: (context, i) {
                             final slide = _set.slides[i];

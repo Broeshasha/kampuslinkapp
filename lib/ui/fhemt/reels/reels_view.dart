@@ -10,6 +10,7 @@ import '../fhemt_strings.dart';
 import '../look.dart';
 import '../models.dart' show pickText;
 import '../skeleton.dart';
+import '../swipe.dart';
 import '../tokens.dart';
 import 'reels_models.dart';
 
@@ -65,7 +66,8 @@ class _ReelsViewState extends State<ReelsView> {
       color: fc.bg,
       child: Stack(
         children: [
-          PageView.builder(
+          SwipePager(
+            label: 'reels',
             controller: _page,
             scrollDirection: Axis.vertical,
             itemCount: widget.items.length,
