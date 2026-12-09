@@ -14,6 +14,8 @@ import 'package:kampuslink/data/db/app_database.dart';
 import 'package:kampuslink/data/games/duel_pool.dart';
 import 'package:kampuslink/data/games/games_providers.dart';
 import 'package:kampuslink/data/providers.dart';
+import 'package:kampuslink/data/sync/sync_controller.dart';
+import 'package:kampuslink/ui/fhemt/games_strings.dart';
 import 'package:kampuslink/features/games/games_pages.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:kampuslink/ui/fhemt/games/world_map_view.dart';
@@ -114,7 +116,7 @@ List<Map<String, Object?>> _englishPool() => [
       },
 ];
 
-DuelPoolStore _cdn(AppDatabase db, {required bool hasPool, String? Function()? path}) {
+Future<Uint8List> Function(Uri url) _cdnGet({required bool hasPool}) {
   final blob = utf8.encode(jsonEncode({'entries': _englishPool()}));
   final sha = sha256.convert(blob).toString();
   final manifest = utf8.encode(
@@ -129,14 +131,16 @@ DuelPoolStore _cdn(AppDatabase db, {required bool hasPool, String? Function()? p
       ],
     }),
   );
-  return DuelPoolStore(
-    db: db,
-    manifestPath: (_) => path == null ? _manifest : path(),
-    get: (url) async => Uint8List.fromList(
-      url.path.endsWith('manifest.json') ? manifest : blob,
-    ),
+  return (url) async => Uint8List.fromList(
+    url.path.endsWith('manifest.json') ? manifest : blob,
   );
 }
+
+DuelPoolStore _cdn(AppDatabase db, {required bool hasPool, String? Function()? path}) => DuelPoolStore(
+  db: db,
+  manifestPath: (_) => path == null ? _manifest : path(),
+  get: _cdnGet(hasPool: hasPool),
+);
 
 Future<Widget> _tab(
   AppDatabase db, {
@@ -144,6 +148,8 @@ Future<Widget> _tab(
   String lang = 'en',
   String? Function()? path,
   int moduleId = english,
+  DuelPoolStore? store,
+  SyncState? sync,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
@@ -151,7 +157,8 @@ Future<Widget> _tab(
     overrides: [
       sharedPrefsProvider.overrideWithValue(prefs),
       appDatabaseProvider.overrideWithValue(db),
-      duelPoolStoreProvider.overrideWithValue(_cdn(db, hasPool: hasPool, path: path)),
+      duelPoolStoreProvider.overrideWithValue(store ?? _cdn(db, hasPool: hasPool, path: path)),
+      if (sync != null) syncControllerProvider.overrideWith(() => _FixedSync(sync)),
       phase2FlagsProvider.overrideWithValue(const Phase2Flags(worldMap: true)),
       connectivityProvider.overrideWith((ref) => Stream.value(true)),
     ],
@@ -162,6 +169,13 @@ Future<Widget> _tab(
       home: Scaffold(body: GamesPlayTab(key: ValueKey(moduleId), moduleId: moduleId)),
     ),
   );
+}
+
+class _FixedSync extends SyncController {
+  _FixedSync(this.fixed);
+  final SyncState fixed;
+  @override
+  SyncState build() => fixed;
 }
 
 void main() {
@@ -230,6 +244,43 @@ void main() {
     // builds the worlds; never stuck for the session
     path = _manifest;
     await tester.tap(find.byKey(const ValueKey('games-soon-retry')));
+    await settle(tester);
+    expect(find.byType(WorldMapView), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('lessons still downloading: a calm line with the progress, not «coming soon»', (tester) async {
+    await tester.pumpWidget(
+      await _tab(
+        db,
+        hasPool: true,
+        sync: const SyncState(downloading: {english}, progress: {english: (done: 1, total: 2)}),
+        store: DuelPoolStore(db: db, manifestPath: (_) => _manifest, get: (_) async => throw StateError('x')),
+      ),
+    );
+    await settle(tester);
+    const g = GamesStrings('en');
+    expect(find.text(g.lessonsDownloading), findsOneWidget);
+    expect(find.text(g.lessonsProgress(1, 2)), findsOneWidget);
+    expect(find.text(const ShellStrings('en').gamesSoon), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('game files failed: «did not load» + Retry, Retry brings the map', (tester) async {
+    var down = true;
+    final good = _cdnGet(hasPool: true);
+    final store = DuelPoolStore(
+      db: db,
+      manifestPath: (_) => _manifest,
+      get: (url) => down ? throw StateError('HTTP 503') : good(url),
+    );
+    await tester.pumpWidget(await _tab(db, hasPool: true, store: store));
+    await settle(tester);
+    const g = GamesStrings('en');
+    expect(find.text(g.gamesFailed), findsOneWidget);
+    expect(find.text(const ShellStrings('en').gamesSoon), findsNothing);
+    down = false;
+    await tester.tap(find.text(g.retry));
     await settle(tester);
     expect(find.byType(WorldMapView), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
