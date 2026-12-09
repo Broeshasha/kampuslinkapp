@@ -97,6 +97,11 @@
     "at": "13:00",
     "item": "q:6854",
     "explanation": "tan²(π/4) = 1."
+   },
+   "card": {
+    "message_id": 29,
+    "at": "20:00",
+    "item": "c:3689"
    }
   }
  }
