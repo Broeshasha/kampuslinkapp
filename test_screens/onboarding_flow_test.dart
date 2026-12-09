@@ -115,7 +115,7 @@ class _Level extends StudyLevelController {
   StudyLevel build() => const StudyLevel();
 
   @override
-  Future<Result<void>> save(String year, int? semester) async {
+  Future<Result<void>> save(String year, int? semester, {bool bac = false}) async {
     state = StudyLevel(year: year, semester: semester);
     return const Ok(null);
   }
