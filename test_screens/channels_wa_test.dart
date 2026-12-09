@@ -27,11 +27,12 @@ import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:kampuslink/ui/fhemt/home/v2/home_v2_view.dart';
 import 'package:kampuslink/ui/fhemt/home/v2/shelf_views.dart';
 import 'package:kampuslink/ui/fhemt/look.dart';
-import 'package:kampuslink/ui/fhemt/theme.dart';
 import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _out = 'C:/kampuslink/docs/claude/screens_home_v2';
+import 'shot_env.dart';
+
+final _out = shotDir('C:/kampuslink/docs/claude/screens_home_v2');
 
 Future<void> _font(String family, List<String> assets) async {
   final loader = FontLoader(family);
@@ -157,7 +158,7 @@ void main() {
           ],
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: FhemtTheme.light(),
+            theme: shotTheme(),
             locale: Locale(lang),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -176,7 +177,7 @@ void main() {
       Directory(_out).createSync(recursive: true);
       await expectLater(
         find.byType(MaterialApp),
-        matchesGoldenFile(Uri.file('$_out/channels_${step}_$lang.png')),
+        matchesGoldenFile(Uri.file('$_out/${shotName('channels_${step}_$lang')}.png')),
       );
     }
 

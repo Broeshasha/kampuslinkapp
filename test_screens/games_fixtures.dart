@@ -173,6 +173,7 @@ Map<String, Widget Function(String lang)> get gamesScreens => {
   'games_start': gamesStart,
   'games_classic': (l) => gamesLevel(l, LevelMode.classic),
   'games_classic_answered': (l) => gamesLevel(l, LevelMode.classic, answered: true),
+  'games_classic_wrong': (l) => gamesLevel(l, LevelMode.classic, answered: true),
   'games_speed_tf': (l) => gamesLevel(l, LevelMode.speedTf),
   'games_find_mistake': (l) => gamesLevel(l, LevelMode.findMistake),
   'games_survival': (l) => gamesLevel(l, LevelMode.survival),
