@@ -142,7 +142,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'هذا الجزء يحتاج إلى إصدار أحدث من التطبيق.';
 
   @override
-  String get updateAvailable => 'يتوفر إصدار جديد من KampusLink.';
+  String get updateAvailable => 'نسخة جديدة من فهمت جاهزة.';
 
   @override
   String get webStorageWarning =>
@@ -982,11 +982,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get updateTitle => 'يلزم إصدار جديد';
+  String get updateTitle => 'نسخة جديدة جاهزة';
 
   @override
   String get updateBody =>
-      'هذا الإصدار من KampusLink قديم جدًا لحماية تقدّمك. حدّثه للمتابعة.';
+      'نسخة جديدة من فهمت جاهزة. حدّث التطبيق لتواصل اللعب.';
 
   @override
   String get caseLabel => 'قضية';

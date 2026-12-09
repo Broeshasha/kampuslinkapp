@@ -144,7 +144,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This part needs a newer version of the app.';
 
   @override
-  String get updateAvailable => 'A new version of KampusLink is available.';
+  String get updateAvailable => 'A new version of Fhemt is ready.';
 
   @override
   String get webStorageWarning =>
@@ -987,11 +987,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get updateTitle => 'A new version is needed';
+  String get updateTitle => 'A new version is ready';
 
   @override
   String get updateBody =>
-      'This version of KampusLink is too old to keep your progress safe. Please update to continue.';
+      'A new version of Fhemt is ready. Update to keep playing.';
 
   @override
   String get caseLabel => 'Case';

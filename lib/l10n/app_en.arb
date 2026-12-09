@@ -109,7 +109,7 @@
   "examMarking": "Marking scheme",
   "examYourPoints": "Your points",
   "contentNotSupported": "This part needs a newer version of the app.",
-  "updateAvailable": "A new version of KampusLink is available.",
+  "updateAvailable": "A new version of Fhemt is ready.",
   "webStorageWarning": "Downloads may be lost when you close the browser. Use the phone app.",
   "studyLevelTitle": "My year & semester",
   "studyLevelValue": "{year} · Semester {number}",
@@ -635,8 +635,8 @@
       }
     }
   },
-  "updateTitle": "A new version is needed",
-  "updateBody": "This version of KampusLink is too old to keep your progress safe. Please update to continue.",
+  "updateTitle": "A new version is ready",
+  "updateBody": "A new version of Fhemt is ready. Update to keep playing.",
   "caseLabel": "Case",
   "demoBadge": "DEMO",
   "continueCase": "Continue the case",

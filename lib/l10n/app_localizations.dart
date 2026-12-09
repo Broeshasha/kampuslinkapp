@@ -325,7 +325,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateAvailable.
   ///
   /// In en, this message translates to:
-  /// **'A new version of KampusLink is available.'**
+  /// **'A new version of Fhemt is ready.'**
   String get updateAvailable;
 
   /// No description provided for @webStorageWarning.
@@ -1777,13 +1777,13 @@ abstract class AppLocalizations {
   /// No description provided for @updateTitle.
   ///
   /// In en, this message translates to:
-  /// **'A new version is needed'**
+  /// **'A new version is ready'**
   String get updateTitle;
 
   /// No description provided for @updateBody.
   ///
   /// In en, this message translates to:
-  /// **'This version of KampusLink is too old to keep your progress safe. Please update to continue.'**
+  /// **'A new version of Fhemt is ready. Update to keep playing.'**
   String get updateBody;
 
   /// No description provided for @caseLabel.
