@@ -19,7 +19,10 @@ import { userOf } from './auth.js';
 
 export const TTL_MS = 48 * 3600_000;
 export const TITLES = ['beat_me', 'chapter_check', 'bac_warmup', 'quick_five', 'revision_duel'];
-const SUBJECTS = ['maths', 'physics', 'chemistry', 'svt', 'historyGeo', 'philosophy', 'english', 'general'];
+const SUBJECTS = ['maths', 'physics', 'chemistry', 'svt', 'historyGeo', 'philosophy', 'english', 'general',
+  'arabic', 'french', 'islamic', 'tamazight', 'mixed'];
+/// founder 9 Dec: 5 to 40 questions (the app offers 5/10/20/30/40 behind p2_challenge_40 and may cap to what exists).
+export const MIN_ITEMS = 5, MAX_ITEMS = 40;
 const CDN = 'https://files.kampus-link.com/';
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 export const CODE = /^[A-HJ-NP-Z2-9]{6}$/;
@@ -67,14 +70,17 @@ const pick = (t) => (t && typeof t === 'object' ? t : {});
 /// The questions, read from the CDN (null = one of them is not published / not usable).
 export async function loadQuestions(items, env, fetchImpl, cdnJson) {
   const modules = await modulePaths(env, fetchImpl);
+  // one read per file per request (40 questions of one lesson = 2 reads, not 80: Worker subrequest limit)
+  const seen = new Map();
+  const read = (path) => { if (!seen.has(path)) seen.set(path, cdnJson(path)); return seen.get(path); };
   const out = [];
   for (const it of items) {
     const mod = modules[it.module_id];
     if (!mod) return null;
-    const man = await cdnJson(mod.path);
+    const man = await read(mod.path);
     const lesson = (man?.lessons || []).find((l) => l.id === it.lesson_id);
     if (!lesson) return null;
-    const blob = await cdnJson(lesson.path);
+    const blob = await read(lesson.path);
     const q = (blob?.questions || []).find((x) => x.id === it.question_id);
     if (!q || q.figure || q.option_figures) return null;
     const ar = pick(q.i18n?.ar);
@@ -208,7 +214,7 @@ export async function handle(request, env, deps = {}) {
       return json({ error: 'bad_request' }, 400);
     }
     const items = Array.isArray(b.items) ? b.items : [];
-    if (![5, 10].includes(items.length) || !TITLES.includes(b.title) || !SUBJECTS.includes(b.subject)
+    if (!(items.length >= MIN_ITEMS && items.length <= MAX_ITEMS) || !TITLES.includes(b.title) || !SUBJECTS.includes(b.subject)
         || !Number.isInteger(b.score) || b.score < 0 || b.score > items.length
         || items.some((it) => !Number.isInteger(it?.module_id) || !Number.isInteger(it?.lesson_id)
                               || !Number.isInteger(it?.question_id))
