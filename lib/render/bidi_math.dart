@@ -29,9 +29,33 @@ bool _isolate(String run) =>
     (_vector.hasMatch(run) || _logic.hasMatch(run) || _interval.hasMatch(run));
 final _trailing = RegExp(r'[.,;:]+$');
 
+/// Exception added 6 Dec 2026 (screenshot review): a chemical formula
+/// ("H3N+-CH(CH2-SH)-COO-", "Na+", "SO4 2-" parts) is isolated left-to-right,
+/// or its final charge sign jumps to the other end in Arabic. Only runs made
+/// of element symbols, digits, brackets and charge signs that END with a
+/// charge sign; never in a text with ← or → (equations stay as typed).
+final _chemRun = RegExp(r'(?<![0-9A-Za-z])[A-Z(\[][0-9A-Za-z()\[\]+\-−]*');
+final _chemShape = RegExp(r'^(?:[A-Z][a-z]?[0-9]*|[()\[\]]|[+\-−][0-9]*)+$');
+final _chemSignal = RegExp(r'[+\-−]$');
+
+String _isolateChemRuns(String text) => _arrow.hasMatch(text)
+    ? text
+    : text.replaceAllMapped(_chemRun, (m) {
+        final run = m[0]!;
+        if (run.length < 2 ||
+            !_chemShape.hasMatch(run) ||
+            !_chemSignal.hasMatch(run) ||
+            !run.contains(RegExp('[A-Z]'))) {
+          return run;
+        }
+        return '$_lri$run$_pdi';
+      });
+
 /// [text] with every maths run isolated left-to-right. Sentence punctuation
 /// right after a run stays outside the isolate.
-String isolateMathRuns(String text) => text.replaceAllMapped(_mathRun, (m) {
+String isolateMathRuns(String text) => _isolateMathRuns(_isolateChemRuns(text));
+
+String _isolateMathRuns(String text) => text.replaceAllMapped(_mathRun, (m) {
   var run = m[0]!;
   var tail = '';
   final t = _trailing.firstMatch(run);

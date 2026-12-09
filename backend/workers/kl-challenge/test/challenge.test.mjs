@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ChallengeDO, handle, shuffleFor, newCode, CODE } from '../worker.js';
+import { ChallengeDO, handle, shuffleFor, newCode, CODE, publicKeyHeaders, modulePaths } from '../worker.js';
 
 class MapStorage {
   constructor() {
@@ -19,9 +19,9 @@ class MapStorage {
   }
 }
 
-// a tiny published module on the "CDN": 12 questions, one with a figure
+// a tiny published module on the "CDN": 50 questions, one with a figure (id 111)
 const lesson = {
-  questions: Array.from({ length: 12 }, (_, i) => ({
+  questions: Array.from({ length: 50 }, (_, i) => ({
     id: 100 + i, correct_index: 0, figure: i === 11 ? { src: 'x.png' } : null, option_figures: null,
     i18n: { ar: { prompt: `سؤال ${i}`, options: ['صح', 'خطأ أ', 'خطأ ب'], explanation: 'لأن' },
             en: { prompt: `Q ${i}`, options: ['right', 'wrong a', 'wrong b'], explanation: 'because' } },
@@ -30,11 +30,13 @@ const lesson = {
 const cdn = { 'v1/m/3002/manifest.json': { lessons: [{ id: 500, path: 'v1/b/lesson500.json' }] }, 'v1/b/lesson500.json': lesson };
 
 function world() {
+  const reads = [];
   const objects = new Map();
   const users = { 'tok-a': ['uid-a', 'swift_comet42'], 'tok-b': ['uid-b', 'calm_prism07'], 'tok-x': ['uid-x', null] };
   return {
     code: 'ABCD23',
-    cdnJson: async (p) => cdn[p] || null,
+    reads,
+    cdnJson: async (p) => { reads.push(p); return cdn[p] || null; },
     stub: (code) => {
       if (!objects.has(code)) objects.set(code, new ChallengeDO({ storage: new MapStorage() }));
       const o = objects.get(code);
@@ -85,6 +87,7 @@ test('create refuses: free text, wrong size, a figure question, no username, unk
   const ok = { title: 'beat_me', subject: 'physics', items: items(5), score: 3 };
   assert.equal(await bad({ ...ok, items: [{ prompt: 'my own question?' }, ...items(4)] }), 400);
   assert.equal(await bad({ ...ok, items: items(4) }), 400);
+  assert.equal(await bad({ ...ok, items: items(41, 112) }), 400); // above 40
   assert.equal(await bad({ ...ok, items: items(5, 107) }), 422); // includes question 111 (figure)
   assert.equal(await bad({ ...ok, title: 'my custom title' }), 400);
   assert.equal(await bad({ ...ok, score: 9 }), 400);
@@ -110,4 +113,39 @@ test('a friend plays: one result each, side by side; preview has no questions', 
   assert.equal(pv.size, 5);
   assert.equal((await handle(req('GET', '/v1/challenges/ZZZZZZ/preview'), env, w)).status, 404);
   assert.equal((await handle(req('POST', '/v1/challenges/ABCD23/score', 'tok-b', { score: 6 }), env, w)).status, 400);
+});
+
+test('create: 20 / 30 / 40 questions accepted (founder 9 Dec), each CDN file read once', async () => {
+  // ids 100..149 without 111 (the figure question)
+  const ids = Array.from({ length: 50 }, (_, i) => 100 + i).filter((id) => id !== 111);
+  for (const n of [20, 30, 40]) {
+    const w = world();
+    const its = ids.slice(0, n).map((question_id) => ({ module_id: 3002, lesson_id: 500, question_id }));
+    const r = await handle(req('POST', '/v1/challenges', 'tok-a', { title: 'beat_me', subject: 'general', items: its, score: 1 }), env, w);
+    assert.equal(r.status, 200, `n=${n}`);
+    assert.equal((await r.json()).challenge.questions.length, n);
+    assert.equal(w.reads.filter((p) => p === 'v1/b/lesson500.json').length, 1);
+  }
+});
+
+test('create: new subject names (arabic, french, islamic, tamazight, mixed) accepted', async () => {
+  for (const subject of ['arabic', 'french', 'islamic', 'tamazight', 'mixed']) {
+    const r = await handle(req('POST', '/v1/challenges', 'tok-a', { title: 'beat_me', subject, items: items(5), score: 2 }), env, world());
+    assert.equal(r.status, 200, subject);
+  }
+});
+
+test('key migration: public key in apikey only when sb_publishable_, also Bearer when a legacy JWT', async () => {
+  assert.deepEqual(publicKeyHeaders('sb_publishable_FAKE'), { apikey: 'sb_publishable_FAKE', 'content-type': 'application/json' });
+  assert.equal(publicKeyHeaders('eyJFAKE.FAKE.FAKE').authorization, 'Bearer eyJFAKE.FAKE.FAKE');
+  // modulePaths (rpc daily5_sources) uses it: what the fetch receives, for both kinds
+  for (const [key, bearer] of [['sb_publishable_FAKE', false], ['eyJFAKE.FAKE.FAKE', true]]) {
+    const seen = [];
+    const w = world();
+    const f = async (url, init) => { seen.push(init.headers); return w.fetch(url, init); };
+    const mods = await modulePaths({ ...env, SB_ANON: key }, f, { fresh: true });
+    assert.equal(mods[3002].path, 'v1/m/3002/manifest.json');
+    assert.equal(seen[0].apikey, key);
+    assert.equal('authorization' in seen[0], bearer);
+  }
 });

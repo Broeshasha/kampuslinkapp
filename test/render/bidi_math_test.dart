@@ -105,4 +105,18 @@ void main() {
       matchesGoldenFile('goldens/bidi_math_ar.png'),
     );
   });
+
+  test('plain chemical formula: isolated so its charge sign stays at its end (6 Dec)', () {
+    expect(
+      isolateMathRuns('الصيغة H3N+-CH(CH2-SH)-COO- هي'),
+      'الصيغة ${_l}H3N+-CH(CH2-SH)-COO-$_p هي',
+    );
+    expect(isolateMathRuns('شاردة Na+ موجبة'), 'شاردة ${_l}Na+$_p موجبة');
+    expect(isolateMathRuns('غاز CO2'), 'غاز CO2');
+    expect(isolateMathRuns('Na+ → Na'), 'Na+ → Na');
+    // untouched: arrows, plain words, numbers, ADN, vectors without charge
+    expect(isolateMathRuns('pH 8.5 ← 5 يرتفع'), 'pH 8.5 ← 5 يرتفع');
+    expect(isolateMathRuns('جزيء ADN طويل'), 'جزيء ADN طويل');
+    expect(isolateMathRuns('القيمة -5 سالبة'), 'القيمة -5 سالبة');
+  });
 }

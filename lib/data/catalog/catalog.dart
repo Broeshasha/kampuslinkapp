@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_repository.dart';
 import '../../core/errors/result.dart';
+import '../../core/json/json_isolate.dart';
 import '../../core/logging/logger.dart';
 import '../db/app_database.dart';
 import '../providers.dart';
@@ -151,7 +152,7 @@ class CatalogController extends AsyncNotifier<Catalog?> {
     )..where((t) => t.name.equals(_catalogKey))).getSingleOrNull();
     if (row == null) return null;
     try {
-      final v = jsonDecode(row.value);
+      final v = await decodeJsonText(row.value);
       return v is Map ? Catalog.fromMap(v.cast<String, dynamic>()) : null;
     } on FormatException {
       return null;
@@ -232,4 +233,18 @@ final catalogValueProvider = Provider<Catalog?>(
 /// comments, no student library).
 final isBacProvider = Provider<bool>(
   (ref) => ref.watch(catalogValueProvider)?.me['track'] == 'bac',
+);
+
+/// University = FROZEN (founder, Dec 2026). True for a 1.4.0 account with a
+/// university profile: not on the bac track and a speciality or university
+/// saved (profiles.track defaults to 'univ', so a new account with no
+/// studies yet is NOT a university student). Such a student keeps the
+/// content they had, read-only; nobody can choose university any more.
+bool isUniversityMe(Map<String, dynamic>? me) {
+  if (me == null || me['track'] == 'bac') return false;
+  return me['speciality_id'] != null || me['university_id'] != null;
+}
+
+final isUniversityProvider = Provider<bool>(
+  (ref) => isUniversityMe(ref.watch(catalogValueProvider)?.me),
 );

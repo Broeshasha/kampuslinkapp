@@ -1,5 +1,6 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../../ui/fhemt/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -78,7 +79,10 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     final total = _questions?.length ?? 0;
     final score = total == 0 ? 0 : (_correct * 100 / total).round();
     guard(() => _quiz.finish(widget.lessonId, score));
-    Analytics.log('quiz_complete', {'score': Analytics.scoreBucket(score)});
+    Analytics.log('quiz_complete', {
+      'score': Analytics.scoreBucket(score),
+      'module': widget.moduleId,
+    });
   }
 
   Future<void> _choose(QuizQuestion q, int choice) async {
@@ -89,9 +93,9 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     });
     final correct = choice == q.correctIndex;
     if (correct) {
-      HapticFeedback.lightImpact();
+      Haptics.light();
     } else {
-      HapticFeedback.heavyImpact();
+      Haptics.heavy();
     }
     await guard(() => _quiz.answer(widget.lessonId, q, choice));
   }
@@ -329,7 +333,7 @@ class _OptionTile extends StatelessWidget {
     final kc = context.kc;
     final color = switch (state) {
       _OptionState.right => kc.success,
-      _OptionState.wrong => kc.danger,
+      _OptionState.wrong => context.fc.wrong,
       _ => kc.border,
     };
     final icon = switch (state) {
@@ -414,7 +418,7 @@ class _Feedback extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
-    final color = correct ? kc.success : kc.danger;
+    final color = correct ? kc.success : context.fc.wrong;
     return Container(
       padding: const EdgeInsets.all(KSpace.md),
       decoration: BoxDecoration(
@@ -459,7 +463,7 @@ class _Results extends StatelessWidget {
     final ratio = total == 0 ? 0.0 : correct / total;
     final color = ratio >= 0.7
         ? kc.success
-        : (ratio >= 0.4 ? kc.warning : kc.danger);
+        : (ratio >= 0.4 ? kc.warning : context.fc.wrong);
     return Stack(
       children: [
         Center(

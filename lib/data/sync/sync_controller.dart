@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../content/lang_filter.dart' show withLessonLanguages;
 import '../../core/analytics/analytics.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/connectivity/connectivity.dart';
@@ -322,6 +323,20 @@ class SyncController extends Notifier<SyncState> {
     await ref.read(sharedPrefsProvider).setBool(_pausedKey, true);
   }
 
+  /// The student's module list changed on the server (bac stream saved in
+  /// onboarding): a pass running on the OLD list stops between two lessons
+  /// and a forced pass fetches the new list (stale modules are removed).
+  /// Phone session 8 Dec: a pass started before set_bac_profile kept
+  /// downloading the old list -> 13x not_in_module.
+  Future<void> modulesChanged() async {
+    if (state.running) {
+      _stop = true;
+      _pendingForce = true;
+      return;
+    }
+    await syncNow(force: true);
+  }
+
   /// "Download now" / "Continue": resumes and checks everything at once.
   Future<void> downloadNow() async {
     _stop = false;
@@ -380,6 +395,7 @@ class SyncController extends Notifier<SyncState> {
     } catch (error, stack) {
       // Never leave the sync stuck as "running": nothing would download again.
       appLog.error(error, stack, reason: 'syncNow crashed');
+      Analytics.log('sync_error', {'type': error.runtimeType.toString()});
       _runningSince = null;
       state = state.copyWith(running: false, failure: UnknownFailure(error));
     }
@@ -415,14 +431,7 @@ class SyncController extends Notifier<SyncState> {
         );
       }
       final me = value['me'];
-      if (me is Map) {
-        await learning.storeServerStats(
-          ref.read(sharedPrefsProvider),
-          me.cast<String, dynamic>(),
-        );
-        ref.invalidate(learning.serverStatsProvider);
-        _analyticsUser(me.cast<String, dynamic>());
-      }
+      if (me is Map) await applyMe(me.cast<String, dynamic>());
       return;
     }
     appLog.info('app_open failed, old calls: ${(r as Err).failure}');
@@ -430,11 +439,27 @@ class SyncController extends Notifier<SyncState> {
     await catalog.refresh();
   }
 
+  /// The `me` part of app_open: saved on the phone, shown at once.
+  /// Never `ref.invalidate(serverStatsProvider)` here: that provider
+  /// watches this controller, so it is a provider loop
+  /// (CircularDependencyError, every syncNow crashed, 8 Dec).
+  @visibleForTesting
+  Future<void> applyMe(Map<String, dynamic> me) async {
+    await learning.storeServerStats(ref.read(sharedPrefsProvider), me);
+    ref.read(learning.serverStatsStoredProvider.notifier).bump();
+    _analyticsUser(me);
+  }
+
   /// P1-ANALYTICS: allowed user properties + one streak_day per day.
   void _analyticsUser(Map<String, dynamic> me) {
     final year = me['academic_year'];
+    // was always 'univ' (bac students too); 'univ' is only the 1.4.0 accounts
+    // from this answer only: reading the catalog here made a provider cycle
+    // (catalog -> server stats -> sync) and crashed every sync pass (6 Dec)
+    final stream = '${me['bac_stream'] ?? ''}'.trim();
+    final track = me['track'] ?? (stream.isNotEmpty ? 'bac' : null);
     Analytics.setUser(
-      track: 'univ',
+      track: track == 'bac' ? 'bac' : 'univ',
       year: year is String ? year : null,
       uiLang: ref.read(localeControllerProvider)?.languageCode,
     );
@@ -504,11 +529,24 @@ class SyncController extends Notifier<SyncState> {
     );
     if (!wiped || !ref.mounted) return;
     feedq.FeedQueueController.resetTrace();
-    ref.invalidate(learning.serverStatsProvider);
-    ref.invalidate(walletControllerProvider);
-    ref.invalidate(catalogProvider);
-    ref.invalidate(feedq.feedModuleProvider);
-    ref.invalidate(feedq.feedQueueProvider);
+    // Next turn of the event loop + never crash (a provider that is
+    // rebuilding right now cannot be invalidated from here).
+    Future<void>.microtask(() {
+      if (!ref.mounted) return;
+      for (final invalidate in <void Function()>[
+        () => ref.read(learning.serverStatsStoredProvider.notifier).bump(),
+        () => ref.invalidate(walletControllerProvider),
+        () => ref.invalidate(catalogProvider),
+        () => ref.invalidate(feedq.feedModuleProvider),
+        () => ref.invalidate(feedq.feedQueueProvider),
+      ]) {
+        try {
+          invalidate();
+        } catch (error) {
+          appLog.warn('invalidate after account switch: $error');
+        }
+      }
+    });
   }
 
   Future<void> _syncNow({bool force = false}) async {
@@ -672,12 +710,15 @@ class SyncController extends Notifier<SyncState> {
         final manifest =
             manifests[ModuleDownloader.manifestKey(m.id, langs)] ??
             await source.fetchManifest(m.id, langs);
+        final use = withLessonLanguages(
+          langs,
+          _lessonList(manifest['lessons']),
+        );
         final complete = await store.applyManifest(
           m.id,
           manifest,
-          fetchPractice: (chapter) =>
-              source.fetchPractice(m.id, chapter, langs),
-          fetchPaper: (id) => source.fetchPaper(id, langs),
+          fetchPractice: (chapter) => source.fetchPractice(m.id, chapter, use),
+          fetchPaper: (id) => source.fetchPaper(id, use),
         );
         await store.mergeServerAttempts(await api.getMyExamAttempts(m.id));
         return complete;
@@ -695,21 +736,59 @@ class SyncController extends Notifier<SyncState> {
   }
 
   /// "Retry" on one module (module page / onboarding).
-  Future<void> retryModule(int moduleId) async {
+  Future<void> retryModule(int moduleId) => downloadModule(moduleId);
+
+  /// C11 (founder 6 Dec): the module page's «Download» = THIS module, now,
+  /// with its progress at once, then the lessons or a clear error + Retry.
+  /// Never silent: it no longer waits for (or hides behind) a whole-plan
+  /// pass, and it ignores the semester filter of the automatic pass (the
+  /// student asked for this module). Same sources as the pass: our CDN
+  /// (files.kampus-link.com) first, our Supabase API second.
+  Future<void> downloadModule(int moduleId) async {
+    if (state.downloading.contains(moduleId)) return; // already on screen
+    void fail(Object error, String step) {
+      state = state.copyWith(
+        failures: {
+          ...state.failures,
+          moduleId: DownloadFailure.from(error, moduleId: moduleId, step: step),
+        },
+      );
+    }
+
+    final failures = {...state.failures}..remove(moduleId);
+    state = state.copyWith(
+      failures: failures,
+      progress: {...state.progress}..remove(moduleId),
+    );
+    if (!ref.read(isOnlineProvider)) return fail(const OfflineFailure(), 'start');
     final downloader = _downloader();
-    if (downloader == null || state.downloading.contains(moduleId)) return;
+    if (downloader == null || !ref.read(isSignedInProvider)) {
+      // no server yet (signed out / backend not started): say so
+      return fail(const OfflineFailure(), 'not connected');
+    }
     _stop = false;
     _busy(moduleId, true);
-    final result = await downloader.download(
-      moduleId,
-      _firstLanguages(),
-      onProgress: (done, total) => _progress(moduleId, done, total),
-    );
-    _busy(moduleId, false);
-    final failures = {...state.failures}..remove(moduleId);
-    final failure = result.failure;
-    if (failure != null) failures[moduleId] = failure;
-    state = state.copyWith(failures: failures);
+    try {
+      final result = await downloader.download(
+        moduleId,
+        _firstLanguages(),
+        onProgress: (done, total) => _progress(moduleId, done, total),
+      );
+      if (!ref.mounted) return;
+      final failure = result.failure;
+      if (failure != null) {
+        state = state.copyWith(
+          failures: {...state.failures, moduleId: failure},
+        );
+      } else {
+        Analytics.log('module_download_complete');
+      }
+    } catch (error, stack) {
+      appLog.error(error, stack, reason: 'download module $moduleId');
+      if (ref.mounted) fail(error, 'start');
+    } finally {
+      if (ref.mounted) _busy(moduleId, false);
+    }
   }
 
   /// The reader picked a language this lesson does not have yet.
@@ -729,3 +808,5 @@ class SyncController extends Notifier<SyncState> {
 final syncControllerProvider = NotifierProvider<SyncController, SyncState>(
   SyncController.new,
 );
+
+List<Object?> _lessonList(Object? v) => v is List ? v : const [];

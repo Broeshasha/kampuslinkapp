@@ -34,8 +34,9 @@ class _MotivationStepState extends ConsumerState<MotivationStep> {
   Future<void> _saveWhy() async {
     final why = MyWhy(values: List.of(_picked), text: _text.text);
     if (!why.isEmpty) {
-      await ref.read(motivationStoreProvider).setWhy(why);
-      ref.invalidate(myWhyProvider);
+      final container = ProviderScope.containerOf(context, listen: false);
+      await container.read(motivationStoreProvider).setWhy(why);
+      container.invalidate(myWhyProvider);
     }
     if (mounted) setState(() => _page = 1);
   }

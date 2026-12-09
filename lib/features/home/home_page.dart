@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
-    show HapticFeedback, SystemUiOverlayStyle;
+    show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -45,6 +45,8 @@ import 'feed_rail.dart';
 import 'flash_card.dart';
 import 'quick_question_card.dart';
 import 'study_activity.dart';
+import '../../ui/fhemt/swipe.dart';
+import '../../ui/fhemt/haptics.dart';
 
 /// Home tab: Continue + Shuffle above the
 /// social-media style feed (known cards, due cards, new cards in chapter
@@ -377,8 +379,13 @@ class _Feed extends ConsumerStatefulWidget {
 class _FeedState extends ConsumerState<_Feed> {
   final _pages = PageController();
 
-  /// The post on screen: the fixed rail acts on it.
-  int _index = 0;
+  /// The post on screen: the fixed rail acts on it. A notifier: only the
+  /// rail listens, the feed is not rebuilt mid-swipe (swipe kit, 9 Dec).
+  final _at = ValueNotifier<int>(0);
+
+  /// Posts passed under the finger since the last settle: marked as shown
+  /// (saved on the phone) after the swipe, never in its frames.
+  final _passed = <int>[];
 
   /// Likes / saves changed in this session (card id -> on).
   final Map<int, bool> _liked = <int, bool>{};
@@ -394,6 +401,7 @@ class _FeedState extends ConsumerState<_Feed> {
   void dispose() {
     _flushTimer?.cancel();
     _pages.dispose();
+    _at.dispose();
     super.dispose();
   }
 
@@ -402,7 +410,7 @@ class _FeedState extends ConsumerState<_Feed> {
 
   void _setLike(FeedCard c, bool on) {
     setState(() => _liked[c.card.id] = on);
-    if (on) HapticFeedback.lightImpact();
+    if (on) Haptics.light();
     guard(() => ref.read(feedRepositoryProvider).setLiked(c.card.id, on: on));
   }
 
@@ -413,7 +421,7 @@ class _FeedState extends ConsumerState<_Feed> {
 
   /// Double-tap a card = like, with a big heart in the middle.
   void _doubleLike(FeedCard c) {
-    HapticFeedback.mediumImpact();
+    Haptics.medium();
     if (!_isLiked(c)) _setLike(c, true);
     setState(() {
       _heart = true;
@@ -721,7 +729,8 @@ class _FeedState extends ConsumerState<_Feed> {
       if (b == null || !_pages.hasClients) return;
       if (a == null || a.isEmpty || b.isEmpty || a.first.key != b.first.key) {
         _pages.jumpToPage(0);
-        if (_index != 0) setState(() => _index = 0);
+        _passed.clear();
+        _at.value = 0;
       }
     });
     final caseProgress = switch (ref.watch(caseProgressProvider)) {
@@ -746,7 +755,7 @@ class _FeedState extends ConsumerState<_Feed> {
           onRetry: () => ref.invalidate(feedQueueProvider),
         );
       }
-      return const LoadingView();
+      return LoadingView(onRetry: () => ref.invalidate(feedQueueProvider));
     }
     final value = queue.requireValue;
     startupTrace.mark('home feed ready', '${value.length} posts');
@@ -765,25 +774,32 @@ class _FeedState extends ConsumerState<_Feed> {
         .watch(walletControllerProvider)
         ?.equippedPayload('celebration')?['style'];
     _fxStyle = fx is String ? fx : null;
-    final current = _index < value.length ? value[_index] : null;
     // Only the cards move; the rail and the heart stay.
     return Stack(
       children: [
         Positioned.fill(
-          child: PageView.builder(
+          child: SwipePager(
+            label: 'home cards',
             controller: _pages,
             scrollDirection: Axis.vertical,
-            allowImplicitScrolling: true,
             itemCount: value.length + 1,
             onPageChanged: (i) {
-              setState(() => _index = i);
-              ref.read(feedQueueProvider.notifier).shown(i);
+              _at.value = i;
+              _passed.add(i);
             },
-            itemBuilder: (context, i) => i == value.length
-                ? const _FeedDone()
-                : Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 0),
-                    child: _post(
+            onSettled: (i) {
+              final queue = ref.read(feedQueueProvider.notifier);
+              final passed = {..._passed, i};
+              _passed.clear();
+              for (final p in passed) {
+                queue.shown(p);
+              }
+            },
+            itemBuilder: (context, i) => SwipeSlot(
+              index: i,
+              builder: (context) => i == value.length
+                  ? const _FeedDone()
+                  : _post(
                       context,
                       value[i],
                       lang,
@@ -791,23 +807,36 @@ class _FeedState extends ConsumerState<_Feed> {
                       hintSeen,
                       meta,
                     ),
-                  ),
-          ),
-        ),
-        if (current != null)
-          PositionedDirectional(
-            end: 0,
-            bottom: KSpace.xl + MediaQuery.paddingOf(context).bottom,
-            child: AnimatedSwitcher(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : KMotion.normal,
-              child: KeyedSubtree(
-                key: ValueKey<String>(current.key),
-                child: _rail(context, current, lang),
-              ),
             ),
           ),
+        ),
+        ValueListenableBuilder<int>(
+          valueListenable: _at,
+          builder: (context, at, _) {
+            final current = at < value.length ? value[at] : null;
+            if (current == null) {
+              // positioned: a plain empty child would size the Stack
+              return const PositionedDirectional(
+                end: 0,
+                bottom: 0,
+                child: SizedBox.shrink(),
+              );
+            }
+            return PositionedDirectional(
+              end: 0,
+              bottom: KSpace.xl + MediaQuery.paddingOf(context).bottom,
+              child: AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : KMotion.normal,
+                child: KeyedSubtree(
+                  key: ValueKey<String>(current.key),
+                  child: _rail(context, current, lang),
+                ),
+              ),
+            );
+          },
+        ),
         if (_heart)
           Positioned.fill(
             child: IgnorePointer(

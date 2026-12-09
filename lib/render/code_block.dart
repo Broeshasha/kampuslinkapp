@@ -1,3 +1,4 @@
+import 'package:kampuslink/core/theme/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -103,7 +104,7 @@ class CodeBlock extends StatelessWidget {
     child: Text(
       '$n',
       style: TextStyle(
-        color: Colors.white,
+        color: FPalette.white,
         fontSize: size * 0.6,
         fontWeight: FontWeight.w800,
         height: 1,

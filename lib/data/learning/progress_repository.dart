@@ -71,7 +71,10 @@ class ProgressRepository {
         'score': score,
         'at': _now().toUtc().toIso8601String(),
       });
-      Analytics.log('lesson_complete');
+      final moduleId = (await (_db.select(
+        _db.lessons,
+      )..where((t) => t.id.equals(lessonId))).getSingleOrNull())?.moduleId;
+      Analytics.log('lesson_complete', {'module': ?moduleId});
     },
   );
 

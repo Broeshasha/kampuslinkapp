@@ -9,10 +9,13 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.tap(find.byIcon(Icons.account_circle_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue with Google'), findsWidgets);
+    // Me -> Settings (every device setting lives there now)
+    await tester.tap(find.byKey(const ValueKey('me-settings-icon')));
     await tester.pumpAndSettle();
     expect(find.byType(LanguagePicker), findsOneWidget);
-    expect(find.text('Continue with Google'), findsWidgets);
     final dark = find.text('Dark');
     await tester.ensureVisible(dark);
     await tester.pumpAndSettle();

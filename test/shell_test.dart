@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/features/modules/modules_page.dart';
+import 'package:kampuslink/ui/fhemt/nav_bar.dart';
 
 import 'helpers/pump_app.dart';
 
@@ -13,30 +14,41 @@ const screens = [
   Size(1280, 800),
 ];
 
+/// Unselected icons of the 4 tabs (Home / Study / Play / Me, brief A).
+const tabIcons = [
+  Icons.menu_book_outlined,
+  Icons.sports_esports_outlined,
+  Icons.account_circle_outlined,
+  Icons.home_outlined,
+];
+
 void main() {
   for (final size in screens) {
     for (final scale in [1.0, 1.5]) {
       final name = '${size.width.toInt()}x${size.height.toInt()} text x$scale';
-      testWidgets('all 3 tabs fit without overflow at $name', (tester) async {
+      testWidgets('all 4 tabs fit without overflow at $name', (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await pumpApp(tester);
-        for (final icon in [
-          Icons.grid_view_outlined,
-          Icons.person_outline,
-          Icons.style_outlined,
-        ]) {
-          await tester.tap(find.byIcon(icon));
+        for (final icon in tabIcons) {
+          await tester.tap(find.byIcon(icon).last);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
         if (size.width < 600) {
-          expect(find.byType(NavigationBar), findsOneWidget);
+          expect(find.byType(FhemtNavBar), findsOneWidget);
         } else {
           expect(find.byType(NavigationRail), findsOneWidget);
+          expect(
+            tester
+                .widget<NavigationRail>(find.byType(NavigationRail))
+                .destinations
+                .length,
+            4,
+          );
         }
       });
     }
@@ -44,9 +56,9 @@ void main() {
 
   testWidgets('a tab stays alive when you switch away', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.tap(find.byIcon(Icons.menu_book_outlined));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.style_outlined));
+    await tester.tap(find.byIcon(Icons.home_outlined));
     await tester.pumpAndSettle();
     expect(find.byType(ModulesPage, skipOffstage: false), findsOneWidget);
   });

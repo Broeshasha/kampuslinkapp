@@ -111,9 +111,39 @@ class StudyLevelController extends Notifier<StudyLevel> {
   /// Modules tab and the downloads switch now), sent to the server now or
   /// after the next sync when offline. A refused value (invalid_year...)
   /// is rolled back and returned as the failure.
-  Future<Result<void>> save(String year, int? semester) async {
+  /// Crash fix (CircularDependencyError): the feed watches the study level,
+  /// so invalidating it from inside this notifier while it rebuilds threw.
+  /// Do it on the next turn of the event loop, and never crash for it.
+  void _refreshFeed() {
+    Future<void>.microtask(() {
+      try {
+        ref.invalidate(feedQueueProvider);
+      } catch (_) {
+        // The feed rebuilds by itself from the new level anyway.
+      }
+    });
+  }
+
+  Future<Result<void>> save(
+    String year,
+    int? semester, {
+    bool bac = false,
+  }) async {
     final prefs = ref.read(sharedPrefsProvider);
     final before = state;
+    // University is FROZEN: set_study_level is the university call (year +
+    // semester). A bac account gets its year from set_bac_profile; sending
+    // it again was refused (400 invalid_speciality, phone session 8 Dec).
+    if (bac || ref.read(isBacProvider)) {
+      await prefs.remove(_pendingKey);
+      state = StudyLevel(year: year, semester: semester);
+      if (before.semester != semester || before.year != year) _refreshFeed();
+      // [bac] = called right after set_bac_profile: new module list
+      if (bac) {
+        unawaited(ref.read(syncControllerProvider.notifier).modulesChanged());
+      }
+      return const Ok(null);
+    }
     await prefs.setString(
       _pendingKey,
       jsonEncode({'year': year, 'semester': semester}),
@@ -122,13 +152,13 @@ class StudyLevelController extends Notifier<StudyLevel> {
     final changed = before.semester != semester || before.year != year;
     if (changed) {
       await guard(() => ref.read(feedSeenStoreProvider).setLastFirst(''));
-      ref.invalidate(feedQueueProvider);
+      _refreshFeed();
     }
     final r = await flushPending();
     if (r case Err(:final failure) when failure is! OfflineFailure) {
       await prefs.remove(_pendingKey);
       state = before;
-      ref.invalidate(feedQueueProvider);
+      _refreshFeed();
       return r;
     }
     if (changed) {
@@ -144,6 +174,12 @@ class StudyLevelController extends Notifier<StudyLevel> {
     final year = pending?.year;
     final semester = pending?.semester;
     if (pending == null || year == null || year.isEmpty) {
+      return const Ok(null);
+    }
+    if (ref.read(isBacProvider)) {
+      // a university level left from before: never sent for a bac account
+      await prefs.remove(_pendingKey);
+      appLog.info('study level: bac account, pending level dropped');
       return const Ok(null);
     }
     final api = ref.read(kampusApiProvider);

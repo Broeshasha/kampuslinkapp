@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors/app_failure.dart';
+import '../../core/logging/logger.dart';
 import '../sync/server_merge.dart';
 
 /// The backend calls used so far (BACKEND_CONTRACT A, B, C). Each has a
@@ -65,11 +67,13 @@ class KampusApi {
   );
 
   /// File 50 (BAC-1): bac onboarding. Returns get_me().
-  /// Errors: invalid_stream, invalid_year, not_offered, invalid_wilaya.
+  /// Errors: invalid_stream, invalid_year, not_offered, invalid_wilaya,
+  /// invalid_username, username_taken, username_not_allowed (SQL 89).
+  /// SQL 89: [wilaya] null = not asked (1.5.0 onboarding; the old one stays).
   Future<Map<String, dynamic>> setBacProfile({
     required String stream,
     required String year,
-    required int wilaya,
+    required int? wilaya,
     required String language,
     String? username,
   }) async => _map(
@@ -86,6 +90,102 @@ class KampusApi {
         )
         .timeout(_timeout),
   );
+
+  /// SQL 89: 3 free, allowed usernames ("swift_comet42").
+  Future<List<String>> suggestUsernames() async {
+    final r = await _client.rpc('suggest_usernames').timeout(_timeout);
+    return [for (final x in (r as List? ?? const [])) '$x'];
+  }
+
+  /// SQL 89: {ok} or {ok: false, reason: format | taken | not_allowed}.
+  Future<Map<String, dynamic>> checkUsername(String name) async => _map(
+    await _client
+        .rpc('check_username', params: {'p_name': name})
+        .timeout(_timeout),
+  );
+
+  /// SQL 87: {done: false} or {done: true, stream, score, bot_score, day}.
+  Future<Map<String, dynamic>> getFirstMatch() async =>
+      _map(await _client.rpc('get_first_match').timeout(_timeout));
+
+  /// SQL 77/79/97: the streak sheet (current, today, freezes, week...).
+  Future<Map<String, dynamic>> getStreak() async =>
+      _map(await _client.rpc('get_streak').timeout(_timeout));
+
+  /// SQL 77: marks a milestone as celebrated (once, on every phone).
+  Future<bool> celebrateMilestone(int milestone) async =>
+      await _client
+          .rpc('celebrate_milestone', params: {'p_milestone': milestone})
+          .timeout(_timeout) ==
+      true;
+
+  /// SQL 103: join / leave a channel, its bell (pushes) as a second switch.
+  Future<Map<String, dynamic>> setChannel(
+    String channel, {
+    bool? join,
+    bool? push,
+  }) async => _map(
+    await _client
+        .rpc(
+          'set_channel',
+          params: {'p_channel': channel, 'p_join': join, 'p_push': push},
+        )
+        .timeout(_timeout),
+  );
+
+  /// SQL 103: [{channel, push}] of the joined channels.
+  Future<List<Map<String, dynamic>>> getMyChannels() async {
+    final r = await _client.rpc('get_my_channels').timeout(_timeout);
+    return [
+      if (r is List)
+        for (final x in r)
+          if (x is Map) x.cast<String, dynamic>(),
+    ];
+  }
+
+  /// SQL 131: read positions [{channel, read_at, post}] (max 50 a call;
+  /// the server only moves them forward).
+  Future<void> setChannelReads(List<Map<String, dynamic>> reads) async {
+    final r = await _client
+        .rpc('set_channel_reads', params: {'p_reads': reads})
+        .timeout(_timeout);
+    // {ok:false, reason:'no_profile'}: profile not created yet (onboarding):
+    // nothing saved, so the marks stay in the outbox (retried later).
+    if (r is Map && r['ok'] == false) {
+      throw StateError('set_channel_reads: ${r['reason'] ?? 'not saved'}');
+    }
+  }
+
+  /// SQL 131: [{channel, read_at, post}] of this student.
+  Future<List<Map<String, dynamic>>> getChannelReads() async {
+    final r = await _client.rpc('get_channel_reads').timeout(_timeout);
+    return [
+      if (r is List)
+        for (final x in r)
+          if (x is Map) x.cast<String, dynamic>(),
+    ];
+  }
+
+  /// SQL 129: «Remind me» Night Battle on the server ('every' / 'tonight'
+  /// + Algiers day / 'off'). Answers get_nb_reminder().
+  Future<Map<String, dynamic>> setNbReminder(String mode, String? day) async =>
+      _map(
+        await _client
+            .rpc('set_nb_reminder', params: {'p_mode': mode, 'p_day': day})
+            .timeout(_timeout),
+      );
+
+  /// SQL 129: {ok, mode, day, server: {on_tonight, remind_at, start}}.
+  Future<Map<String, dynamic>> getNbReminder() async =>
+      _map(await _client.rpc('get_nb_reminder').timeout(_timeout));
+
+  /// SQL 81: 'after_school' / 'after_dinner' / 'late_evening', or null =
+  /// "not now" (the server remembers it and does not ask again soon).
+  Future<void> setReminderSlot(String? slot) async {
+    await _client
+        .rpc('set_reminder_slot', params: {'p_slot': slot})
+        .timeout(_timeout);
+  }
 
   /// File 46: me + wallet + catalog in ONE call when the app opens. The
   /// catalog is null when [catalogHash] is still the server's.
@@ -136,7 +236,10 @@ class KampusApi {
 
   Future<void> registerPushToken(String token) async {
     await _client
-        .rpc('register_push_token', params: {'p_token': token, 'p_platform': 'android'})
+        .rpc(
+          'register_push_token',
+          params: {'p_token': token, 'p_platform': 'android'},
+        )
         .timeout(_timeout);
   }
 
@@ -274,11 +377,34 @@ class KampusApi {
 
   /// File 55 (CDN-2): the library list of a module alone (same rows as
   /// "resources" in get_module_extras).
+  /// not_in_module (a module that is no longer the student's) = none.
   Future<List<Object?>> getModuleResources(int moduleId) async {
-    final rows = await _client
-        .rpc('get_module_resources', params: {'p_module': moduleId})
-        .timeout(_timeout);
+    final rows = await notInModuleIsEmpty(
+      'get_module_resources',
+      moduleId,
+      () => _client
+          .rpc('get_module_resources', params: {'p_module': moduleId})
+          .timeout(_timeout),
+    );
     return rows is List ? rows : const <Object?>[];
+  }
+
+  /// Phone session 8 Dec: 13x 400 not_in_module (resources / attempts of a
+  /// module the student no longer has). Not an error: an empty answer,
+  /// logged as info.
+  @visibleForTesting
+  static Future<Object?> notInModuleIsEmpty(
+    String call,
+    int moduleId,
+    Future<Object?> Function() run,
+  ) async {
+    try {
+      return await run();
+    } on PostgrestException catch (e) {
+      if (e.message != 'not_in_module') rethrow;
+      appLog.info('$call: module $moduleId is not in the student list (none)');
+      return const <Object?>[];
+    }
   }
 
   /// Contract file 15: the practice items of one chapter (all languages
@@ -313,9 +439,13 @@ class KampusApi {
 
   /// Contract file 15: the student's attempts of a module (new phone).
   Future<List<Map<String, dynamic>>> getMyExamAttempts(int moduleId) async {
-    final rows = await _client
-        .rpc('get_my_exam_attempts', params: {'p_module': moduleId})
-        .timeout(_timeout);
+    final rows = await notInModuleIsEmpty(
+      'get_my_exam_attempts',
+      moduleId,
+      () => _client
+          .rpc('get_my_exam_attempts', params: {'p_module': moduleId})
+          .timeout(_timeout),
+    );
     return [
       if (rows is List)
         for (final r in rows)
@@ -435,7 +565,16 @@ class KampusApi {
     } on PostgrestException {
       sets = const [];
     }
+    // study_daily (own rows, RLS "daily own read"): minutes studied after a
+    // reinstall / on a second phone. Never blocks the rest of the merge.
+    var studyDays = const <Map<String, dynamic>>[];
+    try {
+      studyDays = await _all('study_daily', 'day, active_seconds', 'day');
+    } on PostgrestException {
+      studyDays = const [];
+    }
     return ServerProgress(
+      studyDays: studyDays,
       sets: sets,
       cards: cards,
       lessons: lessons,

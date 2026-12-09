@@ -1,0 +1,50 @@
+# Worker kl-live - KampusLink Live (LIVE_DESIGN.md). Workers FREE plan (SQLite Durable Objects).
+# Deploy: GitHub Actions (.github/workflows/kl-live.yml) or `npx wrangler deploy` in this folder.
+name = "kl-live"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+keep_vars = true   # a deploy never removes values set in the dashboard
+
+[vars]
+SB_URL = "https://fumhbixyhdflfkweabir.supabase.co"   # project URL, not a secret (the app has it too)
+SHARDS = "4"            # ~1000 sockets per shard; 4 = 4,000 players. Change only between games.
+
+# Secrets (set once, never in this file): SUPABASE_SECRET_KEY (old: SB_SECRET), ADMIN_TOKEN, LOADTEST_KEY
+#   Cloudflare dashboard > Workers > kl-live > Settings > Variables and Secrets > Add (type: Secret)
+#   FCM_SA (optional): the Firebase service-account JSON, same as kl-push. Night Battle reminder backup at 20:20
+#   (src/nb_push.js). Missing = no backup message, nothing else changes.
+
+[[durable_objects.bindings]]
+name = "LIVE_HOST"
+class_name = "LiveHost"
+
+[[durable_objects.bindings]]
+name = "LIVE_SHARD"
+class_name = "LiveShard"
+
+[[durable_objects.bindings]]
+name = "LEAGUE"
+class_name = "LeagueDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveHost", "LiveShard", "LeagueDO"]   # SQLite-backed = allowed on the Free plan
+
+[triggers]
+crons = []   # FREE plan: the account already has its 5 crons. Weekly rollover = first request of the week (src/index.js)
+
+# Public CDN bucket (files.kampus-link.com): only live/last.json and live/prep/* (no user ids, no hidden answers).
+[[r2_buckets]]
+binding = "CONTENT"
+bucket_name = "kampuslink-uploads"
+
+# Private bucket (NO public domain, never connect one): schedule, games with answers, results with user ids.
+[[r2_buckets]]
+binding = "PRIVATE"
+bucket_name = "kl-live-private"
+
+# No KV on purpose (free plan = 1,000 KV writes a day). Player cards are cached in memory (src/auth.js).
+
+[observability]
+enabled = true

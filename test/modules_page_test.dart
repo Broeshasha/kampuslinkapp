@@ -8,7 +8,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.tap(find.byIcon(Icons.menu_book_outlined));
     await tester.pumpAndSettle();
     expect(find.text('Sign in to download your modules'), findsOneWidget);
     expect(find.text('Continue with Google'), findsWidgets);

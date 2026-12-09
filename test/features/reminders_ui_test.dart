@@ -187,7 +187,7 @@ void main() {
       phone: _Phone(allowed: false),
     );
     await _settle(tester);
-    expect(find.textContaining('Settings > Apps > KampusLink'), findsOneWidget);
+    expect(find.textContaining('Settings > Apps > Fhemt'), findsOneWidget);
     await _end(tester, db);
   });
 

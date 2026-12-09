@@ -10,7 +10,7 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
-  String get appTitle => 'KampusLink';
+  String get appTitle => 'Fhemt';
 
   @override
   String get practiceTitle => 'Exercices';
@@ -144,8 +144,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette partie demande une version plus récente de l’application.';
 
   @override
-  String get updateAvailable =>
-      'Une nouvelle version de KampusLink est disponible.';
+  String get updateAvailable => 'Une nouvelle version de Fhemt est prête.';
 
   @override
   String get webStorageWarning =>
@@ -874,7 +873,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String pendingSync(int count) {
-    return '$count changements en attente de synchronisation';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changements en attente de synchronisation',
+      one: '1 changement en attente de synchronisation',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -987,11 +992,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get updateTitle => 'Une nouvelle version est nécessaire';
+  String get updateTitle => 'Une nouvelle version est prête';
 
   @override
   String get updateBody =>
-      'Cette version de KampusLink est trop ancienne pour protéger ta progression. Mets-la à jour pour continuer.';
+      'Une nouvelle version de Fhemt est prête. Mets à jour pour continuer à jouer.';
 
   @override
   String get caseLabel => 'Enquête';
@@ -1076,7 +1081,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get remindersDeniedHint =>
-      'Les notifications de KampusLink sont bloquées. Pour recevoir les rappels, ouvre Paramètres > Applications > KampusLink > Notifications et active-les.';
+      'Les notifications de Fhemt sont bloquées. Pour recevoir les rappels, ouvre Paramètres > Applications > Fhemt > Notifications et active-les.';
 
   @override
   String get reviewTitle => 'Révision de 10 minutes';
@@ -1133,12 +1138,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String comingSoonBody(String name) {
-    return 'On te prévient dès que $name arrive sur KampusLink.';
+    return 'On te prévient dès que $name arrive sur Fhemt.';
   }
 
   @override
   String get comingSoonBodyGeneric =>
-      'On te prévient dès que ta spécialité arrive sur KampusLink.';
+      'On te prévient dès que ta spécialité arrive sur Fhemt.';
 
   @override
   String get comingSoonChange => 'Choisir une autre spécialité';
@@ -1165,17 +1170,17 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get remindersBatteryTip =>
-      'Rappel en retard ou absent ? Mets KampusLink sur Sans restriction : Paramètres > Applications > KampusLink > Batterie.';
+      'Rappel en retard ou absent ? Mets Fhemt sur Sans restriction : Paramètres > Applications > Fhemt > Batterie.';
 
   @override
-  String get shareApp => 'Partager KampusLink';
+  String get shareApp => 'Partager Fhemt';
 
   @override
   String get shareAppHint => 'Invite tes camarades';
 
   @override
   String get shareMessage =>
-      'Je révise mes modules avec KampusLink : 10 minutes par jour, même sans internet. Rejoins-moi !';
+      'Je révise le bac avec Fhemt : 10 minutes par jour, même sans internet. Rejoins-moi !';
 
   @override
   String get shareCopy => 'Copier le lien';
@@ -1272,7 +1277,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bacConsent =>
-      'Si tu as moins de 18 ans, un parent ou tuteur accepte que tu utilises KampusLink.';
+      'Si tu as moins de 18 ans, un parent ou tuteur accepte que tu utilises Fhemt.';
 
   @override
   String get bacStart => 'Commencer';
@@ -1363,7 +1368,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get whyShownTitle => 'Ta raison';
 
   @override
-  String get howTitle => 'Comment étudier avec KampusLink';
+  String get howTitle => 'Comment étudier avec Fhemt';
 
   @override
   String get how1 =>
@@ -1451,4 +1456,53 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bacOtherStreamsSoon => 'Les autres filières arrivent bientôt.';
+
+  @override
+  String get examModeStep => 'Question par question';
+
+  @override
+  String get examModeStepHint =>
+      'Une question par écran, chronométrée selon ses points. Le temps gagné est reporté.';
+
+  @override
+  String get examModeFull => 'Sujet complet (vrai bac)';
+
+  @override
+  String examQuestionOf(int n, int total) {
+    return 'Question $n sur $total';
+  }
+
+  @override
+  String get examExerciseText => 'Énoncé de l\'exercice';
+
+  @override
+  String get examSkip => 'Passer';
+
+  @override
+  String get examNext => 'Suivant';
+
+  @override
+  String get examQuestionTimeUp =>
+      'Temps écoulé pour cette question - suivante.';
+
+  @override
+  String examTimeSaved(String time) {
+    return '+$time gagné';
+  }
+
+  @override
+  String examTotalLeft(String time) {
+    return 'Total $time';
+  }
+
+  @override
+  String get examSummaryTitle => 'Sujet terminé';
+
+  @override
+  String examSummaryLine(int done, int skipped, int late) {
+    return '$done répondues · $skipped passées · $late hors temps';
+  }
+
+  @override
+  String get examCorrectNow => 'Corriger mes réponses';
 }

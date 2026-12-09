@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'KampusLink';
+  String get appTitle => 'Fhemt';
 
   @override
   String get practiceTitle => 'Practice';
@@ -144,7 +144,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This part needs a newer version of the app.';
 
   @override
-  String get updateAvailable => 'A new version of KampusLink is available.';
+  String get updateAvailable => 'A new version of Fhemt is ready.';
 
   @override
   String get webStorageWarning =>
@@ -868,7 +868,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pendingSync(int count) {
-    return '$count changes waiting to sync';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes waiting to sync',
+      one: '1 change waiting to sync',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -981,11 +987,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get updateTitle => 'A new version is needed';
+  String get updateTitle => 'A new version is ready';
 
   @override
   String get updateBody =>
-      'This version of KampusLink is too old to keep your progress safe. Please update to continue.';
+      'A new version of Fhemt is ready. Update to keep playing.';
 
   @override
   String get caseLabel => 'Case';
@@ -1070,7 +1076,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remindersDeniedHint =>
-      'Notifications are blocked for KampusLink. To get reminders, open your phone Settings > Apps > KampusLink > Notifications and turn them on.';
+      'Notifications are blocked for Fhemt. To get reminders, open your phone Settings > Apps > Fhemt > Notifications and turn them on.';
 
   @override
   String get reviewTitle => '10-minute review';
@@ -1127,12 +1133,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String comingSoonBody(String name) {
-    return 'We\'ll tell you as soon as $name is on KampusLink.';
+    return 'We\'ll tell you as soon as $name is on Fhemt.';
   }
 
   @override
   String get comingSoonBodyGeneric =>
-      'We\'ll tell you as soon as your speciality is on KampusLink.';
+      'We\'ll tell you as soon as your speciality is on Fhemt.';
 
   @override
   String get comingSoonChange => 'Choose another speciality';
@@ -1158,17 +1164,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remindersBatteryTip =>
-      'Reminder late or missing? Set KampusLink to Unrestricted: Settings > Apps > KampusLink > Battery.';
+      'Reminder late or missing? Set Fhemt to Unrestricted: Settings > Apps > Fhemt > Battery.';
 
   @override
-  String get shareApp => 'Share KampusLink';
+  String get shareApp => 'Share Fhemt';
 
   @override
   String get shareAppHint => 'Invite your classmates';
 
   @override
   String get shareMessage =>
-      'I revise my modules with KampusLink: 10 minutes a day, even offline. Join me!';
+      'I study for the bac with Fhemt: 10 minutes a day, even offline. Join me!';
 
   @override
   String get shareCopy => 'Copy the link';
@@ -1264,7 +1270,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bacConsent =>
-      'If you are under 18, a parent or guardian agrees to your use of KampusLink.';
+      'If you are under 18, a parent or guardian agrees to your use of Fhemt.';
 
   @override
   String get bacStart => 'Start';
@@ -1355,7 +1361,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whyShownTitle => 'Your why';
 
   @override
-  String get howTitle => 'How to study with KampusLink';
+  String get howTitle => 'How to study with Fhemt';
 
   @override
   String get how1 =>
@@ -1442,4 +1448,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bacOtherStreamsSoon => 'Other streams are coming soon.';
+
+  @override
+  String get examModeStep => 'Question by question';
+
+  @override
+  String get examModeStepHint =>
+      'One question per screen, timed by its points. Time you save carries over.';
+
+  @override
+  String get examModeFull => 'Full paper (real bac)';
+
+  @override
+  String examQuestionOf(int n, int total) {
+    return 'Question $n of $total';
+  }
+
+  @override
+  String get examExerciseText => 'Exercise text';
+
+  @override
+  String get examSkip => 'Skip';
+
+  @override
+  String get examNext => 'Next';
+
+  @override
+  String get examQuestionTimeUp => 'Time\'s up for this question - next one.';
+
+  @override
+  String examTimeSaved(String time) {
+    return '+$time saved';
+  }
+
+  @override
+  String examTotalLeft(String time) {
+    return 'Total $time';
+  }
+
+  @override
+  String get examSummaryTitle => 'Paper finished';
+
+  @override
+  String examSummaryLine(int done, int skipped, int late) {
+    return '$done answered · $skipped skipped · $late out of time';
+  }
+
+  @override
+  String get examCorrectNow => 'Correct my answers';
 }

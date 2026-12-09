@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "KampusLink",
+  "appTitle": "Fhemt",
   "practiceTitle": "Practice",
   "examsTitle": "Mock exams",
   "practiceCount": "{count} exercises",
@@ -109,7 +109,7 @@
   "examMarking": "Marking scheme",
   "examYourPoints": "Your points",
   "contentNotSupported": "This part needs a newer version of the app.",
-  "updateAvailable": "A new version of KampusLink is available.",
+  "updateAvailable": "A new version of Fhemt is ready.",
   "webStorageWarning": "Downloads may be lost when you close the browser. Use the phone app.",
   "studyLevelTitle": "My year & semester",
   "studyLevelValue": "{year} · Semester {number}",
@@ -566,7 +566,7 @@
   "savedCards": "Saved cards",
   "savedCardsEmpty": "Tap the bookmark on a flashcard to keep it here.",
   "allSynced": "Everything is synced",
-  "pendingSync": "{count} changes waiting to sync",
+  "pendingSync": "{count, plural, =1{1 change waiting to sync} other{{count} changes waiting to sync}}",
   "@pendingSync": {
     "placeholders": {
       "count": {
@@ -635,8 +635,8 @@
       }
     }
   },
-  "updateTitle": "A new version is needed",
-  "updateBody": "This version of KampusLink is too old to keep your progress safe. Please update to continue.",
+  "updateTitle": "A new version is ready",
+  "updateBody": "A new version of Fhemt is ready. Update to keep playing.",
   "caseLabel": "Case",
   "demoBadge": "DEMO",
   "continueCase": "Continue the case",
@@ -663,7 +663,7 @@
   "remindersOff": "Off",
   "remindersStoppedNote": "Stopped after several skipped reminders. Turn them on again to restart.",
   "remindersPausedNote": "Paused for a few days after two skipped reminders.",
-  "remindersDeniedHint": "Notifications are blocked for KampusLink. To get reminders, open your phone Settings > Apps > KampusLink > Notifications and turn them on.",
+  "remindersDeniedHint": "Notifications are blocked for Fhemt. To get reminders, open your phone Settings > Apps > Fhemt > Notifications and turn them on.",
   "reviewTitle": "10-minute review",
   "reviewTimeLeft": "{minutes} min",
   "@reviewTimeLeft": {
@@ -694,7 +694,7 @@
   "waitlistYear": "Year (optional)",
   "waitlistJoin": "Tell me when it's ready",
   "comingSoonTitle": "Coming soon",
-  "comingSoonBody": "We'll tell you as soon as {name} is on KampusLink.",
+  "comingSoonBody": "We'll tell you as soon as {name} is on Fhemt.",
   "@comingSoonBody": {
     "placeholders": {
       "name": {
@@ -702,7 +702,7 @@
       }
     }
   },
-  "comingSoonBodyGeneric": "We'll tell you as soon as your speciality is on KampusLink.",
+  "comingSoonBodyGeneric": "We'll tell you as soon as your speciality is on Fhemt.",
   "comingSoonChange": "Choose another speciality",
   "myStudiesTitle": "My studies",
   "myStudiesSaved": "Saved. Your new modules are downloading.",
@@ -716,10 +716,10 @@
     }
   },
   "remindersNextNone": "No reminder planned right now (none on a day you already studied).",
-  "remindersBatteryTip": "Reminder late or missing? Set KampusLink to Unrestricted: Settings > Apps > KampusLink > Battery.",
-  "shareApp": "Share KampusLink",
+  "remindersBatteryTip": "Reminder late or missing? Set Fhemt to Unrestricted: Settings > Apps > Fhemt > Battery.",
+  "shareApp": "Share Fhemt",
   "shareAppHint": "Invite your classmates",
-  "shareMessage": "I revise my modules with KampusLink: 10 minutes a day, even offline. Join me!",
+  "shareMessage": "I study for the bac with Fhemt: 10 minutes a day, even offline. Join me!",
   "shareCopy": "Copy the link",
   "shareCopied": "Link copied",
   "shopTitle": "Shop",
@@ -759,7 +759,7 @@
   "wilayaLabel": "Your wilaya",
   "wilayaWhy": "For wilaya competitions. Never shown to other students.",
   "wilayaRequired": "Choose your wilaya",
-  "bacConsent": "If you are under 18, a parent or guardian agrees to your use of KampusLink.",
+  "bacConsent": "If you are under 18, a parent or guardian agrees to your use of Fhemt.",
   "bacStart": "Start",
   "bacBadge": "Bac {year}",
   "@bacBadge": {
@@ -834,7 +834,7 @@
   "whyValueOther": "Something else",
   "whyTextHint": "In your own words (optional)",
   "whyShownTitle": "Your why",
-  "howTitle": "How to study with KampusLink",
+  "howTitle": "How to study with Fhemt",
   "how1": "Short sessions every day beat long nights before the exam.",
   "how2": "Cards come back right before you would forget them.",
   "how3": "Mistakes are how memory grows.",
@@ -881,5 +881,55 @@
   "weekFreezeUsed": "A week freeze kept your weeks in a row.",
   "blockAnswer": "Answer",
   "showAnswer": "Show the answer",
-  "bacOtherStreamsSoon": "Other streams are coming soon."
+  "bacOtherStreamsSoon": "Other streams are coming soon.",
+  "examModeStep": "Question by question",
+  "examModeStepHint": "One question per screen, timed by its points. Time you save carries over.",
+  "examModeFull": "Full paper (real bac)",
+  "examQuestionOf": "Question {n} of {total}",
+  "@examQuestionOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "examExerciseText": "Exercise text",
+  "examSkip": "Skip",
+  "examNext": "Next",
+  "examQuestionTimeUp": "Time's up for this question - next one.",
+  "examTimeSaved": "+{time} saved",
+  "@examTimeSaved": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "examTotalLeft": "Total {time}",
+  "@examTotalLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "examSummaryTitle": "Paper finished",
+  "examSummaryLine": "{done} answered · {skipped} skipped · {late} out of time",
+  "@examSummaryLine": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "late": {
+        "type": "int"
+      }
+    }
+  },
+  "examCorrectNow": "Correct my answers"
 }

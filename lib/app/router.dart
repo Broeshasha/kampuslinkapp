@@ -1,6 +1,10 @@
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../core/analytics/analytics.dart';
+import '../core/errors/crash_context.dart';
 
 import '../data/catalog/catalog.dart';
 import '../features/assess/exam_pages.dart';
@@ -20,22 +24,44 @@ import '../features/shop/shop_page.dart';
 import '../features/reminders/reminders_page.dart';
 import '../features/reminders/review_session_page.dart';
 import '../features/profile/download_doctor_page.dart';
+import '../features/profile/founder_diag_page.dart';
 import '../features/profile/renderer_preview_page.dart';
 import '../features/profile/downloads_page.dart';
 import '../features/profile/math_audit_page.dart';
 import '../features/profile/saved_cards_page.dart';
 import '../features/profile/states_demo_page.dart';
-import '../features/profile/study_profile_page.dart';
+import '../features/home/study_activity.dart';
+import '../features/reels/reels_page.dart';
+import '../features/play/play_page.dart';
+import '../data/reels/reels_source.dart' show ReelScope;
+import '../ui/fhemt/gallery/design_gallery_page.dart';
+import '../core/config/phase2_flags.dart';
+import '../data/push/push_registration.dart' show pendingPushRoute;
+import '../features/challenge/challenge_landing.dart';
+import '../features/challenge/challenge_pages.dart';
+import '../features/channels/channels_pages.dart';
+import '../features/daily5/daily5_page.dart';
+import '../features/daily5/fhemt_home_page.dart';
+import '../features/daily5/question_page.dart';
+import '../features/night_battle/nb_game_page.dart';
+import '../features/night_battle/nb_lobby_page.dart';
+import '../features/night_battle/nb_replay_page.dart';
+import '../features/night_battle/nb_report_page.dart';
 import 'app_shell.dart';
+import 'shell_tabs.dart';
+import 'pending_link.dart';
 import 'splash_page.dart';
 
 int _id(GoRouterState state, String name) =>
     int.tryParse(state.pathParameters[name] ?? '') ?? 0;
 
-/// 3 tab branches + onboarding gate. The gate only ever sends you INTO
-/// onboarding (or splash while checking); onboarding leaves by itself.
+/// Tab branches (AppTab: Home / Study / Play / Reels / Me; the nav bar
+/// shows the server's list) + onboarding gate. The gate
+/// only ever sends you INTO onboarding (or splash while checking); onboarding leaves by itself.
 final routerProvider = Provider<GoRouter>((ref) {
   final rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+  // one page-depth observer per tab: the nav bar only on a tab's first page
+  final shellObservers = ShellObservers();
   final refresh = ValueNotifier<int>(0);
   ref.listen<OnboardingStatus>(
     onboardingStatusProvider,
@@ -48,18 +74,38 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final location = state.matchedLocation;
       if (location == '/onboarding' || location == '/doctor') return null;
-      return switch (ref.read(onboardingStatusProvider)) {
+      // the website: a friend without the app sees the challenge landing page
+      if (kIsWeb && isChallengeLink(location)) return null;
+      final status = ref.read(onboardingStatusProvider);
+      // job 6: a challenge link that arrives before sign-in / onboarding is
+      // kept and opened right after it (incoming links always open at once)
+      if (isChallengeLink(location) && status != OnboardingStatus.done) {
+        pendingLink.value = location;
+      }
+      return switch (status) {
         OnboardingStatus.loading => location == '/splash' ? null : '/splash',
         OnboardingStatus.needed => '/onboarding',
-        OnboardingStatus.done => location == '/splash' ? '/home' : null,
+        OnboardingStatus.done =>
+          (location == '/splash' || location == '/home'
+                  ? takePendingLink()
+                  : null) ??
+              (location == '/splash' ? '/home' : null),
       };
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashPage()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
       GoRoute(path: '/doctor', builder: (_, _) => const DownloadDoctorPage()),
+      GoRoute(path: '/diag', builder: (_, _) => const FounderDiagPage()),
       GoRoute(path: '/review', builder: (_, _) => const ReviewSessionPage()),
       GoRoute(path: '/shop', builder: (_, _) => const ShopPage()),
+      // Phase 2 design gallery: reachable only from a debug-build button.
+      if (kDebugMode)
+        GoRoute(
+          path: '/design',
+          builder: (context, _) =>
+              DesignGalleryPage(onClose: () => context.go('/profile')),
+        ),
       GoRoute(
         path: '/preview/:moduleId',
         builder: (_, state) =>
@@ -70,15 +116,95 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) =>
             CasePage(setId: state.pathParameters['setId'] ?? ''),
       ),
+      // «تحدي اليوم» (Home card, push taps)
+      // (study time counts here too: Profile «Minutes studied»)
+      GoRoute(
+        path: '/daily5',
+        builder: (_, _) => const StudyActivity(child: Daily5Page()),
+      ),
+      // Night Battle (switch p2_night_battle; Home card)
+      GoRoute(path: '/nb', builder: (_, _) => const NbLobbyPage()),
+      GoRoute(
+        path: '/nb/play/:id',
+        builder: (_, state) => StudyActivity(
+          child: NbGamePage(gameId: state.pathParameters['id'] ?? ''),
+        ),
+      ),
+      GoRoute(
+        path: '/nb/report/:id',
+        builder: (_, state) => NbReportPage(gameId: state.pathParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: '/nb/replay/:id',
+        builder: (_, state) => NbReplayPage(gameId: state.pathParameters['id'] ?? ''),
+      ),
+      // challenge a friend (job 6): https://kampus-link.com/c/<code> opens here
+      GoRoute(
+        path: '/c/:code',
+        builder: (_, state) {
+          final code = (state.pathParameters['code'] ?? '').toUpperCase();
+          return kIsWeb
+              ? ChallengeLandingPage(code: code)
+              : ChallengePlayPage(code: code);
+        },
+      ),
+      GoRoute(
+        path: '/challenge/new',
+        builder: (_, state) => ChallengeCreatePage(
+          subject: state.uri.queryParameters['subject'],
+          chapter: int.tryParse(state.uri.queryParameters['chapter'] ?? ''),
+        ),
+      ),
+      // in-app channels (switch p2_channels; reached from the new Home)
+      GoRoute(path: '/channels', builder: (_, _) => const ChannelsPage()),
+      GoRoute(
+        path: '/channels/:id',
+        builder: (_, state) =>
+            ChannelFeedPage(channelId: state.pathParameters['id'] ?? ''),
+      ),
+      // Reels (Home v2 brief A): a full-screen page, not a tab. No query =
+      // today's feed; ?module=ID[&lessons=1,2] = one subject / chapter;
+      // &start=N = back at card N (resume bar).
+      GoRoute(
+        path: '/reels',
+        builder: (_, state) {
+          final q = state.uri.queryParameters;
+          final scope = ReelScope.fromQuery(q);
+          return ReelsPage(
+            key: ValueKey('reels-${state.uri}'),
+            scope: scope,
+            start: int.tryParse(q['start'] ?? '') ?? 0,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/question/:id',
+        builder: (_, state) => QuestionPage(
+          questionId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+        ),
+      ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => AppShell(navigationShell: shell),
+        builder: (context, state, shell) =>
+            AppShell(navigationShell: shell, observers: shellObservers),
+        // branch order = AppTab order (shell_tabs.dart); the nav bar shows
+        // the server's list of them (nav_tabs)
         branches: [
           StatefulShellBranch(
+            observers: [shellObservers.tabs[AppTab.home.branch]],
             routes: [
-              GoRoute(path: '/home', builder: (_, _) => const HomePage()),
+              GoRoute(
+                path: '/home',
+                // p2_home_v2 (founder-only until launch): the new Home
+                builder: (_, _) => Consumer(
+                  builder: (_, ref, _) => ref.watch(phase2FlagsProvider).homeV2
+                      ? const FhemtHomePage()
+                      : const HomePage(),
+                ),
+              ),
             ],
           ),
           StatefulShellBranch(
+            observers: [shellObservers.tabs[AppTab.study.branch]],
             routes: [
               GoRoute(
                 path: '/modules',
@@ -140,12 +266,37 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          // Play (Home v2 brief A): worlds, quick bot match, Night Battle,
+          // challenge a friend, league
           StatefulShellBranch(
+            observers: [shellObservers.tabs[AppTab.play.branch]],
+            routes: [
+              GoRoute(path: '/play', builder: (_, _) => const PlayPage()),
+            ],
+          ),
+          // the old Reels tab: only when the server lists "reels" in
+          // nav_tabs (rollback); the page is the same as /reels
+          StatefulShellBranch(
+            observers: [shellObservers.tabs[AppTab.reels.branch]],
+            routes: [
+              GoRoute(
+                path: '/reels-tab',
+                builder: (_, _) => const ReelsPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            observers: [shellObservers.tabs[AppTab.me.branch]],
             routes: [
               GoRoute(
                 path: '/profile',
                 builder: (_, _) => const ProfilePage(),
                 routes: [
+                  // Me -> Settings: every old Profile function
+                  GoRoute(
+                    path: 'settings',
+                    builder: (_, _) => const MeSettingsPage(),
+                  ),
                   // Debug-only page (the button exists only in debug runs).
                   GoRoute(
                     path: 'saved',
@@ -159,9 +310,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'reminders',
                     builder: (_, _) => const RemindersPage(),
                   ),
+                  // University = FROZEN (founder, Dec 2026): no speciality
+                  // change any more; old links land on Settings (read-only
+                  // "My studies" there).
                   GoRoute(
                     path: 'studies',
-                    builder: (_, _) => const StudyProfilePage(),
+                    redirect: (_, _) => '/profile/settings',
                   ),
                   GoRoute(
                     path: 'states',
@@ -183,7 +337,36 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  // Founder analytics: one screen view per screen change (codes only).
+  void logScreen() {
+    final path = router.routerDelegate.currentConfiguration.uri.path;
+    final name = Analytics.screenFor(path);
+    CrashContext.setScreen(name ?? 'splash'); // crash reports: where it happened
+    if (name != null) Analytics.screen(name);
+  }
+
+  router.routerDelegate.addListener(logScreen);
+  // a tapped push (also a cold start: the value may already be there)
+  void openPush() {
+    final target = pendingPushRoute.value;
+    if (target == null) return;
+    pendingPushRoute.value = null;
+    Future.microtask(() => router.push(target));
+  }
+
+  pendingPushRoute.addListener(openPush);
+  openPush();
+  // a challenge link known after Home is shown (install referrer): open it
+  void openLink() {
+    if (ref.read(onboardingStatusProvider) != OnboardingStatus.done) return;
+    final target = takePendingLink();
+    if (target != null) Future.microtask(() => router.push(target));
+  }
+
+  pendingLink.addListener(openLink);
   ref.onDispose(() {
+    pendingPushRoute.removeListener(openPush);
+    pendingLink.removeListener(openLink);
     router.dispose();
     refresh.dispose();
   });

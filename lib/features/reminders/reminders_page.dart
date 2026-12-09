@@ -8,12 +8,17 @@ import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../data/reminders/exact_reminders.dart';
 import '../../data/reminders/reminder_controller.dart';
 import '../../data/reminders/reminder_notifier.dart';
 import '../../data/reminders/reminder_state.dart';
 import '../../data/reminders/reminder_texts.dart';
 import '../../l10n/app_localizations.dart';
+import '../../ui/fhemt/reminder_strings.dart';
 import '../../ui/max_width.dart';
+import 'exact_reminder_settings.dart';
+import 'exact_ask.dart';
+import 'remind_doctor.dart';
 import 'reminder_form.dart';
 
 /// Test builds only: one reminder in a minute, outside the planned ids so
@@ -81,6 +86,8 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _check();
+      // back from "Alarms & reminders": the one-line note may go away
+      ref.read(exactRemindersProvider.notifier).checkExact();
     }
   }
 
@@ -148,9 +155,13 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
     final lang = Localizations.localeOf(context).languageCode;
     final at = DateTime.now().toUtc().add(const Duration(minutes: 1));
     final texts = reminderTexts(lang);
+    // read before the awaits (the page may close meanwhile)
+    final reminders = ref.read(reminderControllerProvider.notifier);
+    final notifier = ref.read(reminderNotifierProvider);
     final r = await guard(() async {
-      await ref.read(reminderControllerProvider.notifier).permissionGranted();
-      await ref.read(reminderNotifierProvider).schedule([
+      await reminders.permissionGranted();
+      // id 7199 is outside the study slots: the plan is not touched
+      await notifier.schedule([
         ReminderSlot(
           id: _testReminderId,
           at: at,
@@ -180,6 +191,7 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
         s.pausedUntil!.isAfter(DateTime.now());
     final next = _next;
     final secondary = TextStyle(color: kc.textSecondary);
+    final exact = ref.watch(exactFlagsProvider).exact;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.remindersTitle)),
       body: ListView(
@@ -192,6 +204,9 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.remindersTitle),
+                  subtitle: exact
+                      ? Text(ReminderStrings.of(context).daily5Exact)
+                      : null,
                   value: s.enabled && !s.stopped,
                   onChanged: (on) async {
                     await _update(s, enabled: on);
@@ -208,7 +223,11 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                   ReminderForm(
                     time: s.studyTime,
                     days: s.studyDays,
-                    onTime: (t) => _update(s, time: t),
+                    onTime: (t) {
+                      _update(s, time: t);
+                      // exact-time permission: asked once, in context (founder 5 Dec)
+                      askExactInContext(context, ref, time: t);
+                    },
                     onDays: (d) => _update(s, days: d),
                   ),
                   const SizedBox(height: KSpace.md),
@@ -226,6 +245,10 @@ class _RemindersPageState extends ConsumerState<RemindersPage>
                   const SizedBox(height: KSpace.sm),
                   Text(l10n.remindersBatteryTip, style: secondary),
                 ],
+                // switches p2_night_battle / p2_exact_reminders (else empty)
+                const ExactReminderSettings(),
+                // founder only (hidden): «Test reminder now» + diagnostics
+                const RemindDoctorTile(),
                 if (_granted == false) ...[
                   const SizedBox(height: KSpace.lg),
                   Card(

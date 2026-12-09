@@ -1,3 +1,4 @@
+import 'package:kampuslink/core/theme/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -76,22 +77,8 @@ bool _checkSvg(String svg) {
 
 /// {{c1}}..{{c6}}: categorical palette (blue, violet, teal, amber, rose,
 /// green), each >= 3:1 on the figure background of its theme.
-const svgPaletteLight = [
-  Color(0xFF2563EB),
-  Color(0xFF7C3AED),
-  Color(0xFF0F766E),
-  Color(0xFFB45309),
-  Color(0xFFBE185D),
-  Color(0xFF15803D),
-];
-const svgPaletteDark = [
-  Color(0xFF60A5FA),
-  Color(0xFFA78BFA),
-  Color(0xFF2DD4BF),
-  Color(0xFFFBBF24),
-  Color(0xFFF472B6),
-  Color(0xFF4ADE80),
-];
+const svgPaletteLight = FPalette.plotLight;
+const svgPaletteDark = FPalette.plotDark;
 
 bool _isDark(KampusColors kc) => kc.background.computeLuminance() < 0.5;
 
@@ -259,6 +246,10 @@ class FigureBlock extends StatelessWidget {
           child: Image.network(
             url,
             height: 200 * style.scale,
+            // decoded at the shown height (aspect kept), not full size
+            cacheHeight:
+                (200 * style.scale * MediaQuery.devicePixelRatioOf(context))
+                    .round(),
             fit: BoxFit.contain,
             semanticLabel: caption,
             errorBuilder: (context, error, stack) => const SizedBox.shrink(),

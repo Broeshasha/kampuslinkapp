@@ -17,27 +17,41 @@ class OnboardingStepLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
-            child: MaxWidth(maxWidth: 560, child: Column(children: items)),
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
+              child: MaxWidth(maxWidth: 560, child: Column(children: items)),
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.xl,
-            KSpace.sm,
-            KSpace.xl,
-            KSpace.lg,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.xl,
+              KSpace.sm,
+              KSpace.xl,
+              KSpace.lg,
+            ),
+            child: MaxWidth(
+              maxWidth: 560,
+              // a tiny phone with big text and a long message (e.g. a failed
+              // start: message, code, Try again + Google): the button area
+              // scrolls instead of overflowing; normal phones: unchanged
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: box.maxHeight.isFinite
+                      ? box.maxHeight * 0.7
+                      : double.infinity,
+                ),
+                child: SingleChildScrollView(
+                  child: SizedBox(width: double.infinity, child: action),
+                ),
+              ),
+            ),
           ),
-          child: MaxWidth(
-            maxWidth: 560,
-            child: SizedBox(width: double.infinity, child: action),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

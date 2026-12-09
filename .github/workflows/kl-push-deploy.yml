@@ -1,7 +1,7 @@
 # Deploys the Cloudflare Worker kl-push (push reminders + nightly streak close) from backend/workers/kl-push.
 # Tests run first; a failing test stops the deploy. Secrets on the Worker (SB_SECRET, FCM_SA, ADMIN_TOKEN) and the
 # SB_URL variable are kept by Cloudflare (keep_vars): this workflow never sees them.
-# Runs: by hand (Actions > kl-push deploy > Run workflow; pick the branch) or on a push to main that changes the Worker.
+# Runs: by hand (Actions > kl-push deploy > Run workflow; pick the branch) Never on a push (by hand only, founder 9 Dec).
 # Needs the repo secrets CLOUDFLARE_API_TOKEN (permission "Workers Scripts: Edit") and CLOUDFLARE_ACCOUNT_ID.
 name: kl-push deploy
 
@@ -12,9 +12,8 @@ on:
         description: 'Only build and test, do not deploy'
         type: boolean
         default: true
-  push:
-    branches: [main]
-    paths: ['backend/workers/kl-push/**']
+  # No push trigger (founder 9 Dec): kl-push is deployed by hand only (key migration: one Worker at a time,
+  # founder's yes first). A merge to main never deploys it.
 
 concurrency:
   group: kl-push-deploy

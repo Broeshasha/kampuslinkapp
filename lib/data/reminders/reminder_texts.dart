@@ -35,7 +35,7 @@ class ReminderTexts {
   }
 }
 
-const reminderTitle = 'KampusLink';
+const reminderTitle = 'Fhemt';
 
 ReminderTexts reminderTexts(String language) => switch (language) {
   'ar' => ReminderTexts(

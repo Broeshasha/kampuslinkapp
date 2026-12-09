@@ -15,6 +15,12 @@ Writes into --out:
 A day already published (in v1/nb/index.json) is never rebuilt: players may have seen its prep. Deterministic:
 the same day gives the same game. Game id: nb-<day>-<stream> (nb-<day>-all for the shared night).
 
+Start time: nb_schedule.json "start" (20:30); in Ramadan the app_config 'ramadan' "nb_start" (21:45, SQL 121), read
+from Supabase (public anon read) so new Ramadan dates need no code change; without Supabase:
+tools/autopilot/data/ramadan.json. A published day whose start time no longer matches (Ramadan dates moved after
+the moon sighting) is RE-TIMED: same questions, new starts_at / replay_until in its public day file (kl-live gets
+the new time through schedule.json; arm_nb.py passes it when arming).
+
   python tools/nb/build_nb.py --out _nb_out                       # CI: sources from Supabase, files from the CDN
   python tools/nb/build_nb.py --sources-json s.json --out _nb_out --days 7
 """
@@ -24,8 +30,11 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import random
 import sys
+import time
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,6 +64,56 @@ def starts_at_ms(day: dt.date, hhmm: str) -> int:
     return int(dt.datetime(day.year, day.month, day.day, h, m, tzinfo=ALGIERS).timestamp() * 1000)
 
 
+def day_start_ms(day: dt.date) -> int:
+    """The Night Battle start of [day]: 20:30, Ramadan 21:45 (day_sim.nb_start = the ONE rule)."""
+    return starts_at_ms(day, day_sim.fmt(day_sim.nb_start(day)))
+
+
+def supabase_headers(key: str) -> dict:
+    """Supabase key migration (9 Dec): new sb_ keys are not JWTs -> `apikey` only; a legacy JWT (eyJ...) also as
+    Bearer, as before."""
+    h = {'apikey': key}
+    if key.startswith('eyJ'):
+        h['authorization'] = f'Bearer {key}'
+    return h
+
+
+def load_ramadan(log: list[str]) -> None:
+    """app_config 'ramadan' (live dates, SQL 121) when Supabase answers, else data/ramadan.json. Sets day_sim.RAMADAN
+    so every time below follows it."""
+    url, key = os.environ.get('SUPABASE_URL', '').rstrip('/'), os.environ.get('SUPABASE_ANON_KEY', '')
+    if not url or not key:
+        log.append('Ramadan: tools/autopilot/data/ramadan.json (no Supabase settings)')
+        return
+    try:
+        req = urllib.request.Request(f'{url}/rest/v1/app_config?key=eq.ramadan&select=value',
+                                     headers=supabase_headers(key))
+        with urllib.request.urlopen(req, timeout=30) as r:
+            rows = json.loads(r.read().decode('utf-8'))
+        if rows and isinstance(rows[0].get('value'), dict):
+            day_sim.RAMADAN = rows[0]['value']
+            log.append(f'Ramadan: app_config ({day_sim.RAMADAN.get("from")} .. {day_sim.RAMADAN.get("to")})')
+        else:
+            log.append('Ramadan: app_config has no ramadan row (SQL 121 not run): data/ramadan.json')
+    except Exception as e:  # never stops the builder: the file has the same estimate
+        log.append(f'Ramadan: app_config not readable ({type(e).__name__}): data/ramadan.json')
+
+
+def retime(doc: dict, day: dt.date, nb: dict, now_ms: int) -> list[str]:
+    """A published day file whose start time is not the expected one any more (Ramadan dates moved): new starts_at
+    and replay_until, same games. Never a game that starts within 15 minutes or already started. Returns the ids."""
+    want = day_start_ms(day)
+    moved = []
+    for g in doc.get('games') or []:
+        old = g.get('starts_at')
+        if not isinstance(old, int) or old == want or old - 15 * 60000 <= now_ms or want - 15 * 60000 <= now_ms:
+            continue
+        g['starts_at'] = want
+        g['replay_until'] = want + int(nb.get('replay_hours', 24)) * 3600000
+        moved.append(g['id'])
+    return moved
+
+
 def plan_day(day: dt.date, nb: dict, has_subject) -> tuple[list[dict], list[str]]:
     """The games of one day: [{'id', 'streams', 'subject', 'n', 'bac_night', 'shared'}], notes.
     has_subject(stream_or_None, subject) -> bool tells whether a pool exists."""
@@ -72,7 +131,7 @@ def plan_day(day: dt.date, nb: dict, has_subject) -> tuple[list[dict], list[str]
         n = nb['questions']['exam_week']
         notes.append(f'exam week ({day_sim.exam_week(day)}): {n} questions')
     if day_sim.ramadan(day):
-        notes.append('Ramadan: the founder decides the time (part 2); built at the normal time')
+        notes.append(f'Ramadan: starts at {day_sim.fmt(day_sim.nb_start(day))} (after tarawih)')
     d = day.isoformat()
     if rot.get('shared'):
         cycle = rot['shared_cycle']
@@ -233,7 +292,7 @@ def build_game(g: dict, day: dt.date, pools: Pools, exclude: set[str], log: list
         out_q.append(q)
     return {'schema': SCHEMA, 'id': g['id'], 'day': day.isoformat(), 'streams': g['streams'], 'subject': g['subject'],
             'bac_night': g['bac_night'], 'shared': g['shared'], 'grand': g['bac_night'],
-            'starts_at': starts_at_ms(day, pools.nb['start']), 'questions': out_q, 'golden_teaser': None,
+            'starts_at': day_start_ms(day), 'questions': out_q, 'golden_teaser': None,
             'figs': [i for i, q in enumerate(out_q) if q.get('fig')]}
 
 
@@ -260,6 +319,7 @@ def main(argv=None) -> int:
     ap.add_argument('--start', help='first day, default today in Algiers')
     ap.add_argument('--days', type=int, default=DAYS)
     ap.add_argument('--schedule', default=str(ROOT / 'tools/autopilot/data/nb_schedule.json'))
+    ap.add_argument('--now-ms', type=int, help=argparse.SUPPRESS)  # tests
     a = ap.parse_args(argv)
 
     nb = json.loads(Path(a.schedule).read_text(encoding='utf-8'))
@@ -276,13 +336,22 @@ def main(argv=None) -> int:
         d5_days[stream] = (fetch.json(f'v1/daily5/{stream}/index.json', optional=True) or {}).get('days') or {}
 
     log: list[str] = []
-    report = [f'# Night Battle builder ({start} + {a.days} days, switch {"ON" if nb.get("enabled") else "OFF"})', '']
-    built, kept, empty = [], [], []
+    ram: list[str] = []
+    load_ramadan(ram)
+    report = [f'# Night Battle builder ({start} + {a.days} days, switch {"ON" if nb.get("enabled") else "OFF"})',
+              *ram, '']
+    built, kept, empty, retimed = [], [], [], []
+    now_ms = a.now_ms if a.now_ms is not None else int(time.time() * 1000)
     for i in range(a.days):
         day = start + dt.timedelta(days=i)
         d = day.isoformat()
         if d in index['days']:
             kept.append(d)
+            doc = fetch.json(f'v1/nb/{d}.json', optional=True)
+            moved = retime(doc, day, nb, now_ms) if isinstance(doc, dict) else []
+            if moved:
+                write(out / f'public/v1/nb/{d}.json', doc)
+                retimed.append(f'{d}: {", ".join(moved)} -> {day_sim.fmt(day_sim.nb_start(day))}')
             continue
         games, notes = plan_day(day, nb, pools.has)
         cut = (day - dt.timedelta(days=NO_REPEAT_DAYS)).isoformat()
@@ -322,6 +391,7 @@ def main(argv=None) -> int:
     write(out / 'private/live/schedule.json', {'schema': SCHEMA, 'games': sched})
 
     report += ['', f'built {len(built)} days, no game {len(empty)} days, kept (already published) {len(kept)} days',
+               f're-timed (start time changed, same questions): {len(retimed)}'] + [f'  - {x}' for x in retimed] + [
                f'swaps / problems: {len(log)}'] + [f'  - {x}' for x in log[:200]]
     (out / 'report.md').write_text('\n'.join(report), encoding='utf-8')
     print('\n'.join(report))

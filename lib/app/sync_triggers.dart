@@ -5,12 +5,18 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/auth/auth_repository.dart';
+import '../core/config/phase2_flags.dart';
+import '../data/channels/channel_reads.dart';
+import '../data/channels/channels_repository.dart';
 import '../core/connectivity/connectivity.dart';
+import '../core/device/device_class.dart';
 import '../core/supabase/supabase_bootstrap.dart';
 import '../data/learning/feed_queue_provider.dart';
 import '../core/l10n/locale_controller.dart';
 import '../data/profile/waitlist_check.dart';
+import '../data/providers.dart' show kampusApiProvider;
 import '../data/push/push_registration.dart';
+import '../data/reminders/exact_reminders.dart';
 import '../data/reminders/reminder_controller.dart';
 import '../data/sync/sync_controller.dart';
 import 'router.dart';
@@ -33,6 +39,7 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     with WidgetsBindingObserver {
   Timer? _timer;
   Timer? _reminders;
+  Timer? _firstSync;
   final _rnd = math.Random();
 
   /// B04: every 13-17 minutes (phones never call all at the same minute).
@@ -51,7 +58,13 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     WidgetsBinding.instance.addObserver(this);
     _scheduleTick();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _sync();
+      // weak phone: let Home finish drawing (cached data) before the
+      // first sync starts decoding server answers on the same thread
+      if (ref.read(deviceLowEndProvider)) {
+        _firstSync = Timer(const Duration(seconds: 2), _sync);
+      } else {
+        _sync();
+      }
       // Reminders start a moment after the first frame (never before Home).
       _reminders = Timer(const Duration(seconds: 1), _startReminders);
     });
@@ -61,7 +74,10 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     if (!mounted || !ref.read(isSignedInProvider)) {
       return;
     }
-    unawaited(ref.read(reminderControllerProvider.notifier).start());
+    // both read now: the .then may run after this widget is gone
+    final reminders = ref.read(reminderControllerProvider.notifier);
+    final exact = ref.read(exactRemindersProvider.notifier);
+    unawaited(reminders.start().then((_) => exact.start()));
     unawaited(ref.read(pushTokenSyncProvider)());
     unawaited(syncWaitlistCheck(ref.read(sharedPrefsProvider)));
   }
@@ -70,6 +86,7 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
   void dispose() {
     _timer?.cancel();
     _reminders?.cancel();
+    _firstSync?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -80,11 +97,16 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
       _sync();
       if (mounted && ref.read(isSignedInProvider)) {
         unawaited(ref.read(reminderControllerProvider.notifier).appOpened());
+        // the student may have changed "Alarms & reminders" in the phone settings: re-check and replan
+        unawaited(ref.read(exactRemindersProvider.notifier).recheckExact());
       }
     }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       _saveFeed();
+      if (mounted && ref.read(phase2FlagsProvider).channels) {
+        unawaited(ref.read(channelReadStoreProvider).flush(force: true));
+      }
     }
   }
 
@@ -95,6 +117,14 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     // B04: automatic pass (resume, timer, network back): a full pass at
     // most every 5 minutes; in between only unsent answers go out.
     ref.read(syncControllerProvider.notifier).syncNow(auto: true);
+    // channel joins / bells and channel taps (reactions, votes, reports)
+    // waiting on the phone: sent quietly (nothing when nothing waits)
+    if (ref.read(phase2FlagsProvider).channels) {
+      unawaited(ref.read(myChannelsProvider.notifier).flush(force: true));
+      unawaited(ref.read(channelsRepositoryProvider).flush());
+      // read positions (SQL 131): batched, quiet before the SQL runs
+      unawaited(ref.read(channelReadStoreProvider).flush(force: true));
+    }
   }
 
   void _saveFeed() {
@@ -109,6 +139,20 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
 
   @override
   Widget build(BuildContext context) {
+    listenExactReminderTriggers(ref);
+    // D16: the push token reaches the server for the account as soon as
+    // there is one (sign-in after start, a guest becoming an account, the
+    // backend ready after the 1 s start on a slow phone)
+    ref.listen(authControllerProvider.select((a) => a.userId), (prev, next) {
+      if (next != null && prev != next) {
+        unawaited(ref.read(pushTokenSyncProvider)());
+      }
+    });
+    ref.listen(kampusApiProvider, (prev, next) {
+      if (prev == null && next != null) {
+        unawaited(ref.read(pushTokenSyncProvider)());
+      }
+    });
     ref.listen<bool>(isOnlineProvider, (previous, next) {
       if (previous == false && next) {
         _sync();

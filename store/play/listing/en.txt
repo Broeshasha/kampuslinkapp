@@ -1,0 +1,59 @@
+[title]
+Fhemt: Bac Algeria
+[short]
+Bac lessons, games, mock exams and a live evening quiz. Works offline.
+[full]
+Fhemt (فهمت, "I understood") helps lycée 3AS students in Algeria prepare for the bac, a little every day.
+
+LESSONS FOR YOUR STREAM
+• Lessons for each bac subject, chapter by chapter, following the Algerian programme.
+• Lessons are in Arabic, like the bac, most of them also in English. The app itself speaks Arabic, French or English.
+• Maths, physics and chemistry formulas and figures shown clearly.
+• Today: Experimental sciences and Mathematics. Other streams are not covered yet.
+
+LEARN BY PLAYING
+• Each chapter is a world with 10 levels and stars.
+• Play against the Fhemt bot. It is a program, not a person, and the app always says so.
+• Replay any level you unlocked. Your best stars are kept.
+
+NIGHT BATTLE: A LIVE QUIZ IN THE EVENING
+• At 20:30, Saturday to Thursday (no game on Friday; later in Ramadan).
+• Same questions for everyone in your stream, a live board after each question.
+• Only usernames are shown. No real names, no chat.
+• Missed it? Replay yesterday's game the next day (not ranked).
+
+TODAY'S CHALLENGE
+• 5 bac-level questions a day, in a few minutes.
+• Keep your streak day after day. Freezes protect it on a busy day.
+
+MOCK BAC EXAMS
+• Full mock papers with a timer, like exam day.
+• Then the correction: step-by-step solutions and the marking scheme.
+• Many exercises are taken from real past bac papers.
+
+QUICK REVISION
+• Flash cards and short questions from the lessons you opened (Reels).
+• Tap to see the answer, swipe for the next one.
+
+STUDY WITHOUT INTERNET
+• Download your lessons once. Lessons, cards and loaded games work offline.
+• Your answers, stars and streak are sent when you are back online.
+
+REMINDERS AT YOUR TIME
+• You choose the time.
+• Never at night, never during school hours, never around Maghrib.
+
+SUBJECT CHANNELS
+• Each day: a question, the lesson of the day, a card and the answer.
+• React with an emoji. There is no chat.
+
+CHALLENGE A FRIEND
+• Play 5 questions and share a link. Your friend plays the same 5.
+
+MADE FOR STUDENTS, MADE SAFE
+• Username only: no real name, no school name, no phone number.
+• No ads. Nothing is sold for money.
+• Report a mistake in any question or card in one tap.
+• Light mode for older phones.
+
+Fhemt was called KampusLink before. Your account and your progress stay the same.

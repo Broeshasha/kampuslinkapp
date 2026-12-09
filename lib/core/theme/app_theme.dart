@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
 
+import 'palette.dart';
 import 'tokens.dart';
 
-/// Brand reference (the dark identity). Screens do NOT use these directly:
+/// Brand reference (the dark identity), from FPalette (palette.dart). Screens do NOT use these directly:
 /// they read `context.kc` so light and dark both work (D-011).
 abstract final class AppColors {
-  static const background = Color(0xFF0E0F11);
-  static const surface = Color(0xFF17181B);
-  static const border = Color(0xFF24262A);
-  static const accent = Color(0xFF3E7BFA);
-  static const textPrimary = Color(0xFFF2F3F5);
-  static const textSecondary = Color(0xFFA6A9B0);
-  static const official = Color(0xFF2FA86B);
-  static const verified = Color(0xFF3E7BFA);
-  static const community = Color(0xFFE0A937);
-  static const danger = Color(0xFFD9534F);
+  static const background = FPalette.dBg;
+  static const surface = FPalette.dSurface;
+  static const border = FPalette.dHairline;
+  static const accent = FPalette.dBrand;
+  static const textPrimary = FPalette.dText;
+  static const textSecondary = FPalette.dTextSoft;
+  static const official = FPalette.dSuccess;
+  static const verified = FPalette.dBrand;
+  static const community = FPalette.dCommunity;
+  static const danger = FPalette.dDanger;
 }
 
 /// Semantic colours for one brightness. Read with `context.kc`.
@@ -46,43 +47,43 @@ class KampusColors extends ThemeExtension<KampusColors> {
   final Color official, community, danger, success, warning, xp, streak;
 
   static const dark = KampusColors(
-    background: Color(0xFF0E0F11),
-    surface: Color(0xFF17181B),
-    surfaceRaised: Color(0xFF1F2024),
-    border: Color(0xFF24262A),
-    accent: Color(0xFF3E7BFA),
-    onAccent: Color(0xFFFFFFFF),
-    accentText: Color(0xFF6A98FB),
-    accentAlt: Color(0xFF7C8CF8),
-    textPrimary: Color(0xFFF2F3F5),
-    textSecondary: Color(0xFFA6A9B0),
-    official: Color(0xFF2FA86B),
-    community: Color(0xFFE0A937),
-    danger: Color(0xFFD9534F),
-    success: Color(0xFF2FA86B),
-    warning: Color(0xFFF28C38),
-    xp: Color(0xFFE0A937),
-    streak: Color(0xFFF28C38),
+    background: FPalette.dBg,
+    surface: FPalette.dSurface,
+    surfaceRaised: FPalette.dRaised,
+    border: FPalette.dHairline,
+    accent: FPalette.dBrand,
+    onAccent: FPalette.ink,
+    accentText: FPalette.dBrandText,
+    accentAlt: FPalette.dAccentAlt,
+    textPrimary: FPalette.dText,
+    textSecondary: FPalette.dTextSoft,
+    official: FPalette.dSuccess,
+    community: FPalette.dCommunity,
+    danger: FPalette.dDanger,
+    success: FPalette.dSuccess,
+    warning: FPalette.dWarning,
+    xp: FPalette.dXp,
+    streak: FPalette.spark,
   );
 
   static const light = KampusColors(
-    background: Color(0xFFF5F6F8),
-    surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFFFFFFF),
-    border: Color(0xFFE2E4E8),
-    accent: Color(0xFF2357D9),
-    onAccent: Color(0xFFFFFFFF),
-    accentText: Color(0xFF2357D9),
-    accentAlt: Color(0xFF5B5BD6),
-    textPrimary: Color(0xFF121317),
-    textSecondary: Color(0xFF5A5F69),
-    official: Color(0xFF1E7D4E),
-    community: Color(0xFF8F6508),
-    danger: Color(0xFFB83431),
-    success: Color(0xFF1E7D4E),
-    warning: Color(0xFFB4561A),
-    xp: Color(0xFF8F6508),
-    streak: Color(0xFFB4561A),
+    background: FPalette.lBg,
+    surface: FPalette.lSurface,
+    surfaceRaised: FPalette.lRaised,
+    border: FPalette.lHairline,
+    accent: FPalette.lBrand,
+    onAccent: FPalette.white,
+    accentText: FPalette.lBrandText,
+    accentAlt: FPalette.lAccentAlt,
+    textPrimary: FPalette.lText,
+    textSecondary: FPalette.lTextSoft,
+    official: FPalette.lSuccess,
+    community: FPalette.lCommunity,
+    danger: FPalette.lDanger,
+    success: FPalette.lSuccess,
+    warning: FPalette.lWarning,
+    xp: FPalette.lXp,
+    streak: FPalette.lFlame,
   );
 
   /// Accent to violet neighbour: primary buttons, streak, highlights.
@@ -124,7 +125,7 @@ class KampusColors extends ThemeExtension<KampusColors> {
     border: border,
     accent: a,
     onAccent: onAccent,
-    accentText: dark ? (Color.lerp(a, const Color(0xFFFFFFFF), 0.25) ?? a) : a,
+    accentText: dark ? (Color.lerp(a, FPalette.white, 0.25) ?? a) : a,
     accentAlt: accentAlt,
     textPrimary: textPrimary,
     textSecondary: textSecondary,
@@ -199,6 +200,16 @@ abstract final class AppTheme {
         foregroundColor: c.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
+        // pushed pages (settings, a module, the NB lobby...): one title
+        // size and weight everywhere (UI review 6 Dec); tab roots use 22
+        titleTextStyle: TextStyle(
+          fontFamily: KFonts.family,
+          fontFamilyFallback: KFonts.fallback,
+          fontSize: 20,
+          height: 28 / 20,
+          fontWeight: FontWeight.w700,
+          color: c.textPrimary,
+        ),
       ),
       cardTheme: CardThemeData(
         color: c.surface,
@@ -213,7 +224,11 @@ abstract final class AppTheme {
         backgroundColor: c.surface,
         selectedColor: indicator,
         side: BorderSide(color: c.border),
-        labelStyle: TextStyle(color: c.textPrimary),
+        labelStyle: TextStyle(
+          fontFamily: KFonts.family,
+          fontFamilyFallback: KFonts.fallback,
+          color: c.textPrimary,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KRadius.chip),
         ),
@@ -231,6 +246,8 @@ abstract final class AppTheme {
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
+            fontFamily: KFonts.family,
+            fontFamilyFallback: KFonts.fallback,
             fontSize: 12,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w700
@@ -248,17 +265,28 @@ abstract final class AppTheme {
         selectedIconTheme: IconThemeData(color: c.accentText),
         unselectedIconTheme: IconThemeData(color: c.textSecondary),
         selectedLabelTextStyle: TextStyle(
+          fontFamily: KFonts.family,
+          fontFamilyFallback: KFonts.fallback,
           color: c.accentText,
           fontWeight: FontWeight.w700,
         ),
-        unselectedLabelTextStyle: TextStyle(color: c.textSecondary),
+        unselectedLabelTextStyle: TextStyle(
+          fontFamily: KFonts.family,
+          fontFamilyFallback: KFonts.fallback,
+          color: c.textSecondary,
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: c.accent,
           foregroundColor: c.onAccent,
           minimumSize: const Size(48, 52),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(
+            fontFamily: KFonts.family,
+            fontFamilyFallback: KFonts.fallback,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(KRadius.button),
           ),

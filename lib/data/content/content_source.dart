@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 
+import '../../core/analytics/analytics.dart';
+import '../../core/json/json_isolate.dart';
 import '../../core/logging/logger.dart';
 import 'lang_filter.dart';
 
@@ -172,16 +173,19 @@ class ContentSource {
 
   void _blame(Object error, String what) {
     appLog.warn('cdn: $what failed ($error) - Supabase used');
+    Analytics.log('content_fallback', {'what': what.split(' ').first});
     breaker.failure();
   }
 
   Future<Object?> _get(String path, {String? sha}) async {
     final bytes = await cdnGet(Uri.parse('$cdnBaseUrl$path'))
         .timeout(cdnTimeout);
-    if (sha != null && sha256.convert(bytes).toString() != sha) {
+    // big lessons: hash + decode off the UI thread (weak phones)
+    try {
+      return await decodeJsonBytes(bytes, sha: sha);
+    } on JsonHashMismatch {
       throw CdnError('hash mismatch $path');
     }
-    return jsonDecode(utf8.decode(bytes));
   }
 
   Future<String?> _usablePath(int moduleId) async {

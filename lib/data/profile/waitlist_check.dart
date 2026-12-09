@@ -1,4 +1,5 @@
-import 'dart:ui' show Color, DartPluginRegistrant;
+import 'package:kampuslink/core/theme/palette.dart';
+import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
@@ -8,6 +9,8 @@ import 'package:workmanager/workmanager.dart';
 
 import '../../core/logging/logger.dart';
 import '../../core/supabase/supabase_bootstrap.dart';
+import '../reminders/exact_reminders.dart'
+    show exactTask, runExactRemindersTask;
 import '../reminders/reminder_notifier.dart'
     show reminderLargeIcon, reminderSmallIcon;
 import 'offers.dart';
@@ -21,10 +24,14 @@ const waitlistPayload = 'waitlist';
 const waitlistNotifiedKey = 'waitlist_notified_v1';
 const _waitlistNotificationId = 7200;
 
+/// University = FROZEN (founder, Dec 2026): only a bac stream (GE, LP, LE)
+/// can open now; an old university waitlist entry is never announced (its
+/// tap would lead to a bac-only onboarding).
 bool waitlistNowOffered(OnboardingOffers offers, WaitlistEntry? entry) =>
     entry != null &&
     entry.specialityId != null &&
-    offers.offers(entry.specialityId, entry.year);
+    // opened = its first subject is published
+    offers.bacStreams.any((b) => b.id == entry.specialityId && b.active);
 
 ({String title, String body}) waitlistTexts(
   String lang,
@@ -32,15 +39,15 @@ bool waitlistNowOffered(OnboardingOffers offers, WaitlistEntry? entry) =>
 ) => switch (lang) {
   'ar' => (
     title:
-        '$name \u0645\u062a\u0648\u0641\u0631 \u0627\u0644\u0622\u0646 \u0639\u0644\u0649 KampusLink',
+        '$name \u0645\u062a\u0648\u0641\u0631 \u0627\u0644\u0622\u0646 \u0639\u0644\u0649 \u0641\u0647\u0645\u062a',
     body: '\u0627\u0636\u063a\u0637 \u0644\u0627\u062e\u062a\u064a\u0627\u0631 \u0633\u0646\u062a\u0643 \u0648\u0627\u0644\u0628\u062f\u0621.',
   ),
   'en' => (
-    title: '$name is now on KampusLink',
+    title: '$name is now on Fhemt',
     body: 'Tap to choose your year and start.',
   ),
   _ => (
-    title: '$name est maintenant sur KampusLink',
+    title: '$name est maintenant sur Fhemt',
     body: 'Appuie pour choisir ton ann\u00e9e et commencer.',
   ),
 };
@@ -50,6 +57,10 @@ bool waitlistNowOffered(OnboardingOffers offers, WaitlistEntry? entry) =>
 void waitlistCallbackDispatcher() {
   Workmanager().executeTask((task, input) async {
     try {
+      if (task == exactTask) {
+        await runExactRemindersTask(); // Night Battle reminders (daily)
+        return true;
+      }
       await runWaitlistCheck();
     } catch (_) {
       // Never fail the job: it simply runs again tomorrow.
@@ -97,11 +108,11 @@ Future<void> runWaitlistCheck() async {
     const NotificationDetails(
       android: AndroidNotificationDetails(
         'kampuslink_news',
-        'KampusLink',
+        'Fhemt',
         importance: Importance.defaultImportance,
         icon: reminderSmallIcon,
         largeIcon: DrawableResourceAndroidBitmap(reminderLargeIcon),
-        color: Color(0xFF3E7BFA),
+        color: FPalette.legacyBlue,
       ),
     ),
     payload: waitlistPayload,

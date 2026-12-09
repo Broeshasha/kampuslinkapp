@@ -103,7 +103,7 @@ abstract class AppLocalizations {
   /// App name, never translated
   ///
   /// In en, this message translates to:
-  /// **'KampusLink'**
+  /// **'Fhemt'**
   String get appTitle;
 
   /// No description provided for @practiceTitle.
@@ -325,7 +325,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateAvailable.
   ///
   /// In en, this message translates to:
-  /// **'A new version of KampusLink is available.'**
+  /// **'A new version of Fhemt is ready.'**
   String get updateAvailable;
 
   /// No description provided for @webStorageWarning.
@@ -1573,7 +1573,7 @@ abstract class AppLocalizations {
   /// No description provided for @pendingSync.
   ///
   /// In en, this message translates to:
-  /// **'{count} changes waiting to sync'**
+  /// **'{count, plural, =1{1 change waiting to sync} other{{count} changes waiting to sync}}'**
   String pendingSync(int count);
 
   /// No description provided for @aboutTitle.
@@ -1777,13 +1777,13 @@ abstract class AppLocalizations {
   /// No description provided for @updateTitle.
   ///
   /// In en, this message translates to:
-  /// **'A new version is needed'**
+  /// **'A new version is ready'**
   String get updateTitle;
 
   /// No description provided for @updateBody.
   ///
   /// In en, this message translates to:
-  /// **'This version of KampusLink is too old to keep your progress safe. Please update to continue.'**
+  /// **'A new version of Fhemt is ready. Update to keep playing.'**
   String get updateBody;
 
   /// No description provided for @caseLabel.
@@ -1945,7 +1945,7 @@ abstract class AppLocalizations {
   /// No description provided for @remindersDeniedHint.
   ///
   /// In en, this message translates to:
-  /// **'Notifications are blocked for KampusLink. To get reminders, open your phone Settings > Apps > KampusLink > Notifications and turn them on.'**
+  /// **'Notifications are blocked for Fhemt. To get reminders, open your phone Settings > Apps > Fhemt > Notifications and turn them on.'**
   String get remindersDeniedHint;
 
   /// No description provided for @reviewTitle.
@@ -2047,13 +2047,13 @@ abstract class AppLocalizations {
   /// No description provided for @comingSoonBody.
   ///
   /// In en, this message translates to:
-  /// **'We\'ll tell you as soon as {name} is on KampusLink.'**
+  /// **'We\'ll tell you as soon as {name} is on Fhemt.'**
   String comingSoonBody(String name);
 
   /// No description provided for @comingSoonBodyGeneric.
   ///
   /// In en, this message translates to:
-  /// **'We\'ll tell you as soon as your speciality is on KampusLink.'**
+  /// **'We\'ll tell you as soon as your speciality is on Fhemt.'**
   String get comingSoonBodyGeneric;
 
   /// No description provided for @comingSoonChange.
@@ -2095,13 +2095,13 @@ abstract class AppLocalizations {
   /// No description provided for @remindersBatteryTip.
   ///
   /// In en, this message translates to:
-  /// **'Reminder late or missing? Set KampusLink to Unrestricted: Settings > Apps > KampusLink > Battery.'**
+  /// **'Reminder late or missing? Set Fhemt to Unrestricted: Settings > Apps > Fhemt > Battery.'**
   String get remindersBatteryTip;
 
   /// No description provided for @shareApp.
   ///
   /// In en, this message translates to:
-  /// **'Share KampusLink'**
+  /// **'Share Fhemt'**
   String get shareApp;
 
   /// No description provided for @shareAppHint.
@@ -2113,7 +2113,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareMessage.
   ///
   /// In en, this message translates to:
-  /// **'I revise my modules with KampusLink: 10 minutes a day, even offline. Join me!'**
+  /// **'I study for the bac with Fhemt: 10 minutes a day, even offline. Join me!'**
   String get shareMessage;
 
   /// No description provided for @shareCopy.
@@ -2293,7 +2293,7 @@ abstract class AppLocalizations {
   /// No description provided for @bacConsent.
   ///
   /// In en, this message translates to:
-  /// **'If you are under 18, a parent or guardian agrees to your use of KampusLink.'**
+  /// **'If you are under 18, a parent or guardian agrees to your use of Fhemt.'**
   String get bacConsent;
 
   /// No description provided for @bacStart.
@@ -2449,7 +2449,7 @@ abstract class AppLocalizations {
   /// No description provided for @howTitle.
   ///
   /// In en, this message translates to:
-  /// **'How to study with KampusLink'**
+  /// **'How to study with Fhemt'**
   String get howTitle;
 
   /// No description provided for @how1.
@@ -2607,6 +2607,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other streams are coming soon.'**
   String get bacOtherStreamsSoon;
+
+  /// No description provided for @examModeStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Question by question'**
+  String get examModeStep;
+
+  /// No description provided for @examModeStepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One question per screen, timed by its points. Time you save carries over.'**
+  String get examModeStepHint;
+
+  /// No description provided for @examModeFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full paper (real bac)'**
+  String get examModeFull;
+
+  /// No description provided for @examQuestionOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Question {n} of {total}'**
+  String examQuestionOf(int n, int total);
+
+  /// No description provided for @examExerciseText.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise text'**
+  String get examExerciseText;
+
+  /// No description provided for @examSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get examSkip;
+
+  /// No description provided for @examNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get examNext;
+
+  /// No description provided for @examQuestionTimeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Time\'s up for this question - next one.'**
+  String get examQuestionTimeUp;
+
+  /// No description provided for @examTimeSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'+{time} saved'**
+  String examTimeSaved(String time);
+
+  /// No description provided for @examTotalLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Total {time}'**
+  String examTotalLeft(String time);
+
+  /// No description provided for @examSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper finished'**
+  String get examSummaryTitle;
+
+  /// No description provided for @examSummaryLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} answered · {skipped} skipped · {late} out of time'**
+  String examSummaryLine(int done, int skipped, int late);
+
+  /// No description provided for @examCorrectNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct my answers'**
+  String get examCorrectNow;
 }
 
 class _AppLocalizationsDelegate

@@ -1,11 +1,27 @@
+import 'package:kampuslink/ui/fhemt/look.dart' show AccentWash;
+import 'package:kampuslink/core/theme/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/reels/reels_source.dart' show ReelScope;
+import '../../ui/fhemt/play_strings.dart';
+
+import '../../core/config/phase2_flags.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/failure_mapper.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../ui/fhemt/nav_bar.dart' show NavSubjectScope;
+import '../../ui/fhemt/tokens.dart'
+    show
+        FRadius,
+        FSubject,
+        FType,
+        FhemtColors,
+        FhemtThemeX,
+        fFont,
+        subjectForModule;
 import '../../data/catalog/catalog.dart';
 import '../../data/db/app_database.dart';
 import '../../data/lessons/lesson_content.dart';
@@ -15,9 +31,12 @@ import '../../data/sync/sync_controller.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/max_width.dart';
 import '../../ui/module_look.dart';
+import '../../ui/fhemt/games_strings.dart';
 import '../../ui/states.dart';
 import '../../render/math_text.dart';
 import '../assess/assess_entries.dart';
+import '../channels/channels_entry.dart';
+import '../games/games_pages.dart';
 import '../preview/preview_page.dart';
 import 'download_status.dart';
 import 'library_tab.dart';
@@ -44,7 +63,12 @@ class ModulePage extends ConsumerWidget {
         appBar: AppBar(),
         body: ErrorView(failure: mapError(error)),
       ),
-      _ => const Scaffold(body: LoadingView()),
+      _ => Scaffold(
+        appBar: AppBar(),
+        body: LoadingView(
+          onRetry: () => ref.invalidate(moduleProvider(moduleId)),
+        ),
+      ),
     };
   }
 }
@@ -61,7 +85,7 @@ class _ModuleScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final accent = moduleAccent(module.id);
+    final accent = context.fc.module(module.id);
     final title = Text(
       ltrName(context, module.name),
       maxLines: 1,
@@ -84,8 +108,52 @@ class _ModuleScaffold extends ConsumerWidget {
           )
         : null;
     if (bac) {
+      // Games A-C (switch p2_world_map): tabs Lessons | Play
+      if (ref.watch(phase2FlagsProvider).worldMap) {
+        final g = GamesStrings.of(context);
+        return NavSubjectScope(
+          subject: subjectForModule(module.id),
+          child: DefaultTabController(
+            length: 2,
+            // the subject colour fades smoothly into the page from the top
+            // (YouTube Music style); lite: flat page colour
+            child: AccentWash(
+              accent: accent,
+              end: 0.45,
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                appBar: AppBar(
+                  backgroundColor: Colors.transparent,
+                  title: title,
+                  actions: [
+                    ?drafts,
+                    // this subject's channel + its unread badge (if joined)
+                    ChannelsEntryButton(subject: subjectForModule(module.id)),
+                  ],
+                  bottom: _SubjectTabs(
+                    accent: accent,
+                    labels: [g.tabLessons, g.tabPlay],
+                  ),
+                ),
+                body: TabBarView(
+                  children: [
+                    _LessonsTab(module: module),
+                    GamesPlayTab(moduleId: module.id),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }
       return Scaffold(
-        appBar: AppBar(title: title, actions: [?drafts]),
+        appBar: AppBar(
+          title: title,
+          actions: [
+            ?drafts,
+            ChannelsEntryButton(subject: subjectForModule(module.id)),
+          ],
+        ),
         body: _LessonsTab(module: module),
       );
     }
@@ -95,8 +163,8 @@ class _ModuleScaffold extends ConsumerWidget {
         body: _LessonsTab(module: module),
         floatingActionButton: FloatingActionButton.extended(
           heroTag: 'chat-${module.id}',
-          backgroundColor: accent,
-          foregroundColor: Colors.white,
+          backgroundColor: FhemtColors.mainFill(accent),
+          foregroundColor: FhemtColors.onMain,
           onPressed: () => context.go('/modules/${module.id}/chat'),
           icon: const Icon(Icons.forum_rounded),
           label: Text(l10n.chatTitle),
@@ -129,6 +197,57 @@ class _ModuleScaffold extends ConsumerWidget {
   }
 }
 
+/// Fhemt tabs of a subject page (6 Dec): a soft segmented pill under the
+/// title, the chosen tab filled with the subject colour (white label, AA via
+/// [FhemtColors.mainFill]), no divider line, 48 dp high.
+class _SubjectTabs extends StatelessWidget implements PreferredSizeWidget {
+  const _SubjectTabs({required this.accent, required this.labels});
+
+  final Color accent;
+  final List<String> labels;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(48 + KSpace.sm * 2);
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final style = fFont(
+      FType.label.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        KSpace.lg,
+        KSpace.sm,
+        KSpace.lg,
+        KSpace.sm,
+      ),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: fc.surfaceSunken,
+          borderRadius: BorderRadius.circular(FRadius.pill),
+        ),
+        child: TabBar(
+          dividerHeight: 0,
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicator: BoxDecoration(
+            color: FhemtColors.mainFill(accent),
+            borderRadius: BorderRadius.circular(FRadius.pill),
+          ),
+          labelColor: FhemtColors.onMain,
+          unselectedLabelColor: fc.textSoft,
+          labelStyle: style,
+          unselectedLabelStyle: style,
+          splashBorderRadius: BorderRadius.circular(FRadius.pill),
+          tabs: [for (final l in labels) Tab(text: l, height: 40)],
+        ),
+      ),
+    );
+  }
+}
+
 class _LessonsTab extends ConsumerWidget {
   const _LessonsTab({required this.module});
 
@@ -140,8 +259,10 @@ class _LessonsTab extends ConsumerWidget {
     final busy = ref.watch(
       syncControllerProvider.select((s) => s.downloading.contains(module.id)),
     );
+    // C11: THIS module now, progress at once, error + Retry on failure
+    // (it was a whole-plan syncNow that silently waited behind a pass)
     void download() =>
-        ref.read(syncControllerProvider.notifier).syncNow(force: true);
+        ref.read(syncControllerProvider.notifier).downloadModule(module.id);
 
     // A module with some lessons stored is usable (lead brief 2, B4).
     return switch (ref.watch(lessonsProvider(module.id))) {
@@ -159,7 +280,9 @@ class _LessonsTab extends ConsumerWidget {
         onDownload: download,
       ),
       AsyncError(:final error) => ErrorView(failure: mapError(error)),
-      _ => const LoadingView(),
+      _ => LoadingView(
+        onRetry: () => ref.invalidate(lessonsProvider(module.id)),
+      ),
     };
   }
 }
@@ -225,7 +348,7 @@ class _LessonList extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
     final lang = Localizations.localeOf(context).languageCode;
-    final accent = moduleAccent(module.id);
+    final accent = context.fc.module(module.id);
     final done = items.where((i) => i.done).length;
     final children = <Widget>[
       _ModuleHeader(
@@ -241,7 +364,23 @@ class _LessonList extends StatelessWidget {
             : null,
       ),
       AssessEntries(moduleId: module.id),
+      // Home v2 (brief A): the subject's cards as full-screen Reels
+      Padding(
+        padding: const EdgeInsets.only(top: KSpace.sm),
+        child: SwipeCardsButton(
+          key: const ValueKey('swipe-cards-module'),
+          route: ReelScope(moduleId: module.id).route(),
+          wide: true,
+        ),
+      ),
     ];
+    // each chapter's lessons (its «Swipe cards» deck)
+    final unitLessons = <String?, List<int>>{};
+    for (final item in items) {
+      unitLessons
+          .putIfAbsent(lessonHeadline(item.lesson, lang).unitKey, () => [])
+          .add(item.lesson.id);
+    }
     String? currentUnit;
     var number = 0;
     for (final item in items) {
@@ -261,12 +400,25 @@ class _LessonList extends StatelessWidget {
                 bottom: KSpace.sm,
                 start: KSpace.xs,
               ),
-              child: MathText(
-                title,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: kc.textSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: MathText(
+                      title,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: kc.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  SwipeCardsButton(
+                    key: ValueKey('swipe-cards-${content.unitKey}'),
+                    route: ReelScope(
+                      moduleId: module.id,
+                      lessons: unitLessons[content.unitKey] ?? const [],
+                    ).route(),
+                  ),
+                ],
               ),
             ),
           );
@@ -322,15 +474,9 @@ class _ModuleHeader extends StatelessWidget {
       padding: const EdgeInsets.all(KSpace.lg),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(KRadius.card),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [
-            accent.withValues(alpha: 0.28),
-            accent.withValues(alpha: 0.06),
-          ],
-        ),
-        border: Border.all(color: accent.withValues(alpha: 0.35)),
+        // calm tinted card (colour pass 9 Dec): 10 % of the subject colour
+        // on the surface, no strong border; lite = the same, flat
+        color: context.fc.tint(accent, 0.10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -344,7 +490,13 @@ class _ModuleHeader extends StatelessWidget {
                   color: accent,
                   borderRadius: BorderRadius.circular(KRadius.chip),
                 ),
-                child: const Icon(Icons.menu_book_rounded, color: Colors.white),
+                // bac: the subject's icon (same as the Study list)
+                child: Icon(
+                  subjectForModule(module.id) == FSubject.general
+                      ? Icons.menu_book_rounded
+                      : subjectForModule(module.id).icon,
+                  color: FhemtColors.onColor(accent),
+                ),
               ),
               const SizedBox(width: KSpace.md),
               Expanded(
@@ -486,9 +638,12 @@ class _LessonTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Up to 6 lines (was 2): long bac lesson titles were cut
+                    // with "..." at text x1.3; the tile grows instead. A
+                    // line limit keeps formulas in their small list form.
                     MathText(
                       title,
-                      maxLines: 2,
+                      maxLines: 6,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w600),
@@ -543,7 +698,7 @@ class _StatusBadge extends StatelessWidget {
       return CircleAvatar(
         radius: 20,
         backgroundColor: accent,
-        child: const Icon(Icons.check_rounded, color: Colors.white),
+        child: const Icon(Icons.check_rounded, color: FPalette.white),
       );
     }
     return SizedBox(
@@ -569,6 +724,41 @@ class _StatusBadge extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// «Swipe cards»: this subject's / chapter's cards as full-screen Reels.
+class SwipeCardsButton extends StatelessWidget {
+  const SwipeCardsButton({super.key, required this.route, this.wide = false});
+
+  final String route;
+
+  /// The whole subject: a full-width button (a chapter: a small link).
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      PlayStrings.of(context).swipeCards,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    const icon = Icon(Icons.style_rounded, size: 20);
+    void open() => context.push(route);
+    if (wide) {
+      return OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        onPressed: open,
+        icon: icon,
+        label: label,
+      );
+    }
+    return TextButton.icon(
+      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+      onPressed: open,
+      icon: icon,
+      label: label,
     );
   }
 }

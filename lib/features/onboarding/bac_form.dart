@@ -145,6 +145,9 @@ class _BacFormState extends ConsumerState<BacForm> {
       return;
     }
     setState(() => _busy = true);
+    // The page can be replaced while we wait (onboarding moves on when the
+    // profile arrives): after an await use the app-wide container, never ref.
+    final container = ProviderScope.containerOf(context, listen: false);
     final result = await guard(
       () => api.setBacProfile(
         stream: stream,
@@ -155,11 +158,12 @@ class _BacFormState extends ConsumerState<BacForm> {
       ),
     );
     if (result is Ok) {
-      await ref.read(studyLevelProvider.notifier).save(year, null);
-      await ref.read(sharedPrefsProvider).remove(waitlistKey);
+      await container.read(studyLevelProvider.notifier)
+            .save(year, null, bac: true);
+      await container.read(sharedPrefsProvider).remove(waitlistKey);
       await cancelWaitlistCheck();
-      ref.invalidate(catalogProvider);
-      ref.invalidate(meProvider);
+      container.invalidate(catalogProvider);
+      container.invalidate(meProvider);
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -308,42 +312,6 @@ class _BacFormState extends ConsumerState<BacForm> {
               )
             : Text(l10n.bacStart),
       ),
-    );
-  }
-}
-
-/// "University or Bac?" - the first studies question.
-class TrackChoice extends StatelessWidget {
-  const TrackChoice({super.key, required this.onChoose});
-
-  final ValueChanged<String> onChoose;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context).textTheme;
-    Widget option(IconData icon, String text, String value) => Card(
-      child: ListTile(
-        leading: Icon(icon, size: 32),
-        title: Text(text, style: theme.titleMedium),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () => onChoose(value),
-      ),
-    );
-    return OnboardingStepLayout(
-      items: [
-        const SizedBox(height: KSpace.xxl),
-        Text(
-          l10n.trackQuestion,
-          style: theme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: KSpace.xl),
-        option(Icons.account_balance_rounded, l10n.trackUniversity, 'univ'),
-        const SizedBox(height: KSpace.sm),
-        option(Icons.school_rounded, l10n.trackBac, 'bac'),
-      ],
-      action: const SizedBox.shrink(),
     );
   }
 }

@@ -1,0 +1,15 @@
+{
+  "enabled": true,
+  "from": "2027-02-08",
+  "to": "2027-03-09",
+  "estimated": true,
+  "source": "Ministry of Religious Affairs calculated calendar 1448 (marw.gov.dz/media/calendrier/1448/Alger.pdf): 1 Ramadan = Mon 8 Feb 2027, 30 days to Tue 9 Mar, Eid al-Fitr Wed 10 Mar. Astronomy agrees (new moon 6 Feb 2027 ~16:00 UTC, crescent visible in Algeria on the evening of 7 Feb). Fixed by moon sighting: may move by 1 day. The founder confirms when Algeria announces.",
+  "nb_start": "21:45",
+  "nb_reminder_minutes_before": 10,
+  "night_quiet_from": "23:30",
+  "maghrib_quiet_before": 30,
+  "maghrib_quiet_after": 30,
+  "daily5_slots": {"after_school": "21:15", "after_dinner": "22:15", "late_evening": "22:45"},
+  "server_nudge": {"earliest": "22:00", "latest": "23:15"},
+  "channel_window": {"from": "22:00", "to": "23:15"}
+}

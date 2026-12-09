@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ import '../../data/providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/max_width.dart';
 import '../../ui/states.dart';
+import '../../ui/fhemt/haptics.dart';
 
 const _chatLangKey = 'chat_language';
 
@@ -191,7 +193,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final text = _input.text.trim();
     if (text.isEmpty) return;
     _input.clear();
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     await _repo.queue(_module, text);
     await _reloadLocal();
     await _flush();
@@ -473,9 +475,9 @@ class _Bubble extends StatelessWidget {
         m.lang != 'und' &&
         m.lang != uiLang &&
         DateTime.now().difference(m.createdAt) < const Duration(minutes: 3);
-    final fg = m.isMine ? Colors.white : kc.textPrimary;
+    final fg = m.isMine ? FPalette.white : kc.textPrimary;
     final quiet = m.isMine
-        ? Colors.white.withValues(alpha: 0.75)
+        ? FPalette.white.withValues(alpha: 0.75)
         : kc.textSecondary;
     return Align(
       alignment: m.isMine
@@ -619,7 +621,7 @@ class _PendingBubble extends StatelessWidget {
                       child: Text(
                         message.body,
                         style: TextStyle(
-                          color: failed ? kc.textPrimary : Colors.white,
+                          color: failed ? kc.textPrimary : FPalette.white,
                         ),
                       ),
                     ),
@@ -632,14 +634,14 @@ class _PendingBubble extends StatelessWidget {
                               ? Icons.error_outline_rounded
                               : Icons.schedule_rounded,
                           size: 12,
-                          color: failed ? kc.danger : Colors.white70,
+                          color: failed ? kc.danger : FPalette.white.withValues(alpha: 0.7),
                         ),
                         const SizedBox(width: 4),
                         Text(
                           failed ? l10n.chatFailed : l10n.chatSending,
                           style: TextStyle(
                             fontSize: 11,
-                            color: failed ? kc.danger : Colors.white70,
+                            color: failed ? kc.danger : FPalette.white.withValues(alpha: 0.7),
                           ),
                         ),
                       ],
@@ -711,8 +713,8 @@ class _Composer extends StatelessWidget {
                 const SizedBox(width: KSpace.sm),
                 IconButton.filled(
                   style: IconButton.styleFrom(
-                    backgroundColor: accent,
-                    foregroundColor: Colors.white,
+                    backgroundColor: FhemtColors.mainFill(accent),
+                    foregroundColor: FhemtColors.onMain,
                   ),
                   tooltip: l10n.chatSend,
                   onPressed: onSend,

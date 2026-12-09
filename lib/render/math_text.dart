@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../core/theme/app_theme.dart';
 import 'bare_math.dart';
@@ -25,6 +26,7 @@ List<InlineSpan> buildMathSpans(
   required KampusColors kc,
   required bool rtl,
   bool shrinkMath = false,
+  bool scrollMath = false,
   bool compact = false,
 }) {
   String ltr(String t) => rtl ? '\u2066$t\u2069' : t;
@@ -89,7 +91,9 @@ List<InlineSpan> buildMathSpans(
           ),
         );
       case SegmentKind.math:
-        spans.add(_mathSpan(s.text, base, ltr, shrinkMath, compact));
+        spans.add(
+          _mathSpan(s.text, base, ltr, shrinkMath, compact, scrollMath),
+        );
     }
   }
   return spans;
@@ -100,8 +104,9 @@ InlineSpan _mathSpan(
   TextStyle base,
   String Function(String) ltr,
   bool shrinkMath,
-  bool compact,
-) {
+  bool compact, [
+  bool scrollMath = false,
+]) {
   final src = normalizeLatexEscapes(latex);
   if (compact) {
     if (src.length > _compactPlainAbove) {
@@ -124,20 +129,124 @@ InlineSpan _mathSpan(
       ),
     );
   }
-  if (src.length > _longInline) {
+  // Narrow places (exams, practice): any formula may scroll sideways, so a
+  // formula wider than the line never overflows (320 px phone, big text).
+  if (scrollMath || src.length > _longInline) {
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: InlineMath(latex: src, style: base),
+      // LTR: in Arabic text the formula opens at its start (left), not
+      // scrolled to its end.
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: InlineMath(latex: src, style: base),
+        ),
       ),
     );
   }
+  // Short formulas sit on the text baseline as before; when one is still
+  // wider than the line (small phone, big text), it scrolls sideways
+  // instead of overflowing.
   return WidgetSpan(
     alignment: PlaceholderAlignment.baseline,
     baseline: TextBaseline.alphabetic,
-    child: InlineMath(latex: src, style: base),
+    child: InlineScroll(
+      child: InlineMath(latex: src, style: base),
+    ),
   );
+}
+
+/// [child] on one line that scrolls sideways when wider than the space,
+/// and keeps the child's text baseline (a plain scroll view has none, so
+/// the formula would sit too high in the sentence).
+class InlineScroll extends StatefulWidget {
+  const InlineScroll({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<InlineScroll> createState() => _InlineScrollState();
+}
+
+class _InlineScrollState extends State<InlineScroll> {
+  final _baseline = _BaselineBox();
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    // A formula reads left to right: it opens at its start in Arabic too.
+    textDirection: TextDirection.ltr,
+    child: _BaselineReader(
+      box: _baseline,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: _BaselineWriter(box: _baseline, child: widget.child),
+      ),
+    ),
+  );
+}
+
+class _BaselineBox {
+  double? value;
+}
+
+/// Inside the scroll view: remembers the child's baseline at each layout.
+class _BaselineWriter extends SingleChildRenderObjectWidget {
+  const _BaselineWriter({required this.box, super.child});
+
+  final _BaselineBox box;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderBaselineWriter(box);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderBaselineWriter renderObject,
+  ) => renderObject.box = box;
+}
+
+class _RenderBaselineWriter extends RenderProxyBox {
+  _RenderBaselineWriter(this.box);
+
+  _BaselineBox box;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    box.value = child?.getDistanceToBaseline(
+      TextBaseline.alphabetic,
+      onlyReal: true,
+    );
+  }
+}
+
+/// Around the scroll view: reports the remembered baseline to the text.
+class _BaselineReader extends SingleChildRenderObjectWidget {
+  const _BaselineReader({required this.box, super.child});
+
+  final _BaselineBox box;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderBaselineReader(box);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderBaselineReader renderObject,
+  ) => renderObject.box = box;
+}
+
+class _RenderBaselineReader extends RenderProxyBox {
+  _RenderBaselineReader(this.box);
+
+  _BaselineBox box;
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      box.value ?? super.computeDistanceToActualBaseline(baseline);
 }
 
 /// THE widget for any text that comes from content (titles, cards,
@@ -191,8 +300,13 @@ class MathText extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = wrapBareMath(normalizeLatexEscapes(text));
     if (!mayContainMath(t) && highlights.isEmpty) {
+      // RTL: the plain-text exceptions of bidi_math (e.g. a chemical
+      // formula ending in a charge sign) apply here too.
+      final rtlHere =
+          (textDirection ?? Directionality.maybeOf(context)) ==
+          TextDirection.rtl;
       return Text(
-        t,
+        rtlHere ? isolateMathRuns(t) : t,
         style: style,
         maxLines: maxLines,
         overflow: _overflow,

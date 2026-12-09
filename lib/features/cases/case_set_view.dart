@@ -1,9 +1,11 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import '../../ui/fhemt/haptics.dart';
+import '../../ui/fhemt/swipe.dart';
 
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
@@ -136,7 +138,7 @@ class _CaseSetViewState extends State<CaseSetView>
     }
     if (_commit >= 0 && _p.guess == null && i > _commit) {
       setState(() => _needGuess = true);
-      HapticFeedback.mediumImpact();
+      Haptics.medium();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _pages.hasClients) {
           _pages.animateToPage(
@@ -156,18 +158,22 @@ class _CaseSetViewState extends State<CaseSetView>
       _page = i;
       _needGuess = _needGuess && i == _commit;
     });
-    _save(
-      _p.copyWith(
-        reached: math.max(_p.reached, i),
-        finished: _p.finished || i == _last,
-      ),
-    );
+  }
+
+  /// After the swipe has settled (never in its frames): save how far the
+  /// student got (swipe kit, founder 9 Dec).
+  void _onSettled(int i) {
+    if (_commit >= 0 && _p.guess == null && i > _commit) return;
+    final reached = math.max(_p.reached, i);
+    final finished = _p.finished || i == _last;
+    if (reached == _p.reached && finished == _p.finished) return;
+    _save(_p.copyWith(reached: reached, finished: finished));
   }
 
   void _lock() {
     final choice = _choice;
     if (choice == null) return;
-    HapticFeedback.heavyImpact();
+    Haptics.heavy();
     setState(() => _needGuess = false);
     final correctIndex = _set.commitSlide?.correctIndex;
     _save(
@@ -181,7 +187,7 @@ class _CaseSetViewState extends State<CaseSetView>
 
   void _answer(CaseSlide s, int i) {
     if (_p.answers.containsKey(s.id)) return;
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     setState(() {});
     _save(_p.copyWith(answers: {..._p.answers, s.id: i}));
     // Quiz chains move on by themselves after each answer.
@@ -195,7 +201,7 @@ class _CaseSetViewState extends State<CaseSetView>
   }
 
   void _toggleSave() {
-    HapticFeedback.selectionClick();
+    Haptics.selection();
     setState(() {});
     _save(_p.copyWith(saved: !_p.saved));
   }
@@ -326,9 +332,11 @@ class _CaseSetViewState extends State<CaseSetView>
                           end: widget.fullBleed ? widget.endInset : 0,
                           bottom: widget.bottomInset,
                         ),
-                        child: PageView.builder(
+                        child: SwipePager(
+                          label: 'case slides',
                           controller: _pages,
                           onPageChanged: _onPage,
+                          onSettled: _onSettled,
                           itemCount: count,
                           itemBuilder: (context, i) {
                             final slide = _set.slides[i];
@@ -756,8 +764,8 @@ class _SlideBody extends StatelessWidget {
           if (!locked)
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: accent,
-                foregroundColor: Colors.white,
+                backgroundColor: FhemtColors.mainFill(accent),
+                foregroundColor: FhemtColors.onMain,
                 minimumSize: const Size.fromHeight(52),
               ),
               onPressed: choice == null ? null : onLock,
@@ -995,7 +1003,7 @@ class _Option extends StatelessWidget {
     final kc = context.kc;
     final color = switch (state) {
       _OptState.right => kc.success,
-      _OptState.wrong => kc.danger,
+      _OptState.wrong => context.fc.wrong,
       _ => selected ? accent : kc.border,
     };
     return Padding(
@@ -1023,7 +1031,7 @@ class _Option extends StatelessWidget {
                 else if (state == _OptState.right)
                   Icon(Icons.check_circle_rounded, color: kc.success)
                 else if (state == _OptState.wrong)
-                  Icon(Icons.cancel_rounded, color: kc.danger),
+                  Icon(Icons.cancel_rounded, color: context.fc.wrong),
               ],
             ),
           ),

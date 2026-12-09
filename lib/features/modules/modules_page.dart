@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/fhemt/skeleton.dart' show ListSkeleton;
+import '../../ui/fhemt/tokens.dart' show FType, FhemtThemeX;
 import '../../core/auth/auth_repository.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/failure_mapper.dart';
@@ -16,6 +19,7 @@ import '../../ui/max_width.dart';
 import '../../ui/states.dart';
 import '../../ui/sync_chip.dart';
 import '../auth/google_sign_in_button.dart';
+import '../channels/channels_entry.dart';
 import '../profile/semester_sheet.dart';
 import 'module_card.dart';
 
@@ -25,10 +29,18 @@ class ModulesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
     final signedIn = ref.watch(isSignedInProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.tabModules), actions: const [SyncChip()]),
+      appBar: AppBar(
+        // same name as its tab in the nav bar
+        // a tab root: the same title style as Me and Reels (FType.title)
+        title: Text(
+          FhemtStrings.of(context).tabStudy,
+          style: FType.title.copyWith(color: context.fc.text),
+        ),
+        // channels with their unread badge (only when joined: brief B7)
+        actions: const [ChannelsEntryButton(), SyncChip()],
+      ),
       body: signedIn ? const _ModulesBody() : const _SignInPrompt(),
     );
   }
@@ -78,14 +90,20 @@ class _ModulesBody extends ConsumerWidget {
     Future<void> refresh() =>
         ref.read(syncControllerProvider.notifier).syncNow(force: true);
     return modules.when(
-      loading: () => const LoadingView(),
+      // shimmering rows, not a spinner (premium feel); 5 s rule kept
+      loading: () => SlowGuard(
+        onRetry: () => ref.invalidate(modulesStreamProvider),
+        child: const ListSkeleton(),
+      ),
       error: (error, stack) => ErrorView(
         failure: mapError(error),
         onRetry: () => ref.invalidate(modulesStreamProvider),
       ),
       data: (list) {
         if (list.isEmpty) {
-          if (sync.running) return const LoadingView();
+          if (sync.running) {
+            return SlowGuard(onRetry: refresh, child: const ListSkeleton());
+          }
           return RefreshIndicator(
             onRefresh: refresh,
             child: ListView(
@@ -116,6 +134,39 @@ class _ModulesBody extends ConsumerWidget {
   }
 }
 
+/// University = FROZEN: "Fhemt is now focused on the bac. Your university
+/// content stays available here." Top of the Study tab of a 1.4.0
+/// university account; no button, no offer.
+class UniversityFrozenNote extends StatelessWidget {
+  const UniversityFrozenNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final kc = context.kc;
+    return Container(
+      key: const ValueKey('university-frozen-note'),
+      padding: const EdgeInsets.all(KSpace.md),
+      decoration: BoxDecoration(
+        color: kc.surface,
+        borderRadius: BorderRadius.circular(KRadius.card),
+        border: Border.all(color: kc.border),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline_rounded, color: kc.textSecondary),
+          const SizedBox(width: KSpace.md),
+          Expanded(
+            child: Text(
+              FhemtStrings.of(context).universityFrozenNote,
+              style: TextStyle(color: kc.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ModuleList extends ConsumerWidget {
   const _ModuleList({required this.modules, required this.downloading});
 
@@ -133,6 +184,12 @@ class _ModuleList extends ConsumerWidget {
     final semester = ref.watch(currentSemesterProvider);
     final catalog = ref.watch(catalogValueProvider);
     final children = <Widget>[
+      // University = FROZEN (founder, Dec 2026): a calm note, nothing new
+      if (ref.watch(isUniversityProvider))
+        const Padding(
+          padding: EdgeInsets.only(top: KSpace.lg),
+          child: UniversityFrozenNote(),
+        ),
       Padding(
         padding: const EdgeInsetsDirectional.only(
           top: KSpace.lg,

@@ -63,3 +63,18 @@ android/.kotlin/
 # Android build output (one report file was committed by mistake)
 android/build/
 test/render/failures/
+
+# Phase 1 local logs (may hold account ids)
+docs/claude/audit_cf.log
+docs/claude/audit_cf_tail.tmp
+tools/push/*.log
+backend/sql/local_test/*.log
+
+# signing keys: never commit
+**/*.jks
+**/*.keystore
+**/key.properties
+
+# Play Store pictures: made on the PC by tools/store/make_screenshots.ps1 (big files, never committed)
+/store/play/screenshots/
+/store/play/feature_graphic/

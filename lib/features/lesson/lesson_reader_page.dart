@@ -8,6 +8,7 @@ import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../ui/fhemt/tokens.dart' show FhemtColors, FhemtThemeX;
 import '../../data/db/app_database.dart';
 import '../../data/learning/learning_providers.dart';
 import '../../data/learning/progress_repository.dart';
@@ -24,7 +25,19 @@ import '../../ui/confetti.dart';
 import '../../ui/download_issue.dart';
 import '../../ui/states.dart';
 import '../../render/math_text.dart';
+import '../../core/config/phase2_flags.dart';
+import '../../data/unlock/unlock_stages.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/fhemt/play_strings.dart';
+import '../../data/games/games_providers.dart' show lessonCardCountProvider;
+import '../../data/reels/reels_source.dart' show ReelScope;
+import '../../data/resume/resume_store.dart';
 import '../cases/report_sheet.dart';
+import '../challenge/challenge_pages.dart' show challengeRouteFor;
+import '../daily5/fhemt_frame.dart';
+import '../games/games_pages.dart';
+import '../../data/catalog/catalog.dart' show isBacProvider;
+import '../../ui/fhemt/games/episode_widgets.dart' show TestYourselfButton;
 import '../home/study_activity.dart';
 
 /// The lesson reader: header, blocks, resume (MASTER_PLAN 7.7), text size,
@@ -119,6 +132,33 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
       _resumeId = position?.blockId;
       _loading = false;
     });
+    if (row != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _recordResume(row));
+    }
+  }
+
+  ResumeItem _resumeItem(String title) => ResumeItem(
+    kind: ResumeKind.lesson,
+    moduleId: widget.moduleId,
+    lessonId: widget.lessonId,
+    title: title,
+    at: DateTime.now(),
+  );
+
+  /// The resume bar: an opened lesson that is not done yet is «the last
+  /// unfinished lesson» (title in the language the student reads).
+  Future<void> _recordResume(LessonRow row) async {
+    if (!mounted) return;
+    final store = ref.read(resumeProvider.notifier);
+    final lang = Localizations.localeOf(context).languageCode;
+    final title = _contentFor(row, _i18n, _contentLang ?? lang).title;
+    final done = await guard(() => ref.read(lessonDoneProvider(row.id).future));
+    if (!mounted) return;
+    if (done case Ok(value: false)) {
+      await store.started(_resumeItem(title));
+    } else if (done case Ok(value: true)) {
+      await store.finished(_resumeItem(title));
+    }
   }
 
   void _onPosition(String blockId, double progress) {
@@ -147,7 +187,11 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
   }
 
   Future<void> _markDone(LessonRow row) async {
+    final unlock = ref.read(unlockProvider.notifier); // before the await
+    final resume = ref.read(resumeProvider.notifier);
     await guard(() => _progress.completeLesson(row.id));
+    unawaited(resume.finished(_resumeItem(''))); // gone from the resume bar
+    unawaited(unlock.studied()); // job 7
     if (mounted) setState(() => _celebrations++);
   }
 
@@ -230,7 +274,9 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
       AsyncData(:final value) => value,
       _ => false,
     };
-    final accent = moduleAccent(widget.moduleId);
+    final accent = context.fc.module(widget.moduleId);
+    final episode =
+        ref.watch(phase2FlagsProvider).episodeCards && ref.watch(isBacProvider);
     final resumeIndex = _resumeId == null
         ? -1
         : blocks.indexWhere((b) => '${b['id']}' == _resumeId);
@@ -302,7 +348,24 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                 targetId: blockId,
                 lessonId: widget.lessonId,
               ),
-              header: _LessonHeader(content: content, accent: accent),
+              header: episode
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Games C (switch p2_episode_cards)
+                        // app UI: the app's direction, not the lesson's
+                        Directionality(
+                          textDirection: Directionality.of(context),
+                          child: EpisodeTopCardFor(
+                            moduleId: widget.moduleId,
+                            lessonId: widget.lessonId,
+                            questions: _questions,
+                          ),
+                        ),
+                        _LessonHeader(content: content, accent: accent),
+                      ],
+                    )
+                  : _LessonHeader(content: content, accent: accent),
               footer: _LessonFooter(
                 done: done,
                 hasNext: _next != null,
@@ -311,6 +374,34 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                 onDone: () => _markDone(row),
                 onQuiz: _openQuiz,
                 onNext: _leave,
+                // job 6 (switch p2_challenge): challenge a friend on this chapter
+                onChallenge:
+                    ref.watch(phase2FlagsProvider).challenge &&
+                        ref.watch(unlockProvider).has(3)
+                    ? () => context.push(
+                        challengeRouteFor(widget.moduleId, row.unitJson),
+                      )
+                    : null,
+                // «Lock it in: 1 min of cards?» (this lesson's swipe cards)
+                onLockIn:
+                    (ref.watch(lessonCardCountProvider(row.id)).value ?? 0) >
+                            0 ||
+                        _questions > 0
+                    ? () => context.push(
+                        ReelScope(
+                          moduleId: widget.moduleId,
+                          lessons: [row.id],
+                        ).route(),
+                      )
+                    : null,
+                onTestYourself: episode && _questions >= 3
+                    ? () => startEpisodeGame(
+                        context,
+                        ref,
+                        widget.moduleId,
+                        widget.lessonId,
+                      )
+                    : null,
               ),
             ),
           ),
@@ -417,6 +508,9 @@ class _LessonFooter extends StatelessWidget {
     required this.onDone,
     required this.onQuiz,
     required this.onNext,
+    this.onChallenge,
+    this.onTestYourself,
+    this.onLockIn,
   });
 
   final bool done;
@@ -426,6 +520,13 @@ class _LessonFooter extends StatelessWidget {
   final VoidCallback onDone;
   final VoidCallback onQuiz;
   final VoidCallback onNext;
+  final VoidCallback? onChallenge;
+
+  /// Games C: «Test yourself now» (the episode game).
+  final VoidCallback? onTestYourself;
+
+  /// Home v2: «Lock it in: 1 min of cards?» once the lesson is done.
+  final VoidCallback? onLockIn;
 
   @override
   Widget build(BuildContext context) {
@@ -435,13 +536,19 @@ class _LessonFooter extends StatelessWidget {
       padding: const EdgeInsets.only(top: KSpace.xl),
       child: Column(
         children: [
+          if (onTestYourself != null) ...[
+            FhemtFrame(
+              child: TestYourselfButton(accent: accent, onTap: onTestYourself!),
+            ),
+            const SizedBox(height: KSpace.md),
+          ],
           if (!done && hasQuiz) ...[
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.white,
+                  backgroundColor: FhemtColors.mainFill(accent),
+                  foregroundColor: FhemtColors.onMain,
                   padding: const EdgeInsets.symmetric(vertical: KSpace.md),
                 ),
                 onPressed: onQuiz,
@@ -456,8 +563,8 @@ class _LessonFooter extends StatelessWidget {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.white,
+                  backgroundColor: FhemtColors.mainFill(accent),
+                  foregroundColor: FhemtColors.onMain,
                   padding: const EdgeInsets.symmetric(vertical: KSpace.md),
                 ),
                 onPressed: onDone,
@@ -488,6 +595,23 @@ class _LessonFooter extends StatelessWidget {
                 child: Text(hasNext ? l10n.nextLesson : l10n.backToModule),
               ),
             ),
+            if (onLockIn != null)
+              TextButton.icon(
+                key: const ValueKey('lesson-lock-it-in'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: onLockIn,
+                icon: const Icon(Icons.style_rounded),
+                label: Text(
+                  PlayStrings.of(context).lockItIn,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            if (onChallenge != null)
+              TextButton.icon(
+                onPressed: onChallenge,
+                icon: const Icon(Icons.sports_kabaddi_rounded),
+                label: Text(FhemtStrings.of(context).challengeFriend),
+              ),
           ],
         ],
       ),
