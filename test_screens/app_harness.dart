@@ -26,7 +26,6 @@ import 'package:kampuslink/core/config/founder.dart';
 import 'package:kampuslink/core/config/phase2_flags.dart';
 import 'package:kampuslink/core/connectivity/connectivity.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
-import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/bundle/bundle_importer.dart';
 import 'package:kampuslink/data/catalog/catalog.dart' show isBacProvider;
 import 'package:kampuslink/data/core_loop/daily5_progress.dart'
@@ -34,27 +33,16 @@ import 'package:kampuslink/data/core_loop/daily5_progress.dart'
 import 'package:kampuslink/data/core_loop/streak_info.dart';
 import 'package:kampuslink/data/db/app_database.dart';
 import 'package:kampuslink/data/games/duel_pool.dart';
-import 'package:kampuslink/data/games/game_bot.dart';
 import 'package:kampuslink/data/games/game_progress.dart';
 import 'package:kampuslink/data/games/games_providers.dart';
-import 'package:kampuslink/data/games/world_builder.dart';
 import 'package:kampuslink/data/home/home_repository.dart';
 import 'package:kampuslink/data/home/spot_acted.dart';
 import 'package:kampuslink/data/providers.dart';
-import 'package:kampuslink/features/daily5/fhemt_frame.dart';
-import 'package:kampuslink/features/games/games_pages.dart';
 import 'package:kampuslink/features/night_battle/nb_models.dart';
 import 'package:kampuslink/features/night_battle/nb_repository.dart';
 import 'package:kampuslink/features/onboarding/onboarding_status.dart';
-import 'package:kampuslink/l10n/app_localizations.dart';
-import 'package:kampuslink/ui/fhemt/games/level_game_view.dart';
-import 'package:kampuslink/ui/fhemt/fhemt_strings.dart';
-import 'package:kampuslink/ui/fhemt/games_strings.dart';
-import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'games_fixtures.dart';
-import 'nb_fixtures.dart' show nbScreens;
 // ------------------------------------------------------------------ fonts
 
 Future<void> _font(String family, List<String> assets) async {
