@@ -336,8 +336,10 @@ class BotLabel extends StatelessWidget {
     final fc = context.fc;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      // a soft fill, no outline (games polish 9 Dec: fewer borders); the
+      // label itself stays: bots are always labelled
       decoration: BoxDecoration(
-        border: Border.all(color: fc.bot.withValues(alpha: 0.6)),
+        color: fc.tint(fc.bot, 0.14),
         borderRadius: BorderRadius.circular(FRadius.pill),
       ),
       child: Row(

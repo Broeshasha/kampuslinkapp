@@ -1,4 +1,3 @@
-import 'package:kampuslink/ui/fhemt/motion.dart' show WrongShake;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,6 +14,7 @@ import '../core/core_loop.dart' show GameFeedback, contentDirection;
 import '../fhemt_strings.dart';
 import '../games_strings.dart';
 import '../look.dart';
+import '../motion.dart' show Pressable, WrongShake;
 import '../report_button.dart';
 import '../skeleton.dart' show BotLabel;
 import '../tokens.dart';
@@ -370,14 +370,12 @@ class _LevelGameViewState extends State<LevelGameView> {
                 KSpace.lg,
                 KSpace.lg + MediaQuery.paddingOf(context).bottom,
               ),
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: FhemtColors.mainFill(a),
-                  foregroundColor: FhemtColors.onMain,
-                  minimumSize: const Size.fromHeight(52),
+              child: Pressable(
+                child: FilledButton(
+                  style: FhemtColors.mainButton(a, minimumSize: const Size.fromHeight(52)),
+                  onPressed: _next,
+                  child: Text(_s.over ? g.seeResult : g.next),
                 ),
-                onPressed: _next,
-                child: Text(_s.over ? g.seeResult : g.next),
               ),
             ),
         ],
@@ -641,7 +639,6 @@ class _Claim extends StatelessWidget {
       decoration: BoxDecoration(
         color: fc.tint(c, 0.12),
         borderRadius: BorderRadius.circular(KRadius.card),
-        border: Border.all(color: c.withValues(alpha: 0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -695,10 +692,12 @@ class _OptionTile extends StatelessWidget {
     final c = switch (state) {
       _Opt.right => fc.success,
       _Opt.wrong => fc.wrong,
-      _ => fc.hairline,
+      _ => null,
     };
     return WrongShake(
       active: state == _Opt.wrong,
+      child: Pressable(
+      enabled: state == _Opt.open,
       child: AnimatedOpacity(
       duration: look.d(FMotion.fast),
       opacity: state == _Opt.dim ? 0.5 : 1,
@@ -715,9 +714,10 @@ class _OptionTile extends StatelessWidget {
           child: Container(
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.sm),
+            // open: a plain card (no outline); right / wrong: a 2 dp ring
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(KRadius.button),
-              border: Border.all(color: c, width: state == _Opt.open ? 1 : 2),
+              border: c == null ? null : Border.all(color: c, width: 2),
             ),
             child: Row(
               children: [
@@ -750,6 +750,7 @@ class _OptionTile extends StatelessWidget {
           ),
         ),
       ),
+    ),
     ),
     );
   }

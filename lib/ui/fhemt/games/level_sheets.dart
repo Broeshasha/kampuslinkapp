@@ -7,6 +7,7 @@ import '../../confetti.dart';
 import '../games_strings.dart';
 import '../play_strings.dart';
 import '../look.dart';
+import '../motion.dart' show Pressable, StaggeredEntrance;
 import '../tokens.dart';
 import 'robot.dart';
 import 'world_map_view.dart' show modeIcon;
@@ -157,17 +158,15 @@ class _LevelStartSheetState extends State<LevelStartSheet> {
                 title: Text(g.noTimer, style: FType.body.copyWith(color: fc.text)),
               ),
             const SizedBox(height: KSpace.md),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: FhemtColors.mainFill(a),
-                foregroundColor: FhemtColors.onMain,
-                minimumSize: const Size.fromHeight(52),
+            Pressable(
+              child: FilledButton.icon(
+                style: FhemtColors.mainButton(a, minimumSize: const Size.fromHeight(52)),
+                onPressed: () => widget.onPlay(
+                  LevelChoice(length: _length, botLevel: _bot, quietBot: _quiet, noTimer: _noTimer),
+                ),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(g.play),
               ),
-              onPressed: () => widget.onPlay(
-                LevelChoice(length: _length, botLevel: _bot, quietBot: _quiet, noTimer: _noTimer),
-              ),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(g.play),
             ),
           ],
         ),
@@ -244,6 +243,7 @@ class _LevelResultViewState extends State<LevelResultView> {
             child: ListView(
               padding: const EdgeInsets.all(KSpace.xl),
               children: [
+               for (final (i, c) in <Widget>[
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -359,6 +359,9 @@ class _LevelResultViewState extends State<LevelResultView> {
                   ),
                 const SizedBox(height: KSpace.xl),
                 ..._actions(g, a),
+               ].indexed)
+                 // the result comes in line by line (still with reduce motion)
+                 StaggeredEntrance(index: i, child: c),
               ],
             ),
           ),
@@ -391,21 +394,26 @@ class _LevelResultViewState extends State<LevelResultView> {
     ];
     return [
       if (main != null)
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: FhemtColors.mainFill(a),
-            foregroundColor: FhemtColors.onMain,
-            minimumSize: const Size.fromHeight(52),
+        Pressable(
+          child: FilledButton(
+            style: FhemtColors.mainButton(a, minimumSize: const Size.fromHeight(52)),
+            onPressed: main.$2,
+            child: Text(main.$1),
           ),
-          onPressed: main.$2,
-          child: Text(main.$1),
         ),
       if (second != null) ...[
         const SizedBox(height: KSpace.sm),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          onPressed: second.$2,
-          child: Text(second.$1),
+        // the secondary: a soft tonal button (no outline)
+        Pressable(
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: context.fc.tint(a, 0.12),
+              foregroundColor: context.fc.readable(a),
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: second.$2,
+            child: Text(second.$1),
+          ),
         ),
       ],
       const SizedBox(height: KSpace.xs),

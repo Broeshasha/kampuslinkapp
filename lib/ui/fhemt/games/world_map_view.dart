@@ -9,6 +9,7 @@ import '../../../render/math_text.dart';
 import '../core/core_loop.dart' show contentDirection;
 import '../games_strings.dart';
 import '../look.dart';
+import '../motion.dart';
 import '../tokens.dart';
 import 'robot.dart';
 
@@ -281,20 +282,24 @@ class WorldTitleBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = GamesStrings.of(context);
-    final on = FhemtColors.onColor(accent);
+    final fc = context.fc;
     final w = data.world;
-    final style = FType.label.copyWith(color: on, fontWeight: FontWeight.w700);
+    // calm (games polish 9 Dec): a light pill with a soft shadow, the
+    // world's colour only on its name (strong colour = main button only)
+    final style = FType.label.copyWith(color: fc.text, fontWeight: FontWeight.w700);
     return IgnorePointer(
-      child: Material(
+      child: DecoratedBox(
         key: const ValueKey('world-title-bar'),
-        color: accent,
-        elevation: FhemtLook.of(context).lite ? 0 : 3,
-        borderRadius: BorderRadius.circular(FRadius.pill),
+        decoration: BoxDecoration(
+          color: fc.surfaceRaised,
+          borderRadius: BorderRadius.circular(FRadius.pill),
+          boxShadow: FhemtLook.of(context).lite ? null : FElev.float(fc),
+        ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.xs + 2),
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.sm),
           child: Row(
             children: [
-              Text(g.world(w.number), maxLines: 1, style: style),
+              Text(g.world(w.number), maxLines: 1, style: style.copyWith(color: fc.readable(accent))),
               if (w.title.isNotEmpty) ...[
                 Text(' · ', style: style),
                 Flexible(
@@ -308,7 +313,7 @@ class WorldTitleBar extends StatelessWidget {
                 ),
               ],
               const Spacer(),
-              Icon(Icons.star_rounded, size: 16, color: on),
+              Icon(Icons.star_rounded, size: 16, color: fc.xp),
               Text(' ${data.stars}', style: style),
             ],
           ),
@@ -537,21 +542,22 @@ class _LevelNode extends StatelessWidget {
                       decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: FElev.glow(accent)),
                     ),
                   ),
-                // mode icon
-                PositionedDirectional(
-                  top: -4,
-                  end: 0,
-                  child: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: fc.surfaceRaised,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: fc.hairline),
+                // mode icon: only on levels that are open (fewer badges)
+                if (open)
+                  PositionedDirectional(
+                    top: -4,
+                    end: 0,
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: fc.surfaceRaised,
+                        shape: BoxShape.circle,
+                        boxShadow: look.lite ? null : FElev.float(fc),
+                      ),
+                      child: Icon(modeIcon(mode), size: 14, color: fc.readable(accent)),
                     ),
-                    child: Icon(modeIcon(mode), size: 14, color: open ? fc.readable(accent) : fc.textFaint),
                   ),
-                ),
                 if (current)
                   PositionedDirectional(
                     bottom: -6,
@@ -630,7 +636,9 @@ class _PlayButton extends StatelessWidget {
       top: center.dy - 26,
       width: w,
       height: 52,
-      child: FilledButton.icon(
+      child: Pressable(
+        child: FilledButton.icon(
+        key: const ValueKey('map-play'),
         style: FilledButton.styleFrom(
           backgroundColor: FhemtColors.mainFill(accent),
           foregroundColor: FhemtColors.onMain,
@@ -642,6 +650,7 @@ class _PlayButton extends StatelessWidget {
         label: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(g.play, maxLines: 1, style: FType.headline),
+        ),
         ),
       ),
     );

@@ -183,7 +183,10 @@ void main() {
                 localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
                 home: FhemtLook(
                   forceReduceMotion: true,
-                  child: page ? build(lang) : FhemtFrame(child: Scaffold(body: build(lang))),
+                  // FhemtFrame brings its own FhemtLook: still pictures inside it too
+                  child: page
+                      ? build(lang)
+                      : FhemtFrame(child: FhemtLook(forceReduceMotion: true, child: Scaffold(body: build(lang)))),
                 ),
               ),
             ),

@@ -370,10 +370,10 @@ class _QuickMatchCard extends StatelessWidget {
                   Container(
                     width: 48,
                     height: 48,
+                    // a soft disc, no ring (games polish 9 Dec)
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: fc.surface,
-                      border: Border.all(color: fc.bot, width: 2),
                     ),
                     child: Icon(Icons.smart_toy_rounded, color: fc.bot),
                   ),
