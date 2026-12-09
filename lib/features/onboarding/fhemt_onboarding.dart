@@ -31,6 +31,7 @@ import '../channels/channels_pages.dart' show channelsFor;
 import '../reminders/reminder_slot_prompt.dart';
 import 'onboarding_status.dart';
 import '../cases/report_sheet.dart' show reportPlayedItem;
+import '../../ui/responsive.dart';
 
 /// 1.5.0 onboarding (PLAN_1.5.0 §1, behind app_config p2_onboarding):
 /// "I'm preparing..." (stream) -> username -> first match (5 questions vs the
@@ -103,7 +104,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
     ];
     final prefs = ref.read(sharedPrefsProvider);
     Analytics.log('onboarding_other_streams', {'n': streams.length});
-    showModalBottomSheet<void>(
+    showFSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -376,10 +377,15 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop && _step == _Step.username) _go(_Step.stream);
           },
-          child: Scaffold(
-            body: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: KeyedSubtree(key: ValueKey(_step), child: body),
+          // tablets / laptops (the website): a centred column on a calm
+          // background, never stretched; phones: unchanged
+          child: PhoneFrame(
+            width: KResponsive.form,
+            child: Scaffold(
+              body: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: KeyedSubtree(key: ValueKey(_step), child: body),
+              ),
             ),
           ),
         ),

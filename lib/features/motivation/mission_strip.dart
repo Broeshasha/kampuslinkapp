@@ -14,6 +14,7 @@ import '../../data/shop/shop_providers.dart';
 import '../../data/learning/feed_repository.dart' show dayKey;
 import '../../data/motivation/motivation_store.dart';
 import '../../l10n/app_localizations.dart';
+import '../../ui/responsive.dart';
 
 /// MOT-1: Today's Mission = one round button in the Home header (next to
 /// Continue / Shuffle). No extra row, the feed card keeps the screen.
@@ -58,7 +59,7 @@ class MissionButton extends ConsumerWidget {
 void showMissionSheet(BuildContext context) {
   final router = GoRouter.of(context);
   Analytics.screen('mission_sheet');
-  showModalBottomSheet<void>(
+  showFSheet<void>(
     context: context,
     useSafeArea: true,
     isScrollControlled: true,

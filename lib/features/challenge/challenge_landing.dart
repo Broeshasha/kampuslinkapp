@@ -51,6 +51,7 @@ class _ChallengeLandingPageState extends State<ChallengeLandingPage> {
   Widget build(BuildContext context) {
     final s = FhemtStrings.of(context);
     return FhemtFrame(
+      phone: true, // the website on a laptop: a phone-shaped centre
       child: Builder(
         builder: (context) {
           final fc = context.fc;

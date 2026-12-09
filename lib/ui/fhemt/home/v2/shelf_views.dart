@@ -9,6 +9,7 @@ import '../../home_strings.dart';
 import '../../tokens.dart';
 import '../../motion.dart';
 import 'chapter_art.dart';
+import '../../../responsive.dart';
 
 /// What a shelf can ask the page to do.
 class ShelfActions {
@@ -379,7 +380,11 @@ class QuickPicksGrid extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           const gap = KSpace.md;
-          final w = ((box.maxWidth - 2 * gap) / 3).floorToDouble();
+          // phones: 3 a row (as before); wider: more items, same size
+          final n = sizeClassOf(context).isCompact
+              ? 3
+              : gridColumns(box.maxWidth, itemWidth: 120, gap: gap, min: 3);
+          final w = ((box.maxWidth - (n - 1) * gap) / n).floorToDouble();
           return Wrap(
             spacing: gap,
             runSpacing: KSpace.md,
@@ -553,8 +558,7 @@ class ShelfListRows extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
-    return Column(
-      children: [
+    final rows = [
         for (final it in items.take(max))
           InkWell(
             key: ValueKey('item-${it.id}'),
@@ -614,6 +618,19 @@ class ShelfListRows extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+    ];
+    // phones: one column (as before); wide windows: two columns of rows
+    if (sizeClassOf(context).isCompact || rows.length < 2) return Column(children: rows);
+    return Column(
+      children: [
+        for (var i = 0; i < rows.length; i += 2)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: rows[i]),
+              Expanded(child: i + 1 < rows.length ? rows[i + 1] : const SizedBox.shrink()),
+            ],
           ),
       ],
     );

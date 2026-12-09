@@ -7,6 +7,7 @@ import '../haptics.dart';
 import '../sounds.dart';
 import '../streak.dart';
 import '../tokens.dart';
+import '../../responsive.dart';
 
 /// 12 illustrated avatars (no photo upload, minors). Drawn: colour + icon.
 const avatarIcons = <IconData>[
@@ -243,7 +244,7 @@ class _Header extends StatelessWidget {
                 children: [
                   InkWell(
                     customBorder: const CircleBorder(),
-                    onTap: () => showModalBottomSheet<void>(
+                    onTap: () => showFSheet<void>(
                       context: context,
                       builder: (_) => AvatarPicker(selected: d.avatar),
                     ),

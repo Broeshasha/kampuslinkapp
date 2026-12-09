@@ -2,7 +2,8 @@
 // (lesson reader, subject list, chapter page, profile, mock exam), real code and fake servers:
 //   sizes: 360x640 small, 320x568 (= 360 wide with Android "display size: large"), 390x844 normal,
 //          430x932 large, 344x882 foldable closed, 673x841 foldable open, 800x1280 tablet,
-//          1280x800 tablet landscape, 844x390 phone landscape
+//          1280x800 tablet landscape, 844x390 phone landscape, 412x915 big phone,
+//          1366x768 laptop, 1920x1080 desktop (the website)
 //   text:  Android font scale 1.0, 1.3, 1.6
 //   language: ar (right to left), fr, en (left to right)
 // Collected and printed at the end (the test fails if any is found):
@@ -121,6 +122,10 @@ const sizes = {
   'tablet': Size(800, 1280),
   'tablet_land': Size(1280, 800),
   'phone_land': Size(844, 390),
+  // responsive pass: a big phone and the website on a laptop / desktop
+  'big_phone': Size(412, 915),
+  'laptop': Size(1366, 768),
+  'desktop': Size(1920, 1080),
 };
 const scales = [1.0, 1.3, 1.6];
 const pictureSizes = {'small', 'large', 'tablet'};

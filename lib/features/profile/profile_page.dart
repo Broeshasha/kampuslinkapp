@@ -47,6 +47,7 @@ import 'guest_save.dart';
 import 'language_picker.dart';
 import 'semester_sheet.dart';
 import 'share_app.dart';
+import '../../ui/responsive.dart';
 
 /// Where feedback goes. Change it here only.
 const feedbackEmail = 'kampuslink.team@kampus-link.com';
@@ -128,7 +129,7 @@ class ProfilePage extends ConsumerWidget {
               KSpace.lg,
               KSpace.xxl,
             ),
-            children: [for (final c in children) MaxWidth(child: c)],
+            children: [for (final c in children) MaxWidth(maxWidth: KBreakpoints.formMaxWidth, child: c)],
           ),
         ),
       ),
@@ -291,7 +292,7 @@ class _MeHeader extends ConsumerWidget {
           child: InkWell(
             key: const ValueKey('me-avatar'),
             customBorder: const CircleBorder(),
-            onTap: () => showModalBottomSheet<void>(
+            onTap: () => showFSheet<void>(
               context: context,
               isScrollControlled: true,
               builder: (_) => FhemtFrame(child: _AvatarSheet(selected: avatar)),
@@ -1004,7 +1005,7 @@ class MeSettingsPage extends ConsumerWidget {
             KSpace.lg,
             KSpace.xxl * 2,
           ),
-          children: [for (final c in children) MaxWidth(child: c)],
+          children: [for (final c in children) MaxWidth(maxWidth: KBreakpoints.formMaxWidth, child: c)],
         ),
       ),
     );

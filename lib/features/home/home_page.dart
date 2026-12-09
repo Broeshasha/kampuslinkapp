@@ -47,6 +47,7 @@ import 'quick_question_card.dart';
 import 'study_activity.dart';
 import '../../ui/fhemt/swipe.dart';
 import '../../ui/fhemt/haptics.dart';
+import '../../ui/responsive.dart';
 
 /// Home tab: Continue + Shuffle above the
 /// social-media style feed (known cards, due cards, new cards in chapter
@@ -171,7 +172,7 @@ class _ResumeButton extends ConsumerWidget {
       visualDensity: VisualDensity.compact,
       onPressed: () {
         final router = GoRouter.of(context);
-        showModalBottomSheet<void>(
+        showFSheet<void>(
           context: context,
           useSafeArea: true,
           isScrollControlled: true,
@@ -453,7 +454,7 @@ class _FeedState extends ConsumerState<_Feed> {
   }) {
     final l10n = AppLocalizations.of(context);
     final router = GoRouter.of(context);
-    showModalBottomSheet<void>(
+    showFSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(

@@ -66,6 +66,7 @@ class ReelsPage extends ConsumerWidget {
       _ => LoadingView(onRetry: retry),
     };
     return FhemtFrame(
+      phone: true, // tablets / laptops: a phone-shaped centre
       child: Scaffold(
         body: Stack(
           children: [

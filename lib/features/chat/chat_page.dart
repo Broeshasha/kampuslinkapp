@@ -22,6 +22,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/max_width.dart';
 import '../../ui/states.dart';
 import '../../ui/fhemt/haptics.dart';
+import '../../ui/responsive.dart';
 
 const _chatLangKey = 'chat_language';
 
@@ -221,7 +222,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final api = ref.read(kampusApiProvider);
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showFSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(

@@ -222,7 +222,8 @@ class _SubjectTabs extends StatelessWidget implements PreferredSizeWidget {
         KSpace.lg,
         KSpace.sm,
       ),
-      child: Container(
+      child: MaxWidth(
+        child: Container(
         height: 48,
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
@@ -243,6 +244,7 @@ class _SubjectTabs extends StatelessWidget implements PreferredSizeWidget {
           splashBorderRadius: BorderRadius.circular(FRadius.pill),
           tabs: [for (final l in labels) Tab(text: l, height: 40)],
         ),
+      ),
       ),
     );
   }

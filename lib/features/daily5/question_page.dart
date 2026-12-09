@@ -38,6 +38,7 @@ class _QuestionPageState extends ConsumerState<QuestionPage> {
 
   @override
   Widget build(BuildContext context) => FhemtFrame(
+    phone: true,
     child: Scaffold(
       body: SafeArea(
         child: FutureBuilder<({int lessonId, QuizQuestion question})?>(

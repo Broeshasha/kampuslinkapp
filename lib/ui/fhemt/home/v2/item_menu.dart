@@ -5,6 +5,7 @@ import '../../../../data/home/shelves/shelf_model.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../home_strings.dart';
 import '../../tokens.dart';
+import '../../../responsive.dart';
 
 /// The ⋯ menu of a Home item (brief B): save, not now, report a mistake,
 /// challenge a friend.
@@ -29,7 +30,7 @@ Future<ItemMenuAction?> showItemMenu(
   ShelfItem item, {
   required bool challengeOn,
   bool saved = false,
-}) => showModalBottomSheet<ItemMenuAction>(
+}) => showFSheet<ItemMenuAction>(
   context: context,
   useSafeArea: true,
   showDragHandle: true,
