@@ -22,8 +22,27 @@ abstract final class KMotion {
 
 /// Layout breakpoints (dp of available width).
 /// compact < medium <= medium-layout < expanded <= expanded-layout.
+/// Max widths of the responsive helpers (lib/ui/responsive.dart).
 abstract final class KBreakpoints {
-  static const double medium = 600, expanded = 840, readingMaxWidth = 720;
+  static const double medium = 600, expanded = 840;
+
+  /// Lesson / reading text: ~70 characters a line.
+  static const double readingMaxWidth = 680;
+
+  /// Forms, onboarding, settings, cards, quiz.
+  static const double formMaxWidth = 600;
+
+  /// Pages with shelves and grids (more items, not bigger ones).
+  static const double wideMaxWidth = 1040;
+
+  /// Main buttons on wide screens.
+  static const double buttonMaxWidth = 400;
+
+  /// The phone-shaped centre of Reels / cards / games on wide screens.
+  static const double phoneFrameWidth = 480;
+
+  /// Bottom sheets shown as centred dialogs on wide screens.
+  static const double sheetMaxWidth = 560;
 }
 
 /// 12 module accents (MASTER_PLAN 9). A module's colour = id mod 12.
