@@ -12,6 +12,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Uint8List;
@@ -139,6 +140,7 @@ final Map<String, ShotScreen> shotScreens = {
         world: module.worlds.first,
         spec: module.worlds.first.levels.first,
         choice: const LevelChoice(length: GameLength.normal, botLevel: 12),
+        random: math.Random(7), // the same questions every run (goldens)
       ),
     )));
     await settleApp(t, n: 12);

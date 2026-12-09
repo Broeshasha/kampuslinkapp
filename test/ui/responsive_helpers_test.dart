@@ -88,6 +88,7 @@ void main() {
 
   testWidgets('showFSheet: a bottom sheet on a phone, a centred dialog on a laptop', (t) async {
     Future<void> open(Size size) async {
+      await t.pumpWidget(const SizedBox()); // a fresh app (no sheet left open)
       await pumpAt(
         t,
         size,
