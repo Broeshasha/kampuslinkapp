@@ -28,7 +28,6 @@ import 'package:kampuslink/data/db/app_database.dart';
 import 'package:kampuslink/data/profile/study_level.dart'
     show visibleModulesProvider;
 import 'package:kampuslink/data/providers.dart';
-import 'package:kampuslink/data/reels/reel.dart';
 import 'package:kampuslink/data/reels/reels_source.dart';
 import 'package:kampuslink/features/reels/reels_page.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
@@ -85,9 +84,16 @@ class _Fixed implements ReelFeedSource {
 
 String _f(double v) => v.toStringAsFixed(2);
 
-typedef _Run = ({List<double> frames, int changed, double settle});
+typedef _Run = ({
+  List<double> swipe,
+  List<double> after,
+  int changed,
+  double settle,
+});
 
-/// [n] short quick flicks (up = next card) on [target]; per-frame ms.
+/// [n] short quick flicks (up = next card) on [target]. Per-frame ms,
+/// split: [swipe] = from the first move until the card has settled (what
+/// the finger feels), [after] = the frames after that (deferred work).
 Future<_Run> _flicks(
   WidgetTester t,
   Finder target,
@@ -95,12 +101,14 @@ Future<_Run> _flicks(
   int n = 12,
   Offset step = const Offset(0, -20),
 }) async {
-  final out = <double>[];
+  final swipe = <double>[];
+  final after = <double>[];
   final w = Stopwatch();
   var changed = 0;
   var settleFrames = 0;
   for (var k = 0; k < n; k++) {
     final before = pages().page!.round();
+    final trace = <double>[];
     // real time stamps: the velocity tracker needs them (a fling)
     var ts = Duration(seconds: 10 + k);
     final g = await t.createGesture();
@@ -112,37 +120,60 @@ Future<_Run> _flicks(
       ts += const Duration(milliseconds: 16);
       await g.moveBy(step, timeStamp: ts);
       await t.pump(const Duration(milliseconds: 16));
-      out.add(w.elapsedMicroseconds / 1000);
+      swipe.add(w.elapsedMicroseconds / 1000);
+      trace.add(swipe.last);
     }
     await g.up(timeStamp: ts);
-    var f = 0;
-    for (; f < 60; f++) {
+    var moving = true;
+    for (var f = 0; f < 90; f++) {
       w
         ..reset()
         ..start();
       await t.pump(const Duration(milliseconds: 16));
-      out.add(w.elapsedMicroseconds / 1000);
-      if (!t.binding.hasScheduledFrame) break;
+      final ms = w.elapsedMicroseconds / 1000;
+      trace.add(ms);
+      if (moving) {
+        swipe.add(ms);
+        settleFrames++;
+        moving = pages().position.isScrollingNotifier.value;
+      } else {
+        after.add(ms);
+      }
+      if (!moving && !t.binding.hasScheduledFrame) break;
     }
-    settleFrames += f + 1;
+    if (const bool.fromEnvironment('SWIPE_TRACE')) {
+      // ignore: avoid_print
+      print('flick $k: ${[for (final x in trace) x.toStringAsFixed(1)].join(' ')}');
+    }
     if (pages().page!.round() != before) changed++;
     // a short pause between flicks, like a student reading
     await t.pump(const Duration(milliseconds: 300));
   }
-  return (frames: out, changed: changed, settle: settleFrames / n);
+  return (
+    swipe: swipe,
+    after: after,
+    changed: changed,
+    settle: settleFrames / n,
+  );
 }
 
-void _line(String name, _Run r, int n) {
-  final times = List.of(r.frames)..sort();
+String _stats(List<double> v) {
+  if (v.isEmpty) return '0 frames';
+  final times = List.of(v)..sort();
   final avg = times.reduce((a, b) => a + b) / times.length;
   final p90 = times[(times.length * 0.9).floor()];
   final over = times.where((x) => x > 16.7).length;
+  return '${times.length} frames, avg ${_f(avg)} / p90 ${_f(p90)} / '
+      'max ${_f(times.last)} ms, over 16.7 ms: $over';
+}
+
+void _line(String name, _Run r, int n) {
   _say(
-    '$name: ${times.length} frames; avg ${_f(avg)} ms, '
-    'p50 ${_f(times[times.length ~/ 2])} ms, p90 ${_f(p90)} ms, '
-    'max ${_f(times.last)} ms; over 16.7 ms: $over; '
-    'card changed on ${r.changed}/$n short flicks; '
-    'settle ${_f(r.settle)} frames (${(r.settle * 16).round()} ms)',
+    '$name: card changed on ${r.changed}/$n short flicks; '
+    'settle ${_f(r.settle)} frames after release '
+    '(${(r.settle * 16).round()} ms)\n'
+    '  during swipes: ${_stats(r.swipe)}\n'
+    '  after settle:  ${_stats(r.after)}',
   );
 }
 
