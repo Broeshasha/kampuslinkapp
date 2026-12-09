@@ -8,6 +8,8 @@ import '../core/core_loop.dart' show contentDirection;
 import '../games_strings.dart';
 import '../look.dart';
 import '../report_button.dart';
+import '../skeleton.dart' show SkeletonBlock, SkeletonShimmer;
+import '../swipe.dart';
 import '../tokens.dart';
 
 /// Top of a lesson (switch p2_episode_cards): its flash cards + a
@@ -191,12 +193,16 @@ class EpisodeCardsView extends StatefulWidget {
 
 class _EpisodeCardsViewState extends State<EpisodeCardsView> {
   final _pages = PageController();
-  int _index = 0;
+
+  /// The card under the finger: only the counter and the button listen
+  /// (swipe kit, founder 9 Dec: no rebuild of the cards mid-swipe).
+  final _at = ValueNotifier<int>(0);
   final _flipped = <int>{};
 
   @override
   void dispose() {
     _pages.dispose();
+    _at.dispose();
     super.dispose();
   }
 
@@ -205,7 +211,6 @@ class _EpisodeCardsViewState extends State<EpisodeCardsView> {
     final fc = context.fc;
     final g = GamesStrings.of(context);
     final n = widget.cards.length;
-    final last = _index >= n - 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -219,22 +224,28 @@ class _EpisodeCardsViewState extends State<EpisodeCardsView> {
               // keeps the counter centred when the report entry shows
               if (widget.onReport != null) const SizedBox(width: 48),
               Expanded(
-                child: Text(
-                  g.cardOf(_index + 1, n),
-                  textAlign: TextAlign.center,
-                  style: FType.caption.copyWith(color: fc.textSoft),
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _at,
+                  builder: (context, at, _) => Text(
+                    g.cardOf(at + 1, n),
+                    textAlign: TextAlign.center,
+                    style: FType.caption.copyWith(color: fc.textSoft),
+                  ),
                 ),
               ),
               if (widget.onReport != null)
-                ReportMistakeButton(onReport: () => widget.onReport!(_index)),
+                ReportMistakeButton(
+                  onReport: () => widget.onReport!(_at.value),
+                ),
             ],
           ),
         ),
         Expanded(
-          child: PageView.builder(
+          child: SwipePager(
+            label: 'episode',
             controller: _pages,
             itemCount: n,
-            onPageChanged: (i) => setState(() => _index = i),
+            onPageChanged: (i) => _at.value = i,
             itemBuilder: (context, i) => Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: KSpace.lg,
@@ -261,24 +272,60 @@ class _EpisodeCardsViewState extends State<EpisodeCardsView> {
             KSpace.lg,
             KSpace.lg + MediaQuery.paddingOf(context).bottom,
           ),
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: FhemtColors.mainFill(widget.accent),
-              foregroundColor: FhemtColors.onMain,
-              minimumSize: const Size.fromHeight(52),
-            ),
-            onPressed: last
-                ? widget.onDone
-                : () => _pages.nextPage(
-                    duration: FhemtLook.of(context).d(FMotion.normal),
-                    curve: FMotion.curveIn,
-                  ),
-            child: Text(last ? g.done : g.next),
+          child: ValueListenableBuilder<int>(
+            valueListenable: _at,
+            builder: (context, at, _) {
+              final last = at >= n - 1;
+              return FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: FhemtColors.mainFill(widget.accent),
+                  foregroundColor: FhemtColors.onMain,
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                onPressed: last
+                    ? widget.onDone
+                    : () => _pages.nextPage(
+                        duration: FhemtLook.of(context).d(FMotion.normal),
+                        curve: FMotion.curveIn,
+                      ),
+                child: Text(last ? g.done : g.next),
+              );
+            },
           ),
         ),
       ],
     );
   }
+}
+
+/// The episode cards loading (no spinner): the counter, one card, the
+/// button, as still shapes under one shimmer.
+class EpisodeCardsSkeleton extends StatelessWidget {
+  const EpisodeCardsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => SkeletonShimmer(
+    key: const ValueKey('episode-cards-skeleton'),
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(
+        KSpace.lg,
+        KSpace.md,
+        KSpace.lg,
+        KSpace.lg + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: const Column(
+        children: [
+          SkeletonBlock(width: 72, height: 14),
+          SizedBox(height: KSpace.md),
+          Expanded(
+            child: SkeletonBlock(height: double.infinity, radius: KRadius.sheet),
+          ),
+          SizedBox(height: KSpace.md),
+          SkeletonBlock(height: 52, radius: KRadius.button),
+        ],
+      ),
+    ),
+  );
 }
 
 /// One flash card. Front: the question + «Tap to see the answer»; tap ->
