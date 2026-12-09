@@ -246,20 +246,23 @@ class _EpisodeCardsViewState extends State<EpisodeCardsView> {
             controller: _pages,
             itemCount: n,
             onPageChanged: (i) => _at.value = i,
-            itemBuilder: (context, i) => Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.lg,
-                vertical: KSpace.sm,
-              ),
-              child: _FlipCard(
-                front: widget.cards[i].front,
-                back: widget.cards[i].back,
-                accent: widget.accent,
-                flipped: _flipped.contains(i),
-                onTap: () => setState(
-                  () => _flipped.contains(i)
-                      ? _flipped.remove(i)
-                      : _flipped.add(i),
+            itemBuilder: (context, i) => SwipeSlot(
+              index: i,
+              builder: (context) => Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KSpace.lg,
+                  vertical: KSpace.sm,
+                ),
+                child: _FlipCard(
+                  front: widget.cards[i].front,
+                  back: widget.cards[i].back,
+                  accent: widget.accent,
+                  flipped: _flipped.contains(i),
+                  onTap: () => setState(
+                    () => _flipped.contains(i)
+                        ? _flipped.remove(i)
+                        : _flipped.add(i),
+                  ),
                 ),
               ),
             ),

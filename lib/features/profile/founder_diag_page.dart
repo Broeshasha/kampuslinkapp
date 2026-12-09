@@ -42,6 +42,7 @@ String founderReport({
   required List<String> problems,
   required List<NetCall> calls,
   List<String> homeFrames = const [],
+  List<String> swipeFrames = const [],
 }) {
   final b = StringBuffer()
     ..writeln('Fhemt diagnostics ${DateTime.now().toIso8601String()}')
@@ -55,6 +56,14 @@ String founderReport({
       homeFrames.isEmpty
           ? 'none yet: scroll Home, then come back and refresh'
           : homeFrames.join('\n'),
+    )
+    ..writeln()
+    ..writeln('== Card swipes (this run, last 5 swipes) ==')
+    ..writeln(
+      swipeFrames.isEmpty
+          ? 'none yet: swipe Reels / flash cards / episode cards, then '
+                'come back and refresh'
+          : swipeFrames.join('\n'),
     )
     ..writeln()
     ..writeln('== Phone ==');
@@ -147,6 +156,7 @@ class _FounderDiagState extends ConsumerState<FounderDiagPage> {
       problems: problemLines(appLog.recent),
       calls: netLog.calls,
       homeFrames: [for (final f in HomeScrollFrames.history) f.line()],
+      swipeFrames: SwipeFrames.lines(),
     );
   }
 

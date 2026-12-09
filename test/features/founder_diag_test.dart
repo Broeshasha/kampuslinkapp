@@ -38,6 +38,22 @@ void main() {
     }
   });
 
+  test('report has the card swipes section (last 5 swipes)', () {
+    String report(List<String> swipes) => founderReport(
+      version: '1',
+      online: 'yes',
+      probes: '',
+      tokenSaved: '',
+      phone: const [],
+      problems: const [],
+      calls: const [],
+      swipeFrames: swipes,
+    );
+    expect(report(const []), contains('== Card swipes (this run, last 5 swipes) =='));
+    expect(report(const []), contains('none yet: swipe Reels'));
+    expect(report(const ['reels 10:00:00: 20 frames']), contains('reels 10:00:00: 20 frames'));
+  });
+
   test('pushTokenSavedFor never shows the token', () async {
     SharedPreferences.setMockInitialValues({'push_token_sent_v1': 'u1|SECRET'});
     final prefs = await SharedPreferences.getInstance();

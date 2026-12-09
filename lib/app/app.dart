@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/app_config.dart';
+import '../core/config/founder.dart' show founderToolsProvider;
+import '../core/diag/frame_stats.dart' show SwipeFrames;
 import '../core/device/device_class.dart';
 import '../core/l10n/locale_controller.dart';
 import '../core/theme/app_theme.dart';
@@ -37,17 +39,21 @@ class KampusLinkApp extends ConsumerWidget {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       localeListResolutionCallback: resolveLocale,
       builder: (context, child) => Consumer(
-        builder: (context, ref, _) => FhemtDeviceLite(
-          lite: ref.watch(liteLookProvider),
-          child: SyncTriggers(
-            // one small "Offline" strip for every page (tabs, lessons, games)
-            child: OfflineFrame(
-              child: DebugErrorBanner(
-                child: UpdateGate(child: child ?? const SizedBox.shrink()),
+        builder: (context, ref, _) {
+          // card swipe frame stats for /diag: founder account / debug only
+          SwipeFrames.enabled = ref.watch(founderToolsProvider);
+          return FhemtDeviceLite(
+            lite: ref.watch(liteLookProvider),
+            child: SyncTriggers(
+              // one small "Offline" strip for every page (tabs, lessons, games)
+              child: OfflineFrame(
+                child: DebugErrorBanner(
+                  child: UpdateGate(child: child ?? const SizedBox.shrink()),
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
