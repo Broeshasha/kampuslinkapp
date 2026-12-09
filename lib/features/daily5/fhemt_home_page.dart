@@ -61,6 +61,7 @@ import '../play/resume_bar.dart' show openResume, resumeLevel;
 import '../profile/profile_page.dart' show DivisionCard, meAvatarProvider;
 import '../reminders/reminder_slot_prompt.dart' show changeReminderSlot;
 import 'fhemt_frame.dart';
+import '../../ui/responsive.dart';
 
 /// Week strip labels, Monday first (the server's week: freezes, surprise).
 List<String> weekLabelsMonFirst(String lang) => switch (lang) {
@@ -149,7 +150,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
 
   void _openSheet(StreakInfo info) {
     final s = FhemtStrings.of(context);
-    showModalBottomSheet<void>(
+    showFSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

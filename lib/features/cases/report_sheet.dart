@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../../data/reports/content_reports.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/states.dart';
+import '../../ui/responsive.dart';
 
 final contentReportsProvider = Provider<ContentReports>(
   (ref) => ContentReports(ref.watch(outboxRepositoryProvider)),
@@ -39,7 +40,7 @@ Future<void> showReportMistake(
   // read before any await: the page may be closed meanwhile
   final reports = ref.read(contentReportsProvider);
   final sync = ref.read(outboxSyncProvider);
-  final answer = await showModalBottomSheet<(String, String)>(
+  final answer = await showFSheet<(String, String)>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

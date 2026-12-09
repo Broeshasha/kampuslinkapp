@@ -8,6 +8,7 @@ import '../../core/theme/tokens.dart';
 import '../../l10n/app_localizations.dart';
 import '../profile/share_app.dart';
 import '../../ui/fhemt/haptics.dart';
+import '../../ui/responsive.dart';
 
 /// TikTok-style side rail of the Home feed. It stays still while the cards
 /// move; its buttons always act on the card on screen. In Arabic it sits on
@@ -233,7 +234,7 @@ class _PopButtonState extends State<_PopButton>
 Future<void> showShareSheet(BuildContext context, String text) {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  return showModalBottomSheet<void>(
+  return showFSheet<void>(
     context: context,
     showDragHandle: true,
     builder: (sheet) => SafeArea(

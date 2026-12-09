@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../ui/max_width.dart';
+import '../../ui/responsive.dart';
 
 /// Scrollable content + a fixed main button at the bottom (never hidden,
 /// never overflowing, centred on tablets).
@@ -45,7 +46,10 @@ class OnboardingStepLayout extends StatelessWidget {
                       : double.infinity,
                 ),
                 child: SingleChildScrollView(
-                  child: SizedBox(width: double.infinity, child: action),
+                  // wide screens: at most 400 dp, centred
+                  child: ResponsiveButtonWidth(
+                    child: SizedBox(width: double.infinity, child: action),
+                  ),
                 ),
               ),
             ),

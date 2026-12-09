@@ -17,6 +17,7 @@ import '../../streak.dart';
 import '../../tokens.dart';
 import 'home_tint.dart';
 import 'shelf_views.dart';
+import '../../../responsive.dart';
 
 export '../../motion.dart' show StaggeredEntrance;
 
@@ -114,9 +115,10 @@ class HomeV2View extends StatelessWidget {
     final accent = tintSubject == null ? fc.brand : fc.subject(tintSubject!);
     final loading = load == FLoad.loading && shelves.isEmpty;
 
-    final top = HomeTint(
-      accent: accent,
-      child: Column(
+    // tablets / laptops: the feed centred at a wide max width (shelves show
+    // more cards, never bigger ones; the top tint stays full width)
+    final wide = sizeClassOf(context).isWide;
+    final Widget topColumn = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _TopBar(
@@ -149,12 +151,16 @@ class HomeV2View extends StatelessWidget {
           if (hero != null)
             Padding(
               padding: const EdgeInsets.only(top: KSpace.sm, bottom: KSpace.lg),
-              child: HeroPlanCard(shelf: hero, actions: actions),
+              // never stretched across a laptop
+              child: ResponsivePage(child: HeroPlanCard(shelf: hero, actions: actions)),
             )
           else
             const SizedBox(height: KSpace.lg),
         ],
-      ),
+      );
+    final top = HomeTint(
+      accent: accent,
+      child: wide ? MaxWidthBox(maxWidth: KResponsive.wide, child: topColumn) : topColumn,
     );
 
     final slivers = <Widget>[SliverToBoxAdapter(child: top)];
@@ -195,10 +201,14 @@ class HomeV2View extends StatelessWidget {
       );
     }
     slivers.add(const SliverToBoxAdapter(child: SizedBox(height: 120)));
+    // tablets / laptops: the feed centred at a wide max width (shelves
+    // show more cards, never bigger ones); phones: unchanged
     Widget feed = CustomScrollView(
       key: const ValueKey('home-feed'),
       controller: controller,
-      slivers: slivers,
+      slivers: wide
+          ? [slivers.first, for (final s in slivers.skip(1)) SliverMaxWidth(maxWidth: KResponsive.wide, sliver: s)]
+          : slivers,
     );
     if (onScroll != null) {
       feed = NotificationListener<ScrollNotification>(
@@ -236,7 +246,7 @@ class HomeV2View extends StatelessWidget {
       case ShelfKind.hero:
         return Padding(
           padding: const EdgeInsets.only(top: KSpace.lg),
-          child: HeroPlanCard(shelf: sh, actions: actions),
+          child: ResponsivePage(child: HeroPlanCard(shelf: sh, actions: actions)),
         );
       case ShelfKind.quickPicks:
         return framed(QuickPicksGrid(items: sh.items, actions: actions));

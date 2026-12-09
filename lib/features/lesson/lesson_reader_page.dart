@@ -38,6 +38,7 @@ import '../daily5/fhemt_frame.dart';
 import '../games/games_pages.dart';
 import '../../data/catalog/catalog.dart' show isBacProvider;
 import '../../ui/fhemt/games/episode_widgets.dart' show TestYourselfButton;
+import '../../ui/responsive.dart';
 import '../home/study_activity.dart';
 
 /// The lesson reader: header, blocks, resume (MASTER_PLAN 7.7), text size,
@@ -532,7 +533,9 @@ class _LessonFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
-    return Padding(
+    // wide screens: the buttons at most 400 dp, centred (phones: unchanged)
+    return ResponsiveButtonWidth(
+      child: Padding(
       padding: const EdgeInsets.only(top: KSpace.xl),
       child: Column(
         children: [
@@ -614,6 +617,7 @@ class _LessonFooter extends StatelessWidget {
               ),
           ],
         ],
+      ),
       ),
     );
   }

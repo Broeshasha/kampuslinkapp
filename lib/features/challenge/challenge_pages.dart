@@ -23,6 +23,7 @@ import '../../data/unlock/unlock_stages.dart';
 import '../../ui/states.dart' show LoadingView;
 import '../daily5/fhemt_frame.dart';
 import 'challenge_share.dart';
+import '../../ui/responsive.dart';
 
 /// The create screen for a lesson's chapter (end of lesson).
 String challengeRouteFor(int moduleId, String? unitJson) {
@@ -290,7 +291,8 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
     return FhemtFrame(
       child: Scaffold(
         appBar: AppBar(title: Text(s.challengeFriend)),
-        body: SafeArea(child: body),
+        // tablets / laptops: a centred column (phones: unchanged)
+        body: SafeArea(child: ResponsivePage(child: body)),
       ),
     );
   }
@@ -443,19 +445,21 @@ class _Setup extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.all(KSpace.md),
-            child: Pressable(
-              enabled: onStart != null,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: double.infinity,
-                  minHeight: 52,
-                ),
-                child: FilledButton(
-                  key: const ValueKey('challenge-play'),
-                  onPressed: onStart,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
-                    child: Text(s.playFirst, textAlign: TextAlign.center),
+            child: ResponsiveButtonWidth(
+              child: Pressable(
+                enabled: onStart != null,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: double.infinity,
+                    minHeight: 52,
+                  ),
+                  child: FilledButton(
+                    key: const ValueKey('challenge-play'),
+                    onPressed: onStart,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
+                      child: Text(s.playFirst, textAlign: TextAlign.center),
+                    ),
                   ),
                 ),
               ),
@@ -849,6 +853,7 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
       );
     }
     return FhemtFrame(
+      phone: true,
       child: Scaffold(
         appBar: AppBar(title: Text(s.challengeFriend)),
         body: SafeArea(child: body),

@@ -32,6 +32,7 @@ class NbReplayPage extends ConsumerWidget {
     final async = ref.watch(_replayProvider(gameId));
     void close() => context.canPop() ? context.pop() : context.go('/home');
     return FhemtFrame(
+      phone: true,
       child: Scaffold(
         appBar: AppBar(title: Text(s.replayShort)),
         body: SafeArea(

@@ -13,6 +13,7 @@ import '../../ui/fhemt/channels/channel_feed_list.dart' show FeedReadMark;
 import '../../ui/fhemt/channels/channel_screens.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/models.dart';
+import '../../ui/responsive.dart';
 import '../../ui/states.dart';
 import '../daily5/fhemt_frame.dart';
 
@@ -138,12 +139,15 @@ class _ChannelsPageState extends ConsumerState<ChannelsPage> {
               onRetry: () => setState(() => _index = _load()),
             );
             // nothing spins for more than 5 s (founder, build 15)
-            return loading
-                ? SlowGuard(
-                    onRetry: () => setState(() => _index = _load()),
-                    child: view,
-                  )
-                : view;
+            // tablets / laptops: a centred column (phones: unchanged)
+            return ResponsivePage(
+              child: loading
+                  ? SlowGuard(
+                      onRetry: () => setState(() => _index = _load()),
+                      child: view,
+                    )
+                  : view,
+            );
           },
         ),
       ),
@@ -323,8 +327,11 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
     );
   }
 
-  /// The first load obeys the 5 s rule (founder, build 15).
-  Widget _slowGuard(Widget child) => _load == FLoad.loading
-      ? SlowGuard(onRetry: _refresh, backBar: true, child: child)
-      : child;
+  /// The first load obeys the 5 s rule (founder, build 15). Tablets /
+  /// laptops: the feed as a centred column (phones: unchanged).
+  Widget _slowGuard(Widget child) => ResponsivePage(
+    child: _load == FLoad.loading
+        ? SlowGuard(onRetry: _refresh, backBar: true, child: child)
+        : child,
+  );
 }

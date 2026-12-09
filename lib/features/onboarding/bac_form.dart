@@ -17,6 +17,7 @@ import '../../ui/legal_links.dart';
 import '../../ui/states.dart';
 import 'onboarding_status.dart';
 import 'step_layout.dart';
+import '../../ui/responsive.dart';
 
 /// BAC-2: stream (SE selectable, the others "coming soon" + Notify me)
 /// -> year (3AS) -> wilaya (required, searchable) -> consent line -> Start.
@@ -83,7 +84,7 @@ class _BacFormState extends ConsumerState<BacForm> {
 
   void _otherStreams(String lang) {
     final l10n = AppLocalizations.of(context);
-    showModalBottomSheet<void>(
+    showFSheet<void>(
       context: context,
       useSafeArea: true,
       builder: (sheet) => StatefulBuilder(

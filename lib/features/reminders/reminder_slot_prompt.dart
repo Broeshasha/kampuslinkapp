@@ -14,6 +14,7 @@ import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import 'exact_ask.dart';
 import 'notif_permission.dart';
+import '../../ui/responsive.dart';
 
 /// The student's choice in «ذكّرني غدًا؟»: [slot] = after_school /
 /// after_dinner / late_evening, null = "not now". Saves the slot on the
@@ -37,7 +38,7 @@ bool remindersOn(WidgetRef ref) =>
 /// The prompt as a bottom sheet (after a finished «تحدي اليوم»).
 Future<void> askReminderSlot(BuildContext context, WidgetRef ref) async {
   final prefs = ref.read(sharedPrefsProvider);
-  final slot = await showModalBottomSheet<String?>(
+  final slot = await showFSheet<String?>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -82,7 +83,7 @@ Future<void> changeReminderSlot(BuildContext context, WidgetRef ref) async {
       : null;
   final title = FhemtStrings.of(context).reminderTime;
   final prefs = ref.read(sharedPrefsProvider);
-  final slot = await showModalBottomSheet<String?>(
+  final slot = await showFSheet<String?>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,

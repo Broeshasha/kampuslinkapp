@@ -19,6 +19,7 @@ import '../../ui/states.dart';
 import '../cases/report_sheet.dart';
 import 'assess_widgets.dart';
 import 'exam_step_page.dart';
+import '../../ui/responsive.dart';
 
 /// Module > Mock exams: every paper with its best score /20.
 class ExamListPage extends ConsumerWidget {
@@ -72,7 +73,7 @@ class _PaperCard extends ConsumerWidget {
     ExamPaper paper,
   ) async {
     final l10n = AppLocalizations.of(context);
-    final go = await showModalBottomSheet<String>(
+    final go = await showFSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

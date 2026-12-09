@@ -12,6 +12,7 @@ import '../../data/profile/study_level.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/max_width.dart';
 import '../../ui/states.dart';
+import '../../ui/responsive.dart';
 
 /// "My year & semester" sheet: the year chips and the semesters of that
 /// year come from catalog.levels (no list in the app); Save ->
@@ -29,7 +30,7 @@ Future<void> showStudyLevelSheet(BuildContext context, WidgetRef ref) async {
     unawaited(ref.read(catalogProvider.notifier).refresh());
     return;
   }
-  final choice = await showModalBottomSheet<(String, int?)>(
+  final choice = await showFSheet<(String, int?)>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
