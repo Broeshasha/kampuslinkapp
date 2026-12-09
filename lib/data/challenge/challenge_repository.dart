@@ -24,6 +24,47 @@ const challengeWorkerUrl = 'https://challenge.kampus-link.com';
 /// The fixed titles (no free text): key -> shown text in FhemtStrings.
 const challengeTitles = ['beat_me', 'chapter_check', 'bac_warmup', 'quick_five', 'revision_duel'];
 
+/// The challenge lengths the student can choose (founder 9 Dec).
+const challengeSizes = [5, 10, 20, 30, 40];
+
+/// Does the kl-challenge Worker accept a challenge of [n] questions?
+/// Today it takes exactly 5 or 10 (worker.js `[5, 10].includes`). [big] =
+/// the Worker update is live (switch p2_challenge_40): any 5..40, so a
+/// short selection can be capped to exactly what is on the phone.
+bool challengeSizeAccepted(int n, {required bool big}) => big ? n >= 5 && n <= 40 : (n == 5 || n == 10);
+
+/// The real length of the challenge: what the student asked for, capped to
+/// the questions on the phone, then down to a length the Worker accepts.
+/// 0 = not enough questions for any challenge.
+int challengeEffectiveSize(int asked, int available, {required bool big}) {
+  for (var n = asked < available ? asked : available; n >= 5; n--) {
+    if (challengeSizeAccepted(n, big: big)) return n;
+  }
+  return 0;
+}
+
+/// The Worker's subject list (worker.js SUBJECTS). Others (Mixed, Arabic,
+/// French, Islamic studies, Tamazight) are sent as 'general'.
+const challengeWorkerSubjects = {'maths', 'physics', 'chemistry', 'svt', 'historyGeo', 'philosophy', 'english', 'general'};
+
+String workerSubject(FSubject s) => challengeWorkerSubjects.contains(s.name) ? s.name : FSubject.general.name;
+
+/// [n] questions taken in turn from each group (a subject or a chapter),
+/// each group shuffled: an even mix. Fewer than [n] -> all there is.
+List<T> spreadPick<T>(List<List<T>> groups, int n, Random rnd) {
+  final queues = [
+    for (final g in groups)
+      if (g.isNotEmpty) ([...g]..shuffle(rnd)),
+  ]..shuffle(rnd);
+  final out = <T>[];
+  for (var i = 0; out.length < n && queues.any((q) => i < q.length); i++) {
+    for (final q in queues) {
+      if (i < q.length && out.length < n) out.add(q[i]);
+    }
+  }
+  return out..shuffle(rnd);
+}
+
 /// One question picked on this phone: its ids (what the Worker gets) and the
 /// game question the creator plays.
 class PickedQuestion {
@@ -176,9 +217,9 @@ class ChallengeRepository {
     return out;
   }
 
-  /// [n] random reviewed questions of the chapter (no pictures: the friend's
-  /// phone must show them as they are). Fewer than [n] -> what there is.
-  Future<List<PickedQuestion>> pick(ChallengeChapter chapter, int n, String lang) async {
+  /// Every usable reviewed question of the chapter on this phone (no
+  /// pictures: the friend's phone must show them as they are).
+  Future<List<PickedQuestion>> questionsOf(ChallengeChapter chapter, String lang) async {
     final all = <PickedQuestion>[];
     for (final lessonId in chapter.lessonIds) {
       final lesson = await (db.select(db.lessons)..where((t) => t.id.equals(lessonId))).getSingleOrNull();
@@ -189,9 +230,12 @@ class ChallengeRepository {
         all.add(PickedQuestion(moduleId: lesson.moduleId, lessonId: lessonId, question: q));
       }
     }
-    all.shuffle(_rnd);
-    return all.take(n).toList();
+    return all;
   }
+
+  /// [n] random questions of the chapter. Fewer than [n] -> what there is.
+  Future<List<PickedQuestion>> pick(ChallengeChapter chapter, int n, String lang) async =>
+      spreadPick([await questionsOf(chapter, lang)], n, _rnd);
 
   Map<String, String> _headers() {
     final t = token();
@@ -210,7 +254,7 @@ class ChallengeRepository {
   Future<Challenge> create({
     required String title,
     required FSubject subject,
-    required int chapter,
+    int? chapter,
     required List<PickedQuestion> picked,
     required int score,
     required int seconds,
@@ -219,8 +263,8 @@ class ChallengeRepository {
     try {
       r = await send('POST', Uri.parse('$challengeWorkerUrl/v1/challenges'), _headers(), jsonEncode({
         'title': title,
-        'subject': subject.name,
-        'chapter': chapter,
+        'subject': workerSubject(subject),
+        'chapter': ?chapter, // one chapter only; none for Mixed / several
         'items': [for (final p in picked) p.ids],
         'score': score,
         'seconds': seconds,

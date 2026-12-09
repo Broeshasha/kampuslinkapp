@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show Random;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
+import '../../core/config/phase2_flags.dart' show phase2FlagsProvider;
 import '../../core/theme/tokens.dart';
 import '../../data/catalog/catalog.dart' show catalogValueProvider;
 import '../../data/challenge/challenge_repository.dart';
@@ -15,6 +17,7 @@ import '../../data/core_loop/core_loop_repository.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/models.dart' show pickText;
+import '../../ui/fhemt/motion.dart' show Pressable;
 import '../../ui/fhemt/tokens.dart';
 import '../../data/unlock/unlock_stages.dart';
 import '../../ui/states.dart' show LoadingView;
@@ -39,9 +42,36 @@ String _err(FhemtStrings s, Object e) => switch (e) {
 
 // ---------------------------------------------------------------- create
 
-/// «تحدَّ صديقًا»: pick a chapter (preselected from a lesson), 5 or 10
-/// questions from its reviewed lessons on this phone, a preset title; play
-/// first; then send the link. No free text anywhere.
+/// The lengths the student can choose: 5 / 10, plus 20 / 30 / 40 once the
+/// kl-challenge Worker accepts them (switch p2_challenge_40).
+final challengeSizeOptionsProvider = Provider<List<int>>(
+  (ref) => ref.watch(phase2FlagsProvider).challengeBig
+      ? challengeSizes
+      : [
+          for (final n in challengeSizes)
+            if (challengeSizeAccepted(n, big: false)) n,
+        ],
+);
+
+/// The fixed title (no free text) for a challenge: one chapter, a mix, a
+/// quick round, or the default.
+String challengeTitleFor({
+  required bool mixed,
+  required int topics,
+  required int size,
+}) => mixed
+    ? 'bac_warmup'
+    : topics == 1
+    ? 'chapter_check'
+    : size == 5
+    ? 'quick_five'
+    : 'beat_me';
+
+/// «تحدَّ صديقًا» (founder 9 Dec): 3 short steps on one screen - 1 subject
+/// (or Mixed = all my subjects), 2 chapters (multi-select, «All topics»),
+/// 3 number of questions - and the Play button always at the bottom.
+/// Questions are picked on this phone from the downloaded, reviewed lessons;
+/// play first; then send the link. No free text anywhere.
 class ChallengeCreatePage extends ConsumerStatefulWidget {
   const ChallengeCreatePage({super.key, this.subject, this.chapter});
 
@@ -54,52 +84,120 @@ class ChallengeCreatePage extends ConsumerStatefulWidget {
 }
 
 class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
-  List<ChallengeChapter>? _chapters;
-  ChallengeChapter? _chapter;
-  int _size = 5;
-  String _title = challengeTitles.first;
+  /// Chapters with usable questions, and those questions (my language).
+  Map<ChallengeChapter, List<PickedQuestion>>? _pools;
+  FSubject? _subject; // null = Mixed
+  final Set<ChallengeChapter> _topics = {}; // empty = all topics
+  int _size = 10;
   List<PickedQuestion>? _picked;
+  String _title = challengeTitles.first;
   Challenge? _made;
   int _score = 0;
   bool _busy = false;
   String? _error;
+  bool _loading = false;
   final _clock = Stopwatch();
+  final _rnd = Random();
 
   ChallengeRepository get _repo => ref.read(challengeRepositoryProvider);
 
   @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loading) return;
+    _loading = true;
+    unawaited(_load(FhemtStrings.of(context).lang));
   }
 
-  Future<void> _load() async {
+  Future<void> _load(String lang) async {
     final ids = <int>[
       for (final m in ref.read(catalogValueProvider)?.modules ?? const []) m.id,
     ];
-    final list = await _repo.chapters(ids);
+    final pools = <ChallengeChapter, List<PickedQuestion>>{};
+    for (final c in await _repo.chapters(ids)) {
+      final qs = await _repo.questionsOf(c, lang);
+      if (qs.isNotEmpty) pools[c] = qs;
+    }
     if (!mounted) return;
     setState(() {
-      _chapters = list;
-      _chapter = list
-          .where(
-            (c) =>
-                c.subject.name == widget.subject && c.number == widget.chapter,
-          )
-          .firstOrNull;
+      _pools = pools;
+      // from a lesson: its subject and chapter; else (or unknown) Mixed
+      _subject = _subjects.where((x) => x.name == widget.subject).firstOrNull;
+      _topics.addAll(
+        pools.keys.where(
+          (c) => c.subject == _subject && c.number == widget.chapter,
+        ),
+      );
     });
   }
 
-  Future<void> _start() async {
-    final c = _chapter;
-    if (c == null) return;
-    final lang = Localizations.localeOf(context).languageCode;
-    final picked = await _repo.pick(c, _size, lang);
-    if (!mounted) return;
-    if (picked.length < _size) {
-      setState(() => _error = FhemtStrings.of(context).challengeNoQuestions);
-      return;
+  /// My subjects that have questions, in the app's subject order.
+  List<FSubject> get _subjects =>
+      {for (final c in (_pools ?? const {}).keys) c.subject}.toList()
+        ..sort((a, b) => a.index.compareTo(b.index));
+
+  List<ChallengeChapter> get _chaptersOfSubject => [
+    for (final c in (_pools ?? const {}).keys)
+      if (c.subject == _subject) c,
+  ];
+
+  /// Where the questions come from, evenly: one group per subject (Mixed),
+  /// else one per chosen chapter.
+  List<List<PickedQuestion>> get _groups {
+    final pools = _pools ?? const {};
+    if (_subject == null) {
+      return [
+        for (final s in _subjects)
+          [
+            for (final e in pools.entries)
+              if (e.key.subject == s) ...e.value,
+          ],
+      ];
     }
+    return [
+      for (final c in _topics.isEmpty ? _chaptersOfSubject : _topics) ?pools[c],
+    ];
+  }
+
+  int get _available => _groups.fold(0, (a, g) => a + g.length);
+
+  bool get _big => ref
+      .read(challengeSizeOptionsProvider)
+      .any((n) => !challengeSizeAccepted(n, big: false));
+
+  int get _effective => challengeEffectiveSize(_size, _available, big: _big);
+
+  void _pickSubject(FSubject? s) {
+    if (s == _subject) return;
+    setState(() {
+      _subject = s;
+      _topics.clear();
+      _error = null;
+    });
+  }
+
+  void _toggleTopic(ChallengeChapter? c) {
+    setState(() {
+      _error = null;
+      if (c == null) {
+        _topics.clear();
+      } else if (!_topics.remove(c)) {
+        _topics.add(c);
+        // every chapter chosen = all topics
+        if (_topics.length == _chaptersOfSubject.length) _topics.clear();
+      }
+    });
+  }
+
+  void _start() {
+    final n = _effective;
+    if (n == 0) return;
+    final picked = spreadPick(_groups, n, _rnd);
+    _title = challengeTitleFor(
+      mixed: _subject == null,
+      topics: _topics.length,
+      size: picked.length,
+    );
     Analytics.log('challenge_started');
     _clock
       ..reset()
@@ -130,13 +228,15 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
     try {
       final c = await _repo.create(
         title: _title,
-        subject: _chapter!.subject,
-        chapter: _chapter!.number,
+        subject: _subject ?? FSubject.general,
+        chapter: _subject != null && _topics.length == 1
+            ? _topics.single.number
+            : null,
         picked: _picked!,
         score: _score,
         seconds: _clock.elapsed.inSeconds,
       );
-      Analytics.log('challenge_created', {'size': _size});
+      Analytics.log('challenge_created', {'size': _picked!.length});
       if (mounted) setState(() => _made = c);
     } catch (e) {
       if (mounted) setState(() => _error = _err(FhemtStrings.of(context), e));
@@ -167,17 +267,24 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
         busy: _busy,
         action: _error == null ? null : (s.sendChallenge, _send),
       );
+    } else if (_pools == null) {
+      body = const Center(child: CircularProgressIndicator());
     } else {
+      final effective = _effective;
       body = _Setup(
-        chapters: _chapters,
-        chapter: _chapter,
+        subjects: _subjects,
+        subject: _subject,
+        chapters: _chaptersOfSubject,
+        topics: _topics,
+        sizes: ref.watch(challengeSizeOptionsProvider),
         size: _size,
-        title: _title,
+        available: _available,
+        effective: effective,
         error: _error,
-        onChapter: (c) => setState(() => _chapter = c),
+        onSubject: _pickSubject,
+        onTopic: _toggleTopic,
         onSize: (n) => setState(() => _size = n),
-        onTitle: (t) => setState(() => _title = t),
-        onStart: _chapter == null ? null : _start,
+        onStart: effective == 0 ? null : _start,
       );
     }
     return FhemtFrame(
@@ -189,89 +296,285 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
   }
 }
 
+/// The 3 steps (they scroll) above the Play button (fixed at the bottom).
 class _Setup extends StatelessWidget {
   const _Setup({
+    required this.subjects,
+    required this.subject,
     required this.chapters,
-    required this.chapter,
+    required this.topics,
+    required this.sizes,
     required this.size,
-    required this.title,
+    required this.available,
+    required this.effective,
     required this.error,
-    required this.onChapter,
+    required this.onSubject,
+    required this.onTopic,
     required this.onSize,
-    required this.onTitle,
     required this.onStart,
   });
 
-  final List<ChallengeChapter>? chapters;
-  final ChallengeChapter? chapter;
-  final int size;
-  final String title;
+  final List<FSubject> subjects;
+  final FSubject? subject; // null = Mixed
+  final List<ChallengeChapter> chapters;
+  final Set<ChallengeChapter> topics;
+  final List<int> sizes;
+  final int size, available, effective;
   final String? error;
-  final ValueChanged<ChallengeChapter> onChapter;
+  final ValueChanged<FSubject?> onSubject;
+  final ValueChanged<ChallengeChapter?> onTopic;
   final ValueChanged<int> onSize;
-  final ValueChanged<String> onTitle;
   final VoidCallback? onStart;
 
   @override
   Widget build(BuildContext context) {
     final s = FhemtStrings.of(context);
     final fc = context.fc;
-    final list = chapters;
-    if (list == null) return const Center(child: CircularProgressIndicator());
-    return ListView(
-      padding: const EdgeInsets.all(KSpace.lg),
+    final soft = FType.body.copyWith(color: fc.textSoft);
+    // calm words when the challenge is shorter than asked, never a failure
+    final String? note = effective == 0
+        ? s.challengeNoQuestions
+        : effective >= size
+        ? null
+        : available < size && effective == available
+        ? s.challengeAvailable(available)
+        : available < size
+        ? '${s.challengeAvailable(available)} · ${s.challengeWillHave(effective)}'
+        : s.challengeWillHave(effective);
+    final accent = subject == null ? fc.brand : fc.subject(subject!);
+    return Column(
       children: [
-        Text(s.pickChapter, style: FType.headline.copyWith(color: fc.text)),
-        const SizedBox(height: KSpace.sm),
-        if (list.isEmpty)
-          Text(
-            s.challengeNoQuestions,
-            style: FType.body.copyWith(color: fc.textSoft),
+        Expanded(
+          child: ListView(
+            key: const ValueKey('challenge-steps'),
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.lg,
+              0,
+              KSpace.lg,
+              KSpace.lg,
+            ),
+            children: [
+              _StepTitle(n: 1, text: s.challengeStepSubject),
+              _Chips(
+                children: [
+                  _Chip(
+                    key: const ValueKey('subject-mixed'),
+                    label: s.challengeMixed,
+                    icon: Icons.shuffle_rounded,
+                    accent: fc.brand,
+                    selected: subject == null,
+                    onTap: () => onSubject(null),
+                  ),
+                  for (final x in subjects)
+                    _Chip(
+                      key: ValueKey('subject-${x.name}'),
+                      label: s.subjectName(x),
+                      icon: x.icon,
+                      accent: fc.subject(x),
+                      selected: subject == x,
+                      onTap: () => onSubject(x),
+                    ),
+                ],
+              ),
+              _StepTitle(n: 2, text: s.challengeStepTopics),
+              if (subject == null)
+                Text(s.challengeMixedNote, style: soft)
+              else
+                _Chips(
+                  children: [
+                    _Chip(
+                      key: const ValueKey('topic-all'),
+                      label: s.challengeAllTopics,
+                      accent: accent,
+                      selected: topics.isEmpty,
+                      onTap: () => onTopic(null),
+                    ),
+                    for (final c in chapters)
+                      _Chip(
+                        key: ValueKey('topic-${c.number}'),
+                        label: pickText(c.title, s.lang).isEmpty
+                            ? '${c.number}'
+                            : '${c.number}. ${pickText(c.title, s.lang)}',
+                        accent: accent,
+                        selected: topics.contains(c),
+                        onTap: () => onTopic(c),
+                      ),
+                  ],
+                ),
+              _StepTitle(n: 3, text: s.challengeStepCount),
+              // one list item: the words under the chips come and go with it
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Chips(
+                    children: [
+                      for (final n in sizes)
+                        _Chip(
+                          key: ValueKey('size-$n'),
+                          label: '$n',
+                          accent: accent,
+                          selected: n == size,
+                          minWidth: 56,
+                          onTap: () => onSize(n),
+                        ),
+                    ],
+                  ),
+                  if (note != null)
+                    Padding(
+                      key: const ValueKey('challenge-note'),
+                      padding: const EdgeInsets.only(top: KSpace.sm),
+                      child: Text(note, style: soft),
+                    ),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: KSpace.sm),
+                      child: Text(error!, style: soft),
+                    ),
+                ],
+              ),
+            ],
           ),
-        for (final c in list)
-          ListTile(
-            selected: identical(c, chapter),
-            onTap: () => onChapter(c),
-            leading: Icon(c.subject.icon, color: context.fc.subject(c.subject)),
-            trailing: identical(c, chapter)
-                ? Icon(Icons.check_circle_rounded, color: fc.brand)
-                : null,
-            title: Text(
-              pickText(c.title, s.lang).isEmpty
-                  ? '${c.number}'
-                  : '${c.number}. ${pickText(c.title, s.lang)}',
-              style: FType.body.copyWith(color: fc.text),
+        ),
+        // always visible: the page's SafeArea keeps it above the system bars
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: fc.bg,
+            border: Border(top: BorderSide(color: fc.hairline)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(KSpace.md),
+            child: Pressable(
+              enabled: onStart != null,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: 52,
+                ),
+                child: FilledButton(
+                  key: const ValueKey('challenge-play'),
+                  onPressed: onStart,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
+                    child: Text(s.playFirst, textAlign: TextAlign.center),
+                  ),
+                ),
+              ),
             ),
           ),
-        const SizedBox(height: KSpace.lg),
-        SegmentedButton<int>(
-          segments: [
-            ButtonSegment(value: 5, label: Text(s.questionsCount(5))),
-            ButtonSegment(value: 10, label: Text(s.questionsCount(10))),
-          ],
-          selected: {size},
-          onSelectionChanged: (v) => onSize(v.first),
         ),
-        const SizedBox(height: KSpace.lg),
-        Wrap(
-          spacing: KSpace.sm,
-          runSpacing: KSpace.sm,
-          children: [
-            for (final t in challengeTitles)
-              ChoiceChip(
-                label: Text(s.challengeTitle(t)),
-                selected: t == title,
-                onSelected: (_) => onTitle(t),
-              ),
-          ],
-        ),
-        if (error != null) ...[
-          const SizedBox(height: KSpace.md),
-          Text(error!, style: FType.body.copyWith(color: fc.textSoft)),
-        ],
-        const SizedBox(height: KSpace.xl),
-        FilledButton(onPressed: onStart, child: Text(s.playFirst)),
       ],
+    );
+  }
+}
+
+class _StepTitle extends StatelessWidget {
+  const _StepTitle({required this.n, required this.text});
+  final int n;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    return Padding(
+      padding: const EdgeInsets.only(top: KSpace.lg, bottom: KSpace.sm),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: fc.tint(fc.brand, 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '$n',
+              textScaler: TextScaler.noScaling,
+              style: FType.label.copyWith(color: fc.brandText),
+            ),
+          ),
+          const SizedBox(width: KSpace.sm),
+          Expanded(
+            child: Text(text, style: FType.headline.copyWith(color: fc.text)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Chips extends StatelessWidget {
+  const _Chips({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) =>
+      Wrap(spacing: KSpace.sm, runSpacing: KSpace.sm, children: children);
+}
+
+/// One choice: >= 48 dp, the press feel, selected = tinted + check.
+class _Chip extends StatelessWidget {
+  const _Chip({
+    super.key,
+    required this.label,
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.minWidth = 48,
+  });
+
+  final String label;
+  final IconData? icon;
+  final Color accent;
+  final bool selected;
+  final VoidCallback onTap;
+  final double minWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final mark = selected ? Icons.check_rounded : icon;
+    return Semantics(
+      selected: selected,
+      child: Pressable(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: FMotion.fast,
+          constraints: BoxConstraints(minHeight: 48, minWidth: minWidth),
+          padding: const EdgeInsets.symmetric(
+            horizontal: KSpace.md,
+            vertical: KSpace.sm,
+          ),
+          decoration: BoxDecoration(
+            color: selected ? fc.tint(accent, 0.16) : fc.surface,
+            borderRadius: BorderRadius.circular(KRadius.chip),
+            border: Border.all(
+              color: selected ? accent : fc.hairline,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (mark != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: KSpace.xs),
+                  child: Icon(mark, size: 18, color: accent),
+                ),
+              Flexible(
+                child: Text(
+                  label,
+                  style: (selected ? FType.bodyStrong : FType.body).copyWith(
+                    color: fc.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -582,7 +885,11 @@ class ChallengeResultView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(KSpace.xl),
       children: [
-        Icon(challenge.subject.icon, size: 44, color: context.fc.subject(challenge.subject)),
+        Icon(
+          challenge.subject.icon,
+          size: 44,
+          color: context.fc.subject(challenge.subject),
+        ),
         const SizedBox(height: KSpace.sm),
         Text(
           s.challengeTitle(challenge.title),

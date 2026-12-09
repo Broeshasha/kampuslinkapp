@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'tokens.dart' show FSubject;
+
 /// Phase 2 texts until each screen moves them into the ARB files.
 ///
 /// HOW TO READ THIS FILE (for the founder): every text is
@@ -942,9 +944,79 @@ class FhemtStrings {
   };
   String get pickChapter =>
       _t('اختر الفصل', 'Choisis le chapitre', 'Pick the chapter');
-  // "N questions" (5 or 10: Arabic plural form for 3-10)
+  // "N questions" (Arabic noun form by number: 3-10 أسئلة, 11+ سؤالًا)
   String questionsCount(int n) =>
-      _t('$n أسئلة', '$n questions', '$n questions');
+      _t(arQuestions(n), '$n questions', '$n questions');
+
+  /// Arabic "N questions": 1 سؤال واحد, 2 سؤالان, 3-10 أسئلة, 11+ سؤالًا.
+  static String arQuestions(int n) => switch (n) {
+    1 => 'سؤال واحد',
+    2 => 'سؤالان',
+    >= 3 && <= 10 => '$n أسئلة',
+    _ => '$n سؤالًا',
+  };
+
+  /// A subject's short name (same words as the Night Battle names).
+  String subjectName(FSubject s) => switch (s) {
+    FSubject.maths => _t('الرياضيات', 'Maths', 'Maths'),
+    FSubject.physics => _t('الفيزياء', 'Physique', 'Physics'),
+    FSubject.chemistry => _t('الكيمياء', 'Chimie', 'Chemistry'),
+    FSubject.svt => _t('علوم الطبيعة والحياة', 'SVT', 'Natural sciences'),
+    FSubject.arabic => _t('العربية', 'Arabe', 'Arabic'),
+    FSubject.french => _t('الفرنسية', 'Français', 'French'),
+    FSubject.english => _t('الإنجليزية', 'Anglais', 'English'),
+    FSubject.philosophy => _t('الفلسفة', 'Philosophie', 'Philosophy'),
+    FSubject.historyGeo => _t(
+      'التاريخ والجغرافيا',
+      'Histoire-géo',
+      'History-geography',
+    ),
+    FSubject.islamic => _t(
+      'العلوم الإسلامية',
+      'Sciences islamiques',
+      'Islamic studies',
+    ),
+    FSubject.tamazight => _t('الأمازيغية', 'Tamazight', 'Tamazight'),
+    // مواد أخرى = "other subjects"
+    FSubject.general => _t('مواد أخرى', 'Autres matières', 'Other subjects'),
+  };
+
+  // Challenge setup (founder 9 Dec): 3 short steps. ALL Arabic: NEEDS NATIVE CHECK.
+  // Step 1 "Subject"
+  String get challengeStepSubject => _t('المادة', 'Matière', 'Subject');
+  // منوّع = "Mixed" (questions from all my subjects)
+  String get challengeMixed => _t('منوّع', 'Mélange', 'Mixed');
+  // "Questions from all your subjects"
+  String get challengeMixedNote => _t(
+    'أسئلة من كل موادك',
+    'Des questions de toutes tes matières',
+    'Questions from all your subjects',
+  );
+  // Step 2 "Chapters" (الفصول: the school word for the bac chapters)
+  String get challengeStepTopics => _t('الفصول', 'Chapitres', 'Topics');
+  // "All chapters"
+  String get challengeAllTopics =>
+      _t('كل الفصول', 'Tous les chapitres', 'All topics');
+  // Step 3 "Number of questions"
+  String get challengeStepCount =>
+      _t('عدد الأسئلة', 'Nombre de questions', 'Number of questions');
+  // "N questions available" (fewer than asked)
+  String challengeAvailable(int n) => _t(
+    switch (n) {
+      1 => 'سؤال واحد متاح',
+      2 => 'سؤالان متاحان',
+      >= 3 && <= 10 => '$n أسئلة متاحة',
+      _ => '$n سؤالًا متاحًا',
+    },
+    n == 1 ? '1 question disponible' : '$n questions disponibles',
+    n == 1 ? '1 question available' : '$n questions available',
+  );
+  // "The challenge will have N questions"
+  String challengeWillHave(int n) => _t(
+    'سيكون التحدي من ${arQuestions(n)}',
+    'Le défi aura $n questions',
+    'The challenge will have $n questions',
+  );
   // "Play first, then send the challenge"
   String get playFirst => _t(
     'العب أولًا، ثم أرسل التحدي',

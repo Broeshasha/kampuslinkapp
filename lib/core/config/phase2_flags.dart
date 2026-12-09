@@ -23,6 +23,7 @@ class Phase2Flags {
     this.liteDefault = false,
     this.onboarding = false,
     this.challenge = false,
+    this.challengeBig = false,
     this.nightBattle = false,
     this.exactReminders = false,
     this.worldMap = false,
@@ -48,6 +49,7 @@ class Phase2Flags {
       liteDefault: on('p2_lite_default'),
       onboarding: on('p2_onboarding'),
       challenge: on('p2_challenge'),
+      challengeBig: on('p2_challenge_40'),
       nightBattle: on('p2_night_battle'),
       exactReminders: on('p2_exact_reminders'),
       worldMap: on('p2_world_map'),
@@ -66,6 +68,10 @@ class Phase2Flags {
 
   /// «تحدَّ صديقًا» entry points (job 6): Home, end of lesson, result screens.
   final bool challenge;
+
+  /// Challenge a friend: the 20 / 30 / 40 question lengths. Turn on ONLY
+  /// after the kl-challenge Worker accepts 5..40 items (today: 5 or 10).
+  final bool challengeBig;
 
   /// Night Battle (daily 20:30 game) and everything around it.
   final bool nightBattle;
