@@ -119,48 +119,57 @@ class HomeV2View extends StatelessWidget {
     // more cards, never bigger ones; the top tint stays full width)
     final wide = sizeClassOf(context).isWide;
     final Widget topColumn = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _TopBar(
-            streak: streak,
-            progress: streakToday,
-            done: streakDone,
-            onStreakTap: onStreakTap,
-            unread: unreadTotal,
-            onBell: onBell,
-            avatarId: avatarId,
-            onAvatar: onAvatar,
-          ),
-          if ((load == FLoad.offline || load == FLoad.error) && shelves.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: KSpace.sm),
-              child: Center(
-                child: load == FLoad.offline
-                    ? StateNote(
-                        kind: StateNoteKind.offline,
-                        text: s.offlineHomeFrom(savedAt == null ? '' : fTime(savedAt!)),
-                      )
-                    : StateNote(
-                        kind: StateNoteKind.error,
-                        text: s.couldntRefresh,
-                        onRetry: onRetry ?? () {},
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _TopBar(
+          streak: streak,
+          progress: streakToday,
+          done: streakDone,
+          onStreakTap: onStreakTap,
+          unread: unreadTotal,
+          onBell: onBell,
+          avatarId: avatarId,
+          onAvatar: onAvatar,
+        ),
+        if ((load == FLoad.offline || load == FLoad.error) &&
+            shelves.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: KSpace.sm),
+            child: Center(
+              child: load == FLoad.offline
+                  ? StateNote(
+                      kind: StateNoteKind.offline,
+                      text: s.offlineHomeFrom(
+                        savedAt == null ? '' : fTime(savedAt!),
                       ),
-              ),
+                    )
+                  : StateNote(
+                      kind: StateNoteKind.error,
+                      text: s.couldntRefresh,
+                      onRetry: onRetry ?? () {},
+                    ),
             ),
-          if (chips.length > 1) _Chips(chips: chips, selected: chip, onChip: onChip),
-          if (hero != null)
-            Padding(
-              padding: const EdgeInsets.only(top: KSpace.sm, bottom: KSpace.lg),
-              // never stretched across a laptop
-              child: ResponsivePage(child: HeroPlanCard(shelf: hero, actions: actions)),
-            )
-          else
-            const SizedBox(height: KSpace.lg),
-        ],
-      );
+          ),
+        if (chips.length > 1)
+          _Chips(chips: chips, selected: chip, onChip: onChip),
+        if (hero != null)
+          Padding(
+            padding: const EdgeInsets.only(top: KSpace.sm, bottom: KSpace.lg),
+            // never stretched across a laptop
+            child: ResponsivePage(
+              alignment: AlignmentDirectional.topStart,
+              child: HeroPlanCard(shelf: hero, actions: actions),
+            ),
+          )
+        else
+          const SizedBox(height: KSpace.lg),
+      ],
+    );
     final top = HomeTint(
       accent: accent,
-      child: wide ? MaxWidthBox(maxWidth: KResponsive.wide, child: topColumn) : topColumn,
+      child: wide
+          ? MaxWidthBox(maxWidth: KResponsive.wide, child: topColumn)
+          : topColumn,
     );
 
     final slivers = <Widget>[SliverToBoxAdapter(child: top)];
@@ -207,7 +216,11 @@ class HomeV2View extends StatelessWidget {
       key: const ValueKey('home-feed'),
       controller: controller,
       slivers: wide
-          ? [slivers.first, for (final s in slivers.skip(1)) SliverMaxWidth(maxWidth: KResponsive.wide, sliver: s)]
+          ? [
+              slivers.first,
+              for (final s in slivers.skip(1))
+                SliverMaxWidth(maxWidth: KResponsive.wide, sliver: s),
+            ]
           : slivers,
     );
     if (onScroll != null) {
@@ -246,7 +259,10 @@ class HomeV2View extends StatelessWidget {
       case ShelfKind.hero:
         return Padding(
           padding: const EdgeInsets.only(top: KSpace.lg),
-          child: ResponsivePage(child: HeroPlanCard(shelf: sh, actions: actions)),
+          child: ResponsivePage(
+            alignment: AlignmentDirectional.topStart,
+            child: HeroPlanCard(shelf: sh, actions: actions),
+          ),
         );
       case ShelfKind.quickPicks:
         return framed(QuickPicksGrid(items: sh.items, actions: actions));
@@ -264,7 +280,9 @@ class HomeV2View extends StatelessWidget {
                   child: w,
                 );
         }
-        return framed(ChannelsShelfRows(items: sh.items, actions: actions, now: now));
+        return framed(
+          ChannelsShelfRows(items: sh.items, actions: actions, now: now),
+        );
       case ShelfKind.listRows ||
           ShelfKind.continueRow ||
           ShelfKind.readyToLearn ||
@@ -286,10 +304,15 @@ class HomeV2View extends StatelessWidget {
         final w = embeds['spotlight'];
         return w == null
             ? const SizedBox.shrink()
-            : Padding(padding: const EdgeInsets.only(top: KSpace.lg), child: w);
+            : Padding(
+                padding: const EdgeInsets.only(top: KSpace.lg),
+                child: w,
+              );
       case ShelfKind.legacy:
         final raw = sh.legacy;
-        return raw == null || legacy == null ? const SizedBox.shrink() : legacy!(raw);
+        return raw == null || legacy == null
+            ? const SizedBox.shrink()
+            : legacy!(raw);
     }
   }
 }
@@ -367,7 +390,11 @@ class _TopBar extends StatelessWidget {
 }
 
 class _Chips extends StatelessWidget {
-  const _Chips({required this.chips, required this.selected, required this.onChip});
+  const _Chips({
+    required this.chips,
+    required this.selected,
+    required this.onChip,
+  });
   final List<(HomeChip, String)> chips;
   final HomeChip selected;
   final ValueChanged<HomeChip> onChip;
@@ -387,7 +414,9 @@ class _Chips extends StatelessWidget {
           final (c, label) = chips[i];
           final on = c == selected;
           final color = c.subject == null ? fc.brand : fc.subject(c.subject!);
-          final fill = on ? FhemtColors.mainFill(color) : fc.surface.withValues(alpha: 0.9);
+          final fill = on
+              ? FhemtColors.mainFill(color)
+              : fc.surface.withValues(alpha: 0.9);
           return Semantics(
             selected: on,
             button: true,
@@ -403,7 +432,10 @@ class _Chips extends StatelessWidget {
                 child: Center(
                   child: AnimatedContainer(
                     duration: FMotion.fast,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: fill,
                       borderRadius: BorderRadius.circular(FRadius.pill),
@@ -413,12 +445,18 @@ class _Chips extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (c.subject != null) ...[
-                          Icon(c.subject!.icon, size: 16, color: on ? FhemtColors.onMain : color),
+                          Icon(
+                            c.subject!.icon,
+                            size: 16,
+                            color: on ? FhemtColors.onMain : color,
+                          ),
                           const SizedBox(width: 6),
                         ],
                         Text(
                           label,
-                          style: FType.label.copyWith(color: on ? FhemtColors.onMain : fc.text),
+                          style: FType.label.copyWith(
+                            color: on ? FhemtColors.onMain : fc.text,
+                          ),
                         ),
                       ],
                     ),
@@ -479,6 +517,7 @@ List<(HomeChip, String)> homeChips(
     (HomeChip.forYou, t.chipForYou),
     (HomeChip.fiveMin, t.chipFiveMin),
     for (final (subj, name) in subjects)
-      if (subj != FSubject.general && seen.add(subj)) (HomeChip.subject(subj), name),
+      if (subj != FSubject.general && seen.add(subj))
+        (HomeChip.subject(subj), name),
   ];
 }

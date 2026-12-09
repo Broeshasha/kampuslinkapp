@@ -103,15 +103,20 @@ class ResponsivePage extends StatelessWidget {
     super.key,
     required this.child,
     this.maxWidth = KResponsive.form,
+    this.alignment = AlignmentDirectional.topCenter,
   });
 
   final Widget child;
   final double maxWidth;
 
+  /// topCenter for pages; topStart when the column sits under left-aligned
+  /// (right-aligned in Arabic) titles and chips, like Home's plan card.
+  final AlignmentGeometry alignment;
+
   @override
   Widget build(BuildContext context) => sizeClassOf(context).isCompact
       ? child
-      : MaxWidthBox(maxWidth: maxWidth, child: child);
+      : MaxWidthBox(maxWidth: maxWidth, alignment: alignment, child: child);
 }
 
 /// A sliver centred with at most [maxWidth] (side padding grows with the
