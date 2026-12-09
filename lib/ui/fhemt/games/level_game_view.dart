@@ -277,10 +277,9 @@ class _LevelGameViewState extends State<LevelGameView> {
                   _BotBubble(text: _line!, level: widget.botLevel),
                 Row(
                   children: [
-                    // one progress sign: the dashes at the top; the count
-                    // only when the dashes are replaced (long sessions)
-                    if (_s.items.length > 15)
-                      Text('${i + 1}/${_s.items.length}', style: FType.number(13, color: fc.textSoft)),
+                    // founder 9 Dec: the "2/10" count is always shown (next
+                    // to the dashes at the top)
+                    Text('${i + 1}/${_s.items.length}', style: FType.number(13, color: fc.textSoft)),
                     const Spacer(),
                     if (item.source.bacYear != null)
                       Flexible(
