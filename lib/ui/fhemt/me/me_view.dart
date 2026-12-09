@@ -24,14 +24,7 @@ const avatarIcons = <IconData>[
   Icons.nightlight_round,
 ];
 
-const avatarColours = <Color>[
-  Color(0xFF4D7CFF),
-  Color(0xFFFF8A3D),
-  Color(0xFF2BB673),
-  Color(0xFFA66BFF),
-  Color(0xFFF06292),
-  Color(0xFF3EC1D3),
-];
+const avatarColours = FPalette.avatars;
 
 class FhemtAvatar extends StatelessWidget {
   const FhemtAvatar({

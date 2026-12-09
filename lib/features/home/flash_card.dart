@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -139,7 +140,7 @@ class _FlashCardViewState extends State<FlashCardView>
                 icon: _liked
                     ? Icons.favorite_rounded
                     : Icons.favorite_border_rounded,
-                color: _liked ? kc.danger : kc.textPrimary,
+                color: _liked ? context.fc.wrong : kc.textPrimary,
                 tooltip: l10n.likeLabel,
                 onTap: () {
                   setState(() => _liked = !_liked);
@@ -224,7 +225,7 @@ class _FlashCardViewState extends State<FlashCardView>
                               child: FilledButton.icon(
                                 style: FilledButton.styleFrom(
                                   backgroundColor: widget.accent,
-                                  foregroundColor: Colors.white,
+                                  foregroundColor: FPalette.white,
                                 ),
                                 onPressed: () => _answer(true),
                                 icon: const Icon(Icons.check_rounded),

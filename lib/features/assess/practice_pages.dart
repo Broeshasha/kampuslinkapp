@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -172,7 +173,7 @@ class _RatingIcon extends ConsumerWidget {
     return switch (p?['self_rating']) {
       'got_it' => Icon(Icons.check_circle_rounded, color: kc.success),
       'partly' => Icon(Icons.adjust_rounded, color: kc.warning),
-      'missed' => Icon(Icons.cancel_rounded, color: kc.danger),
+      'missed' => Icon(Icons.cancel_rounded, color: context.fc.wrong),
       _ =>
         p?['solution_seen'] == true
             ? Icon(Icons.visibility_rounded, color: kc.textSecondary)
@@ -311,7 +312,7 @@ class _PracticeItemPageState extends ConsumerState<PracticeItemPage> {
                             for (final (key, label, color) in [
                               ('got_it', l10n.rateGotIt, kc.success),
                               ('partly', l10n.ratePartly, kc.warning),
-                              ('missed', l10n.rateMissed, kc.danger),
+                              ('missed', l10n.rateMissed, context.fc.wrong),
                             ])
                               ChoiceChip(
                                 key: ValueKey<String>('rate-$key'),

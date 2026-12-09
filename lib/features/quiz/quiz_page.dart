@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:flutter/material.dart';
 import '../../ui/fhemt/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -332,7 +333,7 @@ class _OptionTile extends StatelessWidget {
     final kc = context.kc;
     final color = switch (state) {
       _OptionState.right => kc.success,
-      _OptionState.wrong => kc.danger,
+      _OptionState.wrong => context.fc.wrong,
       _ => kc.border,
     };
     final icon = switch (state) {
@@ -417,7 +418,7 @@ class _Feedback extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
-    final color = correct ? kc.success : kc.danger;
+    final color = correct ? kc.success : context.fc.wrong;
     return Container(
       padding: const EdgeInsets.all(KSpace.md),
       decoration: BoxDecoration(
@@ -462,7 +463,7 @@ class _Results extends StatelessWidget {
     final ratio = total == 0 ? 0.0 : correct / total;
     final color = ratio >= 0.7
         ? kc.success
-        : (ratio >= 0.4 ? kc.warning : kc.danger);
+        : (ratio >= 0.4 ? kc.warning : context.fc.wrong);
     return Stack(
       children: [
         Center(

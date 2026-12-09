@@ -1,3 +1,4 @@
+import 'package:kampuslink/core/theme/palette.dart';
 import 'package:flutter/material.dart';
 
 import 'fhemt_logo_paths.dart';
@@ -20,8 +21,8 @@ class FhemtLogo extends StatelessWidget {
   final bool animate;
   final String semanticLabel;
 
-  static const navy = Color(0xFF14213D);
-  static const amber = Color(0xFFFFB703);
+  static const navy = FPalette.logoNavy;
+  static const amber = FPalette.spark;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +72,7 @@ class _FhemtLogoPainter extends CustomPainter {
       paint..color = FhemtLogo.navy,
     );
     canvas.drawPath(_frame, paint..color = FhemtLogo.amber);
-    paint.color = Colors.white;
+    paint.color = FPalette.white;
     canvas.drawPath(_head, paint);
     canvas.drawPath(_bowl, paint);
     canvas.drawPath(_sparkle, paint..color = FhemtLogo.amber);

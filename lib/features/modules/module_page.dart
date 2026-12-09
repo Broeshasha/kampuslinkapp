@@ -1,3 +1,5 @@
+import 'package:kampuslink/ui/fhemt/look.dart' show AccentWash;
+import 'package:kampuslink/core/theme/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,7 +14,14 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../ui/fhemt/nav_bar.dart' show NavSubjectScope;
 import '../../ui/fhemt/tokens.dart'
-    show FRadius, FSubject, FType, FhemtColors, FhemtThemeX, fFont, subjectForModule;
+    show
+        FRadius,
+        FSubject,
+        FType,
+        FhemtColors,
+        FhemtThemeX,
+        fFont,
+        subjectForModule;
 import '../../data/catalog/catalog.dart';
 import '../../data/db/app_database.dart';
 import '../../data/lessons/lesson_content.dart';
@@ -106,24 +115,32 @@ class _ModuleScaffold extends ConsumerWidget {
           subject: subjectForModule(module.id),
           child: DefaultTabController(
             length: 2,
-            child: Scaffold(
-              appBar: AppBar(
-                title: title,
-                actions: [
-                  ?drafts,
-                  // this subject's channel + its unread badge (if joined)
-                  ChannelsEntryButton(subject: subjectForModule(module.id)),
-                ],
-                bottom: _SubjectTabs(
-                  accent: accent,
-                  labels: [g.tabLessons, g.tabPlay],
+            // the subject colour fades smoothly into the page from the top
+            // (YouTube Music style); lite: flat page colour
+            child: AccentWash(
+              accent: accent,
+              end: 0.45,
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                appBar: AppBar(
+                  backgroundColor: Colors.transparent,
+                  title: title,
+                  actions: [
+                    ?drafts,
+                    // this subject's channel + its unread badge (if joined)
+                    ChannelsEntryButton(subject: subjectForModule(module.id)),
+                  ],
+                  bottom: _SubjectTabs(
+                    accent: accent,
+                    labels: [g.tabLessons, g.tabPlay],
+                  ),
                 ),
-              ),
-              body: TabBarView(
-                children: [
-                  _LessonsTab(module: module),
-                  GamesPlayTab(moduleId: module.id),
-                ],
+                body: TabBarView(
+                  children: [
+                    _LessonsTab(module: module),
+                    GamesPlayTab(moduleId: module.id),
+                  ],
+                ),
               ),
             ),
           ),
@@ -146,8 +163,8 @@ class _ModuleScaffold extends ConsumerWidget {
         body: _LessonsTab(module: module),
         floatingActionButton: FloatingActionButton.extended(
           heroTag: 'chat-${module.id}',
-          backgroundColor: accent,
-          foregroundColor: Colors.white,
+          backgroundColor: FhemtColors.mainFill(accent),
+          foregroundColor: FhemtColors.onMain,
           onPressed: () => context.go('/modules/${module.id}/chat'),
           icon: const Icon(Icons.forum_rounded),
           label: Text(l10n.chatTitle),
@@ -195,9 +212,16 @@ class _SubjectTabs extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
-    final style = fFont(FType.label.copyWith(fontSize: 14, fontWeight: FontWeight.w700));
+    final style = fFont(
+      FType.label.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, KSpace.sm),
+      padding: const EdgeInsets.fromLTRB(
+        KSpace.lg,
+        KSpace.sm,
+        KSpace.lg,
+        KSpace.sm,
+      ),
       child: Container(
         height: 48,
         padding: const EdgeInsets.all(4),
@@ -450,15 +474,9 @@ class _ModuleHeader extends StatelessWidget {
       padding: const EdgeInsets.all(KSpace.lg),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(KRadius.card),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [
-            accent.withValues(alpha: 0.28),
-            accent.withValues(alpha: 0.06),
-          ],
-        ),
-        border: Border.all(color: accent.withValues(alpha: 0.35)),
+        // calm tinted card (colour pass 9 Dec): 10 % of the subject colour
+        // on the surface, no strong border; lite = the same, flat
+        color: context.fc.tint(accent, 0.10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -680,7 +698,7 @@ class _StatusBadge extends StatelessWidget {
       return CircleAvatar(
         radius: 20,
         backgroundColor: accent,
-        child: const Icon(Icons.check_rounded, color: Colors.white),
+        child: const Icon(Icons.check_rounded, color: FPalette.white),
       );
     }
     return SizedBox(

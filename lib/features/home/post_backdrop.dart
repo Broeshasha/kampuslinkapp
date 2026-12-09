@@ -1,3 +1,4 @@
+import 'package:kampuslink/core/theme/palette.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -48,7 +49,7 @@ class PostBackdrop extends StatelessWidget {
           child: CustomPaint(
             painter: _StrataPainter(
               dark
-                  ? Colors.white.withValues(alpha: 0.07)
+                  ? FPalette.white.withValues(alpha: 0.07)
                   : accent.withValues(alpha: 0.14),
             ),
           ),

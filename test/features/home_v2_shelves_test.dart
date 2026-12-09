@@ -333,7 +333,7 @@ void main() {
     for (final fc in [FhemtColors.light, FhemtColors.dark]) {
       for (final s in [...FSubject.values.map(fc.subject), fc.brand]) {
         final top = homeTintTop(fc, s);
-        final glow = Color.alphaBlend(s.withValues(alpha: fc.isDark ? 0.14 : 0.08), top);
+        final glow = Color.alphaBlend(s.withValues(alpha: homeGlowAlpha(fc)), top);
         expect(contrastRatio(fc.text, top), greaterThanOrEqualTo(4.5), reason: '$s');
         expect(contrastRatio(fc.text, glow), greaterThanOrEqualTo(4.5), reason: '$s glow');
       }

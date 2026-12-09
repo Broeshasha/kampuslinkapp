@@ -24,7 +24,7 @@ class FhemtRobot extends StatelessWidget {
         painter: _RobotPainter(
           body: color ?? fc.bot,
           face: fc.surface,
-          ink: fc.isDark ? const Color(0xFF0B0D12) : fc.text,
+          ink: fc.isDark ? FPalette.ink : fc.text,
           tier: GameBot.tier(level),
         ),
       ),

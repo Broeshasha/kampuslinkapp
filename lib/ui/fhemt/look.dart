@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -110,34 +111,67 @@ class GlassSurface extends StatelessWidget {
   }
 }
 
-/// Soft vertical wash of [accent] behind a screen (adaptive colour).
+/// How much of a subject / brand colour goes into the top of Home and of a
+/// subject page (colour pass 9 Dec: "tinted, not saturated", 5-12 %).
+double washAlpha(FhemtColors fc) => fc.isDark ? 0.14 : 0.10;
+
+/// The colour at the very top of a wash of [accent].
+Color washTop(FhemtColors fc, Color accent) =>
+    Color.alphaBlend(accent.withValues(alpha: washAlpha(fc)), fc.bg);
+
+/// A long, eased fade from [top] into [bottom] (YouTube Music style): many
+/// stops on a cosine curve (flat at both ends), so there is no edge and no
+/// visible band where the tint ends. [end] = where (0..1) it reaches
+/// [bottom]; below that the gradient stays [bottom].
+LinearGradient easedFade(
+  Color top,
+  Color bottom, {
+  double end = 1,
+  int steps = 16,
+}) {
+  final stops = <double>[];
+  final colors = <Color>[];
+  for (var i = 0; i <= steps; i++) {
+    final x = i / steps;
+    stops.add(x * end);
+    colors.add(Color.lerp(bottom, top, 0.5 + 0.5 * math.cos(math.pi * x))!);
+  }
+  return LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    stops: stops,
+    colors: colors,
+  );
+}
+
+/// Soft vertical wash of [accent] behind a screen (a subject page): the
+/// colour fades smoothly into the page ([easedFade]). Lite: flat page
+/// colour, no gradient.
 class AccentWash extends StatelessWidget {
-  const AccentWash({super.key, required this.accent, required this.child});
+  const AccentWash({
+    super.key,
+    required this.accent,
+    required this.child,
+    this.end = 0.55,
+  });
 
   final Color accent;
   final Widget child;
+
+  /// Where (0..1 of the height) the wash has faded into the page.
+  final double end;
 
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
     final look = FhemtLook.of(context);
+    if (look.lite) return ColoredBox(color: fc.bg, child: child);
     return TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: accent),
       duration: look.d(FMotion.slow),
       builder: (context, a, child) => DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: const [0, 0.45],
-            colors: [
-              Color.alphaBlend(
-                (a ?? accent).withValues(alpha: fc.isDark ? 0.22 : 0.14),
-                fc.bg,
-              ),
-              fc.bg,
-            ],
-          ),
+          gradient: easedFade(washTop(fc, a ?? accent), fc.bg, end: end),
         ),
         child: child,
       ),

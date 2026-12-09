@@ -1,3 +1,4 @@
+import 'package:kampuslink/core/theme/palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -296,7 +297,7 @@ class _WeekDots extends StatelessWidget {
                           width: isToday ? 2 : 1,
                         ),
                       ),
-                      child: on ? const Icon(Icons.check_rounded, size: 16, color: Colors.white) : null,
+                      child: on ? const Icon(Icons.check_rounded, size: 16, color: FPalette.white) : null,
                     ),
                     const SizedBox(height: 2),
                     Text(

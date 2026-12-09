@@ -13,15 +13,15 @@ const streakMilestones = [3, 7, 14, 30, 50, 66, 100, 200, 365];
 
 /// The flame colour for the highest milestone reached (DESIGN_SPEC 6.6).
 Color flameColor(FhemtColors fc, int bestMilestone) {
-  if (bestMilestone >= 365) return const Color(0xFFFFC94A);
-  if (bestMilestone >= 200) return const Color(0xFFFFE3A3);
+  if (bestMilestone >= 365) return FPalette.gold;
+  if (bestMilestone >= 200) return FPalette.goldPale;
   if (bestMilestone >= 100) return fc.xp;
-  if (bestMilestone >= 66) return const Color(0xFF2EC4B6);
-  if (bestMilestone >= 50) return const Color(0xFF4F8CFF);
-  if (bestMilestone >= 30) return const Color(0xFFA66BFF);
-  if (bestMilestone >= 14) return const Color(0xFFE8559C);
-  if (bestMilestone >= 7) return const Color(0xFFFF5A36);
-  if (bestMilestone >= 3) return const Color(0xFFFFA62B);
+  if (bestMilestone >= 66) return FPalette.flame66;
+  if (bestMilestone >= 50) return FPalette.flame50;
+  if (bestMilestone >= 30) return FPalette.flame30;
+  if (bestMilestone >= 14) return FPalette.flame14;
+  if (bestMilestone >= 7) return FPalette.flame7;
+  if (bestMilestone >= 3) return FPalette.flame3;
   return fc.flame;
 }
 
@@ -569,7 +569,7 @@ class _BurstPainter extends CustomPainter {
       final speed = 0.4 + r.nextDouble() * 0.6;
       final d = maxR * speed * Curves.easeOut.transform(progress);
       final o = centre + Offset(math.cos(angle) * d, math.sin(angle) * d);
-      p.color = (i.isEven ? color : const Color(0xFFFFE3A3)).withValues(
+      p.color = (i.isEven ? color : FPalette.goldPale).withValues(
         alpha: (1 - progress).clamp(0, 1),
       );
       canvas.drawCircle(o, 2.5 + r.nextDouble() * 3, p);

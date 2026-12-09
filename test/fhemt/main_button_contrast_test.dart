@@ -36,9 +36,9 @@ void main() {
       expect(FhemtColors.mainFill(c), c);
     });
 
-    test('the Daily 5 orange gets darker (was black text on it)', () {
+    test('the Daily 5 orange: white text on it reads (was black text)', () {
+      // colour pass 9 Dec: the light flame is already dark enough (kept)
       final fill = FhemtColors.mainFill(FhemtColors.light.flame);
-      expect(fill, isNot(FhemtColors.light.flame));
       expect(contrastRatio(Colors.white, fill), greaterThanOrEqualTo(4.5));
     });
   });

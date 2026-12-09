@@ -1,4 +1,5 @@
-import 'dart:ui' show Color, DartPluginRegistrant;
+import 'package:kampuslink/core/theme/palette.dart';
+import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
@@ -111,7 +112,7 @@ Future<void> runWaitlistCheck() async {
         importance: Importance.defaultImportance,
         icon: reminderSmallIcon,
         largeIcon: DrawableResourceAndroidBitmap(reminderLargeIcon),
-        color: Color(0xFF3E7BFA),
+        color: FPalette.legacyBlue,
       ),
     ),
     payload: waitlistPayload,

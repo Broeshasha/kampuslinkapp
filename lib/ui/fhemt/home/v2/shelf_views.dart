@@ -178,10 +178,10 @@ class MoreButton extends StatelessWidget {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.38),
+                      color: FPalette.shade.withValues(alpha: 0.38),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.more_horiz_rounded, size: 18, color: Colors.white),
+                    child: const Icon(Icons.more_horiz_rounded, size: 18, color: FPalette.white),
                   )
                 : Icon(Icons.more_horiz_rounded, color: fc.textSoft),
           ),
@@ -492,7 +492,7 @@ class TallCardsRow extends StatelessWidget {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           stops: [0.35, 1],
-                          colors: [Color(0x00000000), Color(0xCC000000)],
+                          colors: [FPalette.clear, FPalette.scrim80],
                         ),
                       ),
                     ),
@@ -507,14 +507,14 @@ class TallCardsRow extends StatelessWidget {
                             it.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: FType.label.copyWith(color: Colors.white),
+                            style: FType.label.copyWith(color: FPalette.white),
                           ),
                           if (it.subtitle.isNotEmpty)
                             Text(
                               it.subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: FType.caption.copyWith(color: Colors.white),
+                              style: FType.caption.copyWith(color: FPalette.white),
                             ),
                         ],
                       ),

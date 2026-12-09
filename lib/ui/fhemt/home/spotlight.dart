@@ -482,9 +482,9 @@ class _SlideCard extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 stops: const [0.0, 0.35, 1.0],
                 colors: [
-                  Colors.black.withValues(alpha: 0.0),
-                  Colors.black.withValues(alpha: 0.18),
-                  Colors.black.withValues(alpha: 0.78),
+                  FPalette.shade.withValues(alpha: 0.0),
+                  FPalette.shade.withValues(alpha: 0.18),
+                  FPalette.shade.withValues(alpha: 0.78),
                 ],
               ),
             ),
@@ -522,7 +522,7 @@ class _SlideCard extends StatelessWidget {
                                       kicker,
                                       maxLines: 2,
                                       style: FType.label.copyWith(
-                                        color: Colors.white,
+                                        color: FPalette.white,
                                       ),
                                     ),
                                   ),
@@ -534,7 +534,7 @@ class _SlideCard extends StatelessWidget {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: FType.headline.copyWith(
-                                  color: Colors.white,
+                                  color: FPalette.white,
                                 ),
                               ),
                               if (line.isNotEmpty) ...[
@@ -544,7 +544,7 @@ class _SlideCard extends StatelessWidget {
                                   maxLines: 3,
                                   overflow: TextOverflow.ellipsis,
                                   style: FType.small.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.92),
+                                    color: FPalette.white.withValues(alpha: 0.92),
                                   ),
                                 ),
                               ],
@@ -561,8 +561,8 @@ class _SlideCard extends StatelessWidget {
                     Flexible(
                       child: FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF0B0D12),
+                          backgroundColor: FPalette.white,
+                          foregroundColor: FPalette.ink,
                           minimumSize: const Size(48, 44),
                         ),
                         onPressed: needsNet ? null : onAction,
@@ -584,7 +584,7 @@ class _SlideCard extends StatelessWidget {
                           s.startsIn(mmss),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: FType.number(14, color: Colors.white),
+                          style: FType.number(14, color: FPalette.white),
                         ),
                       ),
                     ],
@@ -670,7 +670,7 @@ class _SlideArt extends StatelessWidget {
           child: Icon(
             icon,
             size: 96,
-            color: Colors.white.withValues(alpha: 0.22),
+            color: FPalette.white.withValues(alpha: 0.22),
           ),
         ),
       ),
@@ -770,9 +770,9 @@ class SpotSideButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OutlinedButton.icon(
     style: OutlinedButton.styleFrom(
-      foregroundColor: Colors.white,
-      disabledForegroundColor: Colors.white,
-      side: BorderSide(color: Colors.white.withValues(alpha: 0.7)),
+      foregroundColor: FPalette.white,
+      disabledForegroundColor: FPalette.white,
+      side: BorderSide(color: FPalette.white.withValues(alpha: 0.7)),
       minimumSize: const Size(48, 44),
       padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
     ),

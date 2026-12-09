@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
@@ -322,4 +324,67 @@ class _RectClipper extends CustomClipper<RRect> {
   @override
   bool shouldReclip(_RectClipper old) =>
       old.rect != rect || old.radius != radius;
+}
+
+/// A wrong answer: one short sideways shake (colour pass 9 Dec: soft coral
+/// + a shake, never an alarm red). Plays once when [active] turns on (also
+/// when it is built already on); still with reduce motion. Cheap (a
+/// transform): kept in lite mode.
+class WrongShake extends StatefulWidget {
+  const WrongShake({super.key, required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  /// Shake length and size (small: calm, not alarming).
+  static const time = Duration(milliseconds: 360);
+  static const double dx = 6;
+
+  @override
+  State<WrongShake> createState() => _WrongShakeState();
+}
+
+class _WrongShakeState extends State<WrongShake>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: WrongShake.time,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.active && !_c.isAnimating && _c.value == 0) _play();
+  }
+
+  @override
+  void didUpdateWidget(WrongShake old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _play();
+  }
+
+  void _play() {
+    if (!FhemtLook.of(context).animate) return;
+    _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    child: widget.child,
+    builder: (context, child) {
+      final t = _c.value;
+      // 3 swings that fade out; 0 at rest
+      final x = t == 0 || t == 1
+          ? 0.0
+          : math.sin(t * math.pi * 6) * WrongShake.dx * (1 - t);
+      return Transform.translate(offset: Offset(x, 0), child: child);
+    },
+  );
 }

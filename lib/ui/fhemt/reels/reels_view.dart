@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/motion.dart' show WrongShake;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -248,11 +249,13 @@ class _ReelQuizCardState extends State<ReelQuizCard> {
         for (var i = 0; i < options.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: KSpace.sm),
-            child: Material(
+            child: WrongShake(
+      active: answered && i == _picked && !right,
+      child: Material(
               color: answered && i == correct
                   ? fc.tint(fc.success, 0.2)
                   : answered && i == _picked
-                  ? fc.tint(fc.danger, 0.18)
+                  ? fc.tint(fc.wrong, 0.18)
                   : fc.surface,
               borderRadius: BorderRadius.circular(KRadius.button),
               child: InkWell(
@@ -280,12 +283,13 @@ class _ReelQuizCardState extends State<ReelQuizCard> {
                       if (answered && i == correct)
                         Icon(Icons.check_circle_rounded, color: fc.success),
                       if (answered && i == _picked && !right)
-                        Icon(Icons.cancel_rounded, color: fc.danger),
+                        Icon(Icons.cancel_rounded, color: fc.wrong),
                     ],
                   ),
                 ),
               ),
             ),
+    ),
           ),
         if (answered && _t(d, 'solution', s.lang).isNotEmpty) ...[
           const SizedBox(height: KSpace.sm),
@@ -566,7 +570,7 @@ class _ReelVideoState extends State<ReelVideo> {
                   child: Icon(
                     widget.item.subject.icon,
                     size: 120,
-                    color: Colors.white.withValues(alpha: 0.18),
+                    color: FPalette.white.withValues(alpha: 0.18),
                   ),
                 ),
                 if (widget.item.cached)
@@ -584,7 +588,7 @@ class _ReelVideoState extends State<ReelVideo> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Material(
-                          color: Colors.white,
+                          color: FPalette.white,
                           shape: const CircleBorder(),
                           child: InkWell(
                             customBorder: const CircleBorder(),
@@ -597,7 +601,7 @@ class _ReelVideoState extends State<ReelVideo> {
                               child: Icon(
                                 Icons.play_arrow_rounded,
                                 size: 44,
-                                color: Color(0xFF0B0D12),
+                                color: FPalette.ink,
                               ),
                             ),
                           ),
@@ -628,14 +632,14 @@ class _ReelVideoState extends State<ReelVideo> {
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.62),
+                              color: FPalette.shade.withValues(alpha: 0.62),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
                               captions.first,
                               textAlign: TextAlign.center,
                               style: FType.bodyStrong.copyWith(
-                                color: Colors.white,
+                                color: FPalette.white,
                               ),
                             ),
                           ),
@@ -650,15 +654,15 @@ class _ReelVideoState extends State<ReelVideo> {
                                       ? (d['pause_at'] as int? ?? 20) / seconds
                                       : 0.35,
                                   minHeight: 3,
-                                  backgroundColor: Colors.white24,
-                                  color: Colors.white,
+                                  backgroundColor: FPalette.white.withValues(alpha: 0.24),
+                                  color: FPalette.white,
                                 ),
                               ),
                             ),
                             const SizedBox(width: KSpace.sm),
                             Text(
                               '0:${seconds.toString().padLeft(2, '0')}',
-                              style: FType.number(12, color: Colors.white),
+                              style: FType.number(12, color: FPalette.white),
                             ),
                           ],
                         ),
@@ -668,7 +672,7 @@ class _ReelVideoState extends State<ReelVideo> {
                   if (predict)
                     Positioned.fill(
                       child: ColoredBox(
-                        color: Colors.black.withValues(alpha: 0.7),
+                        color: FPalette.shade.withValues(alpha: 0.7),
                         child: Padding(
                           padding: const EdgeInsets.all(KSpace.lg),
                           child: Column(
@@ -678,20 +682,20 @@ class _ReelVideoState extends State<ReelVideo> {
                               Icon(
                                 Icons.pause_circle_rounded,
                                 size: 40,
-                                color: Colors.white.withValues(alpha: 0.9),
+                                color: FPalette.white.withValues(alpha: 0.9),
                               ),
                               const SizedBox(height: KSpace.sm),
                               Text(
                                 s.predictNext,
                                 textAlign: TextAlign.center,
                                 style: FType.headline.copyWith(
-                                  color: Colors.white,
+                                  color: FPalette.white,
                                 ),
                               ),
                               Text(
                                 _t(d, 'pause_question', s.lang),
                                 textAlign: TextAlign.center,
-                                style: FType.body.copyWith(color: Colors.white),
+                                style: FType.body.copyWith(color: FPalette.white),
                               ),
                               const SizedBox(height: KSpace.md),
                               for (final (i, o) in [
@@ -706,11 +710,11 @@ class _ReelVideoState extends State<ReelVideo> {
                                   ),
                                   child: OutlinedButton(
                                     style: OutlinedButton.styleFrom(
-                                      foregroundColor: Colors.white,
+                                      foregroundColor: FPalette.white,
                                       side: BorderSide(
                                         color: _predicted == i
-                                            ? Colors.white
-                                            : Colors.white38,
+                                            ? FPalette.white
+                                            : FPalette.white.withValues(alpha: 0.38),
                                         width: _predicted == i ? 2 : 1,
                                       ),
                                     ),
@@ -743,20 +747,20 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.55),
+      color: FPalette.shade.withValues(alpha: 0.55),
       borderRadius: BorderRadius.circular(FRadius.pill),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: Colors.white),
+        Icon(icon, size: 14, color: FPalette.white),
         const SizedBox(width: 4),
         Flexible(
           child: Text(
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: FType.caption.copyWith(color: Colors.white),
+            style: FType.caption.copyWith(color: FPalette.white),
           ),
         ),
       ],

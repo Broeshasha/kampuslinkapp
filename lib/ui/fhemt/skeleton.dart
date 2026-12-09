@@ -296,7 +296,7 @@ class ChapterCover extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: mastered
-                    ? [const Color(0xFFFFE08A), fc.xp]
+                    ? [FPalette.goldLight, fc.xp]
                     : [
                         accent,
                         HSLColor.fromColor(accent)

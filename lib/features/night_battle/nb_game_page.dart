@@ -524,13 +524,13 @@ class _Ranks extends StatelessWidget {
                           const SizedBox(width: KSpace.xs),
                           Icon(
                             me.delta > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                            color: me.delta > 0 ? fc.success : fc.danger,
+                            color: me.delta > 0 ? fc.success : fc.wrong,
                             size: 22,
                           ),
                           Text(
                             '${me.delta.abs()}',
                             key: const ValueKey('nb-delta'),
-                            style: FType.number(16, color: me.delta > 0 ? fc.success : fc.danger),
+                            style: FType.number(16, color: me.delta > 0 ? fc.success : fc.wrong),
                           ),
                         ],
                       ],
@@ -800,7 +800,7 @@ class _Podium extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final look = FhemtLook.of(context);
-    final medals = [fc.xp, const Color(0xFFB8C0CC), const Color(0xFFCD7F32)];
+    final medals = [fc.xp, FPalette.silverLight, FPalette.bronze];
     // 2nd, 1st, 3rd: the winner in the middle
     final order = [if (players.length > 1) 1, 0, if (players.length > 2) 2];
     return Row(

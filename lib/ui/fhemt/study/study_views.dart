@@ -1055,7 +1055,7 @@ class _CheckQuestionCardState extends State<CheckQuestionCard> {
                       color: answered && i == q.correct
                           ? fc.success
                           : answered && i == _picked
-                          ? fc.danger
+                          ? fc.wrong
                           : fc.hairline,
                     ),
                   ),
@@ -1074,7 +1074,7 @@ class _CheckQuestionCardState extends State<CheckQuestionCard> {
                           color: fc.success,
                         ),
                       if (answered && i == _picked && !right)
-                        Icon(Icons.cancel_rounded, size: 18, color: fc.danger),
+                        Icon(Icons.cancel_rounded, size: 18, color: fc.wrong),
                     ],
                   ),
                 ),

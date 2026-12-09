@@ -44,11 +44,12 @@ import 'package:kampuslink/ui/fhemt/home_strings.dart';
 import 'package:kampuslink/ui/fhemt/look.dart';
 import 'package:kampuslink/ui/fhemt/models.dart' show HomeFeed;
 import 'package:kampuslink/ui/fhemt/nav_bar.dart';
-import 'package:kampuslink/ui/fhemt/theme.dart';
 import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'nb_fixtures.dart';
+
+import 'shot_env.dart';
 
 Future<void> _font(String family, List<String> assets) async {
   final loader = FontLoader(family);
@@ -72,7 +73,7 @@ Future<void> _loadFonts() async {
   await _font('MaterialIcons', ['fonts/MaterialIcons-Regular.otf']);
 }
 
-const _out = 'C:/kampuslink/docs/claude/screens_home_v2';
+final _out = shotDir('C:/kampuslink/docs/claude/screens_home_v2');
 
 // ---------------------------------------------------------------- fixtures
 
@@ -313,7 +314,7 @@ void main() {
               ],
               child: MaterialApp(
                 debugShowCheckedModeBanner: false,
-                theme: FhemtTheme.light(),
+                theme: shotTheme(),
                 locale: Locale(lang),
                 supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
                 localizationsDelegates: const [
@@ -342,7 +343,7 @@ void main() {
             Directory(_out).createSync(recursive: true);
             await expectLater(
               find.byType(MaterialApp),
-              matchesGoldenFile(Uri.file('$_out/${name}_$lang.png')),
+              matchesGoldenFile(Uri.file('$_out/${shotName('${name}_$lang')}.png')),
             );
           }
           await t.pumpWidget(const SizedBox());

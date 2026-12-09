@@ -476,7 +476,7 @@ class JumpDownButton extends StatelessWidget {
                 border: Border.all(color: fc.hairline),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x29000000),
+                    color: FPalette.shadow16,
                     blurRadius: 8,
                     offset: Offset(0, 2),
                   ),

@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/motion.dart' show WrongShake;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -260,7 +261,7 @@ class _LevelGameViewState extends State<LevelGameView> {
                     Icon(
                       h < _s.livesLeft ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                       size: 20,
-                      color: fc.danger,
+                      color: fc.wrong,
                     ),
                   const SizedBox(width: 6),
                   Flexible(
@@ -422,7 +423,7 @@ class _Progress extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(3),
                 color: i < session.answers.length
-                    ? (session.answers[i] == session.items[i].correct ? fc.success : fc.danger)
+                    ? (session.answers[i] == session.items[i].correct ? fc.success : fc.wrong)
                     : i == current
                     ? fc.text
                     : fc.surfaceSunken,
@@ -454,10 +455,10 @@ class _Ring extends StatelessWidget {
             value: done ? 1 : left / total,
             strokeWidth: 3.5,
             backgroundColor: fc.surfaceSunken,
-            color: low ? fc.danger : fc.text,
+            color: low ? fc.wrong : fc.text,
           ),
           MediaQuery.withNoTextScaling(
-            child: Text('$left', style: FType.number(14, color: low ? fc.danger : fc.text)),
+            child: Text('$left', style: FType.number(14, color: low ? fc.wrong : fc.text)),
           ),
         ],
       ),
@@ -634,7 +635,7 @@ class _Claim extends StatelessWidget {
     final fc = context.fc;
     final g = GamesStrings.of(context);
     final fix = item.kind == ItemKind.fixMistake;
-    final c = fix ? fc.danger : accent;
+    final c = fix ? fc.wrong : accent;
     return Container(
       padding: const EdgeInsets.all(KSpace.md),
       decoration: BoxDecoration(
@@ -693,17 +694,19 @@ class _OptionTile extends StatelessWidget {
     final look = FhemtLook.of(context);
     final c = switch (state) {
       _Opt.right => fc.success,
-      _Opt.wrong => fc.danger,
+      _Opt.wrong => fc.wrong,
       _ => fc.hairline,
     };
-    return AnimatedOpacity(
+    return WrongShake(
+      active: state == _Opt.wrong,
+      child: AnimatedOpacity(
       duration: look.d(FMotion.fast),
       opacity: state == _Opt.dim ? 0.5 : 1,
       child: Material(
         color: state == _Opt.right
             ? fc.tint(fc.success, 0.18)
             : state == _Opt.wrong
-            ? fc.tint(fc.danger, 0.16)
+            ? fc.tint(fc.wrong, 0.16)
             : fc.surface,
         borderRadius: BorderRadius.circular(KRadius.button),
         child: InkWell(
@@ -741,12 +744,13 @@ class _OptionTile extends StatelessWidget {
                     ),
                   ),
                 if (state == _Opt.right) Icon(Icons.check_circle_rounded, color: fc.success),
-                if (state == _Opt.wrong) Icon(Icons.cancel_rounded, color: fc.danger),
+                if (state == _Opt.wrong) Icon(Icons.cancel_rounded, color: fc.wrong),
               ],
             ),
           ),
         ),
       ),
+    ),
     );
   }
 }

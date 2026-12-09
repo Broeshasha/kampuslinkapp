@@ -675,7 +675,7 @@ class _WorldBanner extends StatelessWidget {
             : LinearGradient(
                 begin: AlignmentDirectional.topStart,
                 end: AlignmentDirectional.bottomEnd,
-                colors: [accent, Color.lerp(accent, on == Colors.white ? Colors.black : Colors.white, 0.14)!],
+                colors: [accent, Color.lerp(accent, on == FPalette.white ? FPalette.shade : FPalette.white, 0.14)!],
               ),
       ),
       child: Row(

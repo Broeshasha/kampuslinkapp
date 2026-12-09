@@ -1,3 +1,4 @@
+import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -58,7 +59,7 @@ class FeedRail extends StatelessWidget {
               active: like,
               icon: Icons.favorite_rounded,
               idleIcon: Icons.favorite_border_rounded,
-              activeColor: kc.danger,
+              activeColor: context.fc.wrong,
               tooltip: l10n.likeLabel,
               onTap: onLike,
             ),
@@ -121,15 +122,15 @@ class _ModuleDot extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: accent,
-                border: Border.all(color: Colors.white, width: 2),
+                border: Border.all(color: FPalette.white, width: 2),
               ),
               alignment: Alignment.center,
               child: letter == null
-                  ? const Icon(Icons.auto_awesome_rounded, color: Colors.white)
+                  ? const Icon(Icons.auto_awesome_rounded, color: FPalette.white)
                   : Text(
                       letter,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: FPalette.white,
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                       ),
@@ -298,7 +299,7 @@ class _BigHeartState extends State<BigHeart>
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final color = context.kc.danger;
+    final color = context.fc.wrong;
     return AnimatedBuilder(
       animation: _c,
       builder: (context, _) {
