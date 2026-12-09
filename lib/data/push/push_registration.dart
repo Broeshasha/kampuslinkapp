@@ -232,7 +232,7 @@ Future<String> sendTestPush(WidgetRef ref) async {
     final line = map['ok'] == true
         ? 'Sent to ${map['sent']} phone(s). It should arrive in a few seconds.'
         : 'Not sent: ${map['error'] ?? res.statusCode} ${(map['errors'] as List?)?.join(', ') ?? ''}';
-    return allowed ? line : '$line\nNotifications are OFF for KampusLink in Android settings.';
+    return allowed ? line : '$line\nNotifications are OFF for Fhemt in Android settings.';
   } catch (error) {
     appLog.warn('test push: $error');
     return 'Error: ${error.runtimeType}';

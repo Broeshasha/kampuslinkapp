@@ -19,7 +19,7 @@ void main() {
       tester.platformDispatcher.platformBrightnessTestValue = brightness;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       await pumpApp(tester);
-      final theme = Theme.of(tester.element(find.text('KampusLink')));
+      final theme = Theme.of(tester.element(find.text('Fhemt')));
       final expected = brightness == Brightness.dark
           ? KampusColors.dark
           : KampusColors.light;

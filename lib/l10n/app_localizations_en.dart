@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'KampusLink';
+  String get appTitle => 'Fhemt';
 
   @override
   String get practiceTitle => 'Practice';
@@ -1076,7 +1076,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remindersDeniedHint =>
-      'Notifications are blocked for KampusLink. To get reminders, open your phone Settings > Apps > KampusLink > Notifications and turn them on.';
+      'Notifications are blocked for Fhemt. To get reminders, open your phone Settings > Apps > Fhemt > Notifications and turn them on.';
 
   @override
   String get reviewTitle => '10-minute review';
@@ -1133,12 +1133,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String comingSoonBody(String name) {
-    return 'We\'ll tell you as soon as $name is on KampusLink.';
+    return 'We\'ll tell you as soon as $name is on Fhemt.';
   }
 
   @override
   String get comingSoonBodyGeneric =>
-      'We\'ll tell you as soon as your speciality is on KampusLink.';
+      'We\'ll tell you as soon as your speciality is on Fhemt.';
 
   @override
   String get comingSoonChange => 'Choose another speciality';
@@ -1164,17 +1164,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remindersBatteryTip =>
-      'Reminder late or missing? Set KampusLink to Unrestricted: Settings > Apps > KampusLink > Battery.';
+      'Reminder late or missing? Set Fhemt to Unrestricted: Settings > Apps > Fhemt > Battery.';
 
   @override
-  String get shareApp => 'Share KampusLink';
+  String get shareApp => 'Share Fhemt';
 
   @override
   String get shareAppHint => 'Invite your classmates';
 
   @override
   String get shareMessage =>
-      'I revise my modules with KampusLink: 10 minutes a day, even offline. Join me!';
+      'I study for the bac with Fhemt: 10 minutes a day, even offline. Join me!';
 
   @override
   String get shareCopy => 'Copy the link';
@@ -1270,7 +1270,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bacConsent =>
-      'If you are under 18, a parent or guardian agrees to your use of KampusLink.';
+      'If you are under 18, a parent or guardian agrees to your use of Fhemt.';
 
   @override
   String get bacStart => 'Start';
@@ -1361,7 +1361,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whyShownTitle => 'Your why';
 
   @override
-  String get howTitle => 'How to study with KampusLink';
+  String get howTitle => 'How to study with Fhemt';
 
   @override
   String get how1 =>

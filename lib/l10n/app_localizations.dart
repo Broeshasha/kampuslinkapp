@@ -103,7 +103,7 @@ abstract class AppLocalizations {
   /// App name, never translated
   ///
   /// In en, this message translates to:
-  /// **'KampusLink'**
+  /// **'Fhemt'**
   String get appTitle;
 
   /// No description provided for @practiceTitle.
@@ -1945,7 +1945,7 @@ abstract class AppLocalizations {
   /// No description provided for @remindersDeniedHint.
   ///
   /// In en, this message translates to:
-  /// **'Notifications are blocked for KampusLink. To get reminders, open your phone Settings > Apps > KampusLink > Notifications and turn them on.'**
+  /// **'Notifications are blocked for Fhemt. To get reminders, open your phone Settings > Apps > Fhemt > Notifications and turn them on.'**
   String get remindersDeniedHint;
 
   /// No description provided for @reviewTitle.
@@ -2047,13 +2047,13 @@ abstract class AppLocalizations {
   /// No description provided for @comingSoonBody.
   ///
   /// In en, this message translates to:
-  /// **'We\'ll tell you as soon as {name} is on KampusLink.'**
+  /// **'We\'ll tell you as soon as {name} is on Fhemt.'**
   String comingSoonBody(String name);
 
   /// No description provided for @comingSoonBodyGeneric.
   ///
   /// In en, this message translates to:
-  /// **'We\'ll tell you as soon as your speciality is on KampusLink.'**
+  /// **'We\'ll tell you as soon as your speciality is on Fhemt.'**
   String get comingSoonBodyGeneric;
 
   /// No description provided for @comingSoonChange.
@@ -2095,13 +2095,13 @@ abstract class AppLocalizations {
   /// No description provided for @remindersBatteryTip.
   ///
   /// In en, this message translates to:
-  /// **'Reminder late or missing? Set KampusLink to Unrestricted: Settings > Apps > KampusLink > Battery.'**
+  /// **'Reminder late or missing? Set Fhemt to Unrestricted: Settings > Apps > Fhemt > Battery.'**
   String get remindersBatteryTip;
 
   /// No description provided for @shareApp.
   ///
   /// In en, this message translates to:
-  /// **'Share KampusLink'**
+  /// **'Share Fhemt'**
   String get shareApp;
 
   /// No description provided for @shareAppHint.
@@ -2113,7 +2113,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareMessage.
   ///
   /// In en, this message translates to:
-  /// **'I revise my modules with KampusLink: 10 minutes a day, even offline. Join me!'**
+  /// **'I study for the bac with Fhemt: 10 minutes a day, even offline. Join me!'**
   String get shareMessage;
 
   /// No description provided for @shareCopy.
@@ -2293,7 +2293,7 @@ abstract class AppLocalizations {
   /// No description provided for @bacConsent.
   ///
   /// In en, this message translates to:
-  /// **'If you are under 18, a parent or guardian agrees to your use of KampusLink.'**
+  /// **'If you are under 18, a parent or guardian agrees to your use of Fhemt.'**
   String get bacConsent;
 
   /// No description provided for @bacStart.
@@ -2449,7 +2449,7 @@ abstract class AppLocalizations {
   /// No description provided for @howTitle.
   ///
   /// In en, this message translates to:
-  /// **'How to study with KampusLink'**
+  /// **'How to study with Fhemt'**
   String get howTitle;
 
   /// No description provided for @how1.

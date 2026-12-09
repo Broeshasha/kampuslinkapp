@@ -39,15 +39,15 @@ bool waitlistNowOffered(OnboardingOffers offers, WaitlistEntry? entry) =>
 ) => switch (lang) {
   'ar' => (
     title:
-        '$name \u0645\u062a\u0648\u0641\u0631 \u0627\u0644\u0622\u0646 \u0639\u0644\u0649 KampusLink',
+        '$name \u0645\u062a\u0648\u0641\u0631 \u0627\u0644\u0622\u0646 \u0639\u0644\u0649 \u0641\u0647\u0645\u062a',
     body: '\u0627\u0636\u063a\u0637 \u0644\u0627\u062e\u062a\u064a\u0627\u0631 \u0633\u0646\u062a\u0643 \u0648\u0627\u0644\u0628\u062f\u0621.',
   ),
   'en' => (
-    title: '$name is now on KampusLink',
+    title: '$name is now on Fhemt',
     body: 'Tap to choose your year and start.',
   ),
   _ => (
-    title: '$name est maintenant sur KampusLink',
+    title: '$name est maintenant sur Fhemt',
     body: 'Appuie pour choisir ton ann\u00e9e et commencer.',
   ),
 };
@@ -108,7 +108,7 @@ Future<void> runWaitlistCheck() async {
     const NotificationDetails(
       android: AndroidNotificationDetails(
         'kampuslink_news',
-        'KampusLink',
+        'Fhemt',
         importance: Importance.defaultImportance,
         icon: reminderSmallIcon,
         largeIcon: DrawableResourceAndroidBitmap(reminderLargeIcon),

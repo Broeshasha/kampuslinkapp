@@ -10,7 +10,7 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
-  String get appTitle => 'KampusLink';
+  String get appTitle => 'Fhemt';
 
   @override
   String get practiceTitle => 'Exercices';
@@ -1081,7 +1081,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get remindersDeniedHint =>
-      'Les notifications de KampusLink sont bloquées. Pour recevoir les rappels, ouvre Paramètres > Applications > KampusLink > Notifications et active-les.';
+      'Les notifications de Fhemt sont bloquées. Pour recevoir les rappels, ouvre Paramètres > Applications > Fhemt > Notifications et active-les.';
 
   @override
   String get reviewTitle => 'Révision de 10 minutes';
@@ -1138,12 +1138,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String comingSoonBody(String name) {
-    return 'On te prévient dès que $name arrive sur KampusLink.';
+    return 'On te prévient dès que $name arrive sur Fhemt.';
   }
 
   @override
   String get comingSoonBodyGeneric =>
-      'On te prévient dès que ta spécialité arrive sur KampusLink.';
+      'On te prévient dès que ta spécialité arrive sur Fhemt.';
 
   @override
   String get comingSoonChange => 'Choisir une autre spécialité';
@@ -1170,17 +1170,17 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get remindersBatteryTip =>
-      'Rappel en retard ou absent ? Mets KampusLink sur Sans restriction : Paramètres > Applications > KampusLink > Batterie.';
+      'Rappel en retard ou absent ? Mets Fhemt sur Sans restriction : Paramètres > Applications > Fhemt > Batterie.';
 
   @override
-  String get shareApp => 'Partager KampusLink';
+  String get shareApp => 'Partager Fhemt';
 
   @override
   String get shareAppHint => 'Invite tes camarades';
 
   @override
   String get shareMessage =>
-      'Je révise mes modules avec KampusLink : 10 minutes par jour, même sans internet. Rejoins-moi !';
+      'Je révise le bac avec Fhemt : 10 minutes par jour, même sans internet. Rejoins-moi !';
 
   @override
   String get shareCopy => 'Copier le lien';
@@ -1277,7 +1277,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bacConsent =>
-      'Si tu as moins de 18 ans, un parent ou tuteur accepte que tu utilises KampusLink.';
+      'Si tu as moins de 18 ans, un parent ou tuteur accepte que tu utilises Fhemt.';
 
   @override
   String get bacStart => 'Commencer';
@@ -1368,7 +1368,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get whyShownTitle => 'Ta raison';
 
   @override
-  String get howTitle => 'Comment étudier avec KampusLink';
+  String get howTitle => 'Comment étudier avec Fhemt';
 
   @override
   String get how1 =>

@@ -10,7 +10,7 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appTitle => 'KampusLink';
+  String get appTitle => 'فهمت';
 
   @override
   String get practiceTitle => 'تمارين';
@@ -1071,7 +1071,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get remindersDeniedHint =>
-      'إشعارات KampusLink محظورة. لتلقي التذكيرات افتح الإعدادات > التطبيقات > KampusLink > الإشعارات وفعّلها.';
+      'إشعارات فهمت محظورة. لتلقي التذكيرات افتح الإعدادات > التطبيقات > فهمت > الإشعارات وفعّلها.';
 
   @override
   String get reviewTitle => 'مراجعة 10 دقائق';
@@ -1128,11 +1128,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String comingSoonBody(String name) {
-    return 'سنخبرك فور توفر $name على KampusLink.';
+    return 'سنخبرك فور توفر $name على فهمت.';
   }
 
   @override
-  String get comingSoonBodyGeneric => 'سنخبرك فور توفر تخصصك على KampusLink.';
+  String get comingSoonBodyGeneric => 'سنخبرك فور توفر تخصصك على فهمت.';
 
   @override
   String get comingSoonChange => 'اختر تخصصاً آخر';
@@ -1157,17 +1157,17 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get remindersBatteryTip =>
-      'التذكير متأخر أو لا يصل؟ اجعل KampusLink بدون قيود: الإعدادات > التطبيقات > KampusLink > البطارية.';
+      'التذكير متأخر أو لا يصل؟ اجعل فهمت بدون قيود: الإعدادات > التطبيقات > فهمت > البطارية.';
 
   @override
-  String get shareApp => 'شارك KampusLink';
+  String get shareApp => 'شارك فهمت';
 
   @override
   String get shareAppHint => 'ادعُ زملاءك';
 
   @override
   String get shareMessage =>
-      'أراجع وحداتي مع KampusLink: 10 دقائق في اليوم، حتى بدون إنترنت. انضم إليّ!';
+      'أراجع للباك مع فهمت: 10 دقائق في اليوم، حتى بدون إنترنت. انضم إليّ!';
 
   @override
   String get shareCopy => 'نسخ الرابط';
@@ -1262,7 +1262,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get bacConsent =>
-      'إذا كان عمرك أقل من 18 سنة، فإن أحد الوالدين أو الولي يوافق على استخدامك لـ KampusLink.';
+      'إذا كان عمرك أقل من 18 سنة، فإن أحد الوالدين أو الولي يوافق على استخدامك لـ فهمت.';
 
   @override
   String get bacStart => 'ابدأ';
@@ -1352,7 +1352,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whyShownTitle => 'سببك';
 
   @override
-  String get howTitle => 'كيف تدرس مع KampusLink';
+  String get howTitle => 'كيف تدرس مع فهمت';
 
   @override
   String get how1 => 'جلسات قصيرة كل يوم أفضل من ليالٍ طويلة قبل الامتحان.';

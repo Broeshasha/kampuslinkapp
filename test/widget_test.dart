@@ -8,7 +8,7 @@ import 'helpers/pump_app.dart';
 void main() {
   testWidgets('starts on Home in English on an English phone', (tester) async {
     await pumpApp(tester);
-    expect(find.text('KampusLink'), findsOneWidget);
+    expect(find.text('Fhemt'), findsOneWidget);
     expect(find.text('Study smarter. Even offline.'), findsOneWidget);
   });
 

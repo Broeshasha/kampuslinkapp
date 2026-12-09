@@ -1254,7 +1254,7 @@ class _AboutGroup extends ConsumerWidget {
               scheme: 'mailto',
               path: feedbackEmail,
               query:
-                  'subject=${Uri.encodeComponent('KampusLink feedback $version')}',
+                  'subject=${Uri.encodeComponent('Fhemt feedback $version')}',
             ),
           ),
         ),
