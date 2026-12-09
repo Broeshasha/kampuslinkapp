@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/phase2_flags.dart';
 import '../../core/theme/tokens.dart';
-import '../../ui/fhemt/look.dart';
+import '../../ui/fhemt/motion.dart';
 import '../../ui/fhemt/nb_strings.dart';
 import '../../ui/fhemt/tokens.dart';
 import 'nb_models.dart';
@@ -101,122 +101,208 @@ class _NbHomeCardViewState extends State<NbHomeCardView> {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = NbStrings.of(context);
-    final look = FhemtLook.of(context);
     final g = widget.game ?? widget.replay!;
     final isReplay = widget.game == null;
     final now = widget.now();
     final live = !isReplay && !now.isBefore(g.startsAt);
     final accent = isReplay ? fc.bot : fc.night;
-    return Container(
-      key: const ValueKey('nb-home-card'),
-      margin: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, 0),
-      padding: const EdgeInsets.all(KSpace.md),
-      decoration: BoxDecoration(
-        color: fc.tint(accent, isReplay ? 0.12 : 0.22),
+    final left = g.startsAt.difference(now);
+    // one calm status line: the time; the ticking countdown only in the
+    // last hour (the lobby has the big one)
+    final status = isReplay
+        ? '${s.subject(g.subject)} · ${s.notRanked}'
+        : live
+        ? s.subject(g.subject)
+        : '${s.subject(g.subject)} · ';
+    final lastHour = !isReplay && !live && left <= const Duration(hours: 1);
+    final remind = !isReplay && !live && widget.onRemind != null;
+    return Pressable(
+      enabled: widget.onOpen != null,
+      child: Material(
+        key: const ValueKey('nb-home-card'),
+        color: fc.tint(accent, 0.10),
         borderRadius: BorderRadius.circular(KRadius.card),
-        border: live ? Border.all(color: fc.live.withValues(alpha: 0.7)) : null,
-        boxShadow: !isReplay && look.glow ? FElev.glow(accent) : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: fc.tint(accent, 0.35),
-                  borderRadius: BorderRadius.circular(KRadius.chip),
-                ),
-                child: Icon(
-                  isReplay ? Icons.replay_rounded : Icons.nightlight_round,
-                  color: fc.text,
-                ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onOpen,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                KSpace.md,
+                KSpace.sm,
+                KSpace.sm,
+                KSpace.sm,
               ),
-              const SizedBox(width: KSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: fc.tint(accent, 0.18),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
                       isReplay
-                          ? s.replayShort
-                          : (g.bacNight ? s.bacNight : s.title),
-                      style: FType.label.copyWith(
-                        color: fc.readable(isReplay ? fc.bot : fc.night),
-                      ),
+                          ? Icons.replay_rounded
+                          : Icons.nightlight_round,
+                      size: 22,
+                      color: fc.readable(accent),
                     ),
-                    Text(
-                      s.subject(g.subject),
-                      style: FType.bodyStrong.copyWith(color: fc.text),
+                  ),
+                  const SizedBox(width: KSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isReplay
+                              ? s.replayShort
+                              : (g.bacNight ? s.bacNight : s.title),
+                          style: FType.bodyStrong.copyWith(color: fc.text),
+                        ),
+                        Row(
+                          children: [
+                            if (live) ...[
+                              LiveDot(
+                                key: const ValueKey('nb-home-live'),
+                                color: fc.live,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                s.liveNow,
+                                style: FType.label.copyWith(
+                                  color: fc.readable(fc.live),
+                                ),
+                              ),
+                              Text(
+                                ' · ',
+                                style: FType.small.copyWith(
+                                  color: fc.textSoft,
+                                ),
+                              ),
+                            ],
+                            Flexible(
+                              child: Text.rich(
+                                TextSpan(
+                                  text: status,
+                                  children: [
+                                    if (lastHour)
+                                      WidgetSpan(
+                                        alignment: PlaceholderAlignment.middle,
+                                        child: Padding(
+                                          padding: const EdgeInsetsDirectional.only(end: 2),
+                                          child: Icon(
+                                            Icons.timer_outlined,
+                                            size: 14,
+                                            color: fc.textSoft,
+                                            semanticLabel: s.startsIn,
+                                          ),
+                                        ),
+                                      ),
+                                    if (!isReplay && !live)
+                                      TextSpan(
+                                        text: lastHour
+                                            ? countdown(left)
+                                            : algiersTime(g.startsAt),
+                                      ),
+                                  ],
+                                ),
+                                style: FType.small.copyWith(
+                                  color: fc.textSoft,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    Text(
-                      isReplay
-                          ? s.notRanked
-                          : live
-                          ? s.liveNow
-                          : '${algiersTime(g.startsAt)} · ${s.startsIn} ${countdown(g.startsAt.difference(now))}',
-                      style: FType.small.copyWith(
-                        color: live ? fc.readable(fc.live) : fc.textSoft,
+                  ),
+                  const SizedBox(width: KSpace.sm),
+                  if (remind)
+                    _SmallAction(
+                      key: ValueKey(
+                        widget.reminded ? 'nb-home-reminded' : 'nb-home-remind',
                       ),
+                      // tap again = reminder off (same as the lobby switch)
+                      onPressed: () => widget.onRemind!(!widget.reminded),
+                      icon: widget.reminded
+                          ? Icons.notifications_active_rounded
+                          : Icons.notifications_none_rounded,
+                      label: widget.reminded
+                          ? '${widget.reminderTime} ✓'
+                          : s.remindMe,
+                      semantics: widget.reminded
+                          ? s.reminderSet(widget.reminderTime)
+                          : null,
+                      color: widget.reminded ? fc.success : accent,
+                    )
+                  else
+                    _SmallAction(
+                      key: const ValueKey('nb-home-open'),
+                      onPressed: widget.onOpen,
+                      label: isReplay ? s.play : s.open,
+                      color: accent,
+                      // live: the one strong button of the card
+                      main: live,
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: KSpace.sm),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: FhemtColors.mainFill(live ? fc.live : accent),
-                  foregroundColor: FhemtColors.onMain,
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
-                ),
-                onPressed: widget.onOpen,
-                child: Text(isReplay ? s.play : s.open),
-              ),
-            ],
-          ),
-          if (!isReplay && !live && widget.onRemind != null)
-            Padding(
-              padding: const EdgeInsets.only(top: KSpace.sm),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: widget.reminded
-                    ? TextButton.icon(
-                        key: const ValueKey('nb-home-reminded'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: fc.readable(fc.success),
-                          minimumSize: const Size(48, 44),
-                        ),
-                        // tap again = reminder off (same as the lobby switch)
-                        onPressed: () => widget.onRemind!(false),
-                        icon: const Icon(
-                          Icons.notifications_active_rounded,
-                          size: 20,
-                        ),
-                        label: Text('${s.reminderSet(widget.reminderTime)} ✓'),
-                      )
-                    : OutlinedButton.icon(
-                        key: const ValueKey('nb-home-remind'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: fc.text,
-                          side: BorderSide(
-                            color: fc.readable(accent).withValues(alpha: 0.6),
-                          ),
-                          minimumSize: const Size(48, 44),
-                        ),
-                        onPressed: () => widget.onRemind!(true),
-                        icon: const Icon(
-                          Icons.notifications_none_rounded,
-                          size: 20,
-                        ),
-                        label: Text(s.remindMe),
-                      ),
+                ],
               ),
             ),
-        ],
+          ),
+        ),
       ),
+    );
+  }
+}
+
+/// The card's one small action: a soft pill (Remind me / 20:20 ✓ / Play),
+/// or a filled one when the game is live. 44 dp high, 48 dp touch.
+class _SmallAction extends StatelessWidget {
+  const _SmallAction({
+    super.key,
+    required this.label,
+    required this.color,
+    this.onPressed,
+    this.icon,
+    this.semantics,
+    this.main = false,
+  });
+
+  final String label;
+  final Color color;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final String? semantics;
+  final bool main;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final style = FilledButton.styleFrom(
+      backgroundColor: main ? FhemtColors.mainFill(color) : fc.tint(color, 0.16),
+      foregroundColor: main ? FhemtColors.onMain : fc.readable(color),
+      minimumSize: const Size(48, 44),
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+      textStyle: fFont(FType.label),
+    );
+    final button = icon == null
+        ? FilledButton(style: style, onPressed: onPressed, child: Text(label))
+        : FilledButton.icon(
+            style: style,
+            onPressed: onPressed,
+            icon: Icon(icon, size: 18),
+            label: Text(label),
+          );
+    return Pressable(
+      enabled: onPressed != null,
+      child: semantics == null
+          ? button
+          : Semantics(label: semantics, excludeSemantics: true, button: true, child: button),
     );
   }
 }
