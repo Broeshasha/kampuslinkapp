@@ -150,6 +150,10 @@ class _FlashReelCardState extends State<FlashReelCard> {
   late bool _back = widget.saved != null;
   late int? _choice = widget.saved;
 
+  /// The quarter turn plays on a tap only: a card built ahead of the swipe
+  /// (off screen) does not animate for nothing (swipe kit, founder 9 Dec).
+  bool _turned = false;
+
   @override
   void didUpdateWidget(FlashReelCard old) {
     super.didUpdateWidget(old);
@@ -162,7 +166,10 @@ class _FlashReelCardState extends State<FlashReelCard> {
 
   void _flip() {
     Haptics.selection();
-    setState(() => _back = !_back);
+    setState(() {
+      _back = !_back;
+      _turned = true;
+    });
   }
 
   void _answer(bool knewIt) {
@@ -273,8 +280,11 @@ class _FlashReelCardState extends State<FlashReelCard> {
     return TweenAnimationBuilder<double>(
       key: ValueKey(_back),
       // lite / reduce motion: the other face at once
-      tween: Tween(begin: look.animate && !look.lite ? math.pi / 2 : 0, end: 0),
-      duration: look.lite ? Duration.zero : look.d(FMotion.normal),
+      tween: Tween(
+        begin: _turned && look.animate && !look.lite ? math.pi / 2 : 0,
+        end: 0,
+      ),
+      duration: !_turned || look.lite ? Duration.zero : look.d(FMotion.normal),
       curve: FMotion.curveIn,
       builder: (context, angle, child) => Transform(
         alignment: Alignment.center,

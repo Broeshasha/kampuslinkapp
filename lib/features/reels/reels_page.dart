@@ -17,6 +17,7 @@ import '../../ui/fhemt/look.dart';
 import '../../ui/fhemt/report_button.dart';
 import '../../ui/fhemt/shell_strings.dart';
 import '../../ui/fhemt/skeleton.dart';
+import '../../ui/fhemt/swipe.dart';
 import '../../ui/fhemt/tokens.dart';
 import '../../ui/states.dart';
 import '../cases/report_sheet.dart' show showReportMistake;
@@ -125,8 +126,12 @@ class ReelsPager extends ConsumerStatefulWidget {
 }
 
 class _ReelsPagerState extends ConsumerState<ReelsPager> {
-  late final _page = PageController(initialPage: _index);
-  late int _index = widget.start.clamp(0, widget.reels.length - 1);
+  late final _page = PageController(initialPage: _start);
+  late final int _start = widget.start.clamp(0, widget.reels.length - 1);
+
+  /// The card under the finger (mid-swipe): only the «3/30» counter
+  /// listens, the pager is not rebuilt (swipe kit, founder 9 Dec).
+  late final _at = ValueNotifier<int>(_start);
 
   /// reel id -> choice (question) / 1 knew it, 0 again (card). From the
   /// phone at start, then updated as the student answers.
@@ -141,13 +146,13 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
       final resume = ref.read(resumeProvider.notifier);
       // after the first frame: providers are not changed while building
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => unawaited(resume.started(r.copyWith(index: _index))),
+        (_) => unawaited(resume.started(r.copyWith(index: _start))),
       );
     }
   }
 
-  void _moved(int i) {
-    setState(() => _index = i);
+  /// After the swipe has settled (never in its frames): the resume bar.
+  void _settled(int i) {
     final r = widget.resume;
     if (r == null) return;
     final resume = ref.read(resumeProvider.notifier);
@@ -166,6 +171,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
   @override
   void dispose() {
     _page.dispose();
+    _at.dispose();
     super.dispose();
   }
 
@@ -204,7 +210,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
     if (look.animate && !look.lite) {
       _page.nextPage(duration: FMotion.slow, curve: FMotion.curveIn);
     } else {
-      _page.jumpToPage(_index + 1);
+      _page.jumpToPage(_at.value + 1);
     }
   }
 
@@ -239,6 +245,31 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
     VideoReel() => const SizedBox.shrink(),
   };
 
+  /// Page [i] of the pager: a reel in its frame, or the honest end.
+  Widget _reelPage(BuildContext context, int i, Map<int, String> names) {
+    if (i == widget.reels.length) {
+      return _ReelFrame(
+        accent: context.fc.brand,
+        child: ReelsEndCard(
+          key: const ValueKey('reels-end'),
+          onStudy: () => context.go('/modules'),
+          onRestart: widget.reels.length > 1 ? _toTop : null,
+        ),
+      );
+    }
+    final r = widget.reels[i];
+    final subject = subjectForModule(r.moduleId);
+    final accent = moduleAccent(r.moduleId);
+    return _ReelFrame(
+      accent: accent,
+      icon: subject.icon,
+      title: names[r.moduleId],
+      onReport: () => _report(r),
+      hint: i == 0,
+      child: _card(r, accent),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
@@ -254,35 +285,18 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
       color: fc.bg,
       child: Stack(
         children: [
-          PageView.builder(
-            key: const ValueKey('reels-pager'),
+          SwipePager(
+            pageViewKey: const ValueKey('reels-pager'),
+            label: 'reels',
             controller: _page,
             scrollDirection: Axis.vertical,
             itemCount: count,
-            onPageChanged: _moved,
-            itemBuilder: (context, i) {
-              if (i == widget.reels.length) {
-                return _ReelFrame(
-                  accent: fc.brand,
-                  child: ReelsEndCard(
-                    key: const ValueKey('reels-end'),
-                    onStudy: () => context.go('/modules'),
-                    onRestart: widget.reels.length > 1 ? _toTop : null,
-                  ),
-                );
-              }
-              final r = widget.reels[i];
-              final subject = subjectForModule(r.moduleId);
-              final accent = moduleAccent(r.moduleId);
-              return _ReelFrame(
-                accent: accent,
-                icon: subject.icon,
-                title: names[r.moduleId],
-                onReport: () => _report(r),
-                hint: i == 0,
-                child: _card(r, accent),
-              );
-            },
+            onPageChanged: (i) => _at.value = i,
+            onSettled: _settled,
+            itemBuilder: (context, i) => SwipeSlot(
+              index: i,
+              builder: (context) => _reelPage(context, i, names),
+            ),
           ),
           // Title bar over the feed: name + offline note + position.
           PositionedDirectional(
@@ -303,13 +317,20 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
                   )
                 else
                   const Spacer(),
-                if (_index < widget.reels.length) ...[
-                  const SizedBox(width: KSpace.sm),
-                  Text(
-                    '${_index + 1}/${widget.reels.length}',
-                    style: FType.number(13, color: fc.textSoft),
-                  ),
-                ],
+                ValueListenableBuilder<int>(
+                  valueListenable: _at,
+                  builder: (context, at, _) => at < widget.reels.length
+                      ? Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: KSpace.sm,
+                          ),
+                          child: Text(
+                            '${at + 1}/${widget.reels.length}',
+                            style: FType.number(13, color: fc.textSoft),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
               ],
             ),
           ),
