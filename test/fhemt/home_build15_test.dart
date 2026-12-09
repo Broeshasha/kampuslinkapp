@@ -217,7 +217,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Reminder set 20:20 ✓'), findsOneWidget);
+      // compact card (9 Dec): the pill shows the time + ✓
+      expect(find.text('20:20 ✓'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('nb-home-reminded')));
       expect(asked, isFalse);
       await t.pumpWidget(const SizedBox());
@@ -276,7 +277,8 @@ void main() {
       await t.pump();
       await t.pump();
       expect(prefs.getStringList(nbRemindTonightKey), ['2026-12-13']);
-      expect(find.text('Reminder set 20:20 ✓'), findsOneWidget);
+      // compact card (9 Dec): the pill shows the time + ✓
+      expect(find.text('20:20 ✓'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     });
 

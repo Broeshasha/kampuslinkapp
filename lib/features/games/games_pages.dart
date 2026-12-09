@@ -9,6 +9,7 @@ import '../../core/analytics/analytics.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 
 import '../../core/config/phase2_flags.dart';
+import '../../core/theme/tokens.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../data/games/game_bot.dart';
 import '../../data/games/game_progress.dart';
@@ -26,7 +27,9 @@ import '../../ui/fhemt/games/episode_widgets.dart';
 import '../../ui/fhemt/games/level_game_view.dart';
 import '../../ui/fhemt/games/level_sheets.dart';
 import '../../ui/fhemt/games/world_map_view.dart';
+import '../../ui/fhemt/empty_state.dart';
 import '../../ui/fhemt/games_strings.dart';
+import '../../ui/fhemt/skeleton.dart' show SkeletonBlock, SkeletonShimmer;
 import '../../ui/fhemt/shell_strings.dart';
 import '../../ui/fhemt/tokens.dart';
 import '../../ui/states.dart';
@@ -112,7 +115,7 @@ class GamesPlayTab extends ConsumerWidget {
                 retry();
               },
             ),
-            GamesEmpty.offline => GamesNote(text: g.needOnline, onRetry: retry),
+            GamesEmpty.offline => GamesNote(text: g.needOnline, onRetry: retry, offline: true),
             GamesEmpty.poolsFailed => GamesNote(
               key: const ValueKey('games-failed'),
               text: g.gamesFailed,
@@ -124,9 +127,10 @@ class GamesPlayTab extends ConsumerWidget {
           },
           // also an error Riverpod is still retrying (AsyncLoading + error):
           // say so at once instead of spinning
-          AsyncValue(hasError: true) => GamesNote(text: g.needOnline, onRetry: retry),
-          // nothing spins for more than 5 s (founder, build 15)
-          _ => LoadingView(onRetry: retry),
+          AsyncValue(hasError: true) => GamesNote(text: g.needOnline, onRetry: retry, offline: true),
+          // the map's shape while it loads (no spinner); nothing waits for
+          // more than 5 s (founder, build 15)
+          _ => SlowGuard(onRetry: retry, child: const MapSkeleton()),
         },
       ),
     );
@@ -265,31 +269,56 @@ class _GamesComingSoonState extends ConsumerState<GamesComingSoon> {
   }
 }
 
-/// One calm line + «Retry» (no lessons yet, offline, game files failed).
+/// One calm line + «Retry» (no lessons yet, offline, game files failed):
+/// the app's one empty / error state.
 class GamesNote extends StatelessWidget {
-  const GamesNote({super.key, required this.text, required this.onRetry});
+  const GamesNote({super.key, required this.text, required this.onRetry, this.offline = false});
   final String text;
   final VoidCallback onRetry;
+  final bool offline;
 
   @override
-  Widget build(BuildContext context) {
-    final fc = context.fc;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.sports_esports_outlined, size: 56, color: fc.textSoft),
-            const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.text)),
-            const SizedBox(height: 12),
-            OutlinedButton(onPressed: onRetry, child: Text(GamesStrings.of(context).retry)),
-          ],
-        ),
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      child: FhemtEmptyState(
+        art: offline ? EmptyArt.offline : EmptyArt.games,
+        title: text,
+        actionLabel: GamesStrings.of(context).retry,
+        actionIcon: Icons.refresh_rounded,
+        onAction: onRetry,
       ),
-    );
-  }
+    ),
+  );
+}
+
+/// The world map loading: its banner and a few level circles, one shimmer.
+class MapSkeleton extends StatelessWidget {
+  const MapSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => SkeletonShimmer(
+    key: const ValueKey('map-skeleton'),
+    child: LayoutBuilder(
+      builder: (context, box) => ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(KSpace.lg),
+        children: [
+          const SkeletonBlock(height: 88, radius: KRadius.card),
+          for (var i = 0; i < 5; i++)
+            Padding(
+              padding: EdgeInsetsDirectional.only(
+                top: KSpace.xl,
+                start: (box.maxWidth - 2 * KSpace.lg - 64) * (0.5 + 0.3 * math.sin(i * 1.15)),
+              ),
+              child: const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SkeletonBlock(width: 64, height: 64, radius: 32),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Full page map (from the Home «Continue» card).

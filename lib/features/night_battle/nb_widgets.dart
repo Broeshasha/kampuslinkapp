@@ -1,4 +1,4 @@
-import 'package:kampuslink/ui/fhemt/motion.dart' show WrongShake;
+import 'package:kampuslink/ui/fhemt/motion.dart' show Pressable, WrongShake;
 import 'dart:async';
 import 'dart:math';
 
@@ -285,7 +285,7 @@ class NbOption extends StatelessWidget {
       NbOptState.right => fc.success,
       NbOptState.wrong => fc.wrong,
       NbOptState.picked => fc.brand,
-      _ => fc.hairline,
+      _ => null,
     };
     final fill = switch (state) {
       NbOptState.right => fc.tint(fc.success, 0.18),
@@ -296,6 +296,8 @@ class NbOption extends StatelessWidget {
     final p = pct;
     return WrongShake(
       active: state == NbOptState.wrong,
+      child: Pressable(
+      enabled: onTap != null,
       child: AnimatedOpacity(
       duration: look.d(FMotion.fast),
       opacity: state == NbOptState.dim ? 0.6 : 1,
@@ -316,7 +318,7 @@ class NbOption extends StatelessWidget {
                       duration: look.d(FMotion.slow),
                       builder: (context, v, _) => FractionallySizedBox(
                         widthFactor: v.clamp(0.0, 1.0),
-                        child: ColoredBox(color: c.withValues(alpha: 0.16)),
+                        child: ColoredBox(color: (c ?? fc.textSoft).withValues(alpha: 0.16)),
                       ),
                     ),
                   ),
@@ -324,9 +326,10 @@ class NbOption extends StatelessWidget {
               Container(
                 constraints: const BoxConstraints(minHeight: 56),
                 padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.sm),
+                // open: a plain card (no outline); right / wrong / mine: a ring
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(KRadius.button),
-                  border: Border.all(color: c, width: state == NbOptState.open ? 1 : 2),
+                  border: c == null ? null : Border.all(color: c, width: 2),
                 ),
                 child: Row(
                   children: [
@@ -374,6 +377,7 @@ class NbOption extends StatelessWidget {
           ),
         ),
       ),
+    ),
     ),
     );
   }
