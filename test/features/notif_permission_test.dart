@@ -33,7 +33,8 @@ class _Perm implements NotifPermission {
 /// NB PERMISSION (founder 6 Dec, Villaon V30): POST_NOTIFICATIONS was never
 /// granted and no alarm planned, yet «Remind me» said yes silently.
 void main() {
-  const day = '2026-12-06';
+  // today (a fixed old date is cleaned after 3 days by setTonight)
+  final day = DateTime.now().toIso8601String().substring(0, 10);
 
   Future<ProviderContainer> pump(WidgetTester t, _Perm perm) async {
     SharedPreferences.setMockInitialValues({});
