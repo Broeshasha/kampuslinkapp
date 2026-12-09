@@ -108,14 +108,44 @@ class DuelEntry {
   };
 }
 
+/// Why a module has (or has not) its duel pools on the phone (kept in
+/// memory for this session; the Play tab says the matching thing).
+enum PoolStatus {
+  /// Not looked at this session (pools from an earlier session may be
+  /// stored).
+  unknown,
+
+  /// The phone does not know where the published files are (app_open
+  /// "cdn" has no path for this module): not published for this student.
+  noPath,
+
+  /// The chapter files are being downloaded now.
+  downloading,
+
+  /// Every chapter file of the manifest is stored.
+  ready,
+
+  /// Some chapter files are stored, others failed (retried later).
+  partial,
+
+  /// The manifest lists no game questions (a real content gap).
+  noGames,
+
+  /// The manifest or every chapter file failed (offline, HTTP, hash).
+  failed,
+}
+
 /// The duel pools of one module, by chapter ref, in the manifest's order.
 class ModulePools {
-  const ModulePools(this.chapters, {this.path});
+  const ModulePools(this.chapters, {this.path, this.missing = const []});
 
   final Map<String, List<DuelEntry>> chapters;
 
   /// The manifest they came from (null = none stored).
   final String? path;
+
+  /// Chapter refs of [path] whose file failed (downloaded again later).
+  final List<String> missing;
 
   static const empty = ModulePools({});
 
@@ -134,7 +164,12 @@ class ModulePools {
         if (list.isNotEmpty) out['${e.key}'] = list;
       }
     }
-    return ModulePools(out, path: raw['path'] is String ? raw['path'] as String : null);
+    final missing = raw['missing'];
+    return ModulePools(
+      out,
+      path: raw['path'] is String ? raw['path'] as String : null,
+      missing: [if (missing is List) for (final m in missing) '$m'],
+    );
   }
 
   Map<String, Object?> toJson() => {
@@ -143,6 +178,7 @@ class ModulePools {
       for (final e in chapters.entries)
         e.key: [for (final x in e.value) x.toJson()],
     },
+    if (missing.isNotEmpty) 'missing': missing,
   };
 }
 
@@ -152,22 +188,67 @@ String poolKey(int moduleId) => 'duels:$moduleId';
 /// `duels:<module>`, like the carousel sets): read from Cloudflare only
 /// (no Supabase call), refreshed when the module's manifest path changes,
 /// so the map works offline after one visit online.
+///
+/// 9 Dec (games audit B, C, E): chapter files come [concurrency] at a time;
+/// one failed file no longer throws the others away (the good ones are
+/// stored, the failed ones are tried again after [retryAfter]); one
+/// download per module at a time; [status] says why a module has no pools.
 class DuelPoolStore {
   DuelPoolStore({
     required AppDatabase db,
     required CdnGet get,
     required String? Function(int moduleId) manifestPath,
+    this.concurrency = 3,
+    this.retryAfter = const Duration(minutes: 1),
+    DateTime Function()? now,
   }) : _db = db, // ignore: prefer_initializing_formals
        _get = get, // ignore: prefer_initializing_formals
-       _path = manifestPath;
+       _path = manifestPath,
+       _now = now ?? DateTime.now;
 
   final AppDatabase _db;
   final CdnGet _get;
   final String? Function(int moduleId) _path;
+  final DateTime Function() _now;
+
+  /// Chapter files downloaded at the same time (2-4: light on slow data).
+  final int concurrency;
+
+  /// A failed download is not started again by itself before this.
+  final Duration retryAfter;
+
+  final _status = <int, PoolStatus>{};
+  final _inflight = <int, Future<bool>>{};
+  final _failedAt = <int, DateTime>{};
+  final _noGamesPath = <int, String>{};
 
   /// The phone knows where this module's published files are (app_open
   /// "cdn"). false = not published on Cloudflare for this student yet.
   bool hasPath(int moduleId) => _path(moduleId) != null;
+
+  /// Why this module has (or has not) pools, this session.
+  PoolStatus status(int moduleId) {
+    if (!hasPath(moduleId)) return PoolStatus.noPath;
+    if (_inflight.containsKey(moduleId)) return PoolStatus.downloading;
+    return _status[moduleId] ?? PoolStatus.unknown;
+  }
+
+  /// A download may start by itself now: not one that failed a moment
+  /// ago, not a manifest already seen without game questions.
+  bool mayRefresh(int moduleId) {
+    final path = _path(moduleId);
+    if (path == null) return false;
+    if (_inflight.containsKey(moduleId)) return true; // joins it
+    if (_noGamesPath[moduleId] == path) return false;
+    final at = _failedAt[moduleId];
+    return at == null || _now().difference(at) >= retryAfter;
+  }
+
+  /// «Retry» / back online: the next refresh starts at once.
+  void forgetFailure(int moduleId) {
+    _failedAt.remove(moduleId);
+    _noGamesPath.remove(moduleId);
+  }
 
   Future<ModulePools> cached(int moduleId) async {
     final row = await (_db.select(
@@ -190,35 +271,119 @@ class DuelPoolStore {
     }
   }
 
-  /// Downloads the pools when the manifest changed. true = new pools
-  /// stored. Never throws (offline = keep what is stored).
-  Future<bool> refresh(int moduleId) async {
+  /// Downloads the pools when the manifest changed (or some chapter files
+  /// are missing). true = new pools stored. Never throws (offline = keep
+  /// what is stored). Two calls for one module share one download.
+  Future<bool> refresh(int moduleId) {
+    final running = _inflight[moduleId];
+    if (running != null) return running;
+    // (a block: returning the removed future would make it wait for itself)
+    final job = _refresh(moduleId).whenComplete(() {
+      _inflight.remove(moduleId);
+    });
+    _inflight[moduleId] = job;
+    return job;
+  }
+
+  void _failed(int moduleId) {
+    _status[moduleId] = PoolStatus.failed;
+    _failedAt[moduleId] = _now();
+  }
+
+  Future<bool> _refresh(int moduleId) async {
     final path = _path(moduleId);
     if (path == null) return false;
     try {
       final old = await cached(moduleId);
-      if (old.path == path && !old.isEmpty) return false;
-      final manifest = await _json(path);
-      if (manifest is! Map) return false;
-      final duels = manifest['duels'];
-      if (duels is! List || duels.isEmpty) return false;
-      final chapters = <String, List<DuelEntry>>{};
-      for (final d in duels) {
-        if (d is! Map) continue;
-        final p = d['path'];
-        final sha = d['sha256'];
-        if (p is! String || sha is! String) continue;
-        final blob = await _json(p, sha: sha);
-        final entries = blob is Map ? blob['entries'] : blob;
-        if (entries is! List) continue;
-        final list = [for (final e in entries) ?DuelEntry.fromJson(e)];
-        if (list.isNotEmpty) chapters['${d['chapter_ref']}'] = list;
+      final same = old.path == path && !old.isEmpty;
+      if (same && old.missing.isEmpty) {
+        _status[moduleId] = PoolStatus.ready;
+        return false;
       }
-      if (chapters.isEmpty) return false;
-      await save(moduleId, ModulePools(chapters, path: path));
+      final at = _failedAt[moduleId];
+      if (same && at != null && _now().difference(at) < retryAfter) {
+        _status[moduleId] = PoolStatus.partial;
+        return false;
+      }
+      final manifest = await _json(path);
+      final duels = manifest is Map ? manifest['duels'] : null;
+      final files = [
+        if (duels is List)
+          for (final d in duels)
+            if (d is Map && d['path'] is String && d['sha256'] is String)
+              (ref: '${d['chapter_ref']}', path: d['path'] as String, sha: d['sha256'] as String),
+      ];
+      if (files.isEmpty) {
+        _status[moduleId] = PoolStatus.noGames;
+        _noGamesPath[moduleId] = path;
+        return false;
+      }
+      // the chapters already stored from this manifest stay
+      final got = <String, List<DuelEntry>>{
+        if (same)
+          for (final e in old.chapters.entries)
+            if (!old.missing.contains(e.key)) e.key: e.value,
+      };
+      final queue = [
+        for (final f in files)
+          if (!got.containsKey(f.ref)) f,
+      ];
+      final failed = <String>[];
+      var fresh = 0;
+      Future<void> worker() async {
+        while (queue.isNotEmpty) {
+          final f = queue.removeAt(0);
+          try {
+            final blob = await _json(f.path, sha: f.sha);
+            final entries = blob is Map ? blob['entries'] : blob;
+            if (entries is! List) continue;
+            final list = [for (final e in entries) ?DuelEntry.fromJson(e)];
+            if (list.isNotEmpty) {
+              got[f.ref] = list;
+              fresh++;
+            }
+          } catch (e) {
+            failed.add(f.ref);
+            appLog.info('games: pool ${f.ref} of module $moduleId not stored ($e)');
+          }
+        }
+      }
+
+      await Future.wait([
+        for (var i = 0; i < concurrency.clamp(1, 4); i++) worker(),
+      ]);
+      if (failed.isEmpty) {
+        _failedAt.remove(moduleId);
+      } else {
+        _failedAt[moduleId] = _now();
+      }
+      if (got.isEmpty) {
+        if (failed.isEmpty) {
+          // every file empty / no reviewed entry: nothing to play
+          _status[moduleId] = PoolStatus.noGames;
+          _noGamesPath[moduleId] = path;
+        } else {
+          _failed(moduleId);
+        }
+        return false;
+      }
+      _status[moduleId] = failed.isEmpty ? PoolStatus.ready : PoolStatus.partial;
+      if (fresh == 0 && same) return false; // the failed ones failed again
+      await save(
+        moduleId,
+        ModulePools(
+          {
+            for (final f in files)
+              f.ref: ?got[f.ref],
+          },
+          path: path,
+          missing: failed,
+        ),
+      );
       return true;
     } catch (e) {
       appLog.info('games: pools of module $moduleId not refreshed ($e)');
+      _failed(moduleId);
       return false;
     }
   }
