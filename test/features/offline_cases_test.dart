@@ -136,7 +136,8 @@ void main() {
     );
     await session.start();
     await t.pumpWidget(_app(NbGameView(session: session)));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    // games polish 9 Dec: a calm moon + breathing dot, no spinner
+    expect(find.byKey(const ValueKey('nb-connecting')), findsOneWidget);
     await t.pump(const Duration(seconds: 6));
     expect(find.text('No connection. Night Battle needs the internet'), findsOneWidget);
     final before = connects;

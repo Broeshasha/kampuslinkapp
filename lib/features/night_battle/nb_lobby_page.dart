@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/phase2_flags.dart';
 import '../../core/theme/tokens.dart';
-import '../../ui/fhemt/look.dart';
+import '../../ui/fhemt/empty_state.dart';
+import '../../ui/fhemt/motion.dart';
+import '../../ui/fhemt/skeleton.dart' show ListSkeleton;
 import '../../ui/fhemt/nb_strings.dart';
 import '../../ui/fhemt/tokens.dart';
 import '../../ui/states.dart';
@@ -71,7 +73,11 @@ class _NbLobbyPageState extends ConsumerState<NbLobbyPage> {
           child: !on || (tonight == null && !async.isLoading && !async.hasError)
               ? NbLobbyView.unavailable()
               : async.isLoading && tonight == null
-              ? LoadingView(onRetry: () => ref.invalidate(nbTonightProvider))
+              // the lobby's shape while it loads (no spinner), 5 s rule
+              ? SlowGuard(
+                  onRetry: () => ref.invalidate(nbTonightProvider),
+                  child: const ListSkeleton(rows: 2, rowHeight: 180),
+                )
               : RefreshIndicator(
                   onRefresh: () => ref.refresh(nbTonightProvider.future),
                   child: NbLobbyView(
@@ -159,7 +165,16 @@ class NbLobbyView extends StatelessWidget {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(KSpace.lg),
-      children: [NbColumn(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children))],
+      children: [
+        NbColumn(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, c) in children.indexed) StaggeredEntrance(index: i, child: c),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -195,16 +210,15 @@ class _GameHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = NbStrings.of(context);
-    final look = FhemtLook.of(context);
     final accent = game.bacNight ? fc.night : nbAccent(context, game.subject);
     final started = !now.isBefore(game.startsAt);
     final open = !now.isBefore(game.lobbyOpens);
+    // calm (games polish 9 Dec): a soft tint, no glow
     return Container(
       padding: const EdgeInsets.all(KSpace.lg),
       decoration: BoxDecoration(
-        color: fc.tint(accent, 0.2),
+        color: fc.tint(accent, 0.10),
         borderRadius: BorderRadius.circular(KRadius.card),
-        boxShadow: look.glow ? FElev.glow(accent) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,7 +240,13 @@ class _GameHero extends StatelessWidget {
           ),
           const SizedBox(height: KSpace.lg),
           if (started)
-            NbPill(text: s.liveNow, color: fc.live, icon: Icons.circle)
+            Row(
+              children: [
+                LiveDot(color: fc.live, size: 10),
+                const SizedBox(width: KSpace.sm),
+                Flexible(child: Text(s.liveNow, style: FType.headline.copyWith(color: fc.readable(fc.live)))),
+              ],
+            )
           else ...[
             Text(s.startsIn, style: FType.label.copyWith(color: fc.textSoft)),
             Text(
@@ -238,38 +258,39 @@ class _GameHero extends StatelessWidget {
           ],
           const SizedBox(height: KSpace.md),
           if (open)
-            SizedBox(
-              width: double.infinity,
+            Pressable(
+              enabled: onEnter != null,
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: FhemtColors.mainFill(started ? fc.live : fc.brand),
-                  foregroundColor: FhemtColors.onMain,
-                ),
+                style: FhemtColors.mainButton(fc.brand, minimumSize: const Size.fromHeight(52)),
                 onPressed: onEnter == null ? null : () => onEnter!(game),
                 icon: const Icon(Icons.login_rounded),
                 label: Text(s.enter),
               ),
             )
           else ...[
-            SizedBox(
-              width: double.infinity,
+            Pressable(
+              enabled: onRemindTonight != null && !(reminded && everyNight),
               child: reminded
-                  ? OutlinedButton.icon(
+                  // a state, not a disabled button: soft green, readable
+                  ? FilledButton.icon(
                       key: const ValueKey('nb-remind-tonight'),
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: fc.tint(fc.success, 0.16),
+                        foregroundColor: fc.readable(fc.success),
+                        disabledBackgroundColor: fc.tint(fc.success, 0.16),
+                        disabledForegroundColor: fc.readable(fc.success),
+                        minimumSize: const Size.fromHeight(52),
+                      ),
                       // «every night» keeps tonight on: change it below
                       onPressed: everyNight || onRemindTonight == null
                           ? null
                           : () => onRemindTonight!(false),
                       icon: const Icon(Icons.notifications_active_rounded),
-                      label: Text(s.reminderSet(nbReminderTime(game))),
+                      label: Text('${s.reminderSet(nbReminderTime(game))} ✓'),
                     )
                   : FilledButton.icon(
                       key: const ValueKey('nb-remind-tonight'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: FhemtColors.mainFill(fc.brand),
-                        foregroundColor: FhemtColors.onMain,
-                      ),
+                      style: FhemtColors.mainButton(fc.brand, minimumSize: const Size.fromHeight(52)),
                       onPressed: onRemindTonight == null ? null : () => onRemindTonight!(true),
                       icon: const Icon(Icons.notifications_none_rounded),
                       label: Text(s.remindMe),
@@ -321,10 +342,10 @@ class NbReplayCard extends StatelessWidget {
     final s = NbStrings.of(context);
     return Container(
       padding: const EdgeInsets.all(KSpace.md),
+      // clearly a replay by its label (no outline: fewer borders)
       decoration: BoxDecoration(
         color: fc.surface,
         borderRadius: BorderRadius.circular(KRadius.card),
-        border: Border.all(color: fc.bot.withValues(alpha: 0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -339,10 +360,14 @@ class NbReplayCard extends StatelessWidget {
           const SizedBox(height: KSpace.sm),
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton.tonalIcon(
-              onPressed: onPlay,
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(s.play),
+            child: Pressable(
+              enabled: onPlay != null,
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: onPlay,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(s.play),
+              ),
             ),
           ),
         ],
@@ -362,22 +387,15 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = NbStrings.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.xl, horizontal: KSpace.lg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 48, color: fc.night),
-          const SizedBox(height: KSpace.md),
-          Text(textOf(s), textAlign: TextAlign.center, style: FType.headline.copyWith(color: fc.text)),
-          if (hintOf != null)
-            Text(hintOf!(s), textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.textSoft)),
-          if (onRetry != null) ...[
-            const SizedBox(height: KSpace.md),
-            OutlinedButton(onPressed: onRetry, child: Text(s.retry)),
-          ],
-        ],
-      ),
+    // the app's one empty / error state (night colour)
+    return FhemtEmptyState(
+      art: icon == Icons.wifi_off_rounded ? EmptyArt.offline : EmptyArt.empty,
+      accent: icon == Icons.wifi_off_rounded ? null : fc.night,
+      title: textOf(s),
+      body: hintOf?.call(s),
+      actionLabel: onRetry == null ? null : s.retry,
+      actionIcon: Icons.refresh_rounded,
+      onAction: onRetry,
     );
   }
 }

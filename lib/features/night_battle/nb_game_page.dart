@@ -11,7 +11,9 @@ import '../../core/theme/tokens.dart';
 import '../../data/core_loop/daily5_progress.dart' show bacStreamProvider;
 import '../../data/profile/wilayas.dart';
 import '../../render/compact_figure.dart';
+import '../../ui/fhemt/empty_state.dart';
 import '../../ui/fhemt/look.dart';
+import '../../ui/fhemt/motion.dart' show LiveDot, Pressable, StaggeredEntrance;
 import '../../ui/fhemt/nb_strings.dart';
 import '../../ui/fhemt/sounds.dart';
 import '../../ui/fhemt/tokens.dart';
@@ -256,15 +258,24 @@ class _NbGameViewState extends State<NbGameView> {
                   text: t.offline,
                   onRetry: retry,
                 )
+              // calm: the moon and a breathing dot (no spinner)
               : Center(
+                  key: const ValueKey('nb-connecting'),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const CircularProgressIndicator(),
+                      Icon(Icons.nightlight_round, size: 48, color: fc.night),
                       const SizedBox(height: KSpace.md),
-                      Text(
-                        t.connecting,
-                        style: FType.body.copyWith(color: fc.textSoft),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          LiveDot(color: fc.night),
+                          const SizedBox(width: KSpace.sm),
+                          Text(
+                            t.connecting,
+                            style: FType.body.copyWith(color: fc.textSoft),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -496,7 +507,7 @@ class _Ranks extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(KSpace.lg),
                 decoration: BoxDecoration(
-                  color: fc.tint(fc.brand, 0.18),
+                  color: fc.tint(fc.brand, 0.10),
                   borderRadius: BorderRadius.circular(KRadius.card),
                 ),
                 child: Column(
@@ -565,7 +576,8 @@ class _Ranks extends StatelessWidget {
               const SizedBox(height: KSpace.lg),
               Text(t.top10, style: FType.headline.copyWith(color: fc.text)),
               const SizedBox(height: KSpace.xs),
-              for (var k = 0; k < top.top10.length; k++) NbPlayerRow(rank: k + 1, player: top.top10[k]),
+              for (var k = 0; k < top.top10.length; k++)
+                StaggeredEntrance(index: k, child: NbPlayerRow(rank: k + 1, player: top.top10[k])),
             ],
           ],
         ),
@@ -586,25 +598,19 @@ class _ErrorNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final t = NbStrings.of(context);
+    // the app's one empty / error state (night colour)
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(KSpace.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.nightlight_round, size: 48, color: fc.night),
-            const SizedBox(height: KSpace.md),
-            Text(
-              text ?? t.error(code),
-              key: const ValueKey('nb-error'),
-              textAlign: TextAlign.center,
-              style: FType.headline.copyWith(color: fc.text),
-            ),
-            if (onRetry != null) ...[
-              const SizedBox(height: KSpace.md),
-              OutlinedButton(onPressed: onRetry, child: Text(t.retry)),
-            ],
-          ],
+        child: KeyedSubtree(
+          key: const ValueKey('nb-error'),
+          child: FhemtEmptyState(
+            art: code == 'offline' ? EmptyArt.offline : EmptyArt.empty,
+            accent: code == 'offline' ? null : fc.night,
+            title: text ?? t.error(code),
+            actionLabel: onRetry == null ? null : t.retry,
+            actionIcon: Icons.refresh_rounded,
+            onAction: onRetry,
+          ),
         ),
       ),
     );
@@ -644,7 +650,6 @@ class NbResultsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final fc = context.fc;
     final t = NbStrings.of(context);
-    final look = FhemtLook.of(context);
     final me = end.me;
     Widget section(String title, List<Widget> children, {String? hint}) => Container(
       margin: const EdgeInsets.only(top: KSpace.md),
@@ -681,10 +686,10 @@ class NbResultsView extends StatelessWidget {
                 Container(
                   margin: const EdgeInsets.only(top: KSpace.md),
                   padding: const EdgeInsets.all(KSpace.lg),
+                  // calm (games polish 9 Dec): a soft tint, no glow
                   decoration: BoxDecoration(
-                    color: fc.tint(fc.night, 0.2),
+                    color: fc.tint(fc.night, 0.10),
                     borderRadius: BorderRadius.circular(KRadius.card),
-                    boxShadow: look.glow ? FElev.glow(fc.night) : null,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -703,16 +708,17 @@ class NbResultsView extends StatelessWidget {
                           style: FType.bodyStrong.copyWith(color: fc.readable(fc.xp)),
                         ),
                       const SizedBox(height: KSpace.sm),
+                      // score + right answers: one line, not two badges
+                      Text(
+                        '${me.score} ${t.points} · ${t.correctCount(me.correct, total > 0 ? total : me.correct)}',
+                        key: const ValueKey('nb-final-score'),
+                        style: FType.bodyStrong.copyWith(color: fc.text),
+                      ),
+                      const SizedBox(height: KSpace.xs),
                       Wrap(
                         spacing: KSpace.sm,
                         runSpacing: KSpace.xs,
                         children: [
-                          NbPill(text: '${me.score} ${t.points}', color: fc.xp, icon: Icons.star_rounded),
-                          NbPill(
-                            text: t.correctCount(me.correct, total > 0 ? total : me.correct),
-                            color: fc.success,
-                            icon: Icons.check_rounded,
-                          ),
                           if (me.golden) NbPill(text: t.goldenOk, color: fc.xp),
                           if (me.league != null && me.league! > 0)
                             NbPill(
@@ -739,9 +745,8 @@ class NbResultsView extends StatelessWidget {
                   margin: const EdgeInsets.only(top: KSpace.md),
                   padding: const EdgeInsets.all(KSpace.lg),
                   decoration: BoxDecoration(
-                    color: fc.tint(fc.xp, 0.3),
+                    color: fc.tint(fc.xp, 0.18),
                     borderRadius: BorderRadius.circular(KRadius.card),
-                    border: Border.all(color: fc.xp, width: 2),
                   ),
                   child: Text(
                     t.bacNightTop10,
@@ -765,11 +770,14 @@ class NbResultsView extends StatelessWidget {
                 ]),
               if (onReport != null) ...[
                 const SizedBox(height: KSpace.md),
-                FilledButton.icon(
-                  key: const ValueKey('nb-report'),
-                  onPressed: onReport,
-                  icon: const Icon(Icons.fact_check_outlined),
-                  label: Text(t.myReport),
+                Pressable(
+                  child: FilledButton.icon(
+                    key: const ValueKey('nb-report'),
+                    style: FhemtColors.mainButton(fc.brand, minimumSize: const Size.fromHeight(52)),
+                    onPressed: onReport,
+                    icon: const Icon(Icons.fact_check_outlined),
+                    label: Text(t.myReport),
+                  ),
                 ),
               ],
               if (end.podium.isNotEmpty) section(t.podium, [_Podium(players: end.podium)]),
@@ -783,7 +791,15 @@ class NbResultsView extends StatelessWidget {
                   for (var k = 0; k < end.wilayas.length; k++) _WilayaRow(rank: k + 1, w: end.wilayas[k]),
                 ]),
               const SizedBox(height: KSpace.md),
-              OutlinedButton(onPressed: onDone, child: Text(t.done)),
+              Pressable(
+                enabled: onDone != null,
+                child: FilledButton.tonal(
+                  key: const ValueKey('nb-done'),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  onPressed: onDone,
+                  child: Text(t.done),
+                ),
+              ),
             ],
           ),
         ),
