@@ -79,6 +79,29 @@ class GamesStrings {
     'Les jeux de cette matière arrivent bientôt.',
     'The games of this subject are coming soon.',
   );
+  // NEEDS NATIVE CHECK: "The lessons of this subject are downloading. The
+  // games come right after."
+  String get lessonsDownloading => _t(
+    'دروس هذه المادة قيد التحميل. الألعاب تأتي بعدها مباشرة.',
+    'Les leçons de cette matière se téléchargent. Les jeux arrivent juste après.',
+    'The lessons of this subject are downloading. The games come right after.',
+  );
+  // NEEDS NATIVE CHECK: "Lessons: 5/19"
+  String lessonsProgress(int done, int total) =>
+      _t('الدروس: $done/$total', 'Leçons : $done/$total', 'Lessons: $done/$total');
+  // NEEDS NATIVE CHECK: "We are getting the games of this subject ready…"
+  String get gamesPreparing => _t(
+    'نحضّر ألعاب هذه المادة…',
+    'On prépare les jeux de cette matière…',
+    'Getting the games of this subject ready…',
+  );
+  // NEEDS NATIVE CHECK: "The games of this subject did not load. Check the
+  // internet and try again."
+  String get gamesFailed => _t(
+    'لم يتم تحميل ألعاب هذه المادة. تحقّق من الإنترنت وأعد المحاولة.',
+    'Les jeux de cette matière ne se sont pas chargés. Vérifie ta connexion et réessaie.',
+    'The games of this subject did not load. Check your internet and try again.',
+  );
   // NEEDS NATIVE CHECK: "Retry"
   String get retry => _t('أعد المحاولة', 'Réessayer', 'Retry');
 

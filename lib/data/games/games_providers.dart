@@ -4,10 +4,12 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/connectivity/connectivity.dart' show isOnlineProvider;
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../content/content_providers.dart' show cdnPathsKey;
 import '../content/content_source.dart' show cdnPathFrom, CdnError;
 import '../providers.dart';
+import '../sync/sync_controller.dart' show syncControllerProvider;
 import 'duel_pool.dart';
 import 'game_progress.dart';
 import 'play_question.dart';
@@ -55,7 +57,22 @@ class GameModule {
     required this.lessonsByChapter,
     this.poolsStored = false,
     this.pathKnown = true,
+    this.emptyReason = GamesEmpty.none,
   });
+
+  /// Why there are no worlds (none = there are worlds).
+  final GamesEmpty emptyReason;
+
+  GameModule withReason(GamesEmpty r) => GameModule(
+    moduleId: moduleId,
+    worlds: worlds,
+    resolver: resolver,
+    studied: studied,
+    lessonsByChapter: lessonsByChapter,
+    poolsStored: poolsStored,
+    pathKnown: pathKnown,
+    emptyReason: worlds.isEmpty ? r : GamesEmpty.none,
+  );
 
   final int moduleId;
 
@@ -165,9 +182,87 @@ Future<GameModule> buildGameModule({
   );
 }
 
+/// Why the Play tab of a subject has no worlds (games audit 9 Dec, E).
+/// Only [noGameQuestions] and [notPublished] are «coming soon».
+enum GamesEmpty {
+  /// There are worlds.
+  none,
+
+  /// The subject's lessons are downloading now (progress on screen).
+  lessonsDownloading,
+
+  /// No lessons on the phone, or their download stopped half way.
+  noLessons,
+
+  /// No game files stored and no internet.
+  offline,
+
+  /// The game files are downloading now.
+  poolsDownloading,
+
+  /// The game files failed (Retry).
+  poolsFailed,
+
+  /// The manifest has no game questions (or none can be played).
+  noGameQuestions,
+
+  /// No published files for this student (a draft subject).
+  notPublished,
+}
+
+/// The lessons of one module on the phone.
+enum LessonsPhase { complete, downloading, incomplete }
+
+/// Downloading = this module is being downloaded now, or a sync pass is
+/// running and the module is not complete yet (waiting its turn).
+LessonsPhase lessonsPhase({required bool busy, required bool running, required bool incomplete}) {
+  if (busy || (running && incomplete)) return LessonsPhase.downloading;
+  return incomplete ? LessonsPhase.incomplete : LessonsPhase.complete;
+}
+
+/// The one place that decides what the Play tab says when a subject has
+/// no worlds.
+GamesEmpty gamesEmptyReason({
+  required LessonsPhase lessons,
+  required bool hasLessons,
+  required PoolStatus pools,
+  required bool poolsStored,
+  required bool online,
+}) {
+  if (lessons == LessonsPhase.downloading) return GamesEmpty.lessonsDownloading;
+  if (pools == PoolStatus.noPath) return GamesEmpty.notPublished;
+  if (!hasLessons) return GamesEmpty.noLessons;
+  if (!poolsStored) {
+    return switch (pools) {
+      PoolStatus.downloading => GamesEmpty.poolsDownloading,
+      PoolStatus.noGames => GamesEmpty.noGameQuestions,
+      _ => online ? GamesEmpty.poolsFailed : GamesEmpty.offline,
+    };
+  }
+  // pools stored, but no chapter has 10 questions that can be played
+  if (lessons == LessonsPhase.incomplete) return GamesEmpty.noLessons;
+  if (pools == PoolStatus.downloading) return GamesEmpty.poolsDownloading;
+  if (pools == PoolStatus.partial) {
+    return online ? GamesEmpty.poolsFailed : GamesEmpty.offline;
+  }
+  return GamesEmpty.noGameQuestions;
+}
+
+/// How long the first open waits for the game files before it shows
+/// «getting the games ready» (the download goes on; the worlds come when
+/// it ends).
+const firstPoolWait = Duration(seconds: 8);
+
+/// [firstPoolWait], shorter in tests.
+final firstPoolWaitProvider = Provider<Duration>((ref) => firstPoolWait);
+
 /// No silent automatic retry (Riverpod 3 retries a failed provider up to
 /// 10 times while the screen shows "loading"): a failure is shown at once
 /// with «Try again» (founder, build 15: the English Play tab only spun).
+///
+/// 9 Dec (games audit A, B): rebuilt when the subject's lessons finish
+/// downloading, and when game files that came late are stored. Never
+/// polls.
 final gameModuleProvider = FutureProvider.family<GameModule, (int, String)>(retry: (_, _) => null, (
   ref,
   key,
@@ -176,26 +271,41 @@ final gameModuleProvider = FutureProvider.family<GameModule, (int, String)>(retr
   final db = ref.watch(appDatabaseProvider);
   final store = ref.watch(duelPoolStoreProvider);
   final progress = ref.watch(gameProgressProvider);
+  // the subject's download starts / ends (and a sync pass starts / ends):
+  // build again, so lessons that landed make their worlds (audit A)
+  final sync = ref.watch(
+    syncControllerProvider.select((s) => (busy: s.downloading.contains(moduleId), running: s.running)),
+  );
+  final online = ref.read(isOnlineProvider);
+  final wait = ref.read(firstPoolWaitProvider);
+  void rebuildAfter(Future<bool> job, {bool always = false}) => unawaited(
+    job.then((changed) {
+      if ((changed || always) && ref.mounted) ref.invalidateSelf();
+    }),
+  );
   var pools = await store.cached(moduleId);
   if (pools.isEmpty) {
-    // never wait forever (founder, build 15): no answer in 20 s = no pools
-    // now; the Play tab says so and offers «Try again».
-    final got = await store
-        .refresh(moduleId)
-        .timeout(const Duration(seconds: 20), onTimeout: () => false);
-    if (got) pools = await store.cached(moduleId);
-  } else {
-    unawaited(
-      store.refresh(moduleId).then((changed) {
-        if (changed) ref.invalidateSelf();
-      }),
-    );
+    if (store.mayRefresh(moduleId)) {
+      final job = store.refresh(moduleId);
+      final got = await job.then<bool?>((v) => v).timeout(wait, onTimeout: () => null);
+      if (got == null) {
+        // slow: show «getting the games ready» now, the worlds (or the
+        // failure) when the download ends
+        rebuildAfter(job, always: true);
+      } else if (got) {
+        pools = await store.cached(moduleId);
+      }
+    }
+  } else if (store.mayRefresh(moduleId)) {
+    // republished content, or chapter files that failed last time
+    rebuildAfter(store.refresh(moduleId));
   }
   final resolver = await PoolResolver.load(db, moduleId);
   final done = await (db.select(
     db.lessonProgress,
   )..where((t) => t.completed.equals(true))).get();
-  return buildGameModule(
+  final row = await (db.select(db.modules)..where((t) => t.id.equals(moduleId))).getSingleOrNull();
+  final module = await buildGameModule(
     moduleId: moduleId,
     lang: lang,
     pools: pools,
@@ -203,6 +313,19 @@ final gameModuleProvider = FutureProvider.family<GameModule, (int, String)>(retr
     lessonsDone: {for (final r in done) r.lessonId},
     seed: progress.seed,
     pathKnown: store.hasPath(moduleId),
+  );
+  return module.withReason(
+    gamesEmptyReason(
+      lessons: lessonsPhase(
+        busy: sync.busy,
+        running: sync.running,
+        incomplete: row != null && row.serverVersion > row.localVersion,
+      ),
+      hasLessons: resolver.lessons.isNotEmpty,
+      pools: store.status(moduleId),
+      poolsStored: !pools.isEmpty,
+      online: online,
+    ),
   );
 });
 

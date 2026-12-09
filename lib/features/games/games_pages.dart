@@ -17,6 +17,7 @@ import '../../data/games/game_timers.dart';
 import '../../data/games/games_providers.dart';
 import '../../data/games/play_question.dart';
 import '../../data/games/world_builder.dart';
+import '../../data/sync/sync_controller.dart' show syncControllerProvider;
 import '../../data/reels/reels_source.dart' show ReelScope;
 import '../../data/resume/resume_store.dart';
 import '../../ui/fhemt/nav_bar.dart' show NavSubjectScope;
@@ -64,6 +65,16 @@ class GamesPlayTab extends ConsumerWidget {
     final progress = ref.watch(gameProgressProvider);
     final subject = subjectForModule(moduleId);
     final async = ref.watch(gameModuleProvider((moduleId, lang)));
+    void retry() {
+      ref.read(duelPoolStoreProvider).forgetFailure(moduleId);
+      ref.invalidate(gameModuleProvider((moduleId, lang)));
+    }
+
+    // back online: game files that failed are tried again at once
+    ref.listen<bool>(isOnlineProvider, (was, now) {
+      final why = ref.read(gameModuleProvider((moduleId, lang))).value?.emptyReason;
+      if (now && was == false && (why == GamesEmpty.offline || why == GamesEmpty.poolsFailed)) retry();
+    });
     // built before app_open said where the published files are (a subject
     // published since, like Arabic 3008 on 5 Dec): build it again now
     if (async.value case final v? when v.isEmpty && !v.pathKnown) {
@@ -84,30 +95,95 @@ class GamesPlayTab extends ConsumerWidget {
             worlds: mapWorlds(value, progress),
             onPlay: (w, n) => startLevel(context, ref, value, w, n),
           ),
-          // not published yet (French 3009 draft: no lessons and no CDN
-          // copy) = «coming soon», never «download the lessons»
-          AsyncValue(:final value?) => value.resolver.lessons.isEmpty && value.pathKnown
-              ? _Empty(
-                  text: g.needLessons,
-                  onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
-                )
-              : !ref.watch(isOnlineProvider) && !value.poolsStored && value.pathKnown
-              ? _Empty(
-                  text: g.needOnline,
-                  onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
-                )
-              : GamesComingSoon(moduleId: moduleId),
+          // 9 Dec (games audit E): say WHY there are no worlds; «coming
+          // soon» only when there really are no game questions (or the
+          // subject is not published)
+          AsyncValue(:final value?) => switch (value.emptyReason) {
+            GamesEmpty.lessonsDownloading => GamesDownloading(
+              moduleId: moduleId,
+              text: g.lessonsDownloading,
+              progress: ref.watch(syncControllerProvider.select((s) => s.progress[moduleId])),
+            ),
+            GamesEmpty.poolsDownloading => GamesDownloading(moduleId: moduleId, text: g.gamesPreparing),
+            GamesEmpty.noLessons => GamesNote(
+              text: g.needLessons,
+              onRetry: () {
+                unawaited(ref.read(syncControllerProvider.notifier).downloadModule(moduleId));
+                retry();
+              },
+            ),
+            GamesEmpty.offline => GamesNote(text: g.needOnline, onRetry: retry),
+            GamesEmpty.poolsFailed => GamesNote(
+              key: const ValueKey('games-failed'),
+              text: g.gamesFailed,
+              onRetry: retry,
+            ),
+            GamesEmpty.noGameQuestions || GamesEmpty.notPublished || GamesEmpty.none => GamesComingSoon(
+              moduleId: moduleId,
+            ),
+          },
           // also an error Riverpod is still retrying (AsyncLoading + error):
           // say so at once instead of spinning
-          AsyncValue(hasError: true) => _Empty(
-            text: g.needOnline,
-            onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
-          ),
+          AsyncValue(hasError: true) => GamesNote(text: g.needOnline, onRetry: retry),
           // nothing spins for more than 5 s (founder, build 15)
-          _ => LoadingView(
-            onRetry: () => ref.invalidate(gameModuleProvider((moduleId, lang))),
-          ),
+          _ => LoadingView(onRetry: retry),
         },
+      ),
+    );
+  }
+}
+
+/// The subject's lessons (or its game files) are downloading: a calm
+/// line with the progress when it is known. The worlds come by themselves
+/// when the download ends (no Retry needed, no spinner forever).
+class GamesDownloading extends StatelessWidget {
+  const GamesDownloading({super.key, required this.moduleId, required this.text, this.progress});
+
+  final int moduleId;
+  final String text;
+  final ({int done, int total})? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final g = GamesStrings.of(context);
+    final subject = subjectForModule(moduleId);
+    final p = progress;
+    final known = p != null && p.total > 0;
+    return Center(
+      key: const ValueKey('games-downloading'),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(color: fc.subjectTint(subject), shape: BoxShape.circle),
+              child: Icon(Icons.downloading_rounded, size: 44, color: fc.subject(subject)),
+            ),
+            const SizedBox(height: 16),
+            Text(text, textAlign: TextAlign.center, style: FType.bodyStrong.copyWith(color: fc.text)),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: 220,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: known ? (p.done / p.total).clamp(0.0, 1.0) : null,
+                  minHeight: 6,
+                  color: fc.subject(subject),
+                  backgroundColor: fc.subjectTint(subject),
+                ),
+              ),
+            ),
+            if (known) ...[
+              const SizedBox(height: 8),
+              Text(g.lessonsProgress(p.done, p.total), style: FType.label.copyWith(color: fc.textSoft)),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -176,7 +252,10 @@ class _GamesComingSoonState extends ConsumerState<GamesComingSoon> {
             // subject is published
             TextButton(
               key: const ValueKey('games-soon-retry'),
-              onPressed: () => ref.invalidate(gameModuleProvider((widget.moduleId, gameLang(context)))),
+              onPressed: () {
+                ref.read(duelPoolStoreProvider).forgetFailure(widget.moduleId);
+                ref.invalidate(gameModuleProvider((widget.moduleId, gameLang(context))));
+              },
               child: Text(GamesStrings.of(context).retry),
             ),
           ],
@@ -186,8 +265,9 @@ class _GamesComingSoonState extends ConsumerState<GamesComingSoon> {
   }
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.text, required this.onRetry});
+/// One calm line + «Retry» (no lessons yet, offline, game files failed).
+class GamesNote extends StatelessWidget {
+  const GamesNote({super.key, required this.text, required this.onRetry});
   final String text;
   final VoidCallback onRetry;
 
