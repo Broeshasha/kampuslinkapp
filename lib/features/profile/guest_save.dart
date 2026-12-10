@@ -11,6 +11,7 @@ import '../../data/learning/learning_providers.dart'
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/tokens.dart';
 import 'account_actions.dart';
+import '../../ui/responsive.dart';
 
 /// Guest -> Google on the same account (nothing moves). Calm messages only.
 /// Returns true when the progress is now saved.
@@ -142,7 +143,7 @@ Future<void> signOutWithGuestCheck(BuildContext context, WidgetRef ref) async {
   Analytics.log('guest_signout_warned');
   final s = FhemtStrings.of(context);
   final kc = context.kc;
-  final choice = await showModalBottomSheet<String>(
+  final choice = await showFSheet<String>(
     context: context,
     builder: (sheet) => SafeArea(
       child: Padding(

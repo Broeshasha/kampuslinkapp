@@ -11,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/fhemt/fhemt_logo.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/legal_links.dart';
+import '../../ui/responsive.dart';
 import '../auth/google_sign_in_button.dart';
 import '../auth/guest_start_button.dart';
 import '../profile/language_picker.dart';
@@ -120,7 +121,10 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && canGoBack) _back();
       },
-      child: Scaffold(
+      // tablets / laptops (the website): a centred column, never stretched
+      child: PhoneFrame(
+        width: KResponsive.form,
+        child: Scaffold(
         body: SafeArea(
           child: Column(
             children: [
@@ -161,6 +165,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

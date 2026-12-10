@@ -36,6 +36,7 @@ import '../../ui/states.dart';
 import '../cases/report_sheet.dart' show reportPlayedItem, showReportMistake;
 import '../daily5/fhemt_frame.dart';
 import '../home/study_activity.dart';
+import '../../ui/responsive.dart';
 
 /// Language of the game texts: bac content is ar + en; the phone picks
 /// the UI language when the item has it, else Arabic (pickLanguage).
@@ -361,7 +362,7 @@ Future<void> startLevel(BuildContext context, WidgetRef ref, GameModule module, 
       : GameLength.normal;
   final subject = subjectForModule(module.moduleId);
   final accent = context.fc.chapter(subject, world.number - 1);
-  final choice = await showModalBottomSheet<LevelChoice>(
+  final choice = await showFSheet<LevelChoice>(
     context: context,
     isScrollControlled: true,
     useRootNavigator: true,
@@ -717,7 +718,7 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
     }
     return NavSubjectScope(
       subject: _subject,
-      child: FhemtFrame(child: Scaffold(body: body)),
+      child: FhemtFrame(phone: true, child: Scaffold(body: body)),
     );
   }
 }
@@ -736,6 +737,7 @@ class EpisodeCardsPage extends ConsumerWidget {
     final withIds = async.value?.resolver.lessonCardsWithIds(lessonId, gameLang(context));
     final cards = withIds == null ? null : [for (final c in withIds) (front: c.front, back: c.back)];
     return FhemtFrame(
+      phone: true,
       child: Scaffold(
         appBar: AppBar(title: Text(g.thisEpisode)),
         body: switch (async) {

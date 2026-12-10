@@ -180,6 +180,7 @@ class _NbGameViewState extends State<NbGameView> {
         s.stage != NbStage.error &&
         s.stage != NbStage.connecting;
     return FhemtFrame(
+      phone: true,
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,

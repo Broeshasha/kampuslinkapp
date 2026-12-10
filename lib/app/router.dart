@@ -57,7 +57,7 @@ int _id(GoRouterState state, String name) =>
 
 /// Tab branches (AppTab: Home / Study / Play / Reels / Me; the nav bar
 /// shows the server's list) + onboarding gate. The gate
-/// only ever sends you INTO onboarding (or splash while checking); onboarding leaves by itself.
+/// sends you INTO onboarding (or splash while checking), and OUT of it once it is finished on this device.
 final routerProvider = Provider<GoRouter>((ref) {
   final rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
   // one page-depth observer per tab: the nav bar only on a tab's first page
@@ -73,7 +73,13 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final location = state.matchedLocation;
-      if (location == '/onboarding' || location == '/doctor') return null;
+      // finished onboarding: back (phone or browser) never returns to it
+      if (location == '/onboarding') {
+        return onboardingFinishedHere(ref)
+            ? (takePendingLink() ?? '/home')
+            : null;
+      }
+      if (location == '/doctor') return null;
       // the website: a friend without the app sees the challenge landing page
       if (kIsWeb && isChallengeLink(location)) return null;
       final status = ref.read(onboardingStatusProvider);
@@ -132,11 +138,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/nb/report/:id',
-        builder: (_, state) => NbReportPage(gameId: state.pathParameters['id'] ?? ''),
+        builder: (_, state) =>
+            NbReportPage(gameId: state.pathParameters['id'] ?? ''),
       ),
       GoRoute(
         path: '/nb/replay/:id',
-        builder: (_, state) => NbReplayPage(gameId: state.pathParameters['id'] ?? ''),
+        builder: (_, state) =>
+            NbReplayPage(gameId: state.pathParameters['id'] ?? ''),
       ),
       // challenge a friend (job 6): https://kampus-link.com/c/<code> opens here
       GoRoute(
@@ -279,10 +287,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             observers: [shellObservers.tabs[AppTab.reels.branch]],
             routes: [
-              GoRoute(
-                path: '/reels-tab',
-                builder: (_, _) => const ReelsPage(),
-              ),
+              GoRoute(path: '/reels-tab', builder: (_, _) => const ReelsPage()),
             ],
           ),
           StatefulShellBranch(
@@ -341,7 +346,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   void logScreen() {
     final path = router.routerDelegate.currentConfiguration.uri.path;
     final name = Analytics.screenFor(path);
-    CrashContext.setScreen(name ?? 'splash'); // crash reports: where it happened
+    CrashContext.setScreen(
+      name ?? 'splash',
+    ); // crash reports: where it happened
     if (name != null) Analytics.screen(name);
   }
 

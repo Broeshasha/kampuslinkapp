@@ -12,6 +12,7 @@ import '../features/play/resume_bar.dart';
 import '../ui/fhemt/fhemt_strings.dart';
 import '../ui/fhemt/nav_bar.dart';
 import '../ui/fhemt/tokens.dart' show FhemtThemeX;
+import '../ui/responsive.dart';
 import '../ui/storage_banner.dart';
 import 'home_live_signal.dart';
 import 'shell_tabs.dart';
@@ -214,7 +215,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                             ? const SizedBox.shrink()
                             : const Padding(
                                 padding: EdgeInsets.only(top: KSpace.sm),
-                                child: FhemtFrame(child: ResumeBar()),
+                                // centred, never stretched across a laptop
+                                child: MaxWidthBox(
+                                  child: FhemtFrame(child: ResumeBar()),
+                                ),
                               ),
                       ),
                     ],

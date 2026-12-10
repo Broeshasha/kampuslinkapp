@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../ui/responsive.dart';
 
 /// The Play link never changes (open testing -> production keeps it).
 /// The referrer shows in Play Console how many installs came from shares.
@@ -53,7 +54,7 @@ class ShareAppTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final text = shareMessage(l10n.shareMessage);
     final messenger = ScaffoldMessenger.of(context);
-    await showModalBottomSheet<void>(
+    await showFSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(

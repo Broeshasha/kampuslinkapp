@@ -92,6 +92,17 @@ final onboardingStatusProvider = Provider<OnboardingStatus>((ref) {
   return OnboardingStatus.loading;
 });
 
+/// This account finished onboarding (or get_me said so) and it is saved on
+/// the device. Then /onboarding must never show again: the back button (or
+/// the browser's back) from Home would otherwise land on it (founder 9 Dec).
+/// A new student in the middle of onboarding is never affected: the flag is
+/// only set when onboarding is really finished.
+bool onboardingFinishedHere(Ref ref) {
+  final uid = ref.read(authControllerProvider).userId;
+  if (uid == null) return false;
+  return ref.read(sharedPrefsProvider).getBool(_flagKey(uid)) ?? false;
+}
+
 Future<void> markOnboardingDone(WidgetRef ref, String? uid) async {
   final prefs = ref.read(sharedPrefsProvider);
   if (uid != null) {

@@ -167,6 +167,7 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     final s = FhemtStrings.of(context);
     final progress = ref.watch(daily5ProgressProvider);
     return FhemtFrame(
+      phone: true,
       child: Scaffold(
         body: SafeArea(
           child: FutureBuilder<List<GameQuestion>?>(

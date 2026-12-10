@@ -8,6 +8,7 @@ import '../../data/reminders/exact_reminders.dart';
 import '../../data/reminders/nb_alarms.dart';
 import '../../data/reminders/phone_power.dart';
 import '../../ui/fhemt/reminder_strings.dart';
+import '../../ui/responsive.dart';
 
 /// Shown at most ONCE per phone (founder 5 Dec): never at first launch, never repeatedly.
 const exactAskedKey = 'exact_alarm_asked_v1';
@@ -71,7 +72,7 @@ Future<void> askExactInContext(
     if (plan.exact) await prefs.setBool(exactAskedKey, true);
     if (plan.battery) await prefs.setBool(batteryAskedKey, true);
     if (!context.mounted) return;
-    await showModalBottomSheet<void>(
+    await showFSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => _ReadySheet(

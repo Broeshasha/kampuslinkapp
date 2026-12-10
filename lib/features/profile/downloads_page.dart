@@ -11,6 +11,7 @@ import '../../data/sync/download_stats.dart';
 import '../../data/sync/sync_controller.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/max_width.dart';
+import '../../ui/responsive.dart';
 
 /// Stored size per module + everything else, refreshed after each sync.
 final storedSizesProvider =
@@ -27,7 +28,7 @@ final storedSizesProvider =
 /// "Continue" pre-selected (dismissing it also continues).
 Future<bool> showFirstDownloadSheet(BuildContext context, int bytes) async {
   final l10n = AppLocalizations.of(context);
-  final go = await showModalBottomSheet<bool>(
+  final go = await showFSheet<bool>(
     context: context,
     useSafeArea: true,
     builder: (sheet) => Padding(
