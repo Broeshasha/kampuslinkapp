@@ -96,9 +96,9 @@ Future<void> loadShotFonts() async {
 const svt = 3001, physics = 3002, philosophy = 3006, english = 3007;
 const svtLessons = [501, 502, 503];
 
-final _svtFixture =
-    jsonDecode(File('test_screens/fixtures/games_svt_ch2.json').readAsStringSync())
-        as Map<String, dynamic>;
+final _svtFixture = jsonDecode(
+  File('test_screens/fixtures/games_svt_ch2.json').readAsStringSync(),
+) as Map<String, dynamic>;
 
 Map<String, dynamic> get _svtChapter =>
     (_svtFixture['chapter'] as Map).cast<String, dynamic>();
@@ -118,7 +118,11 @@ Map<String, dynamic> _svtBundle() {
   final cards = (_svtFixture['cards'] as List).cast<Map<String, dynamic>>();
   final title = _svtChapter['title'] as Map;
   return {
-    'module': {'id': svt, 'name': 'علوم الطبيعة والحياة', 'academic_year': '3AS'},
+    'module': {
+      'id': svt,
+      'name': 'علوم الطبيعة والحياة',
+      'academic_year': '3AS',
+    },
     'version': 1,
     'languages': ['ar', 'en'],
     'lessons': [
@@ -134,7 +138,11 @@ Map<String, dynamic> _svtBundle() {
               'blocks': [
                 {'id': 'b1', 'type': 'paragraph', 'content': '${title['ar']}'},
                 for (final c in cards.skip(l).take(2))
-                  {'id': 'b${c.hashCode}', 'type': 'paragraph', 'content': '${c['ar']['back']}'},
+                  {
+                    'id': 'b${c.hashCode}',
+                    'type': 'paragraph',
+                    'content': '${c['ar']['back']}',
+                  },
               ],
             },
             'en': {
@@ -142,7 +150,11 @@ Map<String, dynamic> _svtBundle() {
               'blocks': [
                 {'id': 'b1', 'type': 'paragraph', 'content': '${title['en']}'},
                 for (final c in cards.skip(l).take(2))
-                  {'id': 'b${c.hashCode}', 'type': 'paragraph', 'content': '${c['en']['back']}'},
+                  {
+                    'id': 'b${c.hashCode}',
+                    'type': 'paragraph',
+                    'content': '${c['en']['back']}',
+                  },
               ],
             },
           },
@@ -153,8 +165,14 @@ Map<String, dynamic> _svtBundle() {
                   'id': 9000 + c,
                   'position': c,
                   'i18n': {
-                    'ar': {'front': cards[c]['ar']['front'], 'back': cards[c]['ar']['back']},
-                    'en': {'front': cards[c]['en']['front'], 'back': cards[c]['en']['back']},
+                    'ar': {
+                      'front': cards[c]['ar']['front'],
+                      'back': cards[c]['ar']['back'],
+                    },
+                    'en': {
+                      'front': cards[c]['en']['front'],
+                      'back': cards[c]['en']['back'],
+                    },
                   },
                 },
           ],
@@ -210,7 +228,10 @@ Map<String, dynamic> _englishBundle() => {
         'id': 650 + l,
         'position': 100 + l,
         'source_lang': 'ar',
-        'unit': _unit(1, 'chapter_01', {'ar': 'ورقة الإنجليزية', 'en': 'The English paper'}),
+        'unit': _unit(1, 'chapter_01', {
+          'ar': 'ورقة الإنجليزية',
+          'en': 'The English paper',
+        }),
         'i18n': {
           'ar': {'title': 'درس $l', 'blocks': <Object?>[]},
           'en': {'title': 'Lesson $l', 'blocks': <Object?>[]},
@@ -224,8 +245,16 @@ Map<String, dynamic> _englishBundle() => {
               'correct_index': 2,
               'position': q,
               'i18n': {
-                'ar': {'prompt': 'Question $l.$q?', 'options': ['was', 'were', 'had been $q', 'is'], 'explanation': '-'},
-                'en': {'prompt': 'Question $l.$q?', 'options': ['was', 'were', 'had been $q', 'is'], 'explanation': '-'},
+                'ar': {
+                  'prompt': 'Question $l.$q?',
+                  'options': ['was', 'were', 'had been $q', 'is'],
+                  'explanation': '-',
+                },
+                'en': {
+                  'prompt': 'Question $l.$q?',
+                  'options': ['was', 'were', 'had been $q', 'is'],
+                  'explanation': '-',
+                },
               },
             },
         ],
@@ -252,7 +281,13 @@ List<Map<String, Object?>> _englishPool() => [
 ];
 
 /// A module with lessons only (no game pool on the CDN).
-Map<String, dynamic> _plainBundle(int id, String name, int lessonId, String ar, String en) => {
+Map<String, dynamic> _plainBundle(
+  int id,
+  String name,
+  int lessonId,
+  String ar,
+  String en,
+) => {
   'module': {'id': id, 'name': name, 'academic_year': '3AS'},
   'version': 1,
   'languages': ['ar', 'en'],
@@ -279,26 +314,46 @@ Future<AppDatabase> harnessDb() async {
   final db = AppDatabase(NativeDatabase.memory());
   final imp = BundleImporter(db);
   await imp.importBundle(_svtBundle());
-  await imp.importBundle(_plainBundle(physics, 'العلوم الفيزيائية', 601, 'تطور جملة ميكانيكية', 'Evolution of a mechanical system'));
-  await imp.importBundle(_plainBundle(philosophy, 'الفلسفة', 611, 'الإدراك والإحساس', 'Perception and sensation'));
+  await imp.importBundle(
+    _plainBundle(
+      physics,
+      'العلوم الفيزيائية',
+      601,
+      'تطور جملة ميكانيكية',
+      'Evolution of a mechanical system',
+    ),
+  );
+  await imp.importBundle(
+    _plainBundle(
+      philosophy,
+      'الفلسفة',
+      611,
+      'الإدراك والإحساس',
+      'Perception and sensation',
+    ),
+  );
   await imp.importBundle(_englishBundle());
   // the guest studied: SVT lesson 1 done, lesson 2 opened
-  await db.into(db.lessonProgress).insert(
-    LessonProgressCompanion.insert(
-      lessonId: const Value(501),
-      completed: const Value(true),
-      score: const Value(4),
-      completedAt: Value(DateTime.utc(2026, 12, 3)),
-    ),
-  );
-  await db.into(db.readingPositions).insert(
-    ReadingPositionsCompanion.insert(
-      lessonId: const Value(502),
-      blockId: 'b1',
-      progress: 0.4,
-      updatedAt: DateTime.utc(2026, 12, 4),
-    ),
-  );
+  await db
+      .into(db.lessonProgress)
+      .insert(
+        LessonProgressCompanion.insert(
+          lessonId: const Value(501),
+          completed: const Value(true),
+          score: const Value(4),
+          completedAt: Value(DateTime.utc(2026, 12, 3)),
+        ),
+      );
+  await db
+      .into(db.readingPositions)
+      .insert(
+        ReadingPositionsCompanion.insert(
+          lessonId: const Value(502),
+          blockId: 'b1',
+          progress: 0.4,
+          updatedAt: DateTime.utc(2026, 12, 4),
+        ),
+      );
   return db;
 }
 
@@ -316,11 +371,13 @@ DuelPoolStore harnessCdn(AppDatabase db, Completer<Uint8List> hang) {
     final sha = sha256.convert(blob).toString();
     files['v1/b/$sha.json'] = blob;
     files[path] = Uint8List.fromList(
-      utf8.encode(jsonEncode({
-        'duels': [
-          {'chapter_ref': ch, 'path': 'v1/b/$sha.json', 'sha256': sha},
-        ],
-      })),
+      utf8.encode(
+        jsonEncode({
+          'duels': [
+            {'chapter_ref': ch, 'path': 'v1/b/$sha.json', 'sha256': sha},
+          ],
+        }),
+      ),
     );
     return path;
   }
@@ -336,7 +393,9 @@ DuelPoolStore harnessCdn(AppDatabase db, Completer<Uint8List> hang) {
     manifestPath: (id) => paths[id],
     get: (url) async {
       if (url.path.contains('/m/$physics/')) return hang.future;
-      final f = files.entries.where((e) => url.path.endsWith(e.key)).firstOrNull;
+      final f = files.entries
+          .where((e) => url.path.endsWith(e.key))
+          .firstOrNull;
       if (f == null) throw Exception('404 ${url.path}');
       return f.value;
     },
@@ -368,7 +427,15 @@ class HarnessStreak extends StreakController {
     'freezes': 2,
     'next_milestone': 7,
     'week': [
-      for (final s in ['done', 'freeze', 'today', 'future', 'future', 'future', 'future'])
+      for (final s in [
+        'done',
+        'freeze',
+        'today',
+        'future',
+        'future',
+        'future',
+        'future',
+      ])
         {'state': s},
     ],
   });
@@ -386,7 +453,8 @@ final harnessHomeJson = jsonEncode({
   'shelves': <Object?>[],
 });
 
-String harnessWorldTitle(String lang) => '${(_svtChapter['title'] as Map)[lang == 'fr' ? 'ar' : lang]}';
+String harnessWorldTitle(String lang) =>
+    '${(_svtChapter['title'] as Map)[lang == 'fr' ? 'ar' : lang]}';
 
 /// Tonight's Night Battle: in 3 hours (sample).
 NbGame harnessNbGame(DateTime now) => NbGame(
@@ -413,10 +481,13 @@ const harnessFlags = Phase2Flags(
 
 Future<void> settleApp(WidgetTester t, {int n = 15}) async {
   for (var i = 0; i < n; i++) {
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 15)),
+    );
     await t.pump(const Duration(milliseconds: 100));
   }
 }
+
 /// Pumps the whole app (set the view size first). [guest] = signed in as a
 /// guest bac SE student; otherwise onboarding shows. [start] = a route to
 /// open. [extra] = more provider overrides (e.g. channels / challenge fakes);
@@ -429,6 +500,8 @@ Future<(AppDatabase, Completer<Uint8List>)> pumpHarnessApp(
   Phase2Flags flags = harnessFlags,
   List<Override> Function(SharedPreferences prefs, AppDatabase db)? extra,
   Map<String, Object> prefs = const {},
+  // false = no Night Battle tonight (goldens: Home's «Ce soir» card depends on the time of day)
+  bool nbTonight = true,
 }) async {
   final now = DateTime.now();
   final hang = Completer<Uint8List>();
@@ -438,16 +511,22 @@ Future<(AppDatabase, Completer<Uint8List>)> pumpHarnessApp(
     'ui_language': lang,
     ...prefs,
     // the student acted on tonight's slide: the Night Battle Home card
-    SpotActed.key: [
-      'g_nb_nb-sample-se',
-    ],
+    SpotActed.key: ['g_nb_nb-sample-se'],
     // the guest's cached get_me (SAMPLE made-up username)
-    'server_stats': jsonEncode({'username': 'swift_comet42', 'xp': 0, 'current_streak': 6}),
+    'server_stats': jsonEncode({
+      'username': 'swift_comet42',
+      'xp': 0,
+      'current_streak': 6,
+    }),
     'server_stats_at': DateTime.now().toIso8601String(),
     // levels 1-3 of SVT world 2 played (sample stars)
     'games_v1:levels:$svt': jsonEncode({
       for (var n = 1; n <= 3; n++)
-        'chapter_02:$n': LevelRecord(stars: n == 3 ? 1 : 3 - n % 2, best: 8, plays: 1).toJson(),
+        'chapter_02:$n': LevelRecord(
+          stars: n == 3 ? 1 : 3 - n % 2,
+          best: 8,
+          plays: 1,
+        ).toJson(),
     }),
     // last level played (Home «Continue» row)
     'games_v1:last': jsonEncode(
@@ -489,11 +568,13 @@ Future<(AppDatabase, Completer<Uint8List>)> pumpHarnessApp(
         ),
         nbNowProvider.overrideWithValue(DateTime.now),
         nbTonightProvider.overrideWith(
-          (ref) async => NbTonight(
-            status: NbStatus.game,
-            game: harnessNbGame(now),
-            day: algiersDay(now),
-          ),
+          (ref) async => nbTonight
+              ? NbTonight(
+                  status: NbStatus.game,
+                  game: harnessNbGame(now),
+                  day: algiersDay(now),
+                )
+              : NbTonight(status: NbStatus.noGame, day: algiersDay(now)),
         ),
         ...?extra?.call(saved, db),
       ],
@@ -509,10 +590,15 @@ Future<(AppDatabase, Completer<Uint8List>)> pumpHarnessApp(
 }
 
 GoRouter harnessRouter(WidgetTester t) =>
-    ProviderScope.containerOf(t.element(find.byType(Router<Object>).first)).read(routerProvider);
+    ProviderScope.containerOf(t.element(find.byType(Router<Object>).first))
+        .read(routerProvider);
 
 /// Stops the app (timers, the hanging CDN call) and closes [db].
-Future<void> closeHarnessApp(WidgetTester t, {AppDatabase? db, Completer<Uint8List>? hang}) async {
+Future<void> closeHarnessApp(
+  WidgetTester t, {
+  AppDatabase? db,
+  Completer<Uint8List>? hang,
+}) async {
   await t.pumpWidget(const SizedBox());
   hang?.complete(Uint8List(0));
   await t.pump(const Duration(seconds: 25));

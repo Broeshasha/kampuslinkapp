@@ -6,6 +6,7 @@
 //   flutter test test_screens/responsive_golden_test.dart --update-goldens   (intended change)
 //
 // Pictures: test_screens/goldens/responsive/<screen>_<w>x<h>.png (French).
+// No Night Battle in these goldens (its Home card depends on the time of day).
 // A small tolerance (2 % of the pixels) absorbs clock texts (Night Battle
 // countdown, today's date); a layout change moves far more than that.
 
@@ -26,7 +27,16 @@ import 'app_harness.dart';
 import 'games_fixtures.dart';
 import 'responsive_shots_test.dart' as shots;
 
-const goldenScreens = ['onboarding', 'home', 'lesson', 'reels', 'cards', 'game', 'me', 'settings'];
+const goldenScreens = [
+  'onboarding',
+  'home',
+  'lesson',
+  'reels',
+  'cards',
+  'game',
+  'me',
+  'settings',
+];
 const goldenSizes = [Size(412, 915), Size(1366, 768)];
 
 class _Tolerant extends LocalFileComparator {
@@ -34,7 +44,10 @@ class _Tolerant extends LocalFileComparator {
 
   @override
   Future<bool> compare(Uint8List imageBytes, Uri golden) async {
-    final result = await GoldenFileComparator.compareLists(imageBytes, await getGoldenBytes(golden));
+    final result = await GoldenFileComparator.compareLists(
+      imageBytes,
+      await getGoldenBytes(golden),
+    );
     if (result.passed || result.diffPercent <= 0.02) {
       result.dispose();
       return true;
@@ -50,7 +63,9 @@ void main() {
     await loadShotFonts();
     final now = goldenFileComparator;
     if (now is LocalFileComparator) {
-      goldenFileComparator = _Tolerant(Uri.parse('${now.basedir}responsive_golden_test.dart'));
+      goldenFileComparator = _Tolerant(
+        Uri.parse('${now.basedir}responsive_golden_test.dart'),
+      );
     }
   });
 
@@ -87,13 +102,26 @@ void main() {
             ),
           );
           await t.pump(const Duration(milliseconds: 600));
-          await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('goldens/responsive/$file.png'));
+          await expectLater(
+            find.byType(MaterialApp).first,
+            matchesGoldenFile('goldens/responsive/$file.png'),
+          );
           await t.pumpWidget(const SizedBox());
           await t.pump(const Duration(seconds: 3));
           return;
         }
-        final (db, hang) = await shots.pumpShotScreen(t, name, size, 'fr');
-        await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('goldens/responsive/$file.png'));
+        final (db, hang) = await shots.pumpShotScreen(
+          t,
+          name,
+          size,
+          'fr',
+          // no Night Battle tonight: «Ce soir» would come and go with the clock
+          nbTonight: false,
+        );
+        await expectLater(
+          find.byType(MaterialApp).first,
+          matchesGoldenFile('goldens/responsive/$file.png'),
+        );
         await closeHarnessApp(t, db: db, hang: hang);
       });
     }
