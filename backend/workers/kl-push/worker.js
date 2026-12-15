@@ -19,6 +19,8 @@
 
 import { autopilotTick, circuitBreak, alertOnce } from './autopilot.js';
 import { sbSecret, serviceHeaders } from './sb_key.js';
+import { readConfig, v2Tick, outbox } from './v2.js';
+import { algiersOf } from './planner.js';
 
 const enc = new TextEncoder();
 const b64url = (buf) =>
@@ -234,20 +236,56 @@ async function closeDay(env) {
   return r;
 }
 
+// Notifications V2 (NOTIF_V2_DECISIONS.md): the cron runs every 5 min (same number of cron triggers). The old jobs
+// (autopilot, SQL test pushes, push_batch) keep their 15-min rhythm: they run only on the :00/:15/:30/:45 runs.
+// mode off    -> today's behaviour + the founder's v2 test buttons only.   shadow -> + v2 plans and logs (sends only tests).
+// mode on     -> v2 sends; push_batch is not called (the old path stays intact for "mode off" = rollback).
+// The mode is read every run. Read error -> the last mode seen (Outbox memory), else off.
+export function isQuarterTick(event) {
+  if (!event || event.scheduledTime == null) return true; // a run by hand / the old tests
+  return algiersOf(Number(event.scheduledTime)).minute % 15 === 0;
+}
+
+async function notifConfig(env) {
+  const box = outbox(env);
+  try {
+    const conf = await readConfig(env);
+    if (box) await box.set('mode', conf.mode).catch(() => null);
+    return conf;
+  } catch (e) {
+    let mode = 'off';
+    if (box) mode = (await box.get('mode').catch(() => null)) || 'off';
+    if (env.SB_URL) console.error('kl-push config', String(e).slice(0, 120), '-> mode', mode);
+    return { mode, cfg: {}, paused: [], fallback: true };
+  }
+}
+
 export default {
   async scheduled(event, env, ctx) {
     if (event && event.cron === CLOSE_CRON) {
       await closeDay(env); // a failure throws: the run shows as failed in the dashboard
       return;
     }
+    const quarter = isQuarterTick(event);
+    const conf = await notifConfig(env);
+    let v2 = null;
+    // v2: shadow / on = the full run; off = only founder test rows (needs the OUTBOX binding = the v2 deploy)
+    if (!conf.fallback && (conf.mode !== 'off' || env.OUTBOX)) {
+      const nowMs = event && event.scheduledTime != null ? Number(event.scheduledTime) : Date.now();
+      v2 = v2Tick(env, conf, { rpc, nowMs }).then((l) => console.log('kl-push v2', JSON.stringify(l)))
+        .catch((e) => console.error('kl-push v2 run', String(e).slice(0, 200)));
+    }
+    if (!quarter) { await v2; return; }
     // Autopilot beside the push job: never waits for it, never fails it (autopilot.js)
     const auto = autopilotTick(env, rpc).then((l) => console.log('kl-push autopilot', JSON.stringify(l)));
     if (ctx && ctx.waitUntil) ctx.waitUntil(auto);
     await sqlTests(env); // first, so a broken reminder run never hides the founder's test result
+    if (conf.mode === 'on') { await v2; return; } // v2 sends; the old push_batch is not called
     const r = await run(env).catch((e) => {
       console.error('kl-push error', String(e));
       throw e; // the cron run shows as failed in the dashboard
     });
+    await v2;
     console.log('kl-push', JSON.stringify(r));
     if (r.failed > 0 && r.sent === 0) {
       console.error('kl-push all sends failed', JSON.stringify(r.errors));

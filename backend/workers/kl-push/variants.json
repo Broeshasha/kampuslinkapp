@@ -1,0 +1,889 @@
+{
+ "_help": "Notifications V2 message variants (NOTIF_V2_DESIGN.md section 10). Reviewed in git; test/variants.test.mjs rejects {name}, a missing language, title > 50 / body > 140, unknown placeholders, < 3 variants per form. Every ar and fr text NEEDS NATIVE CHECK (field 'native') before mode on. Wording rules for minors: no guilt, no fear, no fake urgency, no lost-streak talk, only real numbers.",
+ "version": 1,
+ "subjects": {
+  "maths": {
+   "ar": "الرياضيات",
+   "fr": "Maths",
+   "en": "Maths"
+  },
+  "physics": {
+   "ar": "العلوم الفيزيائية",
+   "fr": "Physique",
+   "en": "Physics"
+  },
+  "svt": {
+   "ar": "علوم الطبيعة والحياة",
+   "fr": "SVT",
+   "en": "Natural sciences"
+  },
+  "general": {
+   "ar": "فهمت",
+   "fr": "Fhemt",
+   "en": "Fhemt"
+  }
+ },
+ "and": {
+  "ar": " و",
+  "fr": " et ",
+  "en": " and "
+ },
+ "test_prefix": {
+  "ar": "تجربة: ",
+  "fr": "Test : ",
+  "en": "Test: "
+ },
+ "variants": [
+  {
+   "id": "study.daily5.01",
+   "kind": "study",
+   "form": "daily5",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Today's 5 bac questions are ready.",
+    "fr": "Tes 5 questions du bac sont prêtes.",
+    "ar": "أسئلتك الخمس من البكالوريا جاهزة."
+   }
+  },
+  {
+   "id": "study.daily5.02",
+   "kind": "study",
+   "form": "daily5",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "5 questions, bac level. Ready when you are.",
+    "fr": "5 questions niveau bac. Quand tu veux.",
+    "ar": "5 أسئلة بمستوى البكالوريا. متى شئت."
+   }
+  },
+  {
+   "id": "study.daily5.03",
+   "kind": "study",
+   "form": "daily5",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "A quick round of 5 questions?",
+    "fr": "Une petite série de 5 questions ?",
+    "ar": "جولة سريعة من 5 أسئلة؟"
+   }
+  },
+  {
+   "id": "study.daily5.04",
+   "kind": "study",
+   "form": "daily5",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Your Daily 5 is here: five bac questions, a few minutes.",
+    "fr": "Ton Daily 5 est là : cinq questions du bac, quelques minutes.",
+    "ar": "أسئلة اليوم الخمس هنا: بضع دقائق فقط."
+   }
+  },
+  {
+   "id": "study.streak.01",
+   "kind": "study",
+   "form": "streak",
+   "weight": 1,
+   "params": [
+    "streak"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Your series: {streak} days. Today's 5 questions are ready.",
+    "fr": "Ta série : {streak} jours. Tes 5 questions du jour sont prêtes.",
+    "ar": "أيام سلسلتك: {streak}. أسئلة اليوم جاهزة."
+   }
+  },
+  {
+   "id": "study.streak.02",
+   "kind": "study",
+   "form": "streak",
+   "weight": 1,
+   "params": [
+    "streak"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "{streak} days in a row so far. Today's questions are ready when you are.",
+    "fr": "{streak} jours d'affilée pour l'instant. Les questions du jour t'attendent quand tu veux.",
+    "ar": "أيام متتالية حتى الآن: {streak}. أسئلة اليوم جاهزة متى شئت."
+   }
+  },
+  {
+   "id": "study.streak.03",
+   "kind": "study",
+   "form": "streak",
+   "weight": 1,
+   "params": [
+    "streak"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Day {streak} of your series? Five questions are waiting.",
+    "fr": "Jour {streak} de ta série ? Cinq questions t'attendent.",
+    "ar": "اليوم رقم {streak} في سلسلتك؟ خمسة أسئلة في انتظارك."
+   }
+  },
+  {
+   "id": "study.regular.01",
+   "kind": "study",
+   "form": "regular",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "A short session now? 10 minutes is a good start.",
+    "fr": "Une petite séance ? 10 minutes, c'est un bon début.",
+    "ar": "جلسة قصيرة الآن؟ 10 دقائق بداية جيدة."
+   }
+  },
+  {
+   "id": "study.regular.02",
+   "kind": "study",
+   "form": "regular",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "One lesson or a few cards: whatever fits your evening.",
+    "fr": "Une leçon ou quelques cartes : ce qui te convient ce soir.",
+    "ar": "درس واحد أو بعض البطاقات: ما يناسب سهرتك."
+   }
+  },
+  {
+   "id": "study.regular.03",
+   "kind": "study",
+   "form": "regular",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Your lessons are ready for a few minutes of study.",
+    "fr": "Tes leçons sont prêtes pour quelques minutes de révision.",
+    "ar": "دروسك جاهزة لبضع دقائق من المراجعة."
+   }
+  },
+  {
+   "id": "study.comeback.01",
+   "kind": "study",
+   "form": "comeback",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Your cards are waiting. 10 minutes is enough today.",
+    "fr": "Tes cartes t'attendent. 10 minutes suffisent aujourd'hui.",
+    "ar": "بطاقاتك في انتظارك. 10 دقائق تكفي اليوم."
+   }
+  },
+  {
+   "id": "study.comeback.02",
+   "kind": "study",
+   "form": "comeback",
+   "weight": 1,
+   "params": [
+    "due"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Cards ready for review: {due}.",
+    "fr": "Cartes prêtes à réviser : {due}.",
+    "ar": "بطاقات جاهزة للمراجعة: {due}."
+   }
+  },
+  {
+   "id": "study.comeback.03",
+   "kind": "study",
+   "form": "comeback",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Pick up where you left off. One short lesson is enough.",
+    "fr": "Reprends là où tu t'es arrêté. Une courte leçon suffit.",
+    "ar": "تابع من حيث توقفت. درس قصير يكفي."
+   }
+  },
+  {
+   "id": "study.comeback.04",
+   "kind": "study",
+   "form": "comeback",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Fhemt is here when you want to study. Start small.",
+    "fr": "Fhemt est là quand tu veux réviser. Commence petit.",
+    "ar": "فهمت هنا متى أردت المراجعة. ابدأ بخطوة صغيرة."
+   }
+  },
+  {
+   "id": "study.comeback_q.01",
+   "kind": "study",
+   "form": "comeback_q",
+   "weight": 1,
+   "params": [
+    "n_wrong"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "{n_wrong} of 10 students got this wrong. Do you know the answer?",
+    "fr": "{n_wrong} élèves sur 10 se sont trompés. Tu connais la réponse ?",
+    "ar": "من كل 10 تلاميذ، أخطأ {n_wrong} في هذا السؤال. هل تعرف الإجابة؟"
+   }
+  },
+  {
+   "id": "study.comeback_q.02",
+   "kind": "study",
+   "form": "comeback_q",
+   "weight": 1,
+   "params": [
+    "n_wrong"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "A bac question that {n_wrong} of 10 students missed. Want to try?",
+    "fr": "Une question du bac ratée par {n_wrong} élèves sur 10. Tu essaies ?",
+    "ar": "سؤال بكالوريا أخطأ فيه {n_wrong} من كل 10 تلاميذ. هل تجرّب؟"
+   }
+  },
+  {
+   "id": "study.comeback_q.03",
+   "kind": "study",
+   "form": "comeback_q",
+   "weight": 1,
+   "params": [
+    "n_wrong"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Tricky one: {n_wrong} of 10 students chose a wrong answer. Your turn?",
+    "fr": "Question piège : {n_wrong} élèves sur 10 ont choisi une mauvaise réponse. À toi ?",
+    "ar": "سؤال دقيق: {n_wrong} من كل 10 تلاميذ اختاروا إجابة خاطئة. دورك؟"
+   }
+  },
+  {
+   "id": "study.fresh_start.01",
+   "kind": "study",
+   "form": "fresh_start",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Ready for a fresh start? One short lesson is enough.",
+    "fr": "Prêt pour un nouveau départ ? Une courte leçon suffit.",
+    "ar": "مستعد لبداية جديدة؟ درس قصير يكفي."
+   }
+  },
+  {
+   "id": "study.fresh_start.02",
+   "kind": "study",
+   "form": "fresh_start",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "New week, new start: 5 minutes with Fhemt?",
+    "fr": "Nouvelle semaine, nouveau départ : 5 minutes avec Fhemt ?",
+    "ar": "أسبوع جديد وبداية جديدة: 5 دقائق مع فهمت؟"
+   }
+  },
+  {
+   "id": "study.fresh_start.03",
+   "kind": "study",
+   "form": "fresh_start",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Your lessons are still here. Start again whenever you like.",
+    "fr": "Tes leçons sont toujours là. Recommence quand tu veux.",
+    "ar": "دروسك ما زالت هنا. ابدأ من جديد متى شئت."
+   }
+  },
+  {
+   "id": "channels.one.01",
+   "kind": "channels",
+   "form": "one",
+   "weight": 1,
+   "params": [
+    "subjects"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Today's question in {subjects}: do you know the answer?",
+    "fr": "La question du jour en {subjects} : tu connais la réponse ?",
+    "ar": "سؤال اليوم في {subjects}: هل تعرف الإجابة؟"
+   }
+  },
+  {
+   "id": "channels.one.02",
+   "kind": "channels",
+   "form": "one",
+   "weight": 1,
+   "params": [
+    "subjects"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "New in your {subjects} channel.",
+    "fr": "Du nouveau dans ta chaîne {subjects}.",
+    "ar": "جديد في قناة {subjects}."
+   }
+  },
+  {
+   "id": "channels.one.03",
+   "kind": "channels",
+   "form": "one",
+   "weight": 1,
+   "params": [
+    "subjects"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "{subjects}: a new question and today's lesson are up.",
+    "fr": "{subjects} : une nouvelle question et la leçon du jour sont en ligne.",
+    "ar": "{subjects}: سؤال جديد ودرس اليوم متوفران."
+   }
+  },
+  {
+   "id": "channels.multi.01",
+   "kind": "channels",
+   "form": "multi",
+   "weight": 1,
+   "params": [
+    "subjects"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "New questions in {subjects}.",
+    "fr": "Nouvelles questions en {subjects}.",
+    "ar": "أسئلة جديدة في {subjects}."
+   }
+  },
+  {
+   "id": "channels.multi.02",
+   "kind": "channels",
+   "form": "multi",
+   "weight": 1,
+   "params": [
+    "subjects"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Something new in your channels: {subjects}.",
+    "fr": "Du nouveau dans tes chaînes : {subjects}.",
+    "ar": "جديد في قنواتك: {subjects}."
+   }
+  },
+  {
+   "id": "channels.multi.03",
+   "kind": "channels",
+   "form": "multi",
+   "weight": 1,
+   "params": [
+    "subjects"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "ar": "فهمت",
+    "fr": "Fhemt",
+    "en": "Fhemt"
+   },
+   "b": {
+    "en": "Your channels posted today: {subjects}.",
+    "fr": "Tes chaînes ont publié aujourd'hui : {subjects}.",
+    "ar": "نشرت قنواتك اليوم: {subjects}."
+   }
+  },
+  {
+   "id": "nb.nb_before.01",
+   "kind": "nb",
+   "form": "nb_before",
+   "weight": 1,
+   "params": [
+    "start"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Night Battle at {start}",
+    "fr": "Night Battle à {start}",
+    "ar": "سهرة المنافسة على الساعة {start}"
+   },
+   "b": {
+    "en": "It starts in 10 minutes. Join if you feel like it.",
+    "fr": "Ça commence dans 10 minutes. Rejoins-nous si tu veux.",
+    "ar": "تبدأ بعد 10 دقائق. انضمّ إن أردت."
+   }
+  },
+  {
+   "id": "nb.nb_before.02",
+   "kind": "nb",
+   "form": "nb_before",
+   "weight": 1,
+   "params": [
+    "start"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Night Battle at {start}",
+    "fr": "Night Battle à {start}",
+    "ar": "سهرة المنافسة على الساعة {start}"
+   },
+   "b": {
+    "en": "The lobby is open. Tonight's game starts in 10 minutes.",
+    "fr": "Le salon est ouvert. La partie de ce soir commence dans 10 minutes.",
+    "ar": "القاعة مفتوحة. مباراة الليلة تبدأ بعد 10 دقائق."
+   }
+  },
+  {
+   "id": "nb.nb_before.03",
+   "kind": "nb",
+   "form": "nb_before",
+   "weight": 1,
+   "params": [
+    "start"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Night Battle at {start}",
+    "fr": "Night Battle à {start}",
+    "ar": "سهرة المنافسة على الساعة {start}"
+   },
+   "b": {
+    "en": "You asked for a reminder: the game starts in 10 minutes.",
+    "fr": "Tu as demandé un rappel : la partie commence dans 10 minutes.",
+    "ar": "طلبت تذكيرًا: المباراة تبدأ بعد 10 دقائق."
+   }
+  },
+  {
+   "id": "nb.nb_start.01",
+   "kind": "nb",
+   "form": "nb_start",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Night Battle",
+    "fr": "Night Battle",
+    "ar": "سهرة المنافسة"
+   },
+   "b": {
+    "en": "It is starting now. Join if you feel like it.",
+    "fr": "Ça commence maintenant. Rejoins-nous si tu veux.",
+    "ar": "تبدأ الآن. انضمّ إن أردت."
+   }
+  },
+  {
+   "id": "nb.nb_start.02",
+   "kind": "nb",
+   "form": "nb_start",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Night Battle",
+    "fr": "Night Battle",
+    "ar": "سهرة المنافسة"
+   },
+   "b": {
+    "en": "Tonight's game is starting.",
+    "fr": "La partie de ce soir commence.",
+    "ar": "مباراة الليلة تبدأ."
+   }
+  },
+  {
+   "id": "nb.nb_start.03",
+   "kind": "nb",
+   "form": "nb_start",
+   "weight": 1,
+   "params": [],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Night Battle",
+    "fr": "Night Battle",
+    "ar": "سهرة المنافسة"
+   },
+   "b": {
+    "en": "The first question is coming up now.",
+    "fr": "La première question arrive maintenant.",
+    "ar": "السؤال الأول قادم الآن."
+   }
+  },
+  {
+   "id": "challenge.single.01",
+   "kind": "challenge",
+   "form": "single",
+   "weight": 1,
+   "params": [
+    "friend",
+    "their",
+    "mine",
+    "n"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Challenge result",
+    "fr": "Résultat du défi",
+    "ar": "نتيجة التحدي"
+   },
+   "b": {
+    "en": "{friend} finished your challenge: {their}/{n} vs your {mine}/{n}",
+    "fr": "{friend} a terminé ton défi : {their}/{n} contre ton {mine}/{n}",
+    "ar": "نتيجة {friend} في تحديك: {their}/{n} مقابل {mine}/{n} لك"
+   }
+  },
+  {
+   "id": "challenge.single.02",
+   "kind": "challenge",
+   "form": "single",
+   "weight": 1,
+   "params": [
+    "friend",
+    "their",
+    "mine",
+    "n"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Challenge result",
+    "fr": "Résultat du défi",
+    "ar": "نتيجة التحدي"
+   },
+   "b": {
+    "en": "{friend} played your challenge: {their}/{n}. Yours: {mine}/{n}.",
+    "fr": "{friend} a joué ton défi : {their}/{n}. Toi : {mine}/{n}.",
+    "ar": "لعب {friend} تحديك: {their}/{n}. نتيجتك: {mine}/{n}."
+   }
+  },
+  {
+   "id": "challenge.single.03",
+   "kind": "challenge",
+   "form": "single",
+   "weight": 1,
+   "params": [
+    "friend",
+    "their",
+    "mine",
+    "n"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Challenge result",
+    "fr": "Résultat du défi",
+    "ar": "نتيجة التحدي"
+   },
+   "b": {
+    "en": "New result in your challenge: {friend} {their}/{n}, you {mine}/{n}.",
+    "fr": "Nouveau résultat dans ton défi : {friend} {their}/{n}, toi {mine}/{n}.",
+    "ar": "نتيجة جديدة في تحديك: {friend} {their}/{n}، وأنت {mine}/{n}."
+   }
+  },
+  {
+   "id": "challenge.group.01",
+   "kind": "challenge",
+   "form": "group",
+   "weight": 1,
+   "params": [
+    "count"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Challenge results",
+    "fr": "Résultats des défis",
+    "ar": "نتائج التحديات"
+   },
+   "b": {
+    "en": "{count} more friends finished your challenges.",
+    "fr": "{count} autres amis ont terminé tes défis.",
+    "ar": "نتائج جديدة في تحدياتك: {count}"
+   }
+  },
+  {
+   "id": "challenge.group.02",
+   "kind": "challenge",
+   "form": "group",
+   "weight": 1,
+   "params": [
+    "count"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Challenge results",
+    "fr": "Résultats des défis",
+    "ar": "نتائج التحديات"
+   },
+   "b": {
+    "en": "New results in your challenges: {count}.",
+    "fr": "Nouveaux résultats dans tes défis : {count}.",
+    "ar": "عدد النتائج الجديدة في تحدياتك: {count}"
+   }
+  },
+  {
+   "id": "challenge.group.03",
+   "kind": "challenge",
+   "form": "group",
+   "weight": 1,
+   "params": [
+    "count"
+   ],
+   "native": {
+    "ar": "NEEDS NATIVE CHECK",
+    "fr": "NEEDS NATIVE CHECK"
+   },
+   "t": {
+    "en": "Challenge results",
+    "fr": "Résultats des défis",
+    "ar": "نتائج التحديات"
+   },
+   "b": {
+    "en": "More friends played your challenges ({count}). See the results.",
+    "fr": "D'autres amis ont joué tes défis ({count}). Vois les résultats.",
+    "ar": "أصدقاء آخرون لعبوا تحدياتك ({count}). شاهد النتائج."
+   }
+  }
+ ]
+}

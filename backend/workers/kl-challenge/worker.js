@@ -186,6 +186,22 @@ async function username(token, env, fetchImpl) {
   }
 }
 
+/// Notifications V2: a friend (not the creator) finished -> kl-push PushEvents (service binding PUSH, never public
+/// HTTP). Usernames and scores only. Fire and forget: a push problem never changes the answer. No binding = nothing.
+export function resultEvent(c, me, name, score) {
+  const creator = c.results[0];
+  if (!c.creator_uid || !creator || creator.player === me) return null;
+  return { creator: c.creator_uid, code: c.code, friend: name, their: score, mine: creator.score, n: c.questions.length,
+    at: new Date().toISOString() };
+}
+
+function resultPush(env, deps, c, me, name, score) {
+  const evt = resultEvent(c, me, name, score);
+  if (!evt || !env.PUSH || typeof env.PUSH.challengeFinished !== 'function') return;
+  const p = Promise.resolve().then(() => env.PUSH.challengeFinished(evt)).catch(() => null);
+  if (deps.waitUntil) deps.waitUntil(p);
+}
+
 export async function handle(request, env, deps = {}) {
   const fetchImpl = deps.fetch || fetch;
   const cdnJson = deps.cdnJson || (async (path) => {
@@ -241,6 +257,9 @@ export async function handle(request, env, deps = {}) {
       questions: shuffleFor(code2, questions),
     };
     const first = { player: me, name, score: b.score, seconds: Number.isInteger(b.seconds) ? b.seconds : null };
+    // Notifications V2: the creator's account id stays inside this Durable Object (never in an answer: view() does
+    // not show it) so kl-push can tell the creator when a friend finishes. Challenges made before have none = no push.
+    doc.creator_uid = uid;
     const [c, s] = await call(code2, { op: 'create', doc, first });
     if (s !== 200) return json({ error: 'try_again' }, 503);
     return json({ code: code2, url: `https://kampus-link.com/c/${code2}`, expires_at: c.expires_at, challenge: view(c, me, true) });
@@ -268,6 +287,7 @@ export async function handle(request, env, deps = {}) {
       op: 'score', result: { player: me, name, score: b.score, seconds: Number.isInteger(b.seconds) ? b.seconds : null },
     });
     if (s === 410) return json({ error: 'expired', challenge: view(c.challenge, me, false) }, 410);
+    if (s === 200 && c.results.length > c0.results.length) resultPush(env, deps, c, me, name, b.score);
     return json(view(c, me, false), s);
   }
   return json({ error: 'not_found' }, 404);
@@ -275,5 +295,5 @@ export async function handle(request, env, deps = {}) {
 
 export default {
   // CORS for the website (cors.js): OPTIONS answered, our site can read the answers
-  fetch: corsFetch((request, env) => handle(request, env)),
+  fetch: corsFetch((request, env, ctx) => handle(request, env, ctx && ctx.waitUntil ? { waitUntil: (p) => ctx.waitUntil(p) } : {})),
 };

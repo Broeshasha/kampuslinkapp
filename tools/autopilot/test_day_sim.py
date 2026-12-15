@@ -169,5 +169,25 @@ class Ramadan(unittest.TestCase):
         self.assertEqual((s.RAMADAN['from'], s.RAMADAN['to']), (s.CAL['ramadan']['from'], s.CAL['ramadan']['to']))
 
 
+
+class SeasonTime(unittest.TestCase):
+    """Notifications V2 decision 7: fixed season dates + a check that fails when they are wrong."""
+
+    def test_season_start(self):
+        self.assertEqual(s.fmt(s.nb_start(D('2027-07-06'))), '21:15')
+        self.assertEqual(s.fmt(s.nb_start(D('2026-12-13'))), '20:30')
+        self.assertEqual(s.fmt(s.nb_start(D('2027-02-15'))), '21:45')  # Ramadan wins
+
+    def test_check_passes_all_year_and_fails_without_season(self):
+        days = [D('2026-09-01') + dt.timedelta(days=i) for i in range(365)]
+        self.assertEqual(s.nb_season_problems(days), [])
+        old = s.NB
+        try:
+            s.NB = {**old, 'seasons': []}
+            self.assertTrue(s.nb_season_problems([D('2027-07-06')]))
+        finally:
+            s.NB = old
+
+
 if __name__ == '__main__':
     unittest.main()

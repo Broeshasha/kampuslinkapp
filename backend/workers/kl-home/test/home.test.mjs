@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHome, realCounts, verifiedUser, handle, v2Shelf, appRoute } from '../worker.js';
+import { buildHome, realCounts, verifiedUser, handle, v2Shelf, appRoute, broadcastFor, withBroadcast } from '../worker.js';
 
 const NOW = Date.parse('2026-12-15T17:00:00Z');
 const state = (o = {}) => ({
@@ -115,6 +115,14 @@ test('request: one Supabase call, then the cache; signed out -> 401', async () =
   const r2 = await handle(req(), env, null, deps);
   assert.equal(r2.headers.get('x-cache'), 'hit');
   assert.equal(rpc, 1);
+  // Notifications V2: the broadcast card is merged AFTER the cache (hit too), the private _stream never leaves
+  const active = { broadcasts: [{ id: 'bc_1', title: { fr: 'Info' }, body: { fr: 'Bac blanc ce soir', ar: 'x' },
+    starts_at: '2020-01-01T00:00:00Z', ends_at: '2999-01-01T00:00:00Z', audience: { streams: ['se'] } }] };
+  const r3 = await (await handle(req(), env, null, { ...deps, readActive: async () => active })).json();
+  assert.equal(r3.broadcast.body, 'Bac blanc ce soir');
+  assert.equal('_stream' in r3, false);
+  const r4 = await (await handle(req(), env, null, { ...deps, readActive: async () => ({ broadcasts: [{ ...active.broadcasts[0], audience: { streams: ['m'] } }] }) })).json();
+  assert.equal('broadcast' in r4, false);
 
   const out = await handle(new Request('https://kl-home.test/v1/home'), env, null, deps);
   assert.equal(out.status, 401);
@@ -187,4 +195,25 @@ test('v2: config shelves cleaned (caps, rank hints, counts, empty shelves droppe
   assert.equal(v2Shelf({ type: 'unknown' }), null);
   assert.equal(appRoute('/reels?module=3002&lessons=1,2'), '/reels?module=3002&lessons=1,2');
   assert.equal(appRoute('javascript:alert(1)'), null);
+});
+
+// ------------------------------------------------------------- Notifications V2: founder broadcast card
+
+test('broadcast card: only while active, for the stream + language; no card = key absent (1.4.0 body unchanged)', () => {
+  const b = { id: 'bc_42', title: { ar: 'إعلان', fr: 'Annonce', en: 'News' }, body: { ar: 'نص', fr: 'Texte', en: 'Text' },
+    route: '/daily5', starts_at: '2026-12-15T16:00:00Z', ends_at: '2026-12-15T20:00:00Z', audience: { streams: ['se', 'm'], langs: null } };
+  const active = { v: 1, broadcasts: [b] };
+  const c = broadcastFor(active, 'se', 'fr', NOW);
+  assert.deepEqual(c, { id: 'bc_42', title: 'Annonce', body: 'Texte', route: '/daily5', starts_at: '2026-12-15T16:00:00.000Z',
+    ends_at: '2026-12-15T20:00:00.000Z', dismissible: true });
+  assert.equal(broadcastFor(active, 'mtm', 'fr', NOW), null); // other stream
+  assert.equal(broadcastFor(active, 'se', 'fr', Date.parse('2026-12-15T20:00:00Z')), null); // gone at end time
+  assert.equal(broadcastFor(active, 'se', 'fr', Date.parse('2026-12-15T15:59:00Z')), null); // not started
+  assert.equal(broadcastFor({ broadcasts: [{ ...b, audience: { langs: ['ar'] } }] }, 'se', 'fr', NOW), null);
+  assert.equal(broadcastFor({ broadcasts: [{ ...b, route: 'https://evil.example' }] }, 'se', 'en', NOW).route, undefined);
+  assert.equal(broadcastFor({ broadcasts: [{ ...b, body: { en: 'Hi {name}' } }] }, 'se', 'en', NOW), null);
+  assert.equal(broadcastFor(null, 'se', 'en', NOW), null);
+  const home = buildHome(state(), {}, NOW);
+  assert.deepEqual(withBroadcast(home, null, 'se', 'ar', NOW), home);
+  assert.equal(JSON.stringify(withBroadcast(home, { broadcasts: [] }, 'se', 'ar', NOW)), JSON.stringify(home));
 });

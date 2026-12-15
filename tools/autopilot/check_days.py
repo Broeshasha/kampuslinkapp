@@ -26,6 +26,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import day_sim  # noqa: E402  (Night Battle season check, Notifications V2 decision 7)
+
 CDN = 'https://files.kampus-link.com'
 STREAMS = ['se', 'm', 'mtm']
 LANGS = ('ar', 'fr', 'en')
@@ -172,6 +175,8 @@ def run(cdn: Cdn, today: dt.date, out: Path, backup: bool, sources_json=None, lo
         for s in streams:
             problems[d] += daily5_problems(cdn.json(f'v1/daily5/{s}/{d}.json'), s, d)
         problems[d] += nb_problems(nb_schedule, cdn.json(f'v1/nb/{d}.json'), d)
+        if d in day_sim.MAGHRIB['days']:
+            problems[d] += day_sim.nb_season_problems([dt.date.fromisoformat(d)])
         if isinstance(cfg, dict) and cfg.get('channels_enabled'):
             index = cdn.json('v1/channels/index.json')
             feeds = {}

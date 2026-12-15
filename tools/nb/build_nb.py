@@ -338,6 +338,13 @@ def main(argv=None) -> int:
     log: list[str] = []
     ram: list[str] = []
     load_ramadan(ram)
+    # Season time check (Notifications V2 decision 7): a push time in quiet time fails the build loudly
+    if nb.get('enabled'):
+        bad = day_sim.nb_season_problems([start + dt.timedelta(days=i) for i in range(a.days)
+                                          if (start + dt.timedelta(days=i)).isoformat() in day_sim.MAGHRIB['days']])
+        if bad:
+            print('NIGHT BATTLE SEASON CHECK FAILED:\n' + '\n'.join(bad[:10]), file=sys.stderr)
+            return 1
     report = [f'# Night Battle builder ({start} + {a.days} days, switch {"ON" if nb.get("enabled") else "OFF"})',
               *ram, '']
     built, kept, empty, retimed = [], [], [], []

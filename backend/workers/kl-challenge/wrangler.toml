@@ -19,3 +19,10 @@ new_sqlite_classes = ["ChallengeDO"]   # SQLite-backed = allowed on the Free pla
 
 [observability]
 enabled = true
+
+# Notifications V2: kl-push's PushEvents entrypoint (RPC over the service binding only, never public HTTP).
+# /score calls PUSH.challengeFinished when a friend (not the creator) finishes. Deploy kl-push FIRST.
+[[services]]
+binding = "PUSH"
+service = "kl-push"
+entrypoint = "PushEvents"

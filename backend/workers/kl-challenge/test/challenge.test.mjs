@@ -149,3 +149,40 @@ test('key migration: public key in apikey only when sb_publishable_, also Bearer
     assert.equal('authorization' in seen[0], bearer);
   }
 });
+
+test('Notifications V2: a friend finishing tells kl-push once (usernames + scores only); creator / replay / no binding = nothing', async () => {
+  const w = world();
+  const events = [];
+  const waits = [];
+  const envP = { ...env, PUSH: { challengeFinished: async (e) => { events.push(e); return { ok: true }; } } };
+  const deps = { ...w, waitUntil: (p) => waits.push(p) };
+  await handle(req('POST', '/v1/challenges', 'tok-a', { title: 'quick_five', subject: 'physics', items: items(5), score: 4 }), envP, deps);
+  await handle(req('POST', '/v1/challenges/ABCD23/score', 'tok-a', { score: 5 }), envP, deps); // the creator again
+  const r = await handle(req('POST', '/v1/challenges/ABCD23/score', 'tok-b', { score: 3, seconds: 50 }), envP, deps);
+  await handle(req('POST', '/v1/challenges/ABCD23/score', 'tok-b', { score: 5 }), envP, deps); // second try ignored
+  await Promise.all(waits);
+  assert.equal(r.status, 200);
+  assert.equal(events.length, 1);
+  const { at, ...e } = events[0];
+  assert.deepEqual(e, { creator: 'uid-a', code: 'ABCD23', friend: 'calm_prism07', their: 3, mine: 4, n: 5 });
+  assert.ok(Number.isFinite(Date.parse(at)));
+  // the creator's account id never travels to a player
+  const v = await (await handle(req('GET', '/v1/challenges/ABCD23', 'tok-b'), envP, deps)).text();
+  assert.equal(v.includes('uid-a'), false);
+  // a push failure never changes the answer; no binding = no call (old deploys / tests)
+  const w2 = world();
+  const envBad = { ...env, PUSH: { challengeFinished: async () => { throw new Error('down'); } } };
+  await handle(req('POST', '/v1/challenges', 'tok-a', { title: 'quick_five', subject: 'physics', items: items(5), score: 4 }), envBad, w2);
+  assert.equal((await handle(req('POST', '/v1/challenges/ABCD23/score', 'tok-b', { score: 2 }), envBad, w2)).status, 200);
+  assert.equal((await handle(req('POST', '/v1/challenges/ABCD23/score', 'tok-b', { score: 2 }), env, world())).status, 404);
+});
+
+test('privacy: the creator account id (kept for result pushes) never appears in an answer', async () => {
+  const { view } = await import('../worker.js');
+  const c = {
+    code: 'ABC123', title: 't', subject: 'svt', chapter: 'c1', questions: [{}, {}],
+    expires_at: new Date(Date.now() + 1e6).toISOString(), creator_uid: 'uid-secret-1',
+    results: [{ player: 'h1', name: 'swift_comet42', score: 7, seconds: 30 }],
+  };
+  assert.ok(!JSON.stringify(view(c, 'h2', true)).includes('uid-secret-1'));
+});

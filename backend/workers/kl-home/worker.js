@@ -267,6 +267,57 @@ export function buildHome(state, config, now = Date.now()) {
   };
 }
 
+// ------------------------------------------------------------------ founder broadcast card (Notifications V2)
+// kl-push writes v1/notif/active.json (R2, no counts, no user data) from notif_broadcasts_active(). Merged AFTER the
+// 15-min per-student cache, so a cancel or an end shows within a minute. Key "broadcast" absent = no card (old apps
+// never read it; the new app hides it at ends_at by its own timer, also offline, and when dismissed).
+
+/** The card for this student (stream + request language), or null. Pure (test/home.test.mjs). */
+export function broadcastFor(active, stream, lang, now = Date.now()) {
+  const list = Array.isArray(active?.broadcasts) ? active.broadcasts : [];
+  for (const b of list) {
+    if (!b || typeof b.id !== 'string') continue;
+    const start = Date.parse(b.starts_at);
+    const end = Date.parse(b.ends_at);
+    if (!(now >= start && now < end)) continue;
+    const a = b.audience || {};
+    if (Array.isArray(a.streams) && a.streams.length && !a.streams.includes(stream || 'other')) continue;
+    if (Array.isArray(a.langs) && a.langs.length && !a.langs.includes(lang)) continue;
+    const pickLang = (o) => (o && typeof o === 'object' ? o[lang] || o.ar || o.fr || o.en : null);
+    const body = pickLang(b.body);
+    if (typeof body !== 'string' || !body || body.includes('{name}')) continue;
+    const title = pickLang(b.title);
+    const route = appRoute(b.route);
+    return {
+      id: b.id.slice(0, 40), ...(typeof title === 'string' && title ? { title: title.slice(0, 50) } : {}),
+      body: body.slice(0, 140), ...(route ? { route } : {}),
+      starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString(), dismissible: true,
+    };
+  }
+  return null;
+}
+
+let activeCache = { at: 0, value: null };
+
+async function readActive(env) {
+  if (Date.now() - activeCache.at < 60_000) return activeCache.value;
+  let value = null;
+  try {
+    const obj = await env.FILES.get('v1/notif/active.json');
+    if (obj) value = JSON.parse(await obj.text());
+  } catch {
+    value = null; // a broken file never breaks Home: no card
+  }
+  activeCache = { at: Date.now(), value };
+  return value;
+}
+
+/** Adds the card when there is one; the body is otherwise unchanged. */
+export function withBroadcast(body, active, stream, lang, now = Date.now()) {
+  const card = broadcastFor(active, stream, lang, now);
+  return card ? { ...body, broadcast: card } : body;
+}
+
 // ------------------------------------------------------------------ config (R2), state (Supabase)
 
 let configCache = { at: 0, value: {} };
@@ -306,21 +357,26 @@ export async function handle(request, env, ctx, deps = {}) {
 
   const uid = await verifiedUser(token, env, Date.now(), fetchImpl, deps.keys || null);
   const key = uid ? new Request(`https://kl-home.cache/v1/home/${uid}/${lang}`) : null;
+  const active = () => (deps.readActive || readActive)(env).catch(() => null);
   if (key) {
     const hit = await cache.match(key);
-    if (hit) return json(await hit.json(), 200, { 'x-cache': 'hit' });
+    if (hit) {
+      const { _stream, ...cached } = await hit.json();
+      return json(withBroadcast(cached, await active(), _stream ?? null, lang), 200, { 'x-cache': 'hit' });
+    }
   }
   const r = await homeState(token, env, fetchImpl);
   if (r.error === 'signed_out') return json({ error: 'signed_out' }, 401);
   if (r.error) return json({ error: 'try_later' }, 503);
   const body = buildHome(r.state, await (deps.readConfig || readConfig)(env));
   if (key) {
-    const put = cache.put(key, new Response(JSON.stringify(body), {
+    // _stream: only for the broadcast filter after the cache; never sent to the phone
+    const put = cache.put(key, new Response(JSON.stringify({ ...body, _stream: r.state?.stream ?? null }), {
       headers: { 'content-type': 'application/json', 'cache-control': `max-age=${CACHE_SECONDS}` },
     }));
     if (ctx?.waitUntil) ctx.waitUntil(put); else await put;
   }
-  return json(body, 200, { 'x-cache': 'miss' });
+  return json(withBroadcast(body, await active(), r.state?.stream ?? null, lang), 200, { 'x-cache': 'miss' });
 }
 
 export default {

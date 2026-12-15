@@ -3,6 +3,7 @@
   "version": 1,
   "enabled": true,
   "start": "20:30",
+  "seasons": [{"from": "05-10", "to": "08-15", "start": "21:15", "why": "Notifications V2 decision 7 (founder said 15 May; the check found 14 May: Maghrib 19:51 + 30 covers the 20:20 push, so it starts 10 May): Maghrib +-30 covers 20:20/20:30 from mid-May to mid-August; 21:05 + 21:15 stay outside it (latest Maghrib ~20:15). day_sim.nb_season_problems fails the build when this is wrong."}],
   "lobby_minutes": 10,
   "reminder_minutes_before": 10,
   "streams": ["se", "m", "mtm"],

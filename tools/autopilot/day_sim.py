@@ -186,10 +186,41 @@ def quiet_reason(day: dt.date, minute: int) -> str | None:
     return None
 
 
+def season_start(day: dt.date, nb: dict | None = None) -> int | None:
+    """Season time (Notifications V2, founder decision 7): nb_schedule.json "seasons" = fixed dates
+    [{"from": "05-15", "to": "08-15", "start": "21:15"}] (inclusive, every year). None = not in a season."""
+    md = day.strftime('%m-%d')
+    for se in (nb or NB).get('seasons') or []:
+        if not isinstance(se, dict):
+            continue
+        a, b, st = se.get('from'), se.get('to'), _hm_or(se.get('start'), -1)
+        if isinstance(a, str) and isinstance(b, str) and st >= 0 and a <= md <= b:
+            return st
+    return None
+
+
 def nb_start(day: dt.date) -> int:
-    """Night Battle start (20:30; Ramadan 21:45). build_nb.py stamps it into the day files."""
+    """Night Battle start (20:30; Ramadan 21:45; season time 15 May-15 Aug 21:15). build_nb.py stamps it into the
+    day files. Ramadan wins over the season."""
     r = ramadan_cfg(day)
-    return r['nb_start'] if r else hm(NB['start'])
+    if r:
+        return r['nb_start']
+    st = season_start(day)
+    return st if st is not None else hm(NB['start'])
+
+
+def nb_season_problems(days) -> list[str]:
+    """The failing check (decision 7): the 10-min push or the start of a Night Battle in quiet time (Maghrib +-30 or
+    night) = the fixed season dates are wrong for that day. build_nb.py stops, the autopilot alerts."""
+    out = []
+    for day in days:
+        start = nb_start(day)
+        before = start - nb_reminder_before(day)
+        for label, m in (('10-min push', before), ('start', start)):
+            why = quiet_reason(day, m)
+            if why in ('maghrib', 'night'):
+                out.append(f'Night Battle {day}: {label} {fmt(m)} is in quiet time ({why}); fix "seasons" in nb_schedule.json')
+    return out
 
 
 def nb_reminder_before(day: dt.date) -> int:

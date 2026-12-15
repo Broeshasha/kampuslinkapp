@@ -1,17 +1,20 @@
-# Worker kl-push (push reminders + founder test push). Until 27 Nov it was set up by hand in the dashboard.
+# Worker kl-push (push reminders + founder test push + Notifications V2). Until 27 Nov it was set up by hand in the dashboard.
 # Deploy: GitHub Actions "kl-push deploy" (tests first), or from THIS folder:  wrangler deploy
-# keep_vars = true: the SB_URL text variable set in the dashboard stays. Secrets (SB_SECRET, FCM_SA, ADMIN_TOKEN)
-# are never in this file: `wrangler secret put NAME` (the founder types the value).
+# keep_vars = true: the SB_URL text variable set in the dashboard stays. Secrets (SUPABASE_SECRET_KEY / SB_SECRET, FCM_SA,
+# ADMIN_TOKEN, GH_DISPATCH_TOKEN, TELEGRAM_BOT_TOKEN, FOUNDER_CHAT_ID) are never in this file:
+# `wrangler secret put NAME` (the founder types the value). Notifications V2 adds NO new secret.
 name = "kl-push"
-main = "worker.js"
+main = "entry.js"          # entry.js = worker.js + the PushOutbox Durable Object + the PushEvents entrypoint
 compatibility_date = "2026-11-01"
 keep_vars = true
 workers_dev = true
 preview_urls = false   # no extra public preview links per version
 
 [triggers]
-# every 15 min: pushes; 23:10 UTC = 00:10 Algiers: the nightly streak close (SQL 77)
-crons = ["*/15 * * * *", "10 23 * * *"]
+# every 5 min (Notifications V2, same NUMBER of cron triggers as before): v2 plan / due / Night Battle look-ahead.
+# The old jobs (push_batch, autopilot, SQL test pushes) still run only every 15 min (worker.js isQuarterTick).
+# 23:10 UTC = 00:10 Algiers: the nightly streak close (SQL 77)
+crons = ["*/5 * * * *", "10 23 * * *"]
 
 [observability]
 enabled = true
@@ -21,3 +24,22 @@ enabled = true
 [[services]]
 binding = "HOME"
 service = "kl-home"
+
+# Notifications V2 Outbox (outbox.js): ONE SQLite-backed Durable Object = allowed on the Workers FREE plan.
+[[durable_objects.bindings]]
+name = "OUTBOX"
+class_name = "PushOutbox"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PushOutbox"]
+
+# R2 (no secret): FILES = files.kampus-link.com bucket: read channel feeds, write v1/notif/active.json (broadcast mirror
+# for kl-home; no counts, no user data). LIVE_PRIVATE = kl-live's private bucket, READ ONLY here (live/schedule.json).
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "kampuslink-uploads"
+
+[[r2_buckets]]
+binding = "LIVE_PRIVATE"
+bucket_name = "kl-live-private"
