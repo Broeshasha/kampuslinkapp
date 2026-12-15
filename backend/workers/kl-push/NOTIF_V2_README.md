@@ -24,28 +24,21 @@ NOTIF_V2_INTERFACE.md did not exist when this was built; the code follows the LI
 - shadow: old push_batch still sends; v2 plans + logs; SQL ends due rows 'skipped/shadow'; only tests are sent.
 - on: v2 sends; push_batch is not called. Config read error -> the last mode the Outbox saw (never "off + on" mixed).
 
-## Alignment with the SQL files (deviations from design section 7)
-1. `notif_day_windows` intervals are [from, to) (end exclusive); the planner converts (`fromSql`).
-2. `notif_plan_inputs(p_day, p_since, p_after, p_limit)` is paged (`next_after`) and carries `windows`, `cfg`,
-   `bc` (broadcast ids per student), `legacy_off`; the Worker pages 6 x 500 per run and continues next run.
-3. `notif_due` returns `{mode, sends, counts}`; sends have NO user id (`u`). So the Outbox budget check only runs
-   when `u` is present (SQL `_notif_dispatch` enforces the budget anyway), and the Night Battle "opened the 10-min
-   push" re-check at the exact start reads `kl_notif_sends` by sid (2 small reads). REQUEST to SQL: add `u` to each
-   send (server only, never sent to FCM).
-4. `notif_report(p_results)` = `{"results": [...], "dead": [...]}` and knows sent|failed|held|expired only: Outbox
-   skips (no usable variant, NB start skipped) are reported `failed` with error `skip <reason>`. REQUEST to SQL
-   (optional): accept `skipped` + `reason`.
-5. Pausing a kind = SQL `notif_hold_kind(kind, why)` / `notif_release_kind(kind)` (app_config `notif_v2_held`), not
-   the old `push_paused_kinds`. The Worker reads `notif_v2_held` every run and holds those kinds too (two locks).
-6. Daily numbers = `notif_watch(p_day)` (no extra RPC). Dead-token spike = yesterday vs the day before (>= 50 and
-   > 3x). Calendar gap = `calendar_last_day` within 60 days.
-7. "In the lobby" (decision 6): SQL takes `p_ctx.nb_lobby` (uuids); kl-push cannot know who is in kl-live's lobby,
-   so it sends none. Today only "opened the 10-min push" skips the start push. OPEN: kl-live could write the lobby
-   list for kl-push, or the app sends an `opened` event for the nb_before sid when it enters the lobby.
-8. `notif_test_me('study', 'comeback_q')` gives no `n_wrong` param -> no usable variant -> reported "skip
-   no_variant". REQUEST to SQL: give `{"n_wrong": 7, "question_id": ...}` for that test form.
-9. kl-challenge: the creator's account id was NOT in the challenge (only a salted hash). New challenges now keep
-   `creator_uid` inside their Durable Object (never in an answer). Challenges made before the deploy send no push.
+## Alignment with NOTIF_V2_INTERFACE.md (final SQL 151/153/155/157)
+1. `notif_day_windows` intervals are [from, to); the planner converts (`fromSql`). `study_minute` -1 = none.
+2. `notif_plan_inputs` is paged (`p_after`, `p_limit`, `next_after`, 6 x 500 per run, continues next run); `bc` array.
+3. `u` in every `notif_due` send: the Outbox budget check relies on it (no `u` on an unasked send = held `no_user`);
+   the Night Battle start re-check ("10-min push opened", at the exact start) is one read by user id.
+4. `notif_report` = `{"results": [...], "dead": [...]}`; Outbox skips go as `skipped` + reason.
+5. Auto-pause = `notif_hold_kind` / `notif_release_kind` (app_config `notif_v2_held`, read every run: two locks).
+6. Daily summary + checks = `notif_watch`; `notif_close_day` + `notif_retention(90)` at the 00:10 run
+   (`notif_v2.retention_worker` = false stops the Worker call; pg_cron may also run it: harmless).
+7. "In the lobby" = app event `nb_lobby` handled in SQL. Shadow is enforced in SQL; the Worker keeps its own guard.
+8. comeback_q without `n_wrong` -> the comeback text (no number).
+9. mode on: worker.js never calls push_batch (so the SQL 129 Night Battle push is not sent either), also when the
+   config read fails (last mode seen). Test: v2.test.mjs "mode on: push_batch ... is NEVER called".
+10. kl-challenge: new challenges keep `creator_uid` inside their Durable Object (never in an answer); older ones
+    send no push.
 
 ## Season time (decision 7)
 `tools/autopilot/data/nb_schedule.json` `seasons`: 10 May - 15 Aug at 21:15. The founder said 15 May; the new

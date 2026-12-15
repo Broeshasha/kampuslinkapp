@@ -140,10 +140,12 @@ export function pickTexts(send, langs, catalog = CATALOG.variants) {
   }
   // the params check uses the first language (subjects exist in every language when in one)
   const params0 = textParams(send, langs[0] || 'ar');
-  const v = chooseVariant({
-    kind: realKind, form, params: params0, recent: send.recent_variants || [],
+  const pick = (f) => chooseVariant({
+    kind: realKind, form: f, params: params0, recent: send.recent_variants || [],
     seed: `${send.u || send.sid}|${send.day || ''}`,
   }, catalog);
+  // comeback_q without a real number (n_wrong absent, INTERFACE): the comeback text without a number
+  const v = pick(form) || (realKind === 'study' && form === 'comeback_q' ? pick('comeback') : null);
   if (!v) return null;
   const texts = {};
   for (const l of langs) {

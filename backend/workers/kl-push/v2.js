@@ -236,7 +236,12 @@ export async function v2Tick(env, conf, deps) {
   const off = conf.mode === 'off';
 
   // 00:10 Algiers: close yesterday (expire leftovers, back-off counters, studied_2h fallback, ladder steps)
-  if (!off && minute >= 10 && minute < 15) await step('close', () => rpc(env, 'notif_close_day', { p_day: addDays(day, -1) }));
+  if (!off && minute >= 10 && minute < 15) {
+    await step('close', () => rpc(env, 'notif_close_day', { p_day: addDays(day, -1) })); // idempotent per day
+    // retention (decision 9, logs only): SQL 153 schedules it with pg_cron when installed; the Worker also calls it
+    // once a day unless app_config notif_v2.retention_worker = false. Twice a day is harmless (INTERFACE 11).
+    if (conf.cfg.retention_worker !== false) await step('retention', () => rpc(env, 'notif_retention', { p_keep_days: 90 }));
+  }
 
   // plan: full at the first run from 06:30, then every hour at :30 only for what changed since the last plan
   await step('plan', async () => {

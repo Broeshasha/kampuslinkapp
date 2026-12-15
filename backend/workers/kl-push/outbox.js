@@ -31,12 +31,13 @@ export function finalStatus(a) {
 }
 
 /** The notif_report arguments (one call per flush). Kept in one place: NOTIF_V2_INTERFACE.md decides the shape. */
-// SQL 153 notif_report(p_results) = {"results": [...], "dead": [...]}; it knows sent|failed|held|expired only, so an
-// Outbox skip (no token / NB start after the 10-min push was opened) is reported 'failed' with error "skip <reason>".
+// SQL 153 notif_report(p_results) = {"results": [{sid, status: sent|failed|held|expired|skipped, reason (skipped:
+// a-z0-9_, max 40), ok, legacy, variant, error}], "dead": [...]} (NOTIF_V2_INTERFACE.md).
+const REASON = /^[a-z0-9_]{1,40}$/;
 export const reportArgs = (results, dead) => ({
   p_results: {
     results: results.map((r) => (r.status === 'skipped'
-      ? { ...r, status: 'failed', error: `skip ${r.reason || ''}`.trim().slice(0, 60) } : r)),
+      ? { ...r, reason: REASON.test(String(r.reason || '')) ? r.reason : 'worker' } : r)),
     dead,
   },
 });
@@ -110,7 +111,9 @@ export class PushOutbox {
       if (!s.test && (isPaused(paused, s.kind) || spiking.has(s.kind) || pausedNow.has(s.kind))) { await hold(s, 'paused'); continue; }
       const items = (s.items || []).filter((it) => it && it.token && it.msg);
       if (items.length === 0) { await this.s.put(`r:${s.sid}`, { sid: s.sid, status: 'skipped', ok: 0, legacy: 0, variant: s.variant || null, error: null, reason: 'no_token' }); continue; }
-      if (!s.test && s.u && ['study', 'channels', 'broadcast'].includes(s.kind)) {
+      if (!s.test && ['study', 'channels', 'broadcast'].includes(s.kind)) {
+        // budget check per student: notif_due gives the user id "u" in every send; without it = unsure = hold
+        if (!s.u) { await hold(s, 'no_user'); continue; }
         const bk = `b:${s.day}:${s.u}`;
         const used = (await this.s.get(bk)) || 0;
         if (overBudget(s.kind, false, used, budget)) {
@@ -161,19 +164,16 @@ export class PushOutbox {
     } else await this.s.put(`s:${sid}`, a);
   }
 
-  /** Decision 6, re-checked at the exact start (SQL checks it 10 min early): the sids of NB start pushes whose
-   * 10-min push was opened. Two reads by the service key. On a read error: none (the start push is sent). */
+  /** Decision 6, re-checked at the exact start (SQL checks it when it hands the row out, 10 min early): the
+   * students whose 10-min push was opened. One read by the service key. On a read error: none (start push sent).
+   * "Already in the lobby" is done in SQL (app event nb_lobby -> the start row ends skipped/in_lobby). */
   async nbOpened(items) {
-    const sids = [...new Set(items.map((i) => i.sid).filter((x) => /^[0-9]{1,18}$/.test(String(x))))];
-    if (!sids.length) return new Set();
+    const users = [...new Set(items.map((i) => i.u).filter((u) => /^[0-9a-f-]{36}$/i.test(String(u))))];
+    if (!users.length) return new Set();
     try {
-      const rows = await sbSelect(this.env, 'kl_notif_sends', `select=id,user_id,day&id=in.(${sids.join(',')})`, this.deps.fetch);
-      const byUser = new Map((rows || []).map((r) => [r.user_id, r]));
-      if (!byUser.size) return new Set();
-      const day = rows[0].day;
-      const opened = await sbSelect(this.env, 'kl_notif_sends',
-        `select=user_id&kind=eq.nb&seq=eq.1&day=eq.${day}&opened_at=not.is.null&user_id=in.(${[...byUser.keys()].join(',')})`, this.deps.fetch);
-      return new Set((opened || []).map((r) => byUser.get(r.user_id)?.id).filter((x) => x != null).map(String));
+      const rows = await sbSelect(this.env, 'kl_notif_sends',
+        `select=user_id&kind=eq.nb&seq=eq.1&day=eq.${items[0].day}&opened_at=not.is.null&user_id=in.(${users.join(',')})`, this.deps.fetch);
+      return new Set((rows || []).map((r) => r.user_id));
     } catch { return new Set(); }
   }
 
@@ -196,7 +196,7 @@ export class PushOutbox {
     for (const [k, it] of due) {
       if (now > it.exp) { await this.s.delete(k); await this.finish(it.sid, 'expired', { reason: 'ttl' }); continue; }
       if (!it.test && isPaused(paused, it.kind)) { await this.s.delete(k); await this.finish(it.sid, 'held', { reason: 'paused' }); continue; }
-      if (it.nb_start && (it.in_lobby || opened.has(String(it.sid)))) { await this.s.delete(k); await this.finish(it.sid, 'skipped', { reason: 'nb_before_opened' }); continue; }
+      if (it.nb_start && (it.in_lobby || opened.has(it.u))) { await this.s.delete(k); await this.finish(it.sid, 'skipped', { reason: 'nb_before_opened' }); continue; }
       if (sends >= MAX_SENDS_PER_RUN) break;
       if (!sa) {
         try {

@@ -183,8 +183,9 @@ export function studyMinute(s, day, w, nb, cfg = DEFAULTS) {
   const def = { ...DEFAULTS.study_default, ...(cfg.study_default || {}) };
   let m0;
   let source;
-  if (Number.isInteger(s.study_minute)) { m0 = s.study_minute; source = 'chosen'; }
-  else if (Number.isInteger(s.study_minute_ema)) { m0 = s.study_minute_ema; source = 'ema'; }
+  // SQL 153: study_minute -1 = none chosen
+  if (Number.isInteger(s.study_minute) && s.study_minute >= 0) { m0 = s.study_minute; source = 'chosen'; }
+  else if (Number.isInteger(s.study_minute_ema) && s.study_minute_ema >= 0) { m0 = s.study_minute_ema; source = 'ema'; }
   else {
     const key = w.ramadan ? 'ramadan' : w.day_type === 'school' ? 'school' : 'free';
     // SQL 153 gives study_default (minute) per day; Ramadan SQL default = server_nudge earliest (22:00)

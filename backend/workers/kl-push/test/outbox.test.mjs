@@ -36,8 +36,7 @@ function world(fcm = () => [200, '{"name":"m"}'], extra = {}) {
     }
     if (u.includes('/rest/v1/kl_notif_sends')) {
       calls.select.push(u);
-      const rows = extra.opened || [];
-      return new Response(JSON.stringify(u.includes('select=id,') ? rows.filter((r) => r.id != null) : rows.filter((r) => r.id == null)));
+      return new Response(JSON.stringify(extra.opened || []));
     }
     throw new Error(`unexpected ${u}`);
   };
@@ -103,7 +102,7 @@ test('TTL: a message older than its life expires (never sent late)', async () =>
 });
 
 test('Night Battle: waits for its exact millisecond; start push skipped when the 10-min push was opened', async () => {
-  const w = world(undefined, { opened: [{ id: 1, user_id: U(1), day: DAY }, { id: 2, user_id: U(2), day: DAY }, { user_id: U(1) }] });
+  const w = world(undefined, { opened: [{ user_id: U(1) }] });
   const start = T0 + 600_000;
   await w.box.enqueue([
     send(1, { kind: 'nb', form: 'nb_start', due_ms: start, exp_ms: start + 300_000, nb_start: true }),
@@ -116,9 +115,10 @@ test('Night Battle: waits for its exact millisecond; start push skipped when the
   w.setNow(start);
   await w.box.alarm();
   assert.deepEqual(w.calls.fcm, ['T2']);
-  // SQL 153 notif_report knows sent|failed|held|expired: an Outbox skip goes as failed + "skip <reason>"
-  const st = Object.fromEntries(reports(w.calls).flatMap((r) => r.p_results).map((x) => [x.sid, `${x.status} ${x.error || ''}`.trim()]));
-  assert.deepEqual(st, { 1: 'failed skip nb_before_opened', 2: 'sent', 3: 'failed skip nb_before_opened' });
+  // notif_report accepts 'skipped' + reason (INTERFACE)
+  const st = Object.fromEntries(reports(w.calls).flatMap((r) => r.p_results).map((x) => [x.sid, `${x.status} ${x.reason || ''}`.trim()]));
+  assert.deepEqual(st, { 1: 'skipped nb_before_opened', 2: 'sent', 3: 'skipped nb_before_opened' });
+  assert.equal(w.calls.select.length, 1); // one read, by user id (u is in every send)
 });
 
 test('SELF-PROTECTION: failure rate > 20 % with >= 20 sends pauses the kind (rest held) + alert with the fix line', async () => {
@@ -141,6 +141,9 @@ test('SELF-PROTECTION: budget bug (3rd unasked push for one student) and spike (
   const held = (await w.storage.list({ prefix: 'r:' }));
   assert.equal([...held.values()].find((r) => r.sid === 3).reason, 'budget_bug');
   assert.ok(w.calls.rpc.some(([n, b]) => n === 'notif_hold_kind' && b.p_kind === 'broadcast'));
+  // no user id on an unasked send = unsure = held (never sent)
+  await w.box.enqueue([send(5, { u: null })]);
+  assert.equal((await w.storage.get('r:5')).reason, 'no_user');
   // tests never count in the budget
   await w.box.enqueue([send(4, { u: U(1), kind: 'test', test: true })]);
   assert.equal((await w.storage.get('r:4')), undefined);

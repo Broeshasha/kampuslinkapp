@@ -166,3 +166,30 @@ test('events: a friend finishing -> notif_event_commit -> Outbox (mode on); mode
   assert.match(m.notification.body, /calm_prism07/);
   assert.equal(m.data.route, '/c/ABCD23');
 });
+
+test('mode on: push_batch (and with it the SQL 129 Night Battle push) is NEVER called - quarter, :05, 00:10, and on a config read error', async () => {
+  const w = setup('on');
+  for (const t of ['2026-12-13T17:00:00Z', '2026-12-13T17:05:00Z', '2026-12-13T19:15:00Z', '2026-12-13T23:10:00Z']) {
+    await worker.scheduled(at(t), w.env, {});
+  }
+  await settle();
+  assert.equal(w.calls.some((c) => c.endsWith('rpc/push_batch')), false);
+  // 00:10 Algiers: close yesterday + retention (config flag retention_worker defaults to calling it)
+  assert.ok(w.calls.some((c) => c.endsWith('rpc/notif_close_day')));
+  assert.ok(w.calls.some((c) => c.endsWith('rpc/notif_retention')));
+  // Supabase config read fails -> the last mode seen ('on' in the Outbox) -> still no push_batch
+  const f = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url).includes('/rest/v1/app_config') ? new Response('down', { status: 503 }) : f(url, init));
+  w.calls.length = 0;
+  await worker.scheduled(at('2026-12-13T17:30:00Z'), w.env, {});
+  await settle();
+  assert.equal(w.calls.some((c) => c.endsWith('rpc/push_batch')), false);
+});
+
+test('comeback_q without a real number falls back to the comeback text; -1 study minute = none chosen', async () => {
+  const { buildSend } = await import('../v2.js');
+  const b = buildSend({ sid: 1, u: U1, kind: 'study', form: 'comeback_q', day: '2026-12-13', test: true, params: { streak: 0 }, tokens: [{ t: 'T', lang: 'en' }] }, Date.now());
+  assert.match(b.send.variant, /^study\.comeback\./);
+  const { studyMinute } = await import('../planner.js');
+  assert.equal(studyMinute({ u: U1, study_minute: -1 }, '2026-12-13', { allowed: [[0, 1439]], night_from: 1320, day_type: 'school' }, null).source, 'default');
+});
