@@ -26,6 +26,7 @@ import '../features/reminders/reminders_page.dart';
 import '../features/reminders/review_session_page.dart';
 import '../features/profile/download_doctor_page.dart';
 import '../features/profile/founder_diag_page.dart';
+import '../features/notif_v2/founder_notifs_page.dart';
 import '../features/profile/renderer_preview_page.dart';
 import '../features/profile/downloads_page.dart';
 import '../features/profile/math_audit_page.dart';
@@ -109,6 +110,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
       GoRoute(path: '/doctor', builder: (_, _) => const DownloadDoctorPage()),
       GoRoute(path: '/diag', builder: (_, _) => const FounderDiagPage()),
+      // Notifications V2 founder page: the server decides (notif_admin_whoami)
+      GoRoute(
+        path: '/founder/notifs',
+        builder: (_, _) => const FounderNotifsPage(),
+      ),
       GoRoute(path: '/review', builder: (_, _) => const ReviewSessionPage()),
       GoRoute(path: '/shop', builder: (_, _) => const ShopPage()),
       // Phase 2 design gallery: reachable only from a debug-build button.

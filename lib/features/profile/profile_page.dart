@@ -1,3 +1,4 @@
+import '../../data/notif_v2/notif_admin.dart' show isNotifAdminProvider;
 import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
 import '../notif_v2/notif_settings_page.dart' show NotifSettingsTile;
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -961,6 +962,8 @@ class MeSettingsPage extends ConsumerWidget {
     final m = MeStrings.of(context);
     final signedIn = ref.watch(isSignedInProvider);
     final founder = ref.watch(founderToolsProvider);
+    // the server's answer (asked once a session, never for guests)
+    final notifAdmin = signedIn && ref.watch(isNotifAdminProvider);
     final children = <Widget>[
       if (signedIn)
         _Section(
@@ -997,7 +1000,7 @@ class MeSettingsPage extends ConsumerWidget {
         ),
       _Section(title: m.app, child: const _AppSettings()),
       _Section(title: m.help, child: const _AboutGroup()),
-      if (founder || kDebugMode)
+      if (founder || kDebugMode || notifAdmin)
         _Section(title: m.founderTools, child: const _FounderTools()),
       if (signedIn) const _AccountActions(),
     ];
@@ -1158,6 +1161,14 @@ class _FounderTools extends ConsumerWidget {
             icon: Icons.monitor_heart_outlined,
             title: 'Diagnostics (founder)',
             onTap: () => context.push('/diag'),
+          ),
+        // Notifications V2 founder page: only on the server's yes
+        if (ref.watch(isNotifAdminProvider))
+          _Row(
+            key: const ValueKey('me-founder-notifs'),
+            icon: Icons.campaign_outlined,
+            title: 'Notifications (founder)',
+            onTap: () => context.push('/founder/notifs'),
           ),
         if (kDebugMode) ...[
           // job 7 test: walk the stages in a simulated week
