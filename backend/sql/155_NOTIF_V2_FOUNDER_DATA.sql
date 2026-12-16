@@ -27,7 +27,7 @@
 begin;
 
 -- STEP 1: your user id (from /diag "Copy report") between the quotes
-create temp table _n155_admin on commit drop as select 'PASTE-YOUR-USER-ID-HERE'::text as id_text;
+create temp table _n155_admin on commit drop as select '83c13571-69e7-4a3c-be8b-c0a2cc005adb'::text as id_text; -- founder id (16 Dec, from /diag)
 
 do $chk$
 declare h text;
