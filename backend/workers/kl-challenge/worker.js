@@ -16,6 +16,7 @@
 // no wilaya; a challenge lives 48 h.
 
 import { userOf } from './auth.js';
+import { corsFetch } from './cors.js';
 
 export const TTL_MS = 48 * 3600_000;
 export const TITLES = ['beat_me', 'chapter_check', 'bac_warmup', 'quick_five', 'revision_duel'];
@@ -273,5 +274,6 @@ export async function handle(request, env, deps = {}) {
 }
 
 export default {
-  fetch: (request, env) => handle(request, env),
+  // CORS for the website (cors.js): OPTIONS answered, our site can read the answers
+  fetch: corsFetch((request, env) => handle(request, env)),
 };

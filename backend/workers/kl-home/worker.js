@@ -1,3 +1,4 @@
+import { corsFetch } from './cors.js';
 // kl-home: the student's home.json (launch job 4).
 //
 // GET /v1/home?lang=ar   Authorization: Bearer <the student's Supabase login token>
@@ -323,5 +324,6 @@ export async function handle(request, env, ctx, deps = {}) {
 }
 
 export default {
-  fetch: (request, env, ctx) => handle(request, env, ctx),
+  // CORS for the website (cors.js): OPTIONS answered, our site can read the answers
+  fetch: corsFetch((request, env, ctx) => handle(request, env, ctx)),
 };

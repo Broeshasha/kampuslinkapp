@@ -16,6 +16,7 @@
 // counts are real (no padding).
 
 import { userOf } from './auth.js';
+import { corsFetch } from './cors.js';
 
 export const EMOJIS = ['👍', '🔥', '💡', '🤯', '😮'];
 export const PRESETS = ['got_it', 'again', 'hard'];
@@ -181,5 +182,6 @@ export async function handle(request, env, deps = {}) {
 }
 
 export default {
-  fetch: (request, env) => handle(request, env),
+  // CORS for the website (cors.js): OPTIONS answered, our site can read the answers
+  fetch: corsFetch((request, env) => handle(request, env)),
 };

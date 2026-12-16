@@ -155,11 +155,8 @@ class HomeV2View extends StatelessWidget {
         if (hero != null)
           Padding(
             padding: const EdgeInsets.only(top: KSpace.sm, bottom: KSpace.lg),
-            // never stretched across a laptop
-            child: ResponsivePage(
-              alignment: AlignmentDirectional.topStart,
-              child: HeroPlanCard(shelf: hero, actions: actions),
-            ),
+            // wide Home column: the card lays its art beside the text (HeroPlanCard.wideFrom)
+            child: HeroPlanCard(shelf: hero, actions: actions),
           )
         else
           const SizedBox(height: KSpace.lg),
@@ -259,10 +256,7 @@ class HomeV2View extends StatelessWidget {
       case ShelfKind.hero:
         return Padding(
           padding: const EdgeInsets.only(top: KSpace.lg),
-          child: ResponsivePage(
-            alignment: AlignmentDirectional.topStart,
-            child: HeroPlanCard(shelf: sh, actions: actions),
-          ),
+          child: HeroPlanCard(shelf: sh, actions: actions),
         );
       case ShelfKind.quickPicks:
         return framed(QuickPicksGrid(items: sh.items, actions: actions));
@@ -352,14 +346,15 @@ class _TopBar extends StatelessWidget {
         children: [
           const FhemtLogo(size: 32),
           const SizedBox(width: KSpace.sm),
-          Flexible(
+          // the title takes all the free space, so the streak + bell sit at the end on any width
+          // (Flexible + Spacer split it in two: on a laptop the bell floated in the middle)
+          Expanded(
             child: Text(
               'فهمت',
               maxLines: 1,
               style: FType.title.copyWith(color: fc.text, letterSpacing: 0),
             ),
           ),
-          const Spacer(),
           StreakFlame(
             streak: streak,
             todayDone: done,
