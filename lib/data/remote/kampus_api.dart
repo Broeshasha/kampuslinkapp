@@ -243,6 +243,16 @@ class KampusApi {
         .timeout(_timeout);
   }
 
+  /// Notifications V2 (SQL 151): one JSON answer `{ok, ...}`; the functions
+  /// answer `{ok:false, error}` instead of raising. Signed-in student only.
+  Future<Map<String, dynamic>> notifRpc(
+    String name, [
+    Map<String, dynamic>? params,
+  ]) async {
+    final r = await _client.rpc(name, params: params).timeout(_timeout);
+    return r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{'ok': false, 'error': 'bad_answer'};
+  }
+
   Future<void> unregisterPushToken(String token) async {
     await _client
         .rpc('unregister_push_token', params: {'p_token': token})

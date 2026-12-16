@@ -19,6 +19,9 @@ import '../data/push/push_registration.dart';
 import '../data/reminders/exact_reminders.dart';
 import '../data/reminders/reminder_controller.dart';
 import '../data/sync/sync_controller.dart';
+import '../data/notif_v2/notif_channels.dart';
+import '../data/notif_v2/notif_prefs.dart';
+import '../data/notif_v2/notif_push.dart' show notifEventsProvider;
 import 'router.dart';
 
 /// MASTER_PLAN 7.4: sync at start, on resume, when the network comes back,
@@ -74,6 +77,13 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     if (!mounted || !ref.read(isSignedInProvider)) {
       return;
     }
+    if (ref.read(notifV2Provider)) {
+      // Notifications V2: nothing is planned on the phone; the server sends
+      unawaited(ref.read(pushTokenSyncProvider)());
+      unawaited(ref.read(notifPrefsProvider.notifier).refresh());
+      unawaited(ref.read(notifEventsProvider).flush());
+      return;
+    }
     // both read now: the .then may run after this widget is gone
     final reminders = ref.read(reminderControllerProvider.notifier);
     final exact = ref.read(exactRemindersProvider.notifier);
@@ -95,7 +105,11 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _sync();
-      if (mounted && ref.read(isSignedInProvider)) {
+      if (mounted && ref.read(isSignedInProvider) && ref.read(notifV2Provider)) {
+        // the student may have changed the permission / a channel in the
+        // phone settings: sent again only when something changed
+        unawaited(ref.read(pushTokenSyncProvider)());
+      } else if (mounted && ref.read(isSignedInProvider)) {
         unawaited(ref.read(reminderControllerProvider.notifier).appOpened());
         // the student may have changed "Alarms & reminders" in the phone settings: re-check and replan
         unawaited(ref.read(exactRemindersProvider.notifier).recheckExact());
@@ -117,6 +131,12 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     // B04: automatic pass (resume, timer, network back): a full pass at
     // most every 5 minutes; in between only unsent answers go out.
     ref.read(syncControllerProvider.notifier).syncNow(auto: true);
+    // Notifications V2: opened / received / nb_lobby events and a switch
+    // changed offline go out with the normal sync (nothing when nothing waits)
+    if (ref.read(notifV2Provider) && ref.read(isSignedInProvider)) {
+      unawaited(ref.read(notifEventsProvider).flush());
+      unawaited(ref.read(notifPrefsProvider.notifier).flush());
+    }
     // channel joins / bells and channel taps (reactions, votes, reports)
     // waiting on the phone: sent quietly (nothing when nothing waits)
     if (ref.read(phase2FlagsProvider).channels) {
@@ -133,13 +153,27 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     }
     unawaited(ref.read(feedQueueProvider.notifier).saveSnapshot());
     // Studied today -> no reminder today; new due-card count in the text.
-    unawaited(ref.read(reminderControllerProvider.notifier).refreshPlan());
+    if (!ref.read(notifV2Provider)) {
+      unawaited(ref.read(reminderControllerProvider.notifier).refreshPlan());
+    }
     unawaited(ref.read(pushTokenSyncProvider)());
   }
 
   @override
   Widget build(BuildContext context) {
-    listenExactReminderTriggers(ref);
+    final v2 = ref.watch(notifV2Provider);
+    if (v2) {
+      // language change: channel names + the token's language
+      ref.listen(localeControllerProvider, (prev, next) {
+        if (prev == next) return;
+        unawaited(
+          createNotifChannels(ref.read(notifPlatformProvider), currentNotifLang(next)),
+        );
+        unawaited(ref.read(pushTokenSyncProvider)());
+      });
+    } else {
+      listenExactReminderTriggers(ref);
+    }
     // D16: the push token reaches the server for the account as soon as
     // there is one (sign-in after start, a guest becoming an account, the
     // backend ready after the 1 s start on a slow phone)
@@ -172,7 +206,7 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
       previous,
       next,
     ) {
-      if (next != null && previous != next) {
+      if (next != null && previous != next && !ref.read(notifV2Provider)) {
         unawaited(
           ref.read(reminderControllerProvider.notifier).syncWithServer(),
         );

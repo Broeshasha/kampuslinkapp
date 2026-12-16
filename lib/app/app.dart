@@ -15,6 +15,7 @@ import '../l10n/app_localizations.dart';
 import '../ui/fhemt/look.dart';
 import '../ui/fhemt/motion.dart' show FhemtScrollBehavior;
 import '../ui/offline_banner.dart';
+import '../features/notif_v2/notif_banner.dart';
 import 'router.dart';
 import 'sync_triggers.dart';
 
@@ -48,7 +49,10 @@ class KampusLinkApp extends ConsumerWidget {
               // one small "Offline" strip for every page (tabs, lessons, games)
               child: OfflineFrame(
                 child: DebugErrorBanner(
-                  child: UpdateGate(child: child ?? const SizedBox.shrink()),
+                  // Notifications V2: a push while the app is open = a small banner
+                  child: NotifBannerHost(
+                    child: UpdateGate(child: child ?? const SizedBox.shrink()),
+                  ),
                 ),
               ),
             ),

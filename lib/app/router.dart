@@ -37,6 +37,11 @@ import '../data/reels/reels_source.dart' show ReelScope;
 import '../ui/fhemt/gallery/design_gallery_page.dart';
 import '../core/config/phase2_flags.dart';
 import '../data/push/push_registration.dart' show pendingPushRoute;
+import '../core/l10n/locale_controller.dart' show sharedPrefsProvider;
+import '../data/notif_v2/notif_channels.dart' show notifV2Provider;
+import '../data/notif_v2/notif_push.dart'
+    show notifTapRoute, readPendingRoute, clearPendingRoute;
+import '../features/notif_v2/notif_settings_page.dart';
 import '../features/challenge/challenge_landing.dart';
 import '../features/challenge/challenge_pages.dart';
 import '../features/channels/channels_pages.dart';
@@ -239,10 +244,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                       GoRoute(
                         path: 'chat',
                         parentNavigatorKey: rootKey,
-                        // B16: no chat on the bac track (minors).
-                        redirect: (_, state) => ref.read(isBacProvider)
-                            ? '/modules/${state.pathParameters['moduleId']}'
-                            : null,
+                        // B16: no chat on the bac track (minors). Only a
+                        // known non-bac (university, frozen) student keeps
+                        // chat; unknown (profile not loaded yet) = no chat.
+                        redirect: (_, state) => ref.read(chatAllowedProvider)
+                            ? null
+                            : '/modules/${state.pathParameters['moduleId']}',
                         builder: (_, state) =>
                             ChatPage(moduleId: _id(state, 'moduleId')),
                       ),
@@ -311,9 +318,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'downloads',
                     builder: (_, _) => const DownloadsPage(),
                   ),
+                  // Notifications V2: the old local reminder settings are
+                  // hidden in this build (old links land on the new screen)
                   GoRoute(
                     path: 'reminders',
+                    redirect: (_, _) => ref.read(notifV2Provider)
+                        ? '/profile/notifications'
+                        : null,
                     builder: (_, _) => const RemindersPage(),
+                  ),
+                  GoRoute(
+                    path: 'notifications',
+                    builder: (_, _) => const NotifSettingsPage(),
                   ),
                   // University = FROZEN (founder, Dec 2026): no speciality
                   // change any more; old links land on Settings (read-only
@@ -353,15 +369,30 @@ final routerProvider = Provider<GoRouter>((ref) {
   }
 
   router.routerDelegate.addListener(logScreen);
-  // a tapped push (also a cold start: the value may already be there)
+  // a tapped push (also a cold start: the value may already be there).
+  // Notifications V2: before sign-in / onboarding is done (or while the
+  // account is still loading) the target waits as the pending link and
+  // opens right after; it is also in the prefs (a cold start that dies
+  // first opens it next time, offline too).
+  final prefs = ref.read(sharedPrefsProvider);
+  onPendingLinkTaken = (_) => clearPendingRoute(prefs);
   void openPush() {
-    final target = pendingPushRoute.value;
+    final target = notifTapRoute.value ?? pendingPushRoute.value;
     if (target == null) return;
+    notifTapRoute.value = null;
     pendingPushRoute.value = null;
+    if (ref.read(onboardingStatusProvider) != OnboardingStatus.done) {
+      pendingLink.value = target;
+      return;
+    }
+    clearPendingRoute(prefs);
     Future.microtask(() => router.push(target));
   }
 
   pendingPushRoute.addListener(openPush);
+  notifTapRoute.addListener(openPush);
+  final stored = readPendingRoute(prefs, DateTime.now());
+  if (stored != null && notifTapRoute.value == null) notifTapRoute.value = stored;
   openPush();
   // a challenge link known after Home is shown (install referrer): open it
   void openLink() {
@@ -373,6 +404,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   pendingLink.addListener(openLink);
   ref.onDispose(() {
     pendingPushRoute.removeListener(openPush);
+    notifTapRoute.removeListener(openPush);
+    onPendingLinkTaken = null;
     pendingLink.removeListener(openLink);
     router.dispose();
     refresh.dispose();

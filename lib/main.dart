@@ -23,6 +23,8 @@ import 'data/core_loop/core_loop_repository.dart' show PrefsCoreLoopCache;
 import 'data/reminders/exact_reminders.dart'
     show exactRemindersProvider, registerNbPushHandler;
 import 'data/push/push_registration.dart' show pushTokenSyncProvider;
+import 'data/notif_v2/notif_channels.dart';
+import 'data/notif_v2/notif_push.dart' show wireNotifPush;
 import 'data/unlock/unlock_stages.dart';
 import 'core/theme/font_licenses.dart';
 import 'data/providers.dart';
@@ -55,6 +57,18 @@ void _main() {
       overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
     );
     container.read(backendStartingProvider.notifier).set(true);
+    // Notifications V2: the old build's local reminders / alarms / jobs are
+    // cancelled once, then the 5 channels (study_v3 ...) are (re)created at
+    // EVERY start, before Firebase, in the app's current language
+    if (kNotifV2) {
+      unawaited(
+        notifStartup(
+          prefs,
+          container.read(notifPlatformProvider),
+          currentNotifLang(container.read(localeControllerProvider)),
+        ),
+      );
+    }
     // weak phone -> lite look (last run's answer is used at once; the
     // fresh one replaces it in a few ms)
     unawaited(container.read(deviceLowEndProvider.notifier).detect());
@@ -88,6 +102,12 @@ void _main() {
       unawaited(
         initFirebase().then((_) {
           startupTrace.mark('firebase ready');
+          if (kNotifV2) {
+            // banner while open, taps (also cold start, offline, before
+            // sign-in), token refresh, the token itself, old topics dropped
+            wireNotifPush(container);
+            return;
+          }
           registerNbPushHandler(); // Night Battle FCM backup (data message)
           // topics skipped by a run that came before Firebase: now
           unawaited(

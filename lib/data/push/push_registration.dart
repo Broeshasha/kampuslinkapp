@@ -25,6 +25,8 @@ import '../reminders/nb_server_reminder.dart' show nbServerMode;
 import '../reminders/reminder_controller.dart';
 import '../reminders/reminder_notifier.dart';
 import '../../core/net/host_fallback.dart';
+import '../notif_v2/notif_channels.dart' show notifV2Provider;
+import '../notif_v2/notif_push.dart' show syncNotifToken, notifTokenSyncProvider;
 
 /// MOT-3 PUSH: the phone gives its Firebase token to the server so the
 /// kl-push Worker can remind students whose phone killed the local
@@ -55,6 +57,13 @@ final pushTokenSyncProvider = Provider<Future<void> Function()>(
 
 Future<void> syncPushToken(Ref ref) async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  // Notifications V2: every phone registers (register_push_token_v2, with
+  // notif_perm), never removed by a reminder switch; taps / banner are wired
+  // in main.dart (wireNotifPush). The old path below = old builds only.
+  if (ref.read(notifV2Provider)) {
+    await syncNotifToken(ref);
+    return;
+  }
   final uid = ref.read(authControllerProvider).userId;
   final api = ref.read(kampusApiProvider);
   if (uid == null || api == null || !ref.read(isOnlineProvider)) return;
@@ -222,7 +231,11 @@ Future<String> sendTestPush(WidgetRef ref) async {
     final allowed = await ref.read(reminderNotifierProvider).requestPermission();
     final token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 10));
     if (token == null) return 'No Firebase token on this phone';
-    await api.registerPushToken(token);
+    if (ref.read(notifV2Provider)) {
+      await ref.read(notifTokenSyncProvider)(force: true);
+    } else {
+      await api.registerPushToken(token);
+    }
     final res = await HostFallback.send(
       Uri.parse(pushTestUrl),
       (u) => http.post(u, headers: {'authorization': 'Bearer $jwt'}).timeout(const Duration(seconds: 20)),

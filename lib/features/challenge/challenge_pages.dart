@@ -24,6 +24,8 @@ import '../../ui/states.dart' show LoadingView;
 import '../daily5/fhemt_frame.dart';
 import 'challenge_share.dart';
 import '../../ui/responsive.dart';
+import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
+import '../notif_v2/notif_ask.dart';
 
 /// The create screen for a lesson's chapter (end of lesson).
 String challengeRouteFor(int moduleId, String? unitJson) {
@@ -697,6 +699,10 @@ class _ChallengeShareViewState extends ConsumerState<ChallengeShareView> {
       '${s.challengeShareText(widget.score, widget.challenge.size)}\n$url',
       png,
     );
+    // Notifications V2: after sending, the permission (to hear the result)
+    if (mounted && ref.read(notifV2Provider)) {
+      await askNotifAtMoment(context, ref, NotifAskReason.challenge);
+    }
   }
 
   @override

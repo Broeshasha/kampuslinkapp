@@ -19,6 +19,8 @@ import 'nb_remind.dart';
 import 'nb_reminder_pref.dart';
 import 'nb_repository.dart';
 import 'nb_widgets.dart';
+import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
+import '../../data/notif_v2/notif_push.dart' show notifEventsProvider;
 
 /// Night Battle lobby: tonight's game for the student's stream (or the shared
 /// game), countdown, reminder choice, the way in when the room opens, and
@@ -37,6 +39,11 @@ class _NbLobbyPageState extends ConsumerState<NbLobbyPage> {
   @override
   void initState() {
     super.initState();
+    // Notifications V2 (decision 6): in the lobby = no "starting now" push
+    // tonight (one event a day, sent with the sync, offline-safe)
+    if (ref.read(notifV2Provider)) {
+      unawaited(ref.read(notifEventsProvider).add('nb_lobby'));
+    }
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });

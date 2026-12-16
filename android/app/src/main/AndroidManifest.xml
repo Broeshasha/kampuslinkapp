@@ -2,12 +2,10 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Study reminders survive a reboot (inexact, normal notifications). -->
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Exact-time reminders (switch p2_exact_reminders / p2_night_battle, Dec 2026): SCHEDULE_EXACT_ALARM only
-         (Android 12-13: granted; 14+: the student allows it in "Alarms & reminders", else the app falls back to
-         inexact and says so in Settings). Never USE_EXACT_ALARM (alarm-clock apps only), never full-screen / call UI. -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Notifications V2 (Dec 2026): every notification is a server push; the app schedules nothing on the phone
+         any more. No exact alarms (SCHEDULE_EXACT_ALARM removed), never USE_EXACT_ALARM, never full-screen / call UI.
+         (RECEIVE_BOOT_COMPLETED still comes from androidx.work, used only to cancel the old jobs once.) -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
     <!-- P1-ANALYTICS: no advertising ID (students, minors on the bac track). -->
@@ -58,13 +56,11 @@
             android:value="false" />
 
         <!-- P1-ANALYTICS: privacy-safe Firebase Analytics (no ad ID, no SSAID, no ad personalization). -->
-        <!-- MOT-3: server pushes use the reminder channel and icon -->
+        <!-- Notifications V2: a push without a known channel goes to study_v3 (created at every start, never
+             "Miscellaneous"). Old 1.4.0-format pushes name study_reminders, which this build deletes once. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="study_reminders" />
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_stat_kampuslink" />
+            android:value="study_v3" />
         <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
         <meta-data android:name="google_analytics_ssaid_collection_enabled" android:value="false" />
         <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
@@ -76,18 +72,10 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
             android:resource="@color/notification_color" />
-        <!-- flutter_local_notifications: scheduled reminders, reboot, actions -->
+        <!-- flutter_local_notifications: channels only (Notifications V2). The scheduled-notification receiver
+             stays so an alarm planned by the old build can still be cancelled; no boot re-plan any more. -->
         <receiver android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
-        <receiver android:exported="false"
-            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
-                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
-            </intent-filter>
-        </receiver>
         <receiver android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
     </application>

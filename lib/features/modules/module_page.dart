@@ -93,7 +93,7 @@ class _ModuleScaffold extends ConsumerWidget {
     );
     // B16: bac track (minors) has no chat and no student library.
     final bac = ref.watch(isBacProvider);
-    final chat = bac
+    final chat = bac || !ref.watch(chatAllowedProvider)
         ? null
         : IconButton(
             tooltip: l10n.chatTitle,
@@ -161,7 +161,9 @@ class _ModuleScaffold extends ConsumerWidget {
       return Scaffold(
         appBar: AppBar(title: title, actions: [?drafts, ?chat]),
         body: _LessonsTab(module: module),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: chat == null
+            ? null
+            : FloatingActionButton.extended(
           heroTag: 'chat-${module.id}',
           backgroundColor: FhemtColors.mainFill(accent),
           foregroundColor: FhemtColors.onMain,

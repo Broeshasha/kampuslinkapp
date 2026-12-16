@@ -1,3 +1,4 @@
+import '../notif_v2/notif_channels.dart' show kNotifV2;
 import 'package:kampuslink/core/theme/palette.dart';
 import 'dart:ui' show DartPluginRegistrant;
 
@@ -56,6 +57,9 @@ bool waitlistNowOffered(OnboardingOffers offers, WaitlistEntry? entry) =>
 @pragma('vm:entry-point')
 void waitlistCallbackDispatcher() {
   Workmanager().executeTask((task, input) async {
+    // Notifications V2: an old build's job that fires before the one-time
+    // migration cancelled it does nothing
+    if (kNotifV2) return true;
     try {
       if (task == exactTask) {
         await runExactRemindersTask(); // Night Battle reminders (daily)
@@ -132,6 +136,7 @@ Future<void> _initWorkmanager() async {
 
 /// After join_waitlist (and at each start while waitlisted).
 Future<void> scheduleWaitlistCheck() async {
+  if (kNotifV2) return;
   if (kIsWeb) {
     return;
   }
@@ -168,6 +173,9 @@ Future<void> cancelWaitlistCheck() async {
 const waitlistJobKey = 'waitlist_job_scheduled';
 
 Future<void> syncWaitlistCheck(SharedPreferences prefs) async {
+  // Notifications V2 (decision 13): no waitlist job in this build (the
+  // one-time migration cancels the old one)
+  if (kNotifV2) return;
   final waiting =
       readWaitlist(prefs) != null &&
       !(prefs.getBool(waitlistNotifiedKey) ?? false);

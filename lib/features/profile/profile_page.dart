@@ -1,3 +1,5 @@
+import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
+import '../notif_v2/notif_settings_page.dart' show NotifSettingsTile;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -972,7 +974,12 @@ class MeSettingsPage extends ConsumerWidget {
                     const _BacStudiesTile()
                   else if (ref.watch(isUniversityProvider))
                     const _UniversityStudiesTile(),
-                  const RemindersTile(),
+                  // Notifications V2: the server switches replace the old
+                  // local reminder settings in this build
+                  if (ref.watch(notifV2Provider))
+                    const NotifSettingsTile()
+                  else
+                    const RemindersTile(),
                   const PreviewDraftsTile(),
                 ],
               ),

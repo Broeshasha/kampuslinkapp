@@ -248,3 +248,10 @@ bool isUniversityMe(Map<String, dynamic>? me) {
 final isUniversityProvider = Provider<bool>(
   (ref) => isUniversityMe(ref.watch(catalogValueProvider)?.me),
 );
+
+/// Chat (module chat): ONLY a known university (frozen, non-bac legacy)
+/// student. Bac students (minors) never; unknown (catalog not loaded yet)
+/// never, so a deep link cannot slip through before the profile is known.
+final chatAllowedProvider = Provider<bool>(
+  (ref) => !ref.watch(isBacProvider) && ref.watch(isUniversityProvider),
+);

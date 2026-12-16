@@ -12,6 +12,7 @@ import 'package:kampuslink/data/reminders/reminder_controller.dart';
 import 'package:kampuslink/data/reminders/reminder_state.dart';
 import 'package:kampuslink/data/sync/sync_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:kampuslink/data/notif_v2/notif_channels.dart' show notifV2Provider;
 
 /// ANR fix: the notification planning (plugin calls) never runs while the
 /// app opens: only a moment after the first frame, and once.
@@ -69,6 +70,8 @@ void main() {
           exactRemindersProvider.overrideWith(_Exact.new),
           pushTokenSyncProvider.overrideWithValue(() async {}),
           phase2FlagsProvider.overrideWithValue(const Phase2Flags()),
+          // the old (1.4.x) path; Notifications V2: test/features/notif_v2_ui_test.dart
+          notifV2Provider.overrideWithValue(false),
         ],
         child: const SyncTriggers(
           child: Directionality(

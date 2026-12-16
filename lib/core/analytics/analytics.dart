@@ -35,6 +35,8 @@ class Analytics {
     'duel_start',
     'duel_finish',
     'push_open',
+    // Notifications V2: the permission sheet at a moment (reason + answer codes)
+    'notif_ask',
     // Founder dashboard (18 Nov): funnel, features, quality. Codes/numbers only.
     'onboarding_step',
     // 1.5.0 onboarding (no ids, no names)
@@ -163,7 +165,7 @@ class Analytics {
       final rest = p.substring('/profile'.length).replaceAll('/', '');
       return switch (rest) {
         '' => 'profile',
-        'saved' || 'downloads' || 'reminders' || 'studies' => 'profile_$rest',
+        'saved' || 'downloads' || 'reminders' || 'notifications' || 'studies' => 'profile_$rest',
         _ => 'admin',
       };
     }

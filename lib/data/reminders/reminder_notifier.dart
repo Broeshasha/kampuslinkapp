@@ -1,3 +1,4 @@
+import '../notif_v2/notif_channels.dart' show kNotifV2;
 import 'package:kampuslink/core/theme/palette.dart';
 import 'dart:async';
 import 'dart:ui' show DartPluginRegistrant;
@@ -164,6 +165,7 @@ class LocalReminderNotifier implements ReminderNotifier {
 
   @override
   Future<void> schedule(List<ReminderSlot> slots, ReminderTexts texts) async {
+    if (kNotifV2) return; // Notifications V2: the server sends, the phone plans nothing
     final algiers = _algiers;
     if (!_ready || algiers == null) {
       return;

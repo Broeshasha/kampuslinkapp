@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/phase2_flags.dart';
+import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../data/reminders/exact_reminders.dart';
 import '../../data/reminders/nb_alarms.dart';
@@ -47,6 +48,9 @@ Future<void> askExactInContext(
 }) async {
   try {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    // Notifications V2: no exact alarms; permission + battery help come from
+    // askNotifAtMoment (notif_ask.dart)
+    if (ref.read(notifV2Provider)) return;
     final flags = ref.read(phase2FlagsProvider);
     if (!flags.exactReminders && !flags.nightBattle) return;
     final power = ref.read(phonePowerProvider);

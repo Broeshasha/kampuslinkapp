@@ -16,6 +16,8 @@ import '../../ui/fhemt/models.dart';
 import '../../ui/responsive.dart';
 import '../../ui/states.dart';
 import '../daily5/fhemt_frame.dart';
+import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
+import '../notif_v2/notif_ask.dart';
 
 /// The channels a student sees: the official ones, their stream's subject
 /// channels as suggestions, and every channel they joined. Joined channels
@@ -134,6 +136,11 @@ class _ChannelsPageState extends ConsumerState<ChannelsPage> {
               onJoin: (c) {
                 Analytics.log('channel_join');
                 ref.read(myChannelsProvider.notifier).join(c.id);
+                // Notifications V2: a moment of value for the permission
+                // (the join never waits for the answer)
+                if (ref.read(notifV2Provider)) {
+                  unawaited(askNotifAtMoment(context, ref, NotifAskReason.channel));
+                }
               },
               onPush: (c, on) => ref.read(myChannelsProvider.notifier).setPush(c.id, on),
               onRetry: () => setState(() => _index = _load()),

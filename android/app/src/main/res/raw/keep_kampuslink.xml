@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notification icons are used by name from Dart: keep them in release. -->
+<!-- Notification icons and the notification sound are used by name (Dart, FCM payload "sound": "fhemt_chime"):
+     keep them in release. fhemt_chime.wav = PLACEHOLDER (candidate A) until the founder picks A/B/C. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_stat_kampuslink,@drawable/ic_large_kampuslink" />
+    tools:keep="@drawable/ic_stat_kampuslink,@drawable/ic_large_kampuslink,@raw/fhemt_chime" />

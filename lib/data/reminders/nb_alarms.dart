@@ -1,3 +1,4 @@
+import '../notif_v2/notif_channels.dart' show kNotifV2;
 import 'package:kampuslink/core/theme/palette.dart';
 import 'dart:convert';
 
@@ -174,6 +175,7 @@ class LocalNbAlarms implements NbAlarms {
     required String channelName,
     required String channelDescription,
   }) async {
+    if (kNotifV2) return; // Notifications V2: no local Night Battle alarm
     if (!await _ready()) return;
     await zonedScheduleSafe(
       _plugin,
@@ -196,6 +198,7 @@ class LocalNbAlarms implements NbAlarms {
     required String channelName,
     required String channelDescription,
   }) async {
+    if (kNotifV2) return;
     if (!await _ready()) return;
     await _plugin.show(
       id,

@@ -13,8 +13,10 @@ import '../../data/reminders/reminder_state.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import 'exact_ask.dart';
-import 'notif_permission.dart';
 import '../../ui/responsive.dart';
+import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
+import '../../data/notif_v2/notif_prefs.dart';
+import '../notif_v2/notif_ask.dart';
 
 /// The student's choice in «ذكّرني غدًا؟»: [slot] = after_school /
 /// after_dinner / late_evening, null = "not now". Saves the slot on the
@@ -27,6 +29,15 @@ Future<void> applyReminderSlot(WidgetRef ref, String? slot) async {
   final time = slot == null ? null : reminderSlotTimes[slot];
   if (time == null) return;
   final reminders = ref.read(reminderControllerProvider.notifier);
+  if (ref.read(notifV2Provider)) {
+    // Notifications V2: the study time lives on the server (kl_notif_prefs);
+    // the local state below only keeps the Home card's «Reminder: 18:30»
+    // (it plans nothing on the phone in this build)
+    final notif = ref.read(notifPrefsProvider.notifier);
+    await reminders.updateSettings(enabled: true, time: time, days: everyDay);
+    await notif.setStudyTime(time);
+    return;
+  }
   await reminders.updateSettings(enabled: true, time: time, days: everyDay);
   await reminders.requestPermission(); // Android 13+ dialog
 }
@@ -52,7 +63,7 @@ Future<void> askReminderSlot(BuildContext context, WidgetRef ref) async {
   if (slot == null) return; // closed without a choice: ask again another day
   if (!context.mounted) return; // the page is gone: ref is no longer usable
   // a time chosen: the permission first; refused = the reminder stays off
-  if (slot.isNotEmpty && !await ensureNotifPermission(context, ref)) return;
+  if (slot.isNotEmpty && !await askNotifAtMoment(context, ref, NotifAskReason.study)) return;
   await applyReminderSlot(ref, slot.isEmpty ? null : slot);
   final time = slot.isEmpty ? null : reminderSlotTimes[slot];
   if (time != null && context.mounted) {
@@ -99,7 +110,7 @@ Future<void> changeReminderSlot(BuildContext context, WidgetRef ref) async {
   if (slot == null || slot.isEmpty) return;
   if (!context.mounted) return; // the page is gone: ref is no longer usable
   // the permission first; refused = nothing changes (message + Settings)
-  if (!await ensureNotifPermission(context, ref)) return;
+  if (!await askNotifAtMoment(context, ref, NotifAskReason.study)) return;
   await applyReminderSlot(ref, slot);
   final time = reminderSlotTimes[slot];
   if (time != null && context.mounted) {

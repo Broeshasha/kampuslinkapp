@@ -8,6 +8,7 @@ import 'package:kampuslink/features/night_battle/nb_remind.dart';
 import 'package:kampuslink/features/night_battle/nb_reminder_pref.dart';
 import 'package:kampuslink/features/reminders/notif_permission.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:kampuslink/data/notif_v2/notif_channels.dart' show notifV2Provider;
 
 class _Perm implements NotifPermission {
   _Perm({required this.allowedNow, required this.grant});
@@ -45,6 +46,8 @@ void main() {
         overrides: [
           sharedPrefsProvider.overrideWithValue(prefs),
           notifPermissionProvider.overrideWithValue(perm),
+          // the old (1.4.x) path; Notifications V2: test/features/notif_v2_ui_test.dart
+          notifV2Provider.overrideWithValue(false),
         ],
         child: MaterialApp(
           locale: const Locale('en'),

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../reminders/exact_ask.dart' show askExactInContext;
-import '../reminders/notif_permission.dart';
 import 'nb_models.dart';
 import 'nb_reminder_pref.dart';
+import '../notif_v2/notif_ask.dart';
 
 /// Time of tonight's reminder: 10 minutes before the game (Algiers clock),
 /// 20:20 when the game is not known.
@@ -24,8 +24,9 @@ Future<void> setNbRemindTonight(
   required bool on,
   String time = '20:20',
 }) async {
-  // turning ON needs the notification permission first; refused = stays off
-  if (on && !await ensureNotifPermission(context, ref)) return;
+  // turning ON needs the notification permission first (V2: a short reason
+  // sheet before Android's dialog); refused = stays off
+  if (on && !await askNotifAtMoment(context, ref, NotifAskReason.nb)) return;
   await ref.read(nbReminderPrefsProvider.notifier).setTonight(day, on);
   if (on && context.mounted) await askExactInContext(context, ref, time: time);
 }
@@ -37,7 +38,7 @@ Future<void> setNbRemindEveryNight(
   required bool on,
   String time = '20:20',
 }) async {
-  if (on && !await ensureNotifPermission(context, ref)) return;
+  if (on && !await askNotifAtMoment(context, ref, NotifAskReason.nb)) return;
   await ref.read(nbReminderPrefsProvider.notifier).setEveryNight(on);
   if (on && context.mounted) await askExactInContext(context, ref, time: time);
 }

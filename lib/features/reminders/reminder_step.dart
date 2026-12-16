@@ -10,6 +10,8 @@ import '../../data/reminders/reminder_state.dart';
 import '../../l10n/app_localizations.dart';
 import '../onboarding/step_layout.dart';
 import 'reminder_form.dart';
+import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
+import '../../data/notif_v2/notif_prefs.dart';
 
 /// Onboarding, after year / semester: "When do you want to study?".
 /// Allow = save (queued if offline) + ask the Android 13+ permission.
@@ -57,6 +59,11 @@ class _ReminderStepState extends ConsumerState<ReminderStep> {
     final reminders = ref.read(reminderControllerProvider.notifier);
     await _saveAnchor();
     await reminders.updateSettings(enabled: true, time: _time, days: _days);
+    // Notifications V2: the study time is on the server (the phone plans
+    // nothing); the student tapped "Allow" = the moment to ask
+    if (ref.read(notifV2Provider)) {
+      await ref.read(notifPrefsProvider.notifier).setStudyTime(_time);
+    }
     await reminders.requestPermission();
     if (!mounted) {
       return;
