@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/reels/reels_source.dart' show ReelScope;
 import '../../ui/fhemt/play_strings.dart';
 
+import '../../core/config/founder.dart' show founderToolsProvider;
 import '../../core/config/phase2_flags.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/failure_mapper.dart';
@@ -23,6 +24,8 @@ import '../../ui/fhemt/tokens.dart'
         fFont,
         subjectForModule;
 import '../../data/catalog/catalog.dart';
+import '../../data/content/content_v2_study.dart';
+import '../../data/home/art_manifest.dart' show ArtShape;
 import '../../data/db/app_database.dart';
 import '../../data/lessons/lesson_content.dart';
 import '../../data/lessons/lesson_providers.dart';
@@ -32,6 +35,8 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/max_width.dart';
 import '../../ui/module_look.dart';
 import '../../ui/fhemt/games_strings.dart';
+import '../../ui/fhemt/home/v2/app_art_scope.dart';
+import '../../ui/fhemt/home/v2/chapter_art.dart';
 import '../../ui/states.dart';
 import '../../render/math_text.dart';
 import '../assess/assess_entries.dart';
@@ -86,11 +91,26 @@ class _ModuleScaffold extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final accent = context.fc.module(module.id);
-    final title = Text(
+    final name = Text(
       ltrName(context, module.name),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
+    // founder tools only: a small «V2» chip when this module shows Content V2
+    final v2Shown =
+        ref.watch(contentV2StudyProvider) != null &&
+        ref.watch(founderToolsProvider) &&
+        ref.watch(contentV2StudyModuleProvider(module.id)).value != null;
+    final title = v2Shown
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: name),
+              const SizedBox(width: KSpace.sm),
+              const _V2Chip(),
+            ],
+          )
+        : name;
     // B16: bac track (minors) has no chat and no student library.
     final bac = ref.watch(isBacProvider);
     final chat = bac || !ref.watch(chatAllowedProvider)
@@ -252,8 +272,101 @@ class _SubjectTabs extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
+/// Content V2 (testers, docs/claude/V2_IN_STUDY.md): a module that is V2
+/// for this account shows its V2 chapters and lessons; anything else (normal
+/// release build, not a tester, V2 not on the phone and no net) = V1.
 class _LessonsTab extends ConsumerWidget {
   const _LessonsTab({required this.module});
+
+  final ModuleRow module;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(contentV2StudyProvider) == null) {
+      return _V1LessonsTab(module: module);
+    }
+    final v2 = ref.watch(contentV2StudyModuleProvider(module.id));
+    if (v2 case AsyncData(:final value?)) {
+      return _V2LessonsTab(module: module, v2: value);
+    }
+    if (v2.isLoading) {
+      // wait only when this module was V2 last time (no V1 flash); else V1
+      final cached = ref.watch(contentV2CachedListProvider);
+      if (cached.isLoading ||
+          (cached.value ?? const []).any((m) => m.id == module.id)) {
+        return const LoadingView();
+      }
+    }
+    return _V1LessonsTab(module: module);
+  }
+}
+
+class _V2LessonsTab extends ConsumerWidget {
+  const _V2LessonsTab({required this.module, required this.v2});
+
+  final ModuleRow module;
+  final V2StudyModule v2;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stored = ref.watch(lessonsProvider(v2LocalModuleId(module.id)));
+    final v1Ids = v2.v1Lessons.values.toSet().toList()..sort();
+    final v1Done =
+        ref.watch(v1DoneAmongProvider(v1Ids.join(','))).value ?? const <int>{};
+    return switch (stored) {
+      AsyncData(:final value) when value.isNotEmpty => AppArtScope(
+        child: _LessonList(
+          module: module,
+          items: [
+            for (final i in value)
+              !i.done && v1Done.contains(v2.v1Lessons[i.lesson.id])
+                  ? LessonItem(
+                      lesson: i.lesson,
+                      progress: LessonProgressRow(
+                        lessonId: i.lesson.id,
+                        completed: true,
+                      ),
+                      position: i.position,
+                    )
+                  : i,
+          ],
+          busy: false,
+          online: true,
+          onUpdate: () {},
+          v2: true,
+        ),
+      ),
+      AsyncData() || AsyncError() => _V1LessonsTab(module: module),
+      _ => const LoadingView(),
+    };
+  }
+}
+
+/// Founder tools only (never students): this module shows Content V2.
+class _V2Chip extends StatelessWidget {
+  const _V2Chip();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('v2-founder-chip'),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(color: context.kc.textSecondary),
+    ),
+    child: Text(
+      'V2',
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+        color: context.kc.textSecondary,
+      ),
+    ),
+  );
+}
+
+class _V1LessonsTab extends ConsumerWidget {
+  const _V1LessonsTab({required this.module});
 
   final ModuleRow module;
 
@@ -339,6 +452,7 @@ class _LessonList extends StatelessWidget {
     required this.busy,
     required this.online,
     required this.onUpdate,
+    this.v2 = false,
   });
 
   final ModuleRow module;
@@ -346,6 +460,10 @@ class _LessonList extends StatelessWidget {
   final bool busy;
   final bool online;
   final VoidCallback onUpdate;
+
+  /// Content V2 (testers): chapter pictures, no V1 download banner, the
+  /// subject deck = these lessons' cards.
+  final bool v2;
 
   @override
   Widget build(BuildContext context) {
@@ -361,19 +479,23 @@ class _LessonList extends StatelessWidget {
         total: items.length,
         accent: accent,
       ),
-      ModuleDownloadStatus(
-        module: module,
-        fallback: module.serverVersion > module.localVersion
-            ? _UpdateBanner(busy: busy, online: online, onUpdate: onUpdate)
-            : null,
-      ),
+      if (!v2)
+        ModuleDownloadStatus(
+          module: module,
+          fallback: module.serverVersion > module.localVersion
+              ? _UpdateBanner(busy: busy, online: online, onUpdate: onUpdate)
+              : null,
+        ),
       AssessEntries(moduleId: module.id),
       // Home v2 (brief A): the subject's cards as full-screen Reels
       Padding(
         padding: const EdgeInsets.only(top: KSpace.sm),
         child: SwipeCardsButton(
           key: const ValueKey('swipe-cards-module'),
-          route: ReelScope(moduleId: module.id).route(),
+          route: ReelScope(
+            moduleId: module.id,
+            lessons: v2 ? [for (final i in items) i.lesson.id] : const [],
+          ).route(),
           wide: true,
         ),
       ),
@@ -396,6 +518,27 @@ class _LessonList extends StatelessWidget {
           if (n != null) l10n.chapterLabel(n),
           if (content.unitTitle.isNotEmpty) content.unitTitle,
         ].join(' \u00b7 ');
+        if (v2 && n != null) {
+          // Content V2: the chapter's wide picture (fallback tile first)
+          children.add(
+            Padding(
+              padding: const EdgeInsets.only(top: KSpace.lg),
+              child: LayoutBuilder(
+                builder: (context, box) => SizedBox(
+                  height: (box.maxWidth * 9 / 16).clamp(96.0, 200.0),
+                  child: ChapterArt(
+                    key: ValueKey('v2-chapter-art-${module.id}-$n'),
+                    subject: subjectForModule(module.id) == FSubject.general
+                        ? null
+                        : subjectForModule(module.id),
+                    chapterId: '${module.id}-ch$n',
+                    shape: ArtShape.wide,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
         if (title.isNotEmpty) {
           children.add(
             Padding(

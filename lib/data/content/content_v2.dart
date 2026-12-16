@@ -40,10 +40,13 @@ final contentV2CallProvider = Provider<ContentV2Call?>((ref) {
 });
 
 class V2Chapter {
-  const V2Chapter(this.ref, this.number, this.lessons);
+  const V2Chapter(this.ref, this.number, this.lessons, {this.title});
   final String ref;
   final int number;
   final int lessons;
+
+  /// The chapter title as the server sends it ({ar, fr, en} or a string).
+  final Object? title;
 }
 
 class V2Module {
@@ -74,6 +77,7 @@ List<V2Module> parseV2Modules(Object? v) {
           ref,
           cm['number'] is int ? cm['number'] as int : 0,
           cm['lessons'] is int ? cm['lessons'] as int : 0,
+          title: cm['title'],
         ));
       }
     }

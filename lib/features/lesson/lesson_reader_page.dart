@@ -9,6 +9,7 @@ import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../ui/fhemt/tokens.dart' show FhemtColors, FhemtThemeX;
+import '../../data/content/content_v2_study.dart';
 import '../../data/db/app_database.dart';
 import '../../data/learning/learning_providers.dart';
 import '../../data/learning/progress_repository.dart';
@@ -271,10 +272,18 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
     final content = _contentFor(row, _i18n, _contentLang ?? uiLang);
     final blocks = content.blocks;
     final step = ref.watch(readerScaleStepProvider);
-    final done = switch (ref.watch(lessonDoneProvider(row.id))) {
-      AsyncData(:final value) => value,
-      _ => false,
-    };
+    // Content V2 (testers): a V2 lesson whose V1 lesson is done shows done
+    final v2 = isV2LocalModule(row.moduleId);
+    final done =
+        switch (ref.watch(lessonDoneProvider(row.id))) {
+          AsyncData(:final value) => value,
+          _ => false,
+        } ||
+        (v2 &&
+            (ref
+                    .watch(v2CarriedDoneProvider((widget.moduleId, row.id)))
+                    .value ??
+                false));
     final accent = context.fc.module(widget.moduleId);
     final episode =
         ref.watch(phase2FlagsProvider).episodeCards && ref.watch(isBacProvider);
@@ -360,7 +369,8 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                           child: EpisodeTopCardFor(
                             moduleId: widget.moduleId,
                             lessonId: widget.lessonId,
-                            questions: _questions,
+                            // V2: the episode game pool is V1 (later)
+                            questions: v2 ? 0 : _questions,
                           ),
                         ),
                         _LessonHeader(content: content, accent: accent),
@@ -395,7 +405,7 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
                         ).route(),
                       )
                     : null,
-                onTestYourself: episode && _questions >= 3
+                onTestYourself: episode && !v2 && _questions >= 3
                     ? () => startEpisodeGame(
                         context,
                         ref,
