@@ -16,7 +16,6 @@ import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
 import '../../data/games/games_providers.dart';
-import '../../data/home/art_manifest.dart';
 import '../../data/home/home_repository.dart';
 import '../../data/home/shelves/channel_unread.dart';
 import '../../data/home/shelves/home_item_prefs.dart';
@@ -39,7 +38,7 @@ import '../../ui/fhemt/haptics.dart';
 import '../../ui/fhemt/home/game_spots.dart';
 import '../../ui/fhemt/home/home_view.dart' show HomeShelfView;
 import '../../ui/fhemt/home/spotlight.dart';
-import '../../ui/fhemt/home/v2/chapter_art.dart';
+import '../../ui/fhemt/home/v2/app_art_scope.dart';
 import '../../ui/fhemt/home/v2/home_v2_view.dart';
 import '../../ui/fhemt/home/v2/item_menu.dart';
 import '../../ui/fhemt/home/v2/shelf_views.dart';
@@ -622,7 +621,6 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
             DateTime.now(),
           )
         : null;
-    final manifest = ref.watch(artManifestProvider).value ?? ArtManifest.empty;
 
     return FhemtFrame(
       child: Scaffold(
@@ -633,9 +631,8 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                 (home?.load ?? FLoad.loading) == FLoad.loading &&
                 shelves.isEmpty,
             onRetry: () => ref.read(homeProvider.notifier).refresh(lang: lang),
-            builder: (context, slow, retry) => ArtScope(
-              manifest: manifest,
-              loader: ref.watch(artLoaderProvider),
+            builder: (context, slow, retry) => AppArtScope(
+              // chapter pictures + the student's modules / current chapters
               child: HomeV2View(
                 shelves: shelves,
                 // pull down: the ف mark (brief E), refreshes Home + streak

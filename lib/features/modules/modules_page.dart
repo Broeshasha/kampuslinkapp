@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/fhemt/home/v2/app_art_scope.dart';
 import '../../ui/fhemt/skeleton.dart' show ListSkeleton;
 import '../../ui/fhemt/tokens.dart' show FType, FhemtThemeX;
 import '../../core/auth/auth_repository.dart';
@@ -230,10 +231,13 @@ class _ModuleList extends ConsumerWidget {
           ),
         ),
     ];
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(KSpace.lg, 0, KSpace.lg, KSpace.xxl),
-      children: [for (final c in children) MaxWidth(child: c)],
+    // the subjects' chapter pictures on the cards (founder 16 Dec)
+    return AppArtScope(
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(KSpace.lg, 0, KSpace.lg, KSpace.xxl),
+        children: [for (final c in children) MaxWidth(child: c)],
+      ),
     );
   }
 }

@@ -28,12 +28,16 @@ enum ArtShape {
 
 /// One chapter's pictures + tint.
 class ArtEntry {
-  const ArtEntry({this.files = const {}, this.tint});
+  const ArtEntry({this.files = const {}, this.lite = const {}, this.tint});
   final Map<ArtShape, String> files;
+
+  /// Smaller copies (V2 `square_lite` ...: half size) for small tiles.
+  final Map<ArtShape, String> lite;
   final Color? tint;
 
-  String? url(ArtShape shape) {
-    final p = files[shape];
+  /// [small]: the lite copy when the manifest has one (else the full one).
+  String? url(ArtShape shape, {bool small = false}) {
+    final p = (small ? lite[shape] : null) ?? files[shape];
     return p == null ? null : '$cdnBaseUrl$p';
   }
 }
@@ -49,7 +53,45 @@ class ArtManifest {
   static const v2Path = 'v2/art/manifest.json';
   static const empty = ArtManifest({});
 
-  ArtEntry? operator [](String? id) => id == null ? null : chapters[id];
+  ArtEntry? operator [](String? id) =>
+      id == null ? null : chapters[id] ?? chapters[shortKey(id)];
+
+  /// "3003-chapter_02" -> "3003-ch2" (the V2 manifest has both spellings;
+  /// the short one is the one we list). Other ids unchanged.
+  static String shortKey(String id) {
+    final m = RegExp(r'^(\d+)-(?:ch|chapter_)0*(\d+)$').firstMatch(id);
+    return m == null ? id : '${m[1]}-ch${m[2]}';
+  }
+
+  /// The module of a chapter id ("3003-ch2" -> 3003), null if none.
+  static int? moduleOf(String? id) =>
+      id == null ? null : int.tryParse(RegExp(r'^(\d+)-').firstMatch(id)?[1] ?? '');
+
+  /// A module's chapters that have a picture, in order: ch1, ch2, ...
+  /// Only the short "-chN" keys (no duplicates).
+  List<String> chaptersOf(int moduleId) {
+    final re = RegExp('^$moduleId-ch(\\d+)\$');
+    final found = <(int, String)>[];
+    for (final e in chapters.entries) {
+      final m = re.firstMatch(e.key);
+      if (m != null && e.value.files.isNotEmpty) found.add((int.parse(m[1]!), e.key));
+    }
+    found.sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final f in found) f.$2];
+  }
+
+  /// The pictures to show for a module, starting at [start] (the chapter
+  /// the student is on, when known; else chapter 1).
+  List<String> rotationFor(int moduleId, {String? start}) {
+    final all = chaptersOf(moduleId);
+    final s = start == null ? null : shortKey(start);
+    final i = s == null ? -1 : all.indexOf(s);
+    if (i > 0) return [...all.sublist(i), ...all.sublist(0, i)];
+    if (i < 0 && start != null && this[start]?.files.isNotEmpty == true) {
+      return [start, ...all];
+    }
+    return all;
+  }
 
   /// [other]'s chapters win (V2 over V1).
   ArtManifest overlaid(ArtManifest other) =>
@@ -62,15 +104,18 @@ class ArtManifest {
     for (final e in asMap(asMap(v)['chapters']).entries) {
       final m = asMap(e.value);
       final files = <ArtShape, String>{};
+      final lite = <ArtShape, String>{};
+      bool ok(Object? p) =>
+          p is String && (v2 ? validV2ArtPath(p) : validArtPath(p));
       for (final shape in ArtShape.values) {
         final p = m[shape.name];
-        if (p is String && (v2 ? validV2ArtPath(p) : validArtPath(p))) {
-          files[shape] = p;
-        }
+        if (ok(p)) files[shape] = p as String;
+        final l = m['${shape.name}_lite'];
+        if (ok(l)) lite[shape] = l as String;
       }
       final tint = parseHexColor(m['tint'] is String ? m['tint'] as String : null);
       if (files.isNotEmpty || tint != null) {
-        out[e.key] = ArtEntry(files: files, tint: tint);
+        out[e.key] = ArtEntry(files: files, lite: lite, tint: tint);
       }
     }
     return ArtManifest(out);

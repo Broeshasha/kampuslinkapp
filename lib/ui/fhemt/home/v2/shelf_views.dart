@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/tokens.dart';
-import '../../../../data/home/art_manifest.dart' show ArtShape;
+import '../../../../data/home/art_manifest.dart' show ArtManifest, ArtShape;
 import '../../../../data/home/shelves/shelf_model.dart';
 import '../../channels/channel_widgets.dart' show ChannelAvatar;
 import '../../fhemt_strings.dart';
@@ -9,6 +9,7 @@ import '../../home_strings.dart';
 import '../../tokens.dart';
 import '../../motion.dart';
 import 'chapter_art.dart';
+import 'subject_art.dart';
 import '../../../responsive.dart';
 
 /// What a shelf can ask the page to do.
@@ -251,9 +252,15 @@ class HeroPlanCard extends StatelessWidget {
       // fills the column without stretching anything (founder 10 Dec). The text side sets the height.
       child: LayoutBuilder(
         builder: (context, box) {
-          final art = ChapterArt(
+          // the plan's chapter first, then the subject's other chapters,
+          // slowly one after the other (founder 16 Dec); no subject = mixed
+          final art = SubjectArt(
+            key: const ValueKey('hero-art'),
             subject: subject,
             chapterId: d['chapter'] is String ? d['chapter'] as String : null,
+            modules: subject == null && d['chapter'] is! String
+                ? studentModules(context)
+                : null,
             shape: ArtShape.wide,
             radius: 0,
             icon: subject == null ? Icons.bolt_rounded : null,
@@ -474,11 +481,7 @@ class QuickPicksGrid extends StatelessWidget {
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
-                                ChapterArt(
-                                  subject: it.subject,
-                                  chapterId: it.chapterId,
-                                  icon: it.icon,
-                                ),
+                                ItemArt(item: it, icon: it.icon),
                                 PositionedDirectional(
                                   top: -6,
                                   end: -6,
@@ -552,9 +555,8 @@ class TallCardsRow extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      ChapterArt(
-                        subject: it.subject,
-                        chapterId: it.chapterId,
+                      ItemArt(
+                        item: it,
                         shape: ArtShape.tall,
                         radius: KRadius.card,
                         icon: it.subject == null ? Icons.style_rounded : null,
@@ -649,11 +651,11 @@ class ShelfListRows extends StatelessWidget {
                 children: [
                   SizedBox.square(
                     dimension: 52,
-                    child: ChapterArt(
-                      subject: it.subject,
-                      chapterId: it.chapterId,
+                    child: ItemArt(
+                      item: it,
                       icon: it.icon ?? _kindIcon(it.kind),
                       radius: KRadius.chip,
+                      small: true,
                     ),
                   ),
                   const SizedBox(width: KSpace.md),
@@ -720,6 +722,70 @@ class ShelfListRows extends StatelessWidget {
             ],
           ),
       ],
+    );
+  }
+}
+
+/// The student's modules (one per subject) known to the art scope, for
+/// mixed tiles ("Today's cards", "Review set"); null = none known.
+List<int>? studentModules(BuildContext context) {
+  final m = ArtScope.of(context)?.modules.values.toSet().toList();
+  return m == null || m.isEmpty ? null : m;
+}
+
+/// The module an item is about, read from its route ('/reels?module=3003',
+/// 'app:map:3003') or its chapter ('3003-ch2'); null = not known.
+int? itemModule(ShelfItem it) {
+  final r = it.route ?? '';
+  final m =
+      RegExp(r'[?&]module=(\d+)').firstMatch(r) ??
+      RegExp(r'^app:map:(\d+)$').firstMatch(r);
+  if (m != null) return int.tryParse(m[1]!);
+  return ArtManifest.moduleOf(it.chapterId);
+}
+
+/// An item's picture (founder 16 Dec: pictures instead of icon tiles):
+/// - about one chapter (a level, something to continue): that chapter, still;
+/// - about a subject (its worlds, its cards, the bot match): the subject's
+///   chapter pictures, slowly one after the other;
+/// - today's cards / the review set (all subjects): one picture per subject;
+/// - nothing to show (challenge a friend, no art yet): the icon tile.
+class ItemArt extends StatelessWidget {
+  const ItemArt({
+    super.key,
+    required this.item,
+    this.shape = ArtShape.square,
+    this.icon,
+    this.radius = 16,
+    this.small = false,
+  });
+
+  final ShelfItem item;
+  final ArtShape shape;
+  final IconData? icon;
+  final double radius;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final it = item;
+    final mixed =
+        it.subject == null &&
+        it.chapterId == null &&
+        itemModule(it) == null &&
+        (it.kind == ItemKind.cards || it.kind == ItemKind.review);
+    return SubjectArt(
+      subject: it.subject,
+      moduleId: itemModule(it),
+      modules: mixed ? studentModules(context) : null,
+      chapterId: it.chapterId,
+      // no subject and not mixed (challenge, a question with no subject):
+      // nothing to pick from, the icon tile stays
+      shape: shape,
+      icon: icon,
+      radius: radius,
+      small: small,
+      rotate: it.chapterId == null,
     );
   }
 }

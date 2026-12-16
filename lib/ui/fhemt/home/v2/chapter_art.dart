@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -15,19 +16,68 @@ class ArtScope extends InheritedWidget {
     super.key,
     required this.manifest,
     this.loader,
+    this.modules = const {},
+    this.current = const {},
     required super.child,
   });
 
   final ArtManifest manifest;
   final ArtLoader? loader;
 
+  /// The student's module of each subject (their stream), for tiles that
+  /// know only the subject. Missing = [defaultModule].
+  final Map<FSubject, int> modules;
+
+  /// The chapter the student is on in a module ("3003-ch2"), when the
+  /// phone knows it cheaply (last level played, resume bar). Pictures of
+  /// that module start there; else at chapter 1.
+  final Map<int, String> current;
+
   static ArtScope? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ArtScope>();
 
+  /// The module whose pictures stand for [s].
+  int? moduleFor(FSubject? s) => s == null ? null : modules[s] ?? defaultModule(s);
+
+  /// The bac module of a subject (subjectForModule the other way round).
+  static int? defaultModule(FSubject s) => switch (s) {
+    FSubject.svt => 3001,
+    FSubject.physics => 3002,
+    FSubject.chemistry => 3003,
+    FSubject.maths => 3004,
+    FSubject.historyGeo => 3005,
+    FSubject.philosophy => 3006,
+    FSubject.english => 3007,
+    FSubject.arabic => 3008,
+    FSubject.french => 3009,
+    _ => null,
+  };
+
   @override
   bool updateShouldNotify(ArtScope old) =>
-      old.manifest != manifest || old.loader != loader;
+      old.manifest != manifest ||
+      old.loader != loader ||
+      !mapEquals(old.modules, modules) ||
+      !mapEquals(old.current, current);
 }
+
+/// A loaded picture: WebP (V2) as a bitmap decoded at the tile's size
+/// ([cacheWidth] in pixels, keeps memory low), SVG (V1) as a vector. A
+/// broken file draws nothing (the fallback under it stays).
+Widget artPicture(Uint8List b, String? url, {int? cacheWidth}) =>
+    isBitmapArt(url)
+    ? Image.memory(
+        b,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        cacheWidth: cacheWidth,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      )
+    : SvgPicture.memory(
+        b,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      );
 
 /// A chapter picture in one of the 3 shapes (ART_MANIFEST.md). The fallback
 /// tile is always drawn first (never blank); the SVG fades in over it once
@@ -111,20 +161,8 @@ class _ChapterArtState extends State<ChapterArt> {
                 duration: look.d(FMotion.slow),
                 builder: (context, t, child) =>
                     Opacity(opacity: t, child: child),
-                child: isBitmapArt(_url)
-                    // Content V2 pictures (WebP, debug builds only)
-                    ? Image.memory(
-                        b,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      )
-                    : SvgPicture.memory(
-                        b,
-                        fit: BoxFit.cover,
-                        // a broken file draws nothing (the fallback stays)
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
+                // Content V2 pictures (WebP: test builds), else SVG
+                child: artPicture(b, _url),
               );
             },
           ),

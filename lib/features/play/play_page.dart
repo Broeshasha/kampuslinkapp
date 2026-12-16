@@ -15,6 +15,9 @@ import '../../data/unlock/unlock_stages.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/empty_state.dart';
 import '../../ui/fhemt/games_strings.dart';
+import '../../ui/fhemt/home/v2/app_art_scope.dart';
+import '../../ui/fhemt/home/v2/chapter_art.dart' show ArtScope;
+import '../../ui/fhemt/home/v2/subject_art.dart';
 import '../../ui/fhemt/motion.dart';
 import '../../ui/fhemt/play_strings.dart';
 import '../../ui/fhemt/tokens.dart';
@@ -136,6 +139,8 @@ class PlayPage extends ConsumerWidget {
       child: Scaffold(
         body: SafeArea(
           bottom: false,
+          // the subjects' chapter pictures on their rows (founder 16 Dec)
+          child: AppArtScope(
           child: PlayView(
             nightBattle: nightBattle,
             quickMatch: quick,
@@ -149,6 +154,7 @@ class PlayPage extends ConsumerWidget {
             entrance: true,
             // Nav V2: the profile avatar at the top end (no Me tab)
             trailing: const ProfileAvatarButton(),
+          ),
           ),
         ),
       ),
@@ -234,6 +240,7 @@ class PlayView extends StatelessWidget {
               icon: subjectForModule(s.moduleId).icon,
               color: fc.subject(subjectForModule(s.moduleId)),
               title: s.name,
+              moduleId: s.moduleId,
               onTap: onSubject == null ? null : () => onSubject!(s),
             ),
           ),
@@ -300,8 +307,12 @@ class PlayEntryTile extends StatelessWidget {
     required this.color,
     required this.title,
     this.onTap,
+    this.moduleId,
   });
 
+  /// A subject's row: its chapter pictures, slowly one after the other
+  /// (no picture yet = the round icon, as before).
+  final int? moduleId;
   final IconData icon;
   final Color color;
   final String title;
@@ -310,6 +321,15 @@ class PlayEntryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
+    final disc = Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: fc.tint(color, 0.18),
+      ),
+      child: Icon(icon, size: 22, color: fc.readable(color)),
+    );
     return Pressable(
       enabled: onTap != null,
       child: Material(
@@ -327,15 +347,22 @@ class PlayEntryTile extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: fc.tint(color, 0.18),
-                  ),
-                  child: Icon(icon, size: 22, color: fc.readable(color)),
-                ),
+                if (moduleId case final id?
+                    when SubjectArt.keysFor(ArtScope.of(context), moduleId: id)
+                        .isNotEmpty)
+                  SizedBox.square(
+                    dimension: 48,
+                    child: SubjectArt(
+                      key: ValueKey('play-art-$id'),
+                      subject: subjectForModule(id),
+                      moduleId: id,
+                      radius: KRadius.chip,
+                      small: true,
+                      fallback: Center(child: disc),
+                    ),
+                  )
+                else
+                  disc,
                 const SizedBox(width: KSpace.md),
                 Expanded(
                   child: Text(

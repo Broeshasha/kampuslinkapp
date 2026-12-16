@@ -8,6 +8,7 @@ import '../../ui/fhemt/tokens.dart'
 import '../../data/catalog/catalog.dart';
 import '../../data/db/app_database.dart';
 import '../../l10n/app_localizations.dart';
+import '../../ui/fhemt/home/v2/subject_art.dart';
 import '../../ui/module_look.dart';
 
 /// One module: catalog icon and colour on the icon tile, the UE tag and
@@ -41,6 +42,13 @@ class ModuleCard extends StatelessWidget {
         ? 0.0
         : (module.lessonsDone / total).clamp(0.0, 1.0).toDouble();
     final ue = module.ueCategory;
+    Widget iconTile(IconData icon) => Container(
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(KRadius.chip),
+      ),
+      child: Icon(icon, color: accent),
+    );
     return Material(
       color: kc.surface,
       shape: RoundedRectangleBorder(
@@ -54,17 +62,21 @@ class ModuleCard extends StatelessWidget {
           padding: const EdgeInsets.all(KSpace.lg),
           child: Row(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(KRadius.chip),
-                ),
-                child: Icon(
-                  bac ? subject.icon : moduleIcon(catalog?.icon),
-                  color: accent,
-                ),
+              // bac: the subject's chapter pictures, slowly one after the
+              // other (founder 16 Dec); no picture yet = the subject's icon
+              // tile. University modules: the catalog icon, as before.
+              SizedBox.square(
+                dimension: 48,
+                child: bac
+                    ? SubjectArt(
+                        key: ValueKey('module-art-${module.id}'),
+                        subject: subject,
+                        moduleId: module.id,
+                        radius: KRadius.chip,
+                        small: true,
+                        fallback: iconTile(subject.icon),
+                      )
+                    : iconTile(moduleIcon(catalog?.icon)),
               ),
               const SizedBox(width: KSpace.md),
               Expanded(
