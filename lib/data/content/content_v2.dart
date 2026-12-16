@@ -6,14 +6,21 @@ import '../../ui/fhemt/models.dart' show asMap;
 
 /// CONTENT V2 preview (docs/claude/CONTENT_V2_BUILD.md): the new lessons
 /// (SQL 141 get_my_content_v2) and the new WebP chapter pictures
-/// (v2/art/manifest.json). DEBUG BUILDS ONLY: a release build never reads
-/// V2 (const false, the code is tree-shaken), so Play 1.4.x is unchanged.
+/// (v2/art/manifest.json). Debug builds, and the founder's TEST build
+/// (release + --dart-define=FHEMT_CONTENT_V2_RELEASE=true). A normal release
+/// build never reads V2 (const false, tree-shaken). The server returns V2 rows
+/// to testers only (percent 0), so other accounts in the test build see V1.
 /// Turn it off in a debug build: --dart-define=FHEMT_CONTENT_V2=false.
 const contentV2Define =
     bool.fromEnvironment('FHEMT_CONTENT_V2', defaultValue: true);
+const contentV2ReleaseDefine =
+    bool.fromEnvironment('FHEMT_CONTENT_V2_RELEASE', defaultValue: false);
 
-bool contentV2Enabled({bool release = kReleaseMode, bool define = contentV2Define}) =>
-    !release && define;
+bool contentV2Enabled({
+  bool release = kReleaseMode,
+  bool define = contentV2Define,
+  bool releaseDefine = contentV2ReleaseDefine,
+}) => define && (!release || releaseDefine);
 
 final contentV2EnabledProvider = Provider<bool>((ref) => contentV2Enabled());
 

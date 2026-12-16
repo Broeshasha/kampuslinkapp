@@ -6,7 +6,7 @@ import '../../data/home/art_manifest.dart';
 import '../../ui/fhemt/home/v2/chapter_art.dart';
 import '../../ui/fhemt/models.dart' show asMap, asMaps;
 
-/// DEBUG BUILDS ONLY (route added under kDebugMode): the founder reads the
+/// Testers only (the server decides; the Me row shows for debug builds and the founder): the founder reads the
 /// new Content V2 lessons straight from the server (get_my_content_v2) and
 /// sees the new chapter pictures. Plain on purpose: a checking tool, not a
 /// student screen. Needs SQL 139-146, the import, and the founder's account

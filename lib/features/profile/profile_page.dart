@@ -1216,6 +1216,16 @@ class _FounderTools extends ConsumerWidget {
             title: 'Notifications (founder)',
             onTap: () => context.push('/founder/notifs'),
           ),
+        // Content V2 preview: debug builds, or the founder in the test build (the server shows V2 to testers only)
+        if (kDebugMode ||
+            ref.watch(founderToolsProvider) ||
+            ref.watch(isNotifAdminProvider))
+          _Row(
+            key: const ValueKey('me-content-v2'),
+            icon: Icons.auto_stories_outlined,
+            title: 'Content V2 preview (testers)',
+            onTap: () => context.push('/content-v2'),
+          ),
         if (kDebugMode) ...[
           // job 7 test: walk the stages in a simulated week
           _Row(
@@ -1232,12 +1242,6 @@ class _FounderTools extends ConsumerWidget {
             icon: Icons.palette_outlined,
             title: 'Design gallery, Phase 2 (debug)',
             onTap: () => context.push('/design'),
-          ),
-          _Row(
-            key: const ValueKey('me-content-v2'),
-            icon: Icons.auto_stories_outlined,
-            title: 'Content V2 preview (debug)',
-            onTap: () => context.push('/content-v2'),
           ),
           _Row(
             icon: Icons.layers_outlined,

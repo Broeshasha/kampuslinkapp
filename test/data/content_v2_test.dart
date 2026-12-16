@@ -8,6 +8,9 @@ void main() {
     test('a release build never reads V2', () {
       expect(contentV2Enabled(release: true, define: true), isFalse);
       expect(contentV2Enabled(release: true, define: false), isFalse);
+      // the founder's test build: release + FHEMT_CONTENT_V2_RELEASE=true
+      expect(contentV2Enabled(release: true, define: true, releaseDefine: true), isTrue);
+      expect(contentV2Enabled(release: true, define: false, releaseDefine: true), isFalse);
     });
     test('debug build: on, unless turned off by --dart-define', () {
       expect(contentV2Enabled(release: false, define: true), isTrue);

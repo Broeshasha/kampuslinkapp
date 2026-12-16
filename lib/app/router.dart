@@ -126,12 +126,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                 context.canPop() ? context.pop() : context.go('/home'),
           ),
         ),
-      // Content V2 preview (docs/claude/CONTENT_V2_BUILD.md): debug builds only.
-      if (kDebugMode)
-        GoRoute(
-          path: '/content-v2',
-          builder: (_, _) => const ContentV2PreviewPage(),
-        ),
+      // Content V2 preview (docs/claude/CONTENT_V2_BUILD.md): every build; the server
+      // (get_my_content_v2) returns V2 only to testers, everybody else sees an empty page.
+      GoRoute(
+        path: '/content-v2',
+        builder: (_, _) => const ContentV2PreviewPage(),
+      ),
       GoRoute(
         path: '/preview/:moduleId',
         builder: (_, state) =>
