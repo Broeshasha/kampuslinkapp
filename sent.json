@@ -221,6 +221,10 @@
     "message_id": 50,
     "at": "20:00",
     "item": "c:6364"
+   },
+   "solution": {
+    "message_id": 51,
+    "at": "21:30"
    }
   }
  }
