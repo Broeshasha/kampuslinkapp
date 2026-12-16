@@ -11,6 +11,7 @@ import '../features/assess/exam_pages.dart';
 import '../features/assess/practice_pages.dart';
 import '../features/cases/case_page.dart';
 import '../features/chat/chat_page.dart';
+import '../features/content_v2/content_v2_preview_page.dart';
 import '../features/home/home_page.dart';
 import '../features/lesson/lesson_reader_page.dart';
 import '../features/modules/module_page.dart';
@@ -116,6 +117,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/design',
           builder: (context, _) =>
               DesignGalleryPage(onClose: () => context.go('/profile')),
+        ),
+      // Content V2 preview (docs/claude/CONTENT_V2_BUILD.md): debug builds only.
+      if (kDebugMode)
+        GoRoute(
+          path: '/content-v2',
+          builder: (_, _) => const ContentV2PreviewPage(),
         ),
       GoRoute(
         path: '/preview/:moduleId',

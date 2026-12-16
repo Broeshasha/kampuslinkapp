@@ -1,0 +1,45 @@
+{
+ "header": "# Advisor bundle: CONTENT V2 upload (SQL 139-146)\n\nBuilt 16 Dec 2026 on branch feat/phase2-design. NOTHING here has run on production. Each step = one RUN file and its\nTEST file, embedded byte-for-byte; rollbacks are named only (kept in the repo, never run by the founder).\n\n**What this does.** The new lesson content (Content V2: 13 bac modules + TM maths 3015 + philosophy 3020 for TM/GE)\ngoes into the SAME lesson tables as NEW rows next to the old ones, marked by a new column `v2_state` and kept at\n`status = 'draft'`. Sets, practice, exams and glossary of V2 go into a new table `content_v2_items`.\n\n**Insert-only.** No DELETE of content, no UPDATE of an old row, no DROP. Old rows have `v2_state` null and behave\nexactly as today. Module rows 3015 / 3020 are added (never deleted, even by the rollback).\n\n**Play 1.4.0 stays safe.** Every 1.4.0 reader filters `status = 'published'`; V2 rows are never published. The version\ntrigger ignores V2 rows (no CDN re-export, no version bump). The 6 progress functions (review_card, submit_answer,\ncomplete_lesson, save_reading_position, sync_progress) get ONE extra condition each, accepting a V2 row only when it is\nswitched on (`v2_state = 'v2'`); for old rows the result is identical (local test: the same 1.4.0 operations give\nbyte-identical rows and answers before and after every step and after every rollback; catalog / CDN export fingerprints\nidentical). Each file stops (changes nothing) if a function it replaces is not the expected version (md5 guards\nfrom BASELINE_138).\n\n**Progress carry-over.** Nothing is moved. Each V2 lesson / card / question / set / practice / exam stores `v1_id` = the\nold row with the same file id. Student progress stays on the old rows; the new app reads it through `v1_id`.\nProgress tables keep pointing at V1 rows (their foreign keys CASCADE, so V1 rows are never deleted).\n\n**Who sees V2.** Only accounts in `content_v2_testers` (the founder; placeholder in 141 to fill) or a rollout percent\n(`content_v2_settings.percent`, starts at 0). Readers call `get_my_content_v2` (new). Normal students: nothing.\n\n**After the SQL (each needs the founder's yes):**\n1. Importer dry run: `python tools/import_v2.py --all --read-db --plan v2_plan.json` (content repo; only GET requests;\n   prints counts per table and the V1 map, writes nothing).\n2. Importer real write: `python tools/import_v2.py --all --write --i-have-advisor-ok` (calls only\n   `content_v2_import`, insert-only, `on conflict do nothing`; a second run adds 0 rows; refuses without the flag).\n3. Art publish: `python tools/art_v2.py publish --upload --founder-said-yes` (uploads ONLY under `v2/art/`; never\n   touches `v1/`; manifest last).\n4. Switch a module on for testers: `select public.content_v2_set_state(<module>, 'v2');` (kill switch: `'off'`).\n\n**Run order:** 139, 141, 143, 145 (each followed by its TEST). 140/142/144/146 end with an error ON PURPOSE that says\n\"ALL n PASSED (rolled back on purpose)\".\n",
+ "sections": [
+  {
+   "title": "139 schema (new columns, tables, trigger ignores V2)",
+   "purpose": "Adds nullable V2 columns, 6 new tables (RLS on, service role only), rollout percent 0, and makes the version trigger skip V2 rows.",
+   "expected": "columns_15 = 15 | tables_6 = 6 | trigger_v2 = true | percent = 0 | ready = true; then 140 ends with 'CONTENT V2 SCHEMA TEST: ALL 6 PASSED (rolled back on purpose)'",
+   "rollback": "backend/sql/139_ROLLBACK_CONTENT_V2_SCHEMA.sql",
+   "files": [
+    "backend/sql/139_CONTENT_V2_SCHEMA.sql",
+    "backend/sql/140_TEST_CONTENT_V2_SCHEMA.sql"
+   ]
+  },
+  {
+   "title": "141 functions (V2 reader, insert-only import, on/off switch)",
+   "purpose": "One extra condition in 5 progress functions (V2 rows only when switched on), get_my_content_v2 for the new app, content_v2_import (service role, insert only), content_v2_set_state; the founder's tester row (paste the user id first).",
+   "expected": "widened_5 = 5 | students_can_read_v2 = true | students_can_import = false | ready = true; then 142 ends with 'CONTENT V2 FUNCTIONS TEST: ALL 8 PASSED (rolled back on purpose)'",
+   "rollback": "backend/sql/141_ROLLBACK_CONTENT_V2_FUNCTIONS.sql",
+   "files": [
+    "backend/sql/141_CONTENT_V2_FUNCTIONS.sql",
+    "backend/sql/142_TEST_CONTENT_V2_FUNCTIONS.sql"
+   ]
+  },
+  {
+   "title": "143 modules 3015 (TM maths) and 3020 (philosophy TM + GE)",
+   "purpose": "Two module rows (names copied from 3014 / 3006), philosophy linked to GE, id sequence moved to 3020. Invisible in 1.4.0 (no published lessons).",
+   "expected": "modules = 2 | names = 2 | ge_link = true | seq_at_least_3020 = true | ready = true; then 144 ends with 'CONTENT V2 MODULES TEST: ALL 4 PASSED (rolled back on purpose)'",
+   "rollback": "backend/sql/143_ROLLBACK_CONTENT_V2_MODULES.sql",
+   "files": [
+    "backend/sql/143_CONTENT_V2_MODULES.sql",
+    "backend/sql/144_TEST_CONTENT_V2_MODULES.sql"
+   ]
+  },
+  {
+   "title": "145 Arabic 3008 and French 3009 for GE",
+   "purpose": "Two link rows 3008/3009 -> GE (77), logged so the rollback removes only these.",
+   "expected": "ge_links = 2 | links_3008_3009 = 6 | ready = true; then 146 ends with 'CONTENT V2 LANG GE TEST: ALL 3 PASSED (rolled back on purpose)'",
+   "rollback": "backend/sql/145_ROLLBACK_CONTENT_V2_LANG_GE.sql",
+   "files": [
+    "backend/sql/145_CONTENT_V2_LANG_GE.sql",
+    "backend/sql/146_TEST_CONTENT_V2_LANG_GE.sql"
+   ]
+  }
+ ]
+}

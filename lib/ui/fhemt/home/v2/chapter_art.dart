@@ -111,12 +111,20 @@ class _ChapterArtState extends State<ChapterArt> {
                 duration: look.d(FMotion.slow),
                 builder: (context, t, child) =>
                     Opacity(opacity: t, child: child),
-                child: SvgPicture.memory(
-                  b,
-                  fit: BoxFit.cover,
-                  // a broken file draws nothing (the fallback stays)
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
+                child: isBitmapArt(_url)
+                    // Content V2 pictures (WebP, debug builds only)
+                    ? Image.memory(
+                        b,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      )
+                    : SvgPicture.memory(
+                        b,
+                        fit: BoxFit.cover,
+                        // a broken file draws nothing (the fallback stays)
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
               );
             },
           ),

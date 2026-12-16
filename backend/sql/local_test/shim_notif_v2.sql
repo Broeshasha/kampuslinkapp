@@ -50,6 +50,8 @@ insert into public.profiles (id, preferred_language)
 select ('00000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, (array['ar', 'fr', 'en'])[1 + i % 3]
   from generate_series(7, 14) i
 on conflict do nothing;
+-- the founder's id as written in 155 (local copy only)
+insert into public.profiles (id, preferred_language) values ('83c13571-69e7-4a3c-be8b-c0a2cc005adb', 'fr') on conflict do nothing;
 update public.profiles set username = 'local_user_' || right(id::text, 2),
   speciality_id = case when right(id::text, 1)::int % 2 = 0 then 74 else 75 end;
 -- a get_notification_templates look-alike (the live text is not in the repo; 150 reads the real one)

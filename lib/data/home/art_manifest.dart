@@ -12,6 +12,7 @@ import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../ui/fhemt/models.dart' show asMap;
 import '../../ui/fhemt/tokens.dart' show parseHexColor;
 import '../content/content_source.dart' show cdnBaseUrl;
+import '../content/content_v2.dart' show contentV2EnabledProvider;
 
 /// The 3 shapes of a chapter picture (docs/claude/ART_MANIFEST.md).
 enum ArtShape {
@@ -43,20 +44,29 @@ class ArtManifest {
   final Map<String, ArtEntry> chapters;
 
   static const path = 'v1/art/manifest.json';
+
+  /// Content V2 pictures (WebP, tools/art_v2.py): debug builds only.
+  static const v2Path = 'v2/art/manifest.json';
   static const empty = ArtManifest({});
 
   ArtEntry? operator [](String? id) => id == null ? null : chapters[id];
 
+  /// [other]'s chapters win (V2 over V1).
+  ArtManifest overlaid(ArtManifest other) =>
+      other.chapters.isEmpty ? this : ArtManifest({...chapters, ...other.chapters});
+
   /// Tolerant: bad entries skipped; a path must stay under v1/art/ and end
-  /// in .svg (never an outside address).
-  factory ArtManifest.fromJson(Object? v) {
+  /// in .svg (never an outside address). [v2]: under v2/art/, ending in .webp.
+  factory ArtManifest.fromJson(Object? v, {bool v2 = false}) {
     final out = <String, ArtEntry>{};
     for (final e in asMap(asMap(v)['chapters']).entries) {
       final m = asMap(e.value);
       final files = <ArtShape, String>{};
       for (final shape in ArtShape.values) {
         final p = m[shape.name];
-        if (p is String && validArtPath(p)) files[shape] = p;
+        if (p is String && (v2 ? validV2ArtPath(p) : validArtPath(p))) {
+          files[shape] = p;
+        }
       }
       final tint = parseHexColor(m['tint'] is String ? m['tint'] as String : null);
       if (files.isNotEmpty || tint != null) {
@@ -73,40 +83,59 @@ bool validArtPath(String p) =>
     !p.contains('..') &&
     RegExp(r'^[A-Za-z0-9/_\-.]+$').hasMatch(p);
 
+bool validV2ArtPath(String p) =>
+    p.startsWith('v2/art/') &&
+    p.endsWith('.webp') &&
+    !p.contains('..') &&
+    RegExp(r'^[A-Za-z0-9/_\-.]+$').hasMatch(p);
+
+/// A picture file the phone draws as a bitmap (V2), not as an SVG.
+bool isBitmapArt(String? url) => url != null && url.endsWith('.webp');
+
 const artManifestCacheKey = 'art_manifest_cache';
+const artManifestV2CacheKey = 'art_manifest_v2_cache';
 
 /// The manifest: the copy on the phone at once, then the CDN once per run.
 /// No manifest yet (today: no art exists) = every tile draws its fallback.
 final artManifestProvider = FutureProvider<ArtManifest>((ref) async {
   final prefs = ref.read(sharedPrefsProvider);
-  final saved = prefs.getString(artManifestCacheKey);
-  ArtManifest parse(String? t) {
+  final v2 = ref.watch(contentV2EnabledProvider);
+  ArtManifest parse(String? t, {bool v2 = false}) {
     if (t == null) return ArtManifest.empty;
     try {
-      return ArtManifest.fromJson(jsonDecode(t));
+      return ArtManifest.fromJson(jsonDecode(t), v2: v2);
     } catch (_) {
       return ArtManifest.empty;
     }
   }
 
-  unawaited(() async {
-    try {
-      final r = await http
-          .get(Uri.parse('$cdnBaseUrl${ArtManifest.path}'))
-          .timeout(const Duration(seconds: 15));
-      if (r.statusCode == 200 && r.bodyBytes.length < 256 * 1024) {
-        final text = utf8.decode(r.bodyBytes);
-        jsonDecode(text); // only a good file replaces the saved one
-        if (text != saved) {
-          await prefs.setString(artManifestCacheKey, text);
-          ref.invalidateSelf();
+  void refresh(String path, String key) {
+    final saved = prefs.getString(key);
+    unawaited(() async {
+      try {
+        final r = await http
+            .get(Uri.parse('$cdnBaseUrl$path'))
+            .timeout(const Duration(seconds: 15));
+        if (r.statusCode == 200 && r.bodyBytes.length < 256 * 1024) {
+          final text = utf8.decode(r.bodyBytes);
+          jsonDecode(text); // only a good file replaces the saved one
+          if (text != saved) {
+            await prefs.setString(key, text);
+            ref.invalidateSelf();
+          }
         }
+      } catch (_) {
+        // offline / no manifest yet: the saved one (or none) stays
       }
-    } catch (_) {
-      // offline / no manifest yet: the saved one (or none) stays
-    }
-  }());
-  return parse(saved);
+    }());
+  }
+
+  refresh(ArtManifest.path, artManifestCacheKey);
+  final v1 = parse(prefs.getString(artManifestCacheKey));
+  if (!v2) return v1;
+  // debug builds (Content V2 preview): the V2 WebP pictures over the V1 ones
+  refresh(ArtManifest.v2Path, artManifestV2CacheKey);
+  return v1.overlaid(parse(prefs.getString(artManifestV2CacheKey), v2: true));
 });
 
 /// Loads one picture's bytes (null = none: the fallback stays).

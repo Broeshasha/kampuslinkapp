@@ -71,7 +71,7 @@ printf '%s\n' 'begin;' "create or replace function public._push_quiet_reason(p_a
 
 echo '== 155'
 echo '-- 156 before 155 (must FAIL)'; db -f 156_TEST_NOTIF_V2_FOUNDER_DATA.sql | failed
-echo '-- 155 with the placeholder (no admin added)'; db -v ON_ERROR_STOP=1 -f 155_NOTIF_V2_FOUNDER_DATA.sql | last 2
+echo '-- 155 as shipped (founder id written in; local profile exists)'; db -v ON_ERROR_STOP=1 -f 155_NOTIF_V2_FOUNDER_DATA.sql | last 2
 echo '-- 155 with an id filled in (local copy of the file, id of local student 03)'
 sed "s/PASTE-YOUR-USER-ID-HERE/00000000-0000-0000-0000-000000000003/" 155_NOTIF_V2_FOUNDER_DATA.sql > n155_filled.sql
 db -v ON_ERROR_STOP=1 -f n155_filled.sql | last 2

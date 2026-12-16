@@ -1177,6 +1177,12 @@ class _FounderTools extends ConsumerWidget {
             onTap: () => context.go('/design'),
           ),
           _Row(
+            key: const ValueKey('me-content-v2'),
+            icon: Icons.auto_stories_outlined,
+            title: 'Content V2 preview (debug)',
+            onTap: () => context.push('/content-v2'),
+          ),
+          _Row(
             icon: Icons.layers_outlined,
             title: 'UI states (debug)',
             onTap: () => context.go('/profile/states'),
