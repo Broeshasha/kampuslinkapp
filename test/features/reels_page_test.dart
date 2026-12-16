@@ -19,6 +19,7 @@ import 'package:kampuslink/data/learning/progress_repository.dart';
 import 'package:kampuslink/data/sync/outbox_repository.dart';
 import 'package:kampuslink/features/reels/reel_cards.dart'
     show QuestionReelCard, reelLanguageFor;
+import 'package:kampuslink/features/reels/reels_checkpoint.dart';
 import 'package:kampuslink/features/reels/reels_page.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,6 +59,7 @@ Future<AppDatabase> _pump(
   double textScale = 1,
   String lang = 'en',
   Future<void> Function(AppDatabase db)? seed,
+  int start = 0,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -88,7 +90,7 @@ Future<AppDatabase> _pump(
           locale: Locale(lang),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: const ReelsPage(),
+          home: ReelsPage(start: start),
         ),
       ),
     ),
@@ -117,9 +119,9 @@ Future<void> _close(WidgetTester tester, AppDatabase db) async {
 }
 
 void main() {
-  test('feed rules: 2 cards then 1 question; at most 30', () {
+  test('feed rules: 2 cards then 1 question; finite (no hard stop at 30)', () {
     final cards = [
-      for (var i = 0; i < 40; i++)
+      for (var i = 0; i < 200; i++)
         FlashReel(cardId: i, moduleId: 1, front: 'f', back: 'b'),
     ];
     final qs = [
@@ -134,6 +136,9 @@ void main() {
     ];
     final mixed = mixReels(cards, qs);
     expect(mixed.length, reelsMaxItems);
+    // Nav V2: more than 30 (a pause every 30), still an honest end
+    expect(reelsMaxItems, greaterThan(reelsCheckpointEvery));
+    expect(reelsMaxItems, lessThanOrEqualTo(120));
     expect(mixed[2], isA<QuestionReel>());
     expect(mixed[0], isA<FlashReel>());
     expect(mixReels(const [], qs).length, 5); // questions alone still play
@@ -187,41 +192,40 @@ void main() {
     await _close(tester, db);
   });
 
-  testWidgets(
-    'C10: the WHOLE card flips: centre, the hint line, the edge',
-    (tester) async {
-      final db = await _pump(tester);
-      final card = find.byKey(const ValueKey('reel-flip'));
-      final box = tester.getRect(card);
-      // the card is big: far more than 48 x 48 dp
-      expect(box.width, greaterThanOrEqualTo(48));
-      expect(box.height, greaterThanOrEqualTo(48));
+  testWidgets('C10: the WHOLE card flips: centre, the hint line, the edge', (
+    tester,
+  ) async {
+    final db = await _pump(tester);
+    final card = find.byKey(const ValueKey('reel-flip'));
+    final box = tester.getRect(card);
+    // the card is big: far more than 48 x 48 dp
+    expect(box.width, greaterThanOrEqualTo(48));
+    expect(box.height, greaterThanOrEqualTo(48));
 
-      // 1. the hint «Tap to see the answer» itself (was dead before)
-      await tester.tap(find.text('Tap to see the answer'));
-      await tester.pumpAndSettle();
-      expect(find.text('Back of the card'), findsOneWidget);
+    // 1. the hint «Tap to see the answer» itself (was dead before)
+    await tester.tap(find.text('Tap to see the answer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Back of the card'), findsOneWidget);
 
-      // 2. back face: tap the centre (text) -> front again
-      await tester.tapAt(box.center);
-      await tester.pumpAndSettle();
-      expect(find.text('Front of the card'), findsOneWidget);
+    // 2. back face: tap the centre (text) -> front again
+    await tester.tapAt(box.center);
+    await tester.pumpAndSettle();
+    expect(find.text('Front of the card'), findsOneWidget);
 
-      // 3. the very edge of the card (12 dp inside its corner)
-      await tester.tapAt(box.topLeft + const Offset(12, 12));
-      await tester.pumpAndSettle();
-      expect(find.text('Back of the card'), findsOneWidget);
+    // 3. the very edge of the card (12 dp inside its corner)
+    await tester.tapAt(box.topLeft + const Offset(12, 12));
+    await tester.pumpAndSettle();
+    expect(find.text('Back of the card'), findsOneWidget);
 
-      // the answer buttons still answer (they are not a flip)
-      final knew = find.byKey(const ValueKey('reel-knew'));
-      expect(tester.getSize(knew).height, greaterThanOrEqualTo(48));
-      await tester.tap(knew);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('reel-saved')), findsOneWidget);
-      expect(find.text('Back of the card'), findsOneWidget);
-      await _close(tester, db);
-    },
-  );
+    // the answer buttons still answer (they are not a flip)
+    final knew = find.byKey(const ValueKey('reel-knew'));
+    expect(tester.getSize(knew).height, greaterThanOrEqualTo(48));
+    await tester.tap(knew);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reel-saved')), findsOneWidget);
+    expect(find.text('Back of the card'), findsOneWidget);
+    await _close(tester, db);
+  });
 
   testWidgets('question: the answer is saved and sent as a normal answer op', (
     tester,
@@ -328,6 +332,115 @@ void main() {
       expect(tester.takeException(), isNull);
       await _close(tester, db);
     }
+  });
+
+  // ---- Nav V2: a gentle checkpoint every 30 cards (no hard stop) ----
+
+  /// [n] reels: every 3rd a question, the rest flash cards (made-up text).
+  List<Reel> many(int n) => [
+    for (var i = 0; i < n; i++)
+      i % 3 == 2
+          ? QuestionReel(
+              questionId: 1000 + i,
+              moduleId: 3001,
+              prompt: 'Question $i?',
+              options: const ['Wrong', 'Right'],
+              correct: 1,
+              language: 'en',
+            )
+          : FlashReel(
+              cardId: 2000 + i,
+              moduleId: 3001,
+              front: 'Front $i',
+              back: 'Back $i',
+              language: 'en',
+            ),
+  ];
+
+  test('checkpoint rule: every 30, never at 0 or on the end card', () {
+    expect(isReelsCheckpoint(0, 90), isFalse);
+    expect(isReelsCheckpoint(29, 90), isFalse);
+    expect(isReelsCheckpoint(30, 90), isTrue);
+    expect(isReelsCheckpoint(60, 90), isTrue);
+    expect(isReelsCheckpoint(45, 90), isFalse);
+    expect(isReelsCheckpoint(30, 30), isFalse); // the honest end instead
+    // the quiz: 3 items of the cards just seen, questions first
+    final q = checkpointQuiz(many(30));
+    expect(q.length, reelsCheckpointQuestions);
+    expect(q.every((r) => r is QuestionReel), isTrue);
+    expect(checkpointQuiz(many(2)).length, 2); // what there is
+    expect(checkpointQuiz(const []), isEmpty);
+  });
+
+  testWidgets('checkpoint at 30 and 60; «Keep going» continues the cards', (
+    tester,
+  ) async {
+    final db = await _pump(tester, items: many(70), start: 29);
+    expect(find.byKey(const ValueKey('reels-checkpoint')), findsNothing);
+    await _next(tester); // card 31 (index 30)
+    expect(find.byKey(const ValueKey('reels-checkpoint')), findsOneWidget);
+    expect(find.text('30 done! Quick 3-question quiz?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('checkpoint-keep-going')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reels-checkpoint')), findsNothing);
+    expect(find.text('31/70'), findsOneWidget);
+    // back and forth over 30: not again
+    await tester.fling(
+      find.byKey(const ValueKey('reels-pager')),
+      const Offset(0, 500),
+      1500,
+    );
+    await tester.pumpAndSettle();
+    await _next(tester);
+    expect(find.byKey(const ValueKey('reels-checkpoint')), findsNothing);
+    // on to 60: the pause comes back once
+    for (var i = 30; i < 59; i++) {
+      await _next(tester);
+      expect(find.byKey(const ValueKey('reels-checkpoint')), findsNothing);
+    }
+    expect(find.text('60/70'), findsOneWidget);
+    await _next(tester);
+    expect(find.text('60 done! Quick 3-question quiz?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('checkpoint-keep-going')));
+    await tester.pumpAndSettle();
+    expect(find.text('61/70'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _close(tester, db);
+  });
+
+  testWidgets('checkpoint quiz: 3 questions of the cards just seen, saved', (
+    tester,
+  ) async {
+    final db = await _pump(tester, items: many(40), start: 29);
+    await _next(tester);
+    await tester.tap(find.byKey(const ValueKey('checkpoint-quiz')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reels-checkpoint-quiz')), findsOneWidget);
+    expect(find.text('1/3'), findsOneWidget);
+    // asked fresh, from the 30 just seen (questions 2, 5, 8...)
+    expect(find.text('Question 2?'), findsOneWidget);
+    for (var k = 0; k < 3; k++) {
+      final opt = find.descendant(
+        of: find.byKey(const ValueKey('reels-checkpoint-quiz')),
+        matching: find.byKey(const ValueKey('reel-opt-1')),
+      );
+      await tester.tap(opt);
+      await tester.pumpAndSettle();
+      if (k < 2) {
+        await tester.tap(find.byKey(const ValueKey('checkpoint-next')));
+        await tester.pumpAndSettle();
+        expect(find.text('${k + 2}/3'), findsOneWidget);
+      }
+    }
+    // the answers are kept like any other answer
+    final ops = await _ops(db);
+    expect(ops.where((o) => o.$1 == 'answer').length, 3);
+    await tester.tap(find.byKey(const ValueKey('checkpoint-back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reels-checkpoint-quiz')), findsNothing);
+    expect(find.text('31/40'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _close(tester, db);
   });
 
   test('Arabic text is laid out right to left in any app language', () {

@@ -375,6 +375,8 @@ class _TopBar extends StatelessWidget {
           if (avatarId != null)
             IconButton(
               key: const ValueKey('home-avatar'),
+              // Nav V2: the profile (no Me tab any more)
+              tooltip: FhemtStrings.of(context).tabMe,
               onPressed: onAvatar,
               icon: FhemtAvatar(id: avatarId!, size: 32),
             ),

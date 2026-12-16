@@ -62,8 +62,8 @@ import 'splash_page.dart';
 int _id(GoRouterState state, String name) =>
     int.tryParse(state.pathParameters[name] ?? '') ?? 0;
 
-/// Tab branches (AppTab: Home / Study / Play / Reels / Me; the nav bar
-/// shows the server's list) + onboarding gate. The gate
+/// Tab branches (AppTab: Home / Study / Play / Reels; the nav bar shows
+/// the server's list; the profile is a page above them) + onboarding gate. The gate
 /// sends you INTO onboarding (or splash while checking), and OUT of it once it is finished on this device.
 final routerProvider = Provider<GoRouter>((ref) {
   final rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -121,8 +121,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (kDebugMode)
         GoRoute(
           path: '/design',
-          builder: (context, _) =>
-              DesignGalleryPage(onClose: () => context.go('/profile')),
+          builder: (context, _) => DesignGalleryPage(
+            onClose: () =>
+                context.canPop() ? context.pop() : context.go('/home'),
+          ),
         ),
       // Content V2 preview (docs/claude/CONTENT_V2_BUILD.md): debug builds only.
       if (kDebugMode)
@@ -208,6 +210,47 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => QuestionPage(
           questionId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
         ),
+      ),
+      // Nav V2 (founder 16 Dec): no Me tab. The profile (everything Me had:
+      // settings, notifications, founder rows) is a page above the tabs,
+      // opened by the round avatar at the top of each tab
+      // (lib/features/profile/profile_button.dart). Old links (/profile,
+      // /profile/notifications from a push, /profile/settings...) still
+      // open it; Back returns to the tab.
+      // a short link some messages / old notes used for the Me tab
+      GoRoute(path: '/me', redirect: (_, _) => '/profile'),
+      GoRoute(
+        path: '/profile',
+        builder: (_, _) => const ProfilePage(),
+        routes: [
+          // Me -> Settings: every old Profile function
+          GoRoute(path: 'settings', builder: (_, _) => const MeSettingsPage()),
+          // Debug-only page (the button exists only in debug runs).
+          GoRoute(path: 'saved', builder: (_, _) => const SavedCardsPage()),
+          GoRoute(path: 'downloads', builder: (_, _) => const DownloadsPage()),
+          // Notifications V2: the old local reminder settings are
+          // hidden in this build (old links land on the new screen)
+          GoRoute(
+            path: 'reminders',
+            redirect: (_, _) =>
+                ref.read(notifV2Provider) ? '/profile/notifications' : null,
+            builder: (_, _) => const RemindersPage(),
+          ),
+          GoRoute(
+            path: 'notifications',
+            builder: (_, _) => const NotifSettingsPage(),
+          ),
+          // University = FROZEN (founder, Dec 2026): no speciality
+          // change any more; old links land on Settings (read-only
+          // "My studies" there).
+          GoRoute(path: 'studies', redirect: (_, _) => '/profile/settings'),
+          GoRoute(path: 'states', builder: (_, _) => const StatesDemoPage()),
+          GoRoute(
+            path: 'renderer',
+            builder: (_, _) => const RendererPreviewPage(),
+          ),
+          GoRoute(path: 'math-audit', builder: (_, _) => const MathAuditPage()),
+        ],
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) =>
@@ -302,68 +345,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(path: '/play', builder: (_, _) => const PlayPage()),
             ],
           ),
-          // the old Reels tab: only when the server lists "reels" in
-          // nav_tabs (rollback); the page is the same as /reels
+          // Nav V2 (founder 16 Dec): the Reels tab (today's feed, the same
+          // swipe cards as /reels, no close button; checkpoint every 30)
           StatefulShellBranch(
             observers: [shellObservers.tabs[AppTab.reels.branch]],
             routes: [
-              GoRoute(path: '/reels-tab', builder: (_, _) => const ReelsPage()),
-            ],
-          ),
-          StatefulShellBranch(
-            observers: [shellObservers.tabs[AppTab.me.branch]],
-            routes: [
               GoRoute(
-                path: '/profile',
-                builder: (_, _) => const ProfilePage(),
-                routes: [
-                  // Me -> Settings: every old Profile function
-                  GoRoute(
-                    path: 'settings',
-                    builder: (_, _) => const MeSettingsPage(),
-                  ),
-                  // Debug-only page (the button exists only in debug runs).
-                  GoRoute(
-                    path: 'saved',
-                    builder: (_, _) => const SavedCardsPage(),
-                  ),
-                  GoRoute(
-                    path: 'downloads',
-                    builder: (_, _) => const DownloadsPage(),
-                  ),
-                  // Notifications V2: the old local reminder settings are
-                  // hidden in this build (old links land on the new screen)
-                  GoRoute(
-                    path: 'reminders',
-                    redirect: (_, _) => ref.read(notifV2Provider)
-                        ? '/profile/notifications'
-                        : null,
-                    builder: (_, _) => const RemindersPage(),
-                  ),
-                  GoRoute(
-                    path: 'notifications',
-                    builder: (_, _) => const NotifSettingsPage(),
-                  ),
-                  // University = FROZEN (founder, Dec 2026): no speciality
-                  // change any more; old links land on Settings (read-only
-                  // "My studies" there).
-                  GoRoute(
-                    path: 'studies',
-                    redirect: (_, _) => '/profile/settings',
-                  ),
-                  GoRoute(
-                    path: 'states',
-                    builder: (_, _) => const StatesDemoPage(),
-                  ),
-                  GoRoute(
-                    path: 'renderer',
-                    builder: (_, _) => const RendererPreviewPage(),
-                  ),
-                  GoRoute(
-                    path: 'math-audit',
-                    builder: (_, _) => const MathAuditPage(),
-                  ),
-                ],
+                path: '/reels-tab',
+                builder: (_, _) => const ReelsPage(asTab: true),
               ),
             ],
           ),
@@ -405,7 +394,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   pendingPushRoute.addListener(openPush);
   notifTapRoute.addListener(openPush);
   final stored = readPendingRoute(prefs, DateTime.now());
-  if (stored != null && notifTapRoute.value == null) notifTapRoute.value = stored;
+  if (stored != null && notifTapRoute.value == null) {
+    notifTapRoute.value = stored;
+  }
   openPush();
   // a challenge link known after Home is shown (install referrer): open it
   void openLink() {

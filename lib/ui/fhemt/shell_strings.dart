@@ -94,4 +94,25 @@ class ShellStrings {
 
   // NEEDS NATIVE CHECK: "Explanation"
   String get reelExplanation => _t('الشرح', 'Explication', 'Explanation');
+
+  // ---- Nav V2 (founder 16 Dec): the Reels checkpoint every 30 cards ----
+  // No pressure, no guilt: the student may always keep going.
+
+  // NEEDS NATIVE CHECK: "30 done! Quick 3-question quiz?"
+  String checkpointTitle(int done) => _t(
+    'أنهيت $done! اختبار سريع من 3 أسئلة؟',
+    '$done de faites ! Un petit quiz de 3 questions ?',
+    '$done done! Quick 3-question quiz?',
+  );
+
+  // NEEDS NATIVE CHECK: "Quick quiz" (button)
+  String get checkpointQuiz =>
+      _t('اختبار سريع', 'Petit quiz', 'Quick quiz');
+
+  // NEEDS NATIVE CHECK: "Keep going" (button: back to the cards)
+  String get checkpointKeepGoing => _t('واصل', 'Continuer', 'Keep going');
+
+  // NEEDS NATIVE CHECK: "Back to the cards" (end of the quick quiz)
+  String get checkpointBack =>
+      _t('العودة إلى البطاقات', 'Retour aux cartes', 'Back to the cards');
 }

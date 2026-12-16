@@ -16,7 +16,8 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.byIcon(Icons.account_circle_outlined));
+    // Nav V2: the profile is the avatar at the top (no Me tab)
+    await tester.tap(find.byKey(const ValueKey('profile-avatar')));
     await tester.pumpAndSettle();
     // new Me (5 Dec): the language picker is in Settings, behind the gear
     await tester.tap(find.byKey(const ValueKey('me-settings-icon')));

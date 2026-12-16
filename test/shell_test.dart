@@ -14,11 +14,11 @@ const screens = [
   Size(1280, 800),
 ];
 
-/// Unselected icons of the 4 tabs (Home / Study / Play / Me, brief A).
+/// Unselected icons of the 4 tabs (Nav V2: Home / Study / Reels / Play).
 const tabIcons = [
   Icons.menu_book_outlined,
   Icons.sports_esports_outlined,
-  Icons.account_circle_outlined,
+  Icons.video_library_outlined,
   Icons.home_outlined,
 ];
 
@@ -38,6 +38,12 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
+        // Nav V2: the profile from the avatar fits too
+        await tester.tap(find.byKey(const ValueKey('profile-avatar')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byKey(const ValueKey('me-back')));
+        await tester.pumpAndSettle();
         if (size.width < 600) {
           expect(find.byType(FhemtNavBar), findsOneWidget);
         } else {

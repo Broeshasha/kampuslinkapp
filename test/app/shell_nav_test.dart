@@ -8,6 +8,7 @@ import 'package:kampuslink/app/app_shell.dart';
 import 'package:kampuslink/app/router.dart';
 import 'package:kampuslink/app/shell_tabs.dart';
 import 'package:kampuslink/data/resume/resume_store.dart';
+import 'package:kampuslink/features/notif_v2/notif_settings_page.dart';
 import 'package:kampuslink/features/play/play_page.dart';
 import 'package:kampuslink/features/profile/profile_page.dart';
 import 'package:kampuslink/features/reels/reels_page.dart';
@@ -29,7 +30,7 @@ void _phone(WidgetTester tester) {
 
 void main() {
   testWidgets(
-    'the shell has 4 tabs: Home / Study / Play / Me (Home v2 brief A)',
+    'the shell has 4 tabs: Home / Study / Reels / Play (Nav V2, no Me tab)',
     (tester) async {
       _phone(tester);
       await pumpApp(tester);
@@ -37,8 +38,8 @@ void main() {
       expect(fhemtTabs(const FhemtStrings('en')).map((t) => t.label), [
         'Home',
         'Study',
+        'Reels',
         'Play',
-        'Me',
       ]);
       // the 4 tab buttons (Semantics hint "i/4")
       for (var i = 1; i <= 4; i++) {
@@ -49,8 +50,8 @@ void main() {
           findsOneWidget,
         );
       }
-      // no Reels tab any more
-      expect(find.byIcon(Icons.video_library_outlined), findsNothing);
+      // no Me tab any more: the profile is the avatar
+      expect(find.byIcon(Icons.account_circle_outlined), findsNothing);
       await tester.tap(find.byIcon(Icons.sports_esports_outlined));
       await tester.pumpAndSettle();
       expect(find.byType(PlayPage), findsOneWidget);
@@ -67,11 +68,124 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.byIcon(Icons.account_circle_outlined));
+      // the Reels tab: today's cards inside the shell, nav bar kept,
+      // no close button
+      await tester.tap(find.byIcon(Icons.video_library_outlined));
       await tester.pumpAndSettle();
-      expect(find.byType(ProfilePage), findsOneWidget);
+      expect(find.byType(ReelsPage), findsOneWidget);
+      expect(tester.widget<ReelsPage>(find.byType(ReelsPage)).asTab, isTrue);
+      expect(find.byType(FhemtNavBar), findsOneWidget);
+      expect(find.byKey(const ValueKey('reels-close')), findsNothing);
+      expect(
+        _router(tester).routerDelegate.currentConfiguration.uri.path,
+        '/reels-tab',
+      );
     },
   );
+
+  testWidgets('the avatar opens the profile; Back returns to the tab', (
+    tester,
+  ) async {
+    _phone(tester);
+    await pumpApp(tester);
+    for (final tab in [Icons.home_outlined, Icons.sports_esports_outlined]) {
+      if (find.byIcon(tab).evaluate().isNotEmpty) {
+        await tester.tap(find.byIcon(tab));
+        await tester.pumpAndSettle();
+      }
+      final avatar = find.byKey(const ValueKey('profile-avatar'));
+      expect(avatar, findsOneWidget);
+      await tester.tap(avatar);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfilePage), findsOneWidget);
+      // above the tabs: no nav bar, a back arrow
+      expect(find.byType(FhemtNavBar), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('me-back')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfilePage), findsNothing);
+      expect(find.byType(FhemtNavBar), findsOneWidget);
+    }
+    // the Study tab has it too
+    await tester.tap(find.byIcon(Icons.menu_book_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('profile-avatar')), findsOneWidget);
+    // system Back from the profile also returns to the tab
+    await tester.tap(find.byKey(const ValueKey('profile-avatar')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsNothing);
+    expect(
+      _router(tester).routerDelegate.currentConfiguration.uri.path,
+      '/modules',
+    );
+  });
+
+  testWidgets('old Me links still work (/me, /profile, push targets)', (
+    tester,
+  ) async {
+    _phone(tester);
+    await pumpApp(tester);
+    final r = _router(tester);
+    // a notification tap pushes its route: settings above Home, Back = Home
+    unawaited(r.push('/profile/notifications'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FhemtNavBar), findsNothing);
+    expect(find.byType(NotifSettingsPage), findsOneWidget);
+    r.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(FhemtNavBar), findsOneWidget);
+    // the old /me short link and a cold-start /profile
+    r.go('/me');
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsOneWidget);
+    expect(r.routerDelegate.currentConfiguration.uri.path, '/profile');
+    // nothing below it: Back lands on Home, never outside the app
+    await tester.tap(find.byKey(const ValueKey('me-back')));
+    await tester.pumpAndSettle();
+    expect(r.routerDelegate.currentConfiguration.uri.path, '/home');
+    expect(find.byType(FhemtNavBar), findsOneWidget);
+    // settings from the profile: pushed, Back = the profile
+    r.go('/profile');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('me-settings-icon')));
+    await tester.pumpAndSettle();
+    expect(find.byType(MeSettingsPage), findsOneWidget);
+    r.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsOneWidget);
+    // university "studies" still lands on settings
+    r.go('/profile/studies');
+    await tester.pumpAndSettle();
+    expect(r.routerDelegate.currentConfiguration.uri.path, '/profile/settings');
+    expect(find.byType(MeSettingsPage), findsOneWidget);
+  });
+
+  testWidgets('laptop: the rail has the same 4 tabs and the avatar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1366, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    expect(rail.destinations.length, 4);
+    expect(find.byType(FhemtNavBar), findsNothing);
+    final avatar = find.byKey(const ValueKey('profile-avatar'));
+    expect(avatar, findsOneWidget);
+    // top end of the screen
+    expect(tester.getCenter(avatar).dy, lessThan(100));
+    await tester.tap(avatar);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('me-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.video_library_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReelsPage), findsOneWidget);
+    expect(find.byType(NavigationRail), findsOneWidget);
+  });
 
   testWidgets('Reels is a full-screen page (/reels), never an empty screen', (
     tester,
@@ -124,11 +238,7 @@ void main() {
     await c
         .read(resumeProvider.notifier)
         .started(
-          ResumeItem(
-            kind: ResumeKind.cards,
-            moduleId: 0,
-            at: DateTime.now(),
-          ),
+          ResumeItem(kind: ResumeKind.cards, moduleId: 0, at: DateTime.now()),
         );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('resume-bar')), findsOneWidget);
@@ -210,10 +320,10 @@ void main() {
               .first,
         )
         .push(
-      MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(body: Text('map')),
-      ),
-    );
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('map')),
+          ),
+        );
     await tester.pumpAndSettle();
     expect(find.text('map'), findsOneWidget);
     expect(find.byType(FhemtNavBar), findsNothing);

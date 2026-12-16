@@ -48,7 +48,8 @@ class FhemtStrings {
   String get tabStudy => _t('الدراسة', 'Étudier', 'Study');
   // العب = "play" (the Play tab: games, Night Battle, league).
   String get tabPlay => _t('العب', 'Jouer', 'Play');
-  // مقاطع = "clips" (the Reels tab).
+  // مقاطع = "clips" (the Reels tab; Nav V2 16 Dec: a bottom tab again).
+  // NEEDS NATIVE CHECK: ar مقاطع / fr Reels as a tab name.
   String get tabReels => _t('مقاطع', 'Reels', 'Reels');
   // حسابي = "my account".
   String get tabMe => _t('حسابي', 'Moi', 'Me');

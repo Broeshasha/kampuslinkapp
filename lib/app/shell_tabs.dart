@@ -11,10 +11,12 @@ enum AppTab {
   home('/home'),
   study('/modules'),
   play('/play'),
-  // Reels is a full-screen page now (/reels, Home v2 brief A); this branch
-  // only exists so the server can bring the old Reels tab back
-  // (nav_tabs = ["home","study","reels","me"]) without a new app.
+  // Nav V2 (founder 16 Dec): Reels is a tab again (the same light swipe
+  // cards); /reels stays the full-screen page for one subject / chapter.
   reels('/reels-tab'),
+  // Nav V2: never a tab and not a router branch any more. The profile
+  // opens from the round avatar at the top of each tab (/profile, a page
+  // above the tabs). Kept so old names in nav_tabs are understood.
   me('/profile');
 
   const AppTab(this.path);
@@ -22,7 +24,7 @@ enum AppTab {
   /// Root location of the tab's branch.
   final String path;
 
-  /// Router branch index of this tab.
+  /// Router branch index of this tab ([me] has none).
   int get branch => index;
 
   static AppTab? byName(String name) {
@@ -34,19 +36,21 @@ enum AppTab {
   }
 }
 
-/// The local default (Home v2 brief A): Home · Study · Play · Me.
-const defaultShellTabs = [AppTab.home, AppTab.study, AppTab.play, AppTab.me];
+/// The local default (Nav V2, founder 16 Dec): Home · Study · Reels · Play.
+const defaultShellTabs = [AppTab.home, AppTab.study, AppTab.reels, AppTab.play];
 
-/// The app_config key (catalog.config) with the tab list.
+/// The app_config key (catalog.config) with the tab list, e.g.
+/// ["home","study","reels","play"]. Read from the catalog the phone keeps
+/// (no extra server call); a change shows on the next start / sync.
 const navTabsKey = 'nav_tabs';
 
 /// Most tabs a phone pill can hold.
 const maxShellTabs = 5;
 
 /// The server's tab list -> the tabs to show. Accepts a JSON list
-/// (["home","study","play","me"]) or the same list as a JSON string.
-/// Unknown names and repeats are ignored; Home is always first and Me
-/// always last; fewer than 3 tabs or anything unreadable = the default.
+/// (["home","study","reels","play"]) or the same list as a JSON string.
+/// Unknown names, repeats and "me" (the avatar now) are ignored; Home is
+/// always first; fewer than 2 tabs or anything unreadable = the default.
 List<AppTab> parseShellTabs(Object? value) {
   var v = value;
   if (v is String) {
@@ -57,19 +61,15 @@ List<AppTab> parseShellTabs(Object? value) {
     }
   }
   if (v is! List) return defaultShellTabs;
-  final middle = <AppTab>[];
+  final rest = <AppTab>[];
   for (final item in v) {
     if (item is! String) continue;
     final t = AppTab.byName(item);
     if (t == null || t == AppTab.home || t == AppTab.me) continue;
-    if (!middle.contains(t)) middle.add(t);
+    if (!rest.contains(t)) rest.add(t);
   }
-  final out = [
-    AppTab.home,
-    ...middle.take(maxShellTabs - 2),
-    AppTab.me,
-  ];
-  return out.length < 3 ? defaultShellTabs : out;
+  final out = [AppTab.home, ...rest.take(maxShellTabs - 1)];
+  return out.length < 2 ? defaultShellTabs : out;
 }
 
 /// The tabs of the nav bar (server list, else the default; offline = the

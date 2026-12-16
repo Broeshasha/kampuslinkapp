@@ -210,6 +210,7 @@ Future<(AppDatabase, Completer<Uint8List>)> pumpShotScreen(
   Size size,
   String lang, {
   bool nbTonight = true,
+  List<Override> extra = const [],
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -227,6 +228,7 @@ Future<(AppDatabase, Completer<Uint8List>)> pumpShotScreen(
     extra: (p, db) => [
       ..._servers(p, db),
       if (!sc.guest) phase2FlagsProvider.overrideWithValue(_flags),
+      ...extra,
     ],
   );
   await sc.then?.call(t, lang);

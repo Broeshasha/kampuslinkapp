@@ -39,6 +39,7 @@ import '../../ui/celebration_burst.dart';
 import '../cases/case_models.dart';
 import '../cases/case_set_view.dart';
 import '../cases/report_sheet.dart';
+import '../profile/profile_button.dart';
 import '../profile/semester_sheet.dart';
 import '../profile/share_app.dart';
 import 'feed_rail.dart';
@@ -60,7 +61,11 @@ class HomePage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     if (!ref.watch(isSignedInProvider)) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.appTitle)),
+        appBar: AppBar(
+          title: Text(l10n.appTitle),
+          // Nav V2: the profile (sign-in, settings) behind the avatar
+          actions: const [ProfileAvatarButton()],
+        ),
         body: ComingSoon(icon: Icons.auto_awesome, title: l10n.splashTagline),
       );
     }
@@ -125,6 +130,8 @@ class _HomeTop extends ConsumerWidget {
                         ref.read(feedQueueProvider.notifier).shuffle(),
                     icon: Icon(Icons.shuffle_rounded, color: kc.textPrimary),
                   ),
+                  // Nav V2: the profile (no Me tab any more)
+                  const ProfileAvatarButton(),
                 ],
               ),
             ),

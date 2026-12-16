@@ -1,6 +1,7 @@
 import '../../data/notif_v2/notif_admin.dart' show isNotifAdminProvider;
 import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
 import '../notif_v2/notif_settings_page.dart' show NotifSettingsTile;
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,6 +89,21 @@ class MeAvatar extends Notifier<int?> {
 
 final meAvatarProvider = NotifierProvider<MeAvatar, int?>(MeAvatar.new);
 
+/// The avatar shown for the student: the picked one, else the one drawn
+/// from the username (the same rule as the profile header). Never a name.
+/// Nav V2: the round button at the top of every tab.
+final shownAvatarProvider = Provider<int>((ref) {
+  final picked = ref.watch(meAvatarProvider);
+  if (picked != null) return picked;
+  final stats = ref.watch(serverStatsProvider).value;
+  final email = switch (ref.watch(sessionProvider)) {
+    AsyncData(:final value) => value?.user.email ?? '',
+    _ => '',
+  };
+  final username = '${stats?['username'] ?? ''}';
+  return avatarFor(username.isEmpty ? email : username);
+});
+
 int avatarFor(String name) =>
     name.codeUnits.fold<int>(0, (a, b) => (a * 31 + b) & 0x7fffffff) %
     avatarIcons.length;
@@ -120,19 +136,30 @@ class ProfilePage extends ConsumerWidget {
       ],
       const _SettingsEntry(),
     ];
-    return FhemtFrame(
-      child: Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: ListView(
-            key: const ValueKey('me-list'),
-            padding: const EdgeInsets.fromLTRB(
-              KSpace.lg,
-              0,
-              KSpace.lg,
-              KSpace.xxl,
+    // Nav V2: a page above the tabs. Opened from a link with nothing
+    // below it (cold start, website), Back lands on Home, never outside.
+    return PopScope(
+      canPop: GoRouter.maybeOf(context)?.canPop() ?? true,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) closeProfile(context);
+      },
+      child: FhemtFrame(
+        child: Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: ListView(
+              key: const ValueKey('me-list'),
+              padding: const EdgeInsets.fromLTRB(
+                KSpace.lg,
+                0,
+                KSpace.lg,
+                KSpace.xxl,
+              ),
+              children: [
+                for (final c in children)
+                  MaxWidth(maxWidth: KBreakpoints.formMaxWidth, child: c),
+              ],
             ),
-            children: [for (final c in children) MaxWidth(maxWidth: KBreakpoints.formMaxWidth, child: c)],
           ),
         ),
       ),
@@ -140,7 +167,19 @@ class ProfilePage extends ConsumerWidget {
   }
 }
 
-/// Screen title + the settings gear (the only header icon).
+/// Back from the profile: to the tab it was opened from, or Home.
+void closeProfile(BuildContext context) {
+  final router = GoRouter.maybeOf(context);
+  if (router == null) return;
+  if (router.canPop()) {
+    router.pop();
+  } else {
+    router.go('/home');
+  }
+}
+
+/// Back arrow (Nav V2: a page above the tabs), screen title + the settings
+/// gear.
 class _TopBar extends StatelessWidget {
   const _TopBar({required this.title});
 
@@ -154,6 +193,14 @@ class _TopBar extends StatelessWidget {
       height: 64,
       child: Row(
         children: [
+          IconButton(
+            key: const ValueKey('me-back'),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onPressed: () => closeProfile(context),
+            // mirrors itself in Arabic (matchTextDirection)
+            icon: Icon(Icons.arrow_back_rounded, color: fc.text),
+          ),
+          const SizedBox(width: KSpace.xs),
           Expanded(
             child: Text(
               title,
@@ -165,7 +212,7 @@ class _TopBar extends StatelessWidget {
           IconButton(
             key: const ValueKey('me-settings-icon'),
             tooltip: l10n.settingsTitle,
-            onPressed: () => context.go('/profile/settings'),
+            onPressed: () => context.push('/profile/settings'),
             icon: Icon(Icons.settings_outlined, color: fc.text),
           ),
         ],
@@ -773,11 +820,7 @@ class _BacJourney extends ConsumerWidget {
                         children: [
                           Row(
                             children: [
-                              Icon(
-                                sub.icon,
-                                size: 16,
-                                color: fc.subject(sub),
-                              ),
+                              Icon(sub.icon, size: 16, color: fc.subject(sub)),
                               const SizedBox(width: KSpace.xs + 2),
                               Expanded(
                                 child: Text(
@@ -837,14 +880,14 @@ class _Library extends ConsumerWidget {
               '$count',
               style: FType.number(15, color: fc.textSoft),
             ),
-            onTap: () => context.go('/profile/saved'),
+            onTap: () => context.push('/profile/saved'),
           ),
           _Row(
             key: const ValueKey('me-downloads'),
             icon: Icons.download_for_offline_rounded,
             iconColour: fc.brandText,
             title: l10n.downloadsTitle,
-            onTap: () => context.go('/profile/downloads'),
+            onTap: () => context.push('/profile/downloads'),
           ),
         ],
       ),
@@ -864,7 +907,7 @@ class _SettingsEntry extends StatelessWidget {
           key: const ValueKey('me-settings'),
           icon: Icons.settings_rounded,
           title: l10n.settingsTitle,
-          onTap: () => context.go('/profile/settings'),
+          onTap: () => context.push('/profile/settings'),
         ),
       ],
     );
@@ -1015,7 +1058,10 @@ class MeSettingsPage extends ConsumerWidget {
             KSpace.lg,
             KSpace.xxl * 2,
           ),
-          children: [for (final c in children) MaxWidth(maxWidth: KBreakpoints.formMaxWidth, child: c)],
+          children: [
+            for (final c in children)
+              MaxWidth(maxWidth: KBreakpoints.formMaxWidth, child: c),
+          ],
         ),
       ),
     );
@@ -1185,7 +1231,7 @@ class _FounderTools extends ConsumerWidget {
           _Row(
             icon: Icons.palette_outlined,
             title: 'Design gallery, Phase 2 (debug)',
-            onTap: () => context.go('/design'),
+            onTap: () => context.push('/design'),
           ),
           _Row(
             key: const ValueKey('me-content-v2'),
@@ -1196,17 +1242,17 @@ class _FounderTools extends ConsumerWidget {
           _Row(
             icon: Icons.layers_outlined,
             title: 'UI states (debug)',
-            onTap: () => context.go('/profile/states'),
+            onTap: () => context.push('/profile/states'),
           ),
           _Row(
             icon: Icons.text_fields_rounded,
             title: 'Renderer preview (debug)',
-            onTap: () => context.go('/profile/renderer'),
+            onTap: () => context.push('/profile/renderer'),
           ),
           _Row(
             icon: Icons.functions_rounded,
             title: 'Math audit (debug)',
-            onTap: () => context.go('/profile/math-audit'),
+            onTap: () => context.push('/profile/math-audit'),
           ),
         ],
       ],

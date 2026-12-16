@@ -107,7 +107,7 @@ void main() {
           ),
         ),
         bottomNavigationBar: _bottom(
-          2,
+          3, // Play (Nav V2: Home · Study · Reels · Play)
           ResumeItem(
             kind: ResumeKind.lesson,
             moduleId: 3004,

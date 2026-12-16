@@ -23,7 +23,9 @@ import '../../ui/states.dart';
 import '../cases/report_sheet.dart' show showReportMistake;
 import '../daily5/fhemt_frame.dart';
 import '../home/study_activity.dart';
+import '../profile/profile_button.dart';
 import 'reel_cards.dart';
+import 'reels_checkpoint.dart';
 
 /// Reels (Phase 2) before the videos exist: a vertical, full-screen pager
 /// of real flash cards and lesson questions from the phone (works offline).
@@ -31,12 +33,19 @@ import 'reel_cards.dart';
 /// honestly; never an empty screen. Home v2 (brief A): not a tab any more,
 /// a full-screen page (/reels) opened for today's feed or for one subject /
 /// chapter ([scope]), at card [start] (resume bar).
+///
+/// Nav V2 (founder 16 Dec): also the Reels TAB ([asTab]: today's feed, no
+/// close button, the profile avatar at the top end). A pause every 30
+/// cards (reels_checkpoint.dart) instead of the old hard stop at 30.
 class ReelsPage extends ConsumerWidget {
-  const ReelsPage({super.key, this.scope, this.start = 0});
+  const ReelsPage({super.key, this.scope, this.start = 0, this.asTab = false});
 
   /// null = today's feed.
   final ReelScope? scope;
   final int start;
+
+  /// The bottom-bar tab (no close button: the nav bar is the way out).
+  final bool asTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,6 +62,7 @@ class ReelsPage extends ConsumerWidget {
         child: ReelsPager(
           reels: value,
           start: start,
+          asTab: asTab,
           resume: ResumeItem(
             kind: ResumeKind.cards,
             moduleId: scope?.moduleId ?? 0,
@@ -71,12 +81,21 @@ class ReelsPage extends ConsumerWidget {
         body: Stack(
           children: [
             body,
-            // full screen now: one way out (48 dp), top start corner
-            PositionedDirectional(
-              top: MediaQuery.paddingOf(context).top,
-              start: 0,
-              child: const _ReelsClose(),
-            ),
+            // full screen: one way out (48 dp), top start corner (the tab
+            // has the nav bar instead)
+            if (!asTab)
+              PositionedDirectional(
+                top: MediaQuery.paddingOf(context).top,
+                start: 0,
+                child: const _ReelsClose(),
+              )
+            // the tab with no cards yet: the avatar still opens the profile
+            else if (async.value?.isEmpty ?? async.hasError)
+              PositionedDirectional(
+                top: MediaQuery.paddingOf(context).top + KSpace.xs,
+                end: KSpace.xs,
+                child: const ProfileAvatarButton(),
+              ),
           ],
         ),
       ),
@@ -111,9 +130,13 @@ class ReelsPager extends ConsumerStatefulWidget {
     required this.reels,
     this.start = 0,
     this.resume,
+    this.asTab = false,
   });
 
   final List<Reel> reels;
+
+  /// The Reels tab: no close button in the title bar, the avatar at the end.
+  final bool asTab;
 
   /// First card shown (the resume bar brings the student back here).
   final int start;
@@ -133,6 +156,9 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
   /// The card under the finger (mid-swipe): only the «3/30» counter
   /// listens, the pager is not rebuilt (swipe kit, founder 9 Dec).
   late final _at = ValueNotifier<int>(_start);
+
+  /// Checkpoints already offered in this session (reel index: 30, 60...).
+  final _checkpoints = <int>{};
 
   /// reel id -> choice (question) / 1 knew it, 0 again (card). From the
   /// phone at start, then updated as the student answers.
@@ -154,12 +180,30 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
 
   /// After the swipe has settled (never in its frames): the resume bar.
   void _settled(int i) {
+    _checkpoint(i);
     final r = widget.resume;
     if (r == null) return;
     final resume = ref.read(resumeProvider.notifier);
     // the honest end = the session is finished: gone from the resume bar
     unawaited(
       i >= widget.reels.length ? resume.finished(r) : resume.moved(r, i),
+    );
+  }
+
+  /// Every 30 cards: «30 done! Quick 3-question quiz?» (once per mark;
+  /// swiping back and forth does not bring it again).
+  void _checkpoint(int i) {
+    if (!isReelsCheckpoint(i, widget.reels.length)) return;
+    if (!_checkpoints.add(i)) return;
+    final from = i - reelsCheckpointEvery < 0 ? 0 : i - reelsCheckpointEvery;
+    unawaited(
+      showReelsCheckpoint(
+        context,
+        done: i,
+        quiz: checkpointQuiz(widget.reels.sublist(from, i)),
+        card: (context, r, onNext) =>
+            _card(r, moduleAccent(r.moduleId), quiz: true, onNext: onNext),
+      ),
     );
   }
 
@@ -224,22 +268,29 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
     }
   }
 
-  Widget _card(Reel r, Color accent) => switch (r) {
+  /// [quiz] = the checkpoint's quick quiz: asked fresh (not shown as
+  /// answered), the answer saved like any other.
+  Widget _card(
+    Reel r,
+    Color accent, {
+    bool quiz = false,
+    VoidCallback? onNext,
+  }) => switch (r) {
     FlashReel() => FlashReelCard(
-      key: ValueKey(r.id),
+      key: ValueKey('${quiz ? 'quiz-' : ''}${r.id}'),
       reel: r,
       accent: accent,
-      saved: _answers[r.id],
+      saved: quiz ? null : _answers[r.id],
       onAnswer: (knewIt) => _answerCard(r, knewIt),
-      onNext: _next,
+      onNext: onNext ?? _next,
     ),
     QuestionReel() => QuestionReelCard(
-      key: ValueKey(r.id),
+      key: ValueKey('${quiz ? 'quiz-' : ''}${r.id}'),
       reel: r,
       accent: accent,
-      saved: _answers[r.id],
+      saved: quiz ? null : _answers[r.id],
       onAnswer: (choice) => _answerQuestion(r, choice),
-      onNext: _next,
+      onNext: onNext ?? _next,
     ),
     // The video player slots in here (never reached: the feed drops
     // videos while reelsVideosEnabled is false).
@@ -302,9 +353,9 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
           // Title bar over the feed: name + offline note + position.
           PositionedDirectional(
             top: top + KSpace.sm,
-            // after the close button (48 dp)
-            start: 48 + KSpace.xs,
-            end: KSpace.lg,
+            // after the close button (48 dp); the tab has none
+            start: widget.asTab ? KSpace.lg : 48 + KSpace.xs,
+            end: widget.asTab ? KSpace.xs : KSpace.lg,
             child: Row(
               children: [
                 Text(s.tabReels, style: FType.title.copyWith(color: fc.text)),
@@ -332,6 +383,8 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
                         )
                       : const SizedBox.shrink(),
                 ),
+                // Nav V2: the profile from the Reels tab too
+                if (widget.asTab) const ProfileAvatarButton(dense: true),
               ],
             ),
           ),

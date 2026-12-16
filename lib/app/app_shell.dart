@@ -69,8 +69,9 @@ class ShellObservers {
   bool fullScreen(int tab) => tabs[tab].depth.value > 1;
 }
 
-/// The tab frame (Phase 2; Home v2 brief A): Home / Study / Play / Me by
+/// The tab frame (Nav V2, founder 16 Dec): Home / Study / Reels / Play by
 /// default, the list itself from the server (nav_tabs, [shellTabsProvider]).
+/// No Me tab: the profile opens from the avatar at the top of each tab.
 /// compact (<600): the floating Fhemt pill (icons, the active tab named)
 /// with the resume bar above it. medium: rail with labels. expanded
 /// (>=840): extended rail.
@@ -117,6 +118,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
     void goVisible(int i) => _go(visible[i].branch);
     final depth = widget.observers.tabs[_shell.currentIndex].depth;
+    // Nav V2: on the Reels tab the cards are on screen: no «Continue cards»
+    final onReels = _shell.currentIndex == AppTab.reels.branch;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -139,6 +142,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     ? null
                     : _BottomBar(
                         hide: _hide,
+                        resume: !onReels,
                         tabs: visible,
                         selectedIndex: selected,
                         onSelected: goVisible,
@@ -211,7 +215,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                       ValueListenableBuilder<int>(
                         valueListenable: depth,
                         builder: (context, _, _) =>
-                            widget.observers.fullScreen(_shell.currentIndex)
+                            onReels ||
+                                widget.observers.fullScreen(
+                                  _shell.currentIndex,
+                                )
                             ? const SizedBox.shrink()
                             : const Padding(
                                 padding: EdgeInsets.only(top: KSpace.sm),
@@ -238,12 +245,16 @@ class _AppShellState extends ConsumerState<AppShell> {
 class _BottomBar extends ConsumerWidget {
   const _BottomBar({
     required this.hide,
+    this.resume = true,
     required this.tabs,
     required this.selectedIndex,
     required this.onSelected,
   });
 
   final NavHideController hide;
+
+  /// false on the Reels tab (the cards are already on screen).
+  final bool resume;
   final List<AppTab> tabs;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
@@ -272,14 +283,15 @@ class _BottomBar extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // «Continue …» above the pill; leaves with it on scroll
-                IgnorePointer(
-                  ignoring: hidden,
-                  child: AnimatedOpacity(
-                    opacity: hidden ? 0 : 1,
-                    duration: KMotion.normal,
-                    child: const ResumeBar(),
+                if (resume)
+                  IgnorePointer(
+                    ignoring: hidden,
+                    child: AnimatedOpacity(
+                      opacity: hidden ? 0 : 1,
+                      duration: KMotion.normal,
+                      child: const ResumeBar(),
+                    ),
                   ),
-                ),
                 ValueListenableBuilder(
                   valueListenable: NavSubject.current,
                   builder: (context, subject, _) => FhemtNavBar(

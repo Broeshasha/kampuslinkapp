@@ -132,7 +132,7 @@ Widget _play(String lang, {bool game = true}) {
         league: const DivisionCard(),
       ),
     ),
-    bottomNavigationBar: FhemtNavBar(tabs: defaultShellTabs, selectedIndex: 2, onSelected: (_) {}),
+    bottomNavigationBar: FhemtNavBar(tabs: defaultShellTabs, selectedIndex: 3, onSelected: (_) {}), // Play
   );
 }
 

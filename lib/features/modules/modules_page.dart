@@ -20,6 +20,7 @@ import '../../ui/states.dart';
 import '../../ui/sync_chip.dart';
 import '../auth/google_sign_in_button.dart';
 import '../channels/channels_entry.dart';
+import '../profile/profile_button.dart';
 import '../profile/semester_sheet.dart';
 import 'module_card.dart';
 
@@ -39,7 +40,13 @@ class ModulesPage extends ConsumerWidget {
           style: FType.title.copyWith(color: context.fc.text),
         ),
         // channels with their unread badge (only when joined: brief B7)
-        actions: const [ChannelsEntryButton(), SyncChip()],
+        // Nav V2: the profile avatar at the end (no Me tab any more)
+        actions: const [
+          ChannelsEntryButton(),
+          SyncChip(),
+          ProfileAvatarButton(),
+          SizedBox(width: KSpace.xs),
+        ],
       ),
       body: signedIn ? const _ModulesBody() : const _SignInPrompt(),
     );

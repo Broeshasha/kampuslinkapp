@@ -20,8 +20,11 @@ export 'reel.dart';
 /// opened. Nothing opened yet: questions of the student's subjects already
 /// on the phone. Works offline (the phone's own copy). No counts, nothing
 /// invented. Empty list = the page shows a calm card that leads to Study.
-const reelsMaxItems = 30;
-const reelsMaxQuestions = 12;
+/// Nav V2 (founder 16 Dec): no hard stop at 30 any more; a gentle pause
+/// every 30 cards (features/reels/reels_checkpoint.dart). Still a finite,
+/// honest list: at most 120 (4 pauses), then the end card. Never endless.
+const reelsMaxItems = 120;
+const reelsMaxQuestions = 40;
 
 Map<String, dynamic> _map(Object? v) =>
     v is Map ? v.cast<String, dynamic>() : const <String, dynamic>{};

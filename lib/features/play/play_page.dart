@@ -22,6 +22,7 @@ import '../daily5/fhemt_frame.dart';
 import '../games/games_pages.dart' show GamesMapPage;
 import '../night_battle/nb_home_card.dart';
 import '../night_battle/nb_repository.dart' show nbTonightProvider;
+import '../profile/profile_button.dart';
 import '../profile/profile_page.dart' show DivisionCard;
 import 'resume_bar.dart' show resumeLevel;
 
@@ -146,6 +147,8 @@ class PlayPage extends ConsumerWidget {
             league: flags.nightBattle && bac ? const DivisionCard() : null,
             onStudy: () => context.go('/modules'),
             entrance: true,
+            // Nav V2: the profile avatar at the top end (no Me tab)
+            trailing: const ProfileAvatarButton(),
           ),
         ),
       ),
@@ -165,7 +168,11 @@ class PlayView extends StatelessWidget {
     this.league,
     this.onStudy,
     this.entrance = false,
+    this.trailing,
   });
+
+  /// At the end of the title row (the real tab: the profile avatar).
+  final Widget? trailing;
 
   final Widget? nightBattle;
   final QuickMatch? quickMatch;
@@ -193,7 +200,19 @@ class PlayView extends StatelessWidget {
     final children = <Widget>[
       Padding(
         padding: const EdgeInsets.only(bottom: KSpace.md),
-        child: Text(p.title, style: FType.title.copyWith(color: fc.text)),
+        child: trailing == null
+            ? Text(p.title, style: FType.title.copyWith(color: fc.text))
+            : Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      p.title,
+                      style: FType.title.copyWith(color: fc.text),
+                    ),
+                  ),
+                  trailing!,
+                ],
+              ),
       ),
       if (isEmpty) _PlaySoon(onStudy: onStudy),
       if (nightBattle case final nb?) ...[

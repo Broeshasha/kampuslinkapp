@@ -23,10 +23,14 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpApp(tester, online: false);
     expect(find.text(_offlineText), findsOneWidget);
-    for (final icon in [Icons.menu_book_outlined, Icons.account_circle_outlined]) {
+    for (final icon in [Icons.menu_book_outlined, Icons.video_library_outlined]) {
       await tester.tap(find.byIcon(icon));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+    // Nav V2: the profile behind the avatar
+    await tester.tap(find.byKey(const ValueKey('profile-avatar')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

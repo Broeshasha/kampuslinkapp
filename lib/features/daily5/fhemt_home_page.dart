@@ -58,7 +58,8 @@ import '../night_battle/nb_home_card.dart';
 import '../night_battle/nb_models.dart' show algiersTime;
 import '../night_battle/nb_repository.dart' show nbTonightProvider;
 import '../play/resume_bar.dart' show openResume, resumeLevel;
-import '../profile/profile_page.dart' show DivisionCard, meAvatarProvider;
+import '../profile/profile_button.dart' show openProfile;
+import '../profile/profile_page.dart' show DivisionCard, shownAvatarProvider;
 import '../reminders/reminder_slot_prompt.dart' show changeReminderSlot;
 import 'fhemt_frame.dart';
 import '../../ui/responsive.dart';
@@ -670,8 +671,9 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                 onBell: flags.channels && (ref.watch(unlockProvider).has(2) || joined)
                     ? () => context.push('/channels')
                     : null,
-                avatarId: ref.watch(meAvatarProvider),
-                onAvatar: () => context.go('/profile'),
+                // Nav V2: the profile lives behind the avatar (no Me tab)
+                avatarId: ref.watch(shownAvatarProvider),
+                onAvatar: () => openProfile(context),
                 actions: ShelfActions(
                   onItem: _openItem,
                   onMenu: _menu,
