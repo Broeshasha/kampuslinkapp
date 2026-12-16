@@ -774,10 +774,13 @@ class ItemArt extends StatelessWidget {
         it.chapterId == null &&
         itemModule(it) == null &&
         (it.kind == ItemKind.cards || it.kind == ItemKind.review);
+    final all = mixed ? studentModules(context) : null;
     return SubjectArt(
       subject: it.subject,
       moduleId: itemModule(it),
-      modules: mixed ? studentModules(context) : null,
+      // the review set starts at the other end (two tiles side by side
+      // never show the same picture)
+      modules: it.kind == ItemKind.review ? all?.reversed.toList() : all,
       chapterId: it.chapterId,
       // no subject and not mixed (challenge, a question with no subject):
       // nothing to pick from, the icon tile stays
