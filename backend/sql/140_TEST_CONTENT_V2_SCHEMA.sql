@@ -75,12 +75,14 @@ begin
 
   -- T5: v2_state and qtype only take the planned values; one V2 row per file id
   begin
-    insert into public.learn_lessons (module_id, position, status, ref, v2_state) values (m, 1999902, 'draft', 'v2/zz_bad', 'published');
+    insert into public.learn_lessons (module_id, position, status, source_lang, ref, v2_state)
+      values (m, 1999902, 'draft', 'ar', 'v2/zz_bad', 'published');
     v_err := 'accepted';
   exception when check_violation then v_err := null; end;
   if v_err is not null then raise exception 'CONTENT V2 SCHEMA TEST T5 FAILED: bad v2_state accepted'; end if;
   begin
-    insert into public.learn_cards (lesson_id, position, ref, qtype, v2_state) values (lid, 1, 'c_zz1', 'flashcard', 'v2_draft');
+    insert into public.learn_cards (lesson_id, position, card_kind, ref, qtype, v2_state)
+      values (lid, 1, 'definition', 'c_zz1', 'flashcard', 'v2_draft');
     v_err := 'accepted';
   exception when unique_violation then v_err := null; end;
   if v_err is not null then raise exception 'CONTENT V2 SCHEMA TEST T5 FAILED: duplicate file id accepted'; end if;

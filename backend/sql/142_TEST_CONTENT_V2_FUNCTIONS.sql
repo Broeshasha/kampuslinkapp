@@ -66,7 +66,7 @@ begin
   -- T3: the importer's way in: insert only, V2 rows only, second run adds nothing, version + 1.4.0 export unchanged
   pl := jsonb_build_object('module_id', m,
     'lessons', jsonb_build_array(
-      jsonb_build_object('ref', 'v2/zz_test_142/ep1', 'position', 1999901, 'chapter_ref', 'zz_test_142', 'unit_number', 99,
+      jsonb_build_object('ref', 'v2/zz_test_142/ep1', 'source_lang', 'ar', 'position', 1999901, 'chapter_ref', 'zz_test_142', 'unit_number', 99,
         'unit_title', '{"en":"zz"}'::jsonb, 'source_lang', 'en', 'v1_id', l1,
         'i18n', '[{"lang":"en","title":"zz 1","summary":"s","blocks":[]}]'::jsonb,
         'cards', jsonb_build_array(jsonb_build_object('ref', 'c_zz1', 'position', 0, 'card_kind', 'definition',
@@ -75,7 +75,7 @@ begin
         'questions', jsonb_build_array(jsonb_build_object('ref', 'q_zz1', 'position', 0, 'kind', 'mcq', 'correct_index', 1,
                    'skill_id', 'M-ZZ-01', 'qtype', 'mcq', 'tgroup', 'tg', 'expected_time_s', 20,
                    'i18n', '[{"lang":"en","prompt":"p","options":["a","b"],"explanation":"e"}]'::jsonb))),
-      jsonb_build_object('ref', 'v2/zz_test_142/ep2', 'position', 1999902, 'chapter_ref', 'zz_test_142', 'unit_number', 99,
+      jsonb_build_object('ref', 'v2/zz_test_142/ep2', 'source_lang', 'ar', 'position', 1999902, 'chapter_ref', 'zz_test_142', 'unit_number', 99,
         'i18n', '[{"lang":"en","title":"zz 2","summary":"s","blocks":[]}]'::jsonb)),
     'items', '[{"kind":"set","ref":"zz_test_142/set_01","chapter_ref":"zz_test_142","position":1,"body":{"slides":[]}}]'::jsonb,
     'skills', '[{"skill_id":"M-ZZ-01","chapter_ref":"zz_test_142","position":1,"name":{"en":"zz"},"streams":["SE"]}]'::jsonb);
