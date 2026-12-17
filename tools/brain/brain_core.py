@@ -64,8 +64,11 @@ def p_success(theta: float, b: float) -> float:
     return 1.0 / (1.0 + math.exp(-(theta - b)))
 
 
+K_MIN = 0.1  # floor of the meter's K (stage 1 value; the simulator may try others: simulate.py --set-k-min)
+
+
 def k_factor(n: float) -> float:
-    return max(0.1, 0.4 / (1.0 + 0.05 * n))
+    return max(K_MIN, 0.4 / (1.0 + 0.05 * n))
 
 
 def answer_score(correct: bool, hint_used: bool) -> float:
@@ -242,6 +245,7 @@ class Fsrs:
 BAC_CAP_DAYS = 14      # no due day after (bac day - 14)
 BAC_SPREAD_DAYS = 35   # capped cards are spread over the 5 weeks before the cap day ...
 BAC_SPREAD_MIN_DAYS = 21  # ... and never fewer than 3 weeks
+BAC_LAST_DUE_DAYS = 3  # advisor 17 Dec (evening): never a due day after (bac day - 3)
 
 
 def bac_cap_due(card_id, due: int, today: int, bac_day) -> int:
@@ -251,15 +255,25 @@ def bac_cap_due(card_id, due: int, today: int, bac_day) -> int:
     the 5 weeks before the cap day; when the cap day is only 5-10 weeks away the window starts at half of the time
     left (so a card is not pulled much closer), but it never gets shorter than 3 weeks. Day = lo + hash31(str(card_id)) mod (cap - lo + 1): fixed per
     card, spread over cards. No change when there is no bac day, when the due day is not after the cap day, or when
-    today is already inside the window (today >= cap - 34): that review WAS the card's last one before the bac.
+    today is already inside the window (today >= cap - 34): that review WAS the card's last one before the bac
+    (but even then never a due day after bac day - 3, see below).
     """
     if bac_day is None:
         return due
     cap = bac_day - BAC_CAP_DAYS
-    if due <= cap or today >= cap - BAC_SPREAD_DAYS + 1:
+    if due <= cap:
         return due
-    lo = max(cap - BAC_SPREAD_DAYS + 1, min(cap - BAC_SPREAD_MIN_DAYS + 1, today + (cap - today + 1) // 2))
-    return lo + hash31(str(card_id)) % (cap - lo + 1)
+    if today < cap - BAC_SPREAD_DAYS + 1:
+        lo = max(cap - BAC_SPREAD_DAYS + 1, min(cap - BAC_SPREAD_MIN_DAYS + 1, today + (cap - today + 1) // 2))
+        return lo + hash31(str(card_id)) % (cap - lo + 1)
+    # advisor 17 Dec (evening): inside the window (and in bac mode) the card keeps its normal interval, but no due
+    # day after (bac day - 3). A later due day moves to a fixed day of [max(today + 1, bac day - 13), bac day - 3]
+    # (spread, so the cards do not all land on bac day - 3). Nothing changes in the last 3 days.
+    last = bac_day - BAC_LAST_DUE_DAYS
+    if due <= last or today >= last:
+        return due
+    lo = max(today + 1, bac_day - BAC_CAP_DAYS + 1)
+    return lo + hash31(str(card_id)) % (last - lo + 1)
 
 
 def apply_bac_cap(cards, today: int, bac_day):

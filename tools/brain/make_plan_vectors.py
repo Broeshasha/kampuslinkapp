@@ -63,11 +63,21 @@ def fixture():
             "bac_frequency": bac}
 
 
-def make_ctx(fx, params=None, speed=1.0):
+def make_ctx(fx, params=None, speed=1.0, today=None, extra_cards=None):
+    """today: another day than the fixture's (bac mode cases); extra_cards: more reviewed cards {id: card}."""
     states = {k: tuple(v) for k, v in copy.deepcopy(fx["states"]).items()}
-    return bp.Ctx(skills=fx["skills"], items=fx["items"], states=states, cards=copy.deepcopy(fx["cards"]),
-                  today=fx["today"], bac_frequency=fx["bac_frequency"], bac_day=fx["bac_day"], speed=speed,
-                  params=params or bp.PARAMS)
+    cards = copy.deepcopy(fx["cards"])
+    cards.update(copy.deepcopy(extra_cards or {}))
+    return bp.Ctx(skills=fx["skills"], items=fx["items"], states=states, cards=cards,
+                  today=fx["today"] if today is None else today, bac_frequency=fx["bac_frequency"],
+                  bac_day=fx["bac_day"], speed=speed, params=params or bp.PARAMS)
+
+
+def extra_due(prefix=""):
+    """8 more cards due yesterday (D, E, F cards): with the fixture's 3 due = 11 due (> 10: review share 0.50)."""
+    ids = ["D/c0", "D/c1", "D/c2", "E/c0", "E/c1", "E/c2", "F/c0", "F/c1"]
+    return {prefix + i: {"id": prefix + i, "s": 4.0, "d": 5.0, "due": TODAY - 1, "last": TODAY - 5, "reps": 2,
+                         "lapses": 0} for i in ids}
 
 
 def states_out(ctx):
@@ -153,6 +163,11 @@ def picker_vectors():
     rb = [{"kind": "review", "budget_s": 300}]
     first = run_script(c, rb, 300, [False, True, True, True])
     second = run_script(c, rb, 300, [True, True, True, True])
+    # backlog review order (advisor 17 Dec, evening): most forgotten x bac weight first
+    c = make_ctx(fx, extra_cards=extra_due())
+    fb = [{"kind": "review", "budget_s": 400, "order": "forgotten"}]
+    sessions.append({"name": "review_forgotten", "blocks": fb, "finish_s": 400, "answers": [True, False, True],
+                     "extra_cards": extra_due(), "out": run_script(c, fb, 400, [True, False, True])})
     again = {"blocks": rb, "finish_s": 300, "answers_first": [False, True, True, True],
              "answers_second": [True, True, True, True], "first": first, "second": second}
     dump("picker.json", {"spec": "BRAIN_V1_SPEC.md sections 8-9", "params": {k: (list(map(list, v)) if k == "shares" else v)
@@ -181,11 +196,29 @@ def planner_vectors():
         # backlog first (advisor 17 Dec): the due reviews do not fit in 0.40 x B -> the learn block has no new cards
         ("backlog_no_new_cards", {"chosen_minutes": 15, "history": [{"done_s": 290, "quit": True}] * 3},
          {"speed": 4.0}),
+        # advisor 17 Dec (evening): safety valve (0 new cards on the last 3 study days -> 1), review share 0.50
+        # with more than 10 due, bac mode (last 2 weeks: no learn block, optional past-paper practice)
+        ("backlog_valve_one_card", {"chosen_minutes": 15, "history": [{"done_s": 290, "quit": True, "new": 0}] * 3},
+         {"speed": 4.0}),
+        ("backlog_valve_closed", {"chosen_minutes": 15, "history": [{"done_s": 290, "quit": True, "new": 0},
+                                                                    {"done_s": 290, "quit": True, "new": 2},
+                                                                    {"done_s": 290, "quit": True, "new": 0}]},
+         {"speed": 4.0}),
+        ("many_due_half_budget", {"chosen_minutes": 20}, {"extra_cards": True, "speed": 4.0}),
+        ("bac_mode", {"chosen_minutes": 20}, {"today": BAC_DAY - 10}),
+        ("bac_mode_first_day", {"chosen_minutes": 15}, {"today": BAC_DAY - 14}),
+        ("before_bac_mode", {"chosen_minutes": 15}, {"today": BAC_DAY - 15}),
     ]
     for name, kw, cx in variants:
-        c = make_ctx(fx, speed=cx.get("speed", 1.0))
+        ex = extra_due() if cx.get("extra_cards") else None
+        c = make_ctx(fx, speed=cx.get("speed", 1.0), today=cx.get("today"), extra_cards=ex)
         plan = bp.build_plan(c, **kw)
-        cases.append({"name": name, "in": {**kw, "speed": cx.get("speed", 1.0)}, "out": plan})
+        inp = {**kw, "speed": cx.get("speed", 1.0)}
+        if "today" in cx:
+            inp["today"] = cx["today"]
+        if ex:
+            inp["extra_cards"] = ex
+        cases.append({"name": name, "in": inp, "out": plan})
     pm = []
     for chosen, hist in ((15, []), (15, [{"done_s": 300, "quit": True}] * 3),
                          (20, [{"done_s": 300, "quit": True}, {"done_s": 700, "quit": True}]),
@@ -197,7 +230,15 @@ def planner_vectors():
     bl = [{"today": t, "bac_day": b, "estimate": e, "hide": h, "out": bp.bac_line(t, b, e, h)}
           for t, b, e, h in ((TODAY, BAC_DAY, True, False), (TODAY, BAC_DAY, False, False), (TODAY, BAC_DAY, True, True),
                              (BAC_DAY - 3, BAC_DAY, True, False), (BAC_DAY + 1, BAC_DAY, True, False),
-                             (TODAY, None, True, False))]
+                             (TODAY, None, True, False), (BAC_DAY - 14, BAC_DAY, True, False),
+                             (BAC_DAY - 15, BAC_DAY, True, False), (BAC_DAY - 10, BAC_DAY, True, True))]
+    rs = [{"due": n, "out": bp.review_share(n)} for n in (0, 10, 11, 40)]
+    vo = [{"history": h, "out": bp.valve_open(h)}
+          for h in ([], [{"new": 0}] * 2, [{"new": 0}] * 3, [{"new": 1}, {"new": 0}, {"new": 0}, {"new": 0}],
+                    [{"new": 0}, {"new": 0}, {}], [{"new": 0}, {"new": 3}, {"new": 0}])]
+    bm = [{"today": t, "bac_day": b, "out": bp.in_bac_mode(t, b)}
+          for t, b in ((BAC_DAY - 15, BAC_DAY), (BAC_DAY - 14, BAC_DAY), (BAC_DAY, BAC_DAY), (BAC_DAY + 1, BAC_DAY),
+                       (TODAY, None))]
     ex = [{"extras_today": n, "allowed": bp.extra_allowed(n)} for n in (0, 1, 2, 3)]
     lo = [{"today": t, "short": sh, "last_offer_day": l, "out": bp.longer_offer(t, sh, l)}
           for t, sh, l in ((TODAY, True, None), (TODAY, False, None), (TODAY, True, TODAY - 6), (TODAY, True, TODAY - 7),
@@ -208,7 +249,8 @@ def planner_vectors():
                            ([True] * 10, True, False), ([True] * 10, False, True), ([], False, False))]
     dump("planner.json", {"spec": "BRAIN_V1_SPEC.md section 10", "fixture": fx, "plans": cases, "plan_minutes": pm,
                           "bac_line": bl, "extra_allowed": ex, "extra_blocks": bp.extra_blocks()[0],
-                          "longer_offer": lo, "done_line": dl, "done_texts_en": bp.DONE_TEXTS_EN})
+                          "longer_offer": lo, "done_line": dl, "done_texts_en": bp.DONE_TEXTS_EN,
+                          "review_share": rs, "valve_open": vo, "bac_mode": bm})
 
 
 # ---------------------------------------------------------------- day.json (spec 10.7: a day across subjects)
@@ -240,8 +282,10 @@ def day_vectors():
     fxs["m3"]["states"], fxs["m3"]["cards"] = {}, {}   # a module never started
     coefs = [("m1", 7.0), ("m2", 3.0), ("m3", 3.0)]
 
-    def mods(speed=1.0):
-        return [(m, make_ctx(fxs[m], speed=speed), c) for m, c in coefs]
+    def mods(speed=1.0, today=None, extra=False):
+        return [(m, make_ctx(fxs[m], speed=speed, today=today,
+                             extra_cards=extra_due({"m1": "", "m2": "Y"}.get(m, "")) if extra and m != "m3" else None), c)
+                for m, c in coefs]
     needs = {m: r6(bp.module_need(ctx, c)) for m, ctx, c in mods()}
     focus = []
     for f_s in ({}, {"m1": 1800}, {"m1": 1800, "m2": 600}, {"m1": 600, "m2": 600, "m3": 600}):
@@ -255,19 +299,32 @@ def day_vectors():
                      ("after_m1_week", {"chosen_minutes": 20, "focus_s": {"m1": 3000, "m2": 200}}),
                      ("short_plan", {"chosen_minutes": 15, "history": [{"done_s": 290, "quit": True}] * 3}),
                      ("backlog_no_new_cards", {"chosen_minutes": 15, "speed": 6.0,
-                                               "history": [{"done_s": 290, "quit": True}] * 3})):
+                                               "history": [{"done_s": 290, "quit": True}] * 3}),
+                     # advisor 17 Dec (evening)
+                     ("thirty_two_focus", {"chosen_minutes": 30, "focus_s": {"m1": 1800, "m2": 300}}),
+                     ("backlog_valve_one_card", {"chosen_minutes": 30, "speed": 6.0,
+                                                 "history": [{"done_s": 290, "quit": True, "new": 0}] * 3}),
+                     ("many_due", {"chosen_minutes": 20, "speed": 4.0, "extra_cards": True}),
+                     ("bac_mode", {"chosen_minutes": 30, "today": BAC_DAY - 7})):
         kw2 = dict(kw)
         speed = kw2.pop("speed", 1.0)   # the student's speed (8.3), not a build_day_plan argument
+        today = kw2.pop("today", None)  # another day for every module (bac mode)
+        extra = kw2.pop("extra_cards", False)  # extra_due() added to m1 (ids as is) and m2 ("Y" ids)
         if "daily5" in kw2:
             kw2["daily5"] = [tuple(x) for x in kw2["daily5"]]
-        days.append({"name": name, "in": kw, "out": bp.build_day_plan(mods(speed), **kw2)})
+        out = bp.build_day_plan(mods(speed, today, extra), **kw2)
+        days.append({"name": name, "in": kw, "out": out, "focus_credit": bp.focus_credit(out)})
     dump("day.json", {"spec": "BRAIN_V1_SPEC.md section 10.7 (advisor 17 Dec)", "fixtures": fxs, "coefs": coefs,
                       "bac_subjects": BAC_SUBJECTS_OFFICIAL,
                       "stream_modules": {k: bp.stream_modules(BAC_SUBJECTS_OFFICIAL, k) for k in ("se", "m", "tm")},
                       "subject_coefs": {k: bp.subject_coefs(BAC_SUBJECTS_OFFICIAL, k) for k in ("se", "m")},
                       "placement_official": {k: bp.placement_allocate(bp.subject_coefs(BAC_SUBJECTS_OFFICIAL, k))
                                              for k in ("se", "m")},
-                      "needs": needs, "focus": focus, "days": days})
+                      "needs": needs, "focus": focus, "days": days,
+                      "day_modules": [{"stream": st, "ids": ids, "out": bp.day_modules(BAC_SUBJECTS_OFFICIAL, st, ids)}
+                                      for st, ids in (("m", [3011, 3014, 3012, 3013, 3006, 3007]),
+                                                      ("se", [3001, 3004, 3002, 3003]), ("tm", [3020, 3021]),
+                                                      ("m", []))]})
 
 
 # ---------------------------------------------------------------- placement.json

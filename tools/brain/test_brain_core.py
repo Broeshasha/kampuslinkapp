@@ -117,13 +117,30 @@ class BacCapTest(unittest.TestCase):
         for c in self.v["cases"]:
             self.assertEqual(bc.bac_cap_due(c["id"], c["due"], c["today"], c["bac_day"]), c["out"], msg=str(c))
 
+    def test_last_due(self):
+        """Never a due day after bac - 3 while today is before it; earlier due days and the last 3 days unchanged."""
+        bac = self.v["bac_day"]
+        for today in range(bac - 40, bac + 2):
+            for due in range(today, bac + 60, 3):
+                for cid in (0, 7, 101):
+                    d = bc.bac_cap_due(cid, due, today, bac)
+                    self.assertLessEqual(d, due)
+                    if today < bac - bc.BAC_LAST_DUE_DAYS:
+                        self.assertLessEqual(d, bac - bc.BAC_LAST_DUE_DAYS)
+                        self.assertGreater(d, today - 1 if due == today else today)
+                    else:
+                        self.assertEqual(d, due)
+
     def test_rules(self):
         bac, cap = self.v["bac_day"], self.v["cap_day"]
         for today in range(1000, cap + 5):
             for cid in range(40):
                 due = bc.bac_cap_due(cid, cap + 50, today, bac)
                 if today >= cap - bc.BAC_SPREAD_DAYS + 1:
-                    self.assertEqual(due, cap + 50)       # reviewed inside the window: that was the last one
+                    # reviewed inside the window: normal interval, but never a due day after bac - 3 (advisor 17 Dec,
+                    # evening): spread over [max(today + 1, bac - 13), bac - 3]
+                    self.assertLessEqual(due, bac - bc.BAC_LAST_DUE_DAYS)
+                    self.assertGreaterEqual(due, max(today + 1, bac - bc.BAC_CAP_DAYS + 1))
                 else:
                     self.assertLessEqual(due, cap)
                     self.assertGreaterEqual(due, cap - bc.BAC_SPREAD_DAYS + 1)

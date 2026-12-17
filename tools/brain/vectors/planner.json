@@ -1044,7 +1044,8 @@
      {
       "kind": "review",
       "budget_s": 120.0,
-      "due": 3
+      "due": 3,
+      "order": "forgotten"
      },
      {
       "kind": "learn",
@@ -1062,6 +1063,333 @@
     "bac": {
      "key": "bac_weeks",
      "weeks": 23,
+     "estimate": true
+    }
+   }
+  },
+  {
+   "name": "backlog_valve_one_card",
+   "in": {
+    "chosen_minutes": 15,
+    "history": [
+     {
+      "done_s": 290,
+      "quit": true,
+      "new": 0
+     },
+     {
+      "done_s": 290,
+      "quit": true,
+      "new": 0
+     },
+     {
+      "done_s": 290,
+      "quit": true,
+      "new": 0
+     }
+    ],
+    "speed": 4.0
+   },
+   "out": {
+    "minutes": 5,
+    "short": true,
+    "finish_s": 300,
+    "blocks": [
+     {
+      "kind": "review",
+      "budget_s": 120.0,
+      "due": 3,
+      "order": "forgotten"
+     },
+     {
+      "kind": "learn",
+      "budget_s": 90.0,
+      "skill": "C",
+      "new_cards": [
+       "C/c1"
+      ]
+     },
+     {
+      "kind": "practice",
+      "budget_s": 90.0,
+      "optional": true,
+      "promise": null
+     }
+    ],
+    "bac": {
+     "key": "bac_weeks",
+     "weeks": 23,
+     "estimate": true
+    }
+   }
+  },
+  {
+   "name": "backlog_valve_closed",
+   "in": {
+    "chosen_minutes": 15,
+    "history": [
+     {
+      "done_s": 290,
+      "quit": true,
+      "new": 0
+     },
+     {
+      "done_s": 290,
+      "quit": true,
+      "new": 2
+     },
+     {
+      "done_s": 290,
+      "quit": true,
+      "new": 0
+     }
+    ],
+    "speed": 4.0
+   },
+   "out": {
+    "minutes": 5,
+    "short": true,
+    "finish_s": 300,
+    "blocks": [
+     {
+      "kind": "review",
+      "budget_s": 120.0,
+      "due": 3,
+      "order": "forgotten"
+     },
+     {
+      "kind": "learn",
+      "budget_s": 90.0,
+      "skill": "C",
+      "new_cards": []
+     },
+     {
+      "kind": "practice",
+      "budget_s": 90.0,
+      "optional": true,
+      "promise": null
+     }
+    ],
+    "bac": {
+     "key": "bac_weeks",
+     "weeks": 23,
+     "estimate": true
+    }
+   }
+  },
+  {
+   "name": "many_due_half_budget",
+   "in": {
+    "chosen_minutes": 20,
+    "speed": 4.0,
+    "extra_cards": {
+     "D/c0": {
+      "id": "D/c0",
+      "s": 4.0,
+      "d": 5.0,
+      "due": 1099,
+      "last": 1095,
+      "reps": 2,
+      "lapses": 0
+     },
+     "D/c1": {
+      "id": "D/c1",
+      "s": 4.0,
+      "d": 5.0,
+      "due": 1099,
+      "last": 1095,
+      "reps": 2,
+      "lapses": 0
+     },
+     "D/c2": {
+      "id": "D/c2",
+      "s": 4.0,
+      "d": 5.0,
+      "due": 1099,
+      "last": 1095,
+      "reps": 2,
+      "lapses": 0
+     },
+     "E/c0": {
+      "id": "E/c0",
+      "s": 4.0,
+      "d": 5.0,
+      "due": 1099,
+      "last": 1095,
+      "reps": 2,
+      "lapses": 0
+     },
+     "E/c1": {
+      "id": "E/c1",
+      "s": 4.0,
+      "d": 5.0,
+      "due": 1099,
+      "last": 1095,
+      "reps": 2,
+      "lapses": 0
+     },
+     "E/c2": {
+      "id": "E/c2",
+      "s": 4.0,
+      "d": 5.0,
+      "due": 1099,
+      "last": 1095,
+      "reps": 2,
+      "lapses": 0
+     },
+     "F/c0": {
+      "id": "F/c0",
+      "s": 4.0,
+      "d": 5.0,
+      "due": 1099,
+      "last": 1095,
+      "reps": 2,
+      "lapses": 0
+     },
+     "F/c1": {
+      "id": "F/c1",
+      "s": 4.0,
+      "d": 5.0,
+      "due": 1099,
+      "last": 1095,
+      "reps": 2,
+      "lapses": 0
+     }
+    }
+   },
+   "out": {
+    "minutes": 20,
+    "short": false,
+    "finish_s": 1200,
+    "blocks": [
+     {
+      "kind": "review",
+      "budget_s": 572.0,
+      "due": 11
+     },
+     {
+      "kind": "learn",
+      "budget_s": 360.0,
+      "skill": "C",
+      "new_cards": [
+       "C/c1",
+       "C/c2"
+      ]
+     },
+     {
+      "kind": "practice",
+      "budget_s": 268.0,
+      "optional": true,
+      "promise": null
+     }
+    ],
+    "bac": {
+     "key": "bac_weeks",
+     "weeks": 23,
+     "estimate": true
+    }
+   }
+  },
+  {
+   "name": "bac_mode",
+   "in": {
+    "chosen_minutes": 20,
+    "speed": 1.0,
+    "today": 1249
+   },
+   "out": {
+    "minutes": 20,
+    "short": false,
+    "finish_s": 1200,
+    "blocks": [
+     {
+      "kind": "review",
+      "budget_s": 80.0,
+      "due": 5
+     },
+     {
+      "kind": "practice",
+      "budget_s": 1120.0,
+      "optional": true,
+      "promise": null,
+      "past_paper": true
+     }
+    ],
+    "bac": {
+     "key": "bac_mode",
+     "estimate": true
+    },
+    "bac_mode": true
+   }
+  },
+  {
+   "name": "bac_mode_first_day",
+   "in": {
+    "chosen_minutes": 15,
+    "speed": 1.0,
+    "today": 1245
+   },
+   "out": {
+    "minutes": 15,
+    "short": false,
+    "finish_s": 900,
+    "blocks": [
+     {
+      "kind": "review",
+      "budget_s": 80.0,
+      "due": 5
+     },
+     {
+      "kind": "practice",
+      "budget_s": 820.0,
+      "optional": true,
+      "promise": null,
+      "past_paper": true
+     }
+    ],
+    "bac": {
+     "key": "bac_mode",
+     "estimate": true
+    },
+    "bac_mode": true
+   }
+  },
+  {
+   "name": "before_bac_mode",
+   "in": {
+    "chosen_minutes": 15,
+    "speed": 1.0,
+    "today": 1244
+   },
+   "out": {
+    "minutes": 15,
+    "short": false,
+    "finish_s": 900,
+    "blocks": [
+     {
+      "kind": "review",
+      "budget_s": 80.0,
+      "due": 5
+     },
+     {
+      "kind": "learn",
+      "budget_s": 270.0,
+      "skill": "C",
+      "new_cards": [
+       "C/c1",
+       "C/c2"
+      ]
+     },
+     {
+      "kind": "practice",
+      "budget_s": 550.0,
+      "optional": true,
+      "promise": null
+     }
+    ],
+    "bac": {
+     "key": "bac_weeks",
+     "weeks": 2,
      "estimate": true
     }
    }
@@ -1201,8 +1529,7 @@
    "estimate": true,
    "hide": false,
    "out": {
-    "key": "bac_weeks",
-    "weeks": 0,
+    "key": "bac_mode",
     "estimate": true
    }
   },
@@ -1218,6 +1545,34 @@
    "bac_day": null,
    "estimate": true,
    "hide": false,
+   "out": null
+  },
+  {
+   "today": 1245,
+   "bac_day": 1259,
+   "estimate": true,
+   "hide": false,
+   "out": {
+    "key": "bac_mode",
+    "estimate": true
+   }
+  },
+  {
+   "today": 1244,
+   "bac_day": 1259,
+   "estimate": true,
+   "hide": false,
+   "out": {
+    "key": "bac_weeks",
+    "weeks": 2,
+    "estimate": true
+   }
+  },
+  {
+   "today": 1249,
+   "bac_day": 1259,
+   "estimate": true,
+   "hide": true,
    "out": null
   }
  ],
@@ -1416,5 +1771,124 @@
  "done_texts_en": {
   "done": "Done for today.",
   "done_calm": "Done for today. Some of this was hard, and you kept going. Tomorrow's plan picks up from here."
- }
+ },
+ "review_share": [
+  {
+   "due": 0,
+   "out": 0.4
+  },
+  {
+   "due": 10,
+   "out": 0.4
+  },
+  {
+   "due": 11,
+   "out": 0.5
+  },
+  {
+   "due": 40,
+   "out": 0.5
+  }
+ ],
+ "valve_open": [
+  {
+   "history": [],
+   "out": false
+  },
+  {
+   "history": [
+    {
+     "new": 0
+    },
+    {
+     "new": 0
+    }
+   ],
+   "out": false
+  },
+  {
+   "history": [
+    {
+     "new": 0
+    },
+    {
+     "new": 0
+    },
+    {
+     "new": 0
+    }
+   ],
+   "out": true
+  },
+  {
+   "history": [
+    {
+     "new": 1
+    },
+    {
+     "new": 0
+    },
+    {
+     "new": 0
+    },
+    {
+     "new": 0
+    }
+   ],
+   "out": true
+  },
+  {
+   "history": [
+    {
+     "new": 0
+    },
+    {
+     "new": 0
+    },
+    {}
+   ],
+   "out": false
+  },
+  {
+   "history": [
+    {
+     "new": 0
+    },
+    {
+     "new": 3
+    },
+    {
+     "new": 0
+    }
+   ],
+   "out": false
+  }
+ ],
+ "bac_mode": [
+  {
+   "today": 1244,
+   "bac_day": 1259,
+   "out": false
+  },
+  {
+   "today": 1245,
+   "bac_day": 1259,
+   "out": true
+  },
+  {
+   "today": 1259,
+   "bac_day": 1259,
+   "out": true
+  },
+  {
+   "today": 1260,
+   "bac_day": 1259,
+   "out": false
+  },
+  {
+   "today": 1100,
+   "bac_day": null,
+   "out": false
+  }
+ ]
 }

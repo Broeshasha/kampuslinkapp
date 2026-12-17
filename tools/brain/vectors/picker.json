@@ -34,7 +34,10 @@
   "daily5_min_p": 0.5,
   "short_plan_fraction": 0.6,
   "extra_minutes": 5,
-  "extra_max_per_day": 2
+  "extra_max_per_day": 2,
+  "d5_hint_first_days": 0,
+  "d5_hint_first_n": 4,
+  "d5_focus_min": 0
  },
  "fixture": {
   "today": 1100,
@@ -2782,6 +2785,462 @@
       "due": 1102,
       "last": 1100,
       "reps": 1,
+      "lapses": 0
+     }
+    },
+    "speed": 1.0
+   }
+  },
+  {
+   "name": "review_forgotten",
+   "blocks": [
+    {
+     "kind": "review",
+     "budget_s": 400,
+     "order": "forgotten"
+    }
+   ],
+   "finish_s": 400,
+   "answers": [
+    true,
+    false,
+    true
+   ],
+   "extra_cards": {
+    "D/c0": {
+     "id": "D/c0",
+     "s": 4.0,
+     "d": 5.0,
+     "due": 1099,
+     "last": 1095,
+     "reps": 2,
+     "lapses": 0
+    },
+    "D/c1": {
+     "id": "D/c1",
+     "s": 4.0,
+     "d": 5.0,
+     "due": 1099,
+     "last": 1095,
+     "reps": 2,
+     "lapses": 0
+    },
+    "D/c2": {
+     "id": "D/c2",
+     "s": 4.0,
+     "d": 5.0,
+     "due": 1099,
+     "last": 1095,
+     "reps": 2,
+     "lapses": 0
+    },
+    "E/c0": {
+     "id": "E/c0",
+     "s": 4.0,
+     "d": 5.0,
+     "due": 1099,
+     "last": 1095,
+     "reps": 2,
+     "lapses": 0
+    },
+    "E/c1": {
+     "id": "E/c1",
+     "s": 4.0,
+     "d": 5.0,
+     "due": 1099,
+     "last": 1095,
+     "reps": 2,
+     "lapses": 0
+    },
+    "E/c2": {
+     "id": "E/c2",
+     "s": 4.0,
+     "d": 5.0,
+     "due": 1099,
+     "last": 1095,
+     "reps": 2,
+     "lapses": 0
+    },
+    "F/c0": {
+     "id": "F/c0",
+     "s": 4.0,
+     "d": 5.0,
+     "due": 1099,
+     "last": 1095,
+     "reps": 2,
+     "lapses": 0
+    },
+    "F/c1": {
+     "id": "F/c1",
+     "s": 4.0,
+     "d": 5.0,
+     "due": 1099,
+     "last": 1095,
+     "reps": 2,
+     "lapses": 0
+    }
+   },
+   "out": {
+    "steps": [
+     {
+      "pick": {
+       "item": "B/c0",
+       "kind": "card",
+       "skill": "B",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.782132,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 16.0
+     },
+     {
+      "pick": {
+       "item": "A/c0",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.889065,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 12000,
+       "chosen": "0"
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 32.0
+     },
+     {
+      "pick": {
+       "item": "A/c1",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.9,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 48.0
+     },
+     {
+      "pick": {
+       "item": "E/c0",
+       "kind": "card",
+       "skill": "E",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.883952,
+       "bac_weight": 0.8,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 64.0
+     },
+     {
+      "pick": {
+       "item": "E/c1",
+       "kind": "card",
+       "skill": "E",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.883952,
+       "bac_weight": 0.8,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 80.0
+     },
+     {
+      "pick": {
+       "item": "E/c2",
+       "kind": "card",
+       "skill": "E",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.883952,
+       "bac_weight": 0.8,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 96.0
+     },
+     {
+      "pick": {
+       "item": "D/c0",
+       "kind": "card",
+       "skill": "D",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.883952,
+       "bac_weight": 0.5625,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 112.0
+     },
+     {
+      "pick": {
+       "item": "D/c1",
+       "kind": "card",
+       "skill": "D",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.883952,
+       "bac_weight": 0.5625,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 128.0
+     },
+     {
+      "pick": {
+       "item": "D/c2",
+       "kind": "card",
+       "skill": "D",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.883952,
+       "bac_weight": 0.5625,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 144.0
+     },
+     {
+      "pick": {
+       "item": "F/c0",
+       "kind": "card",
+       "skill": "F",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.883952,
+       "bac_weight": 0.5,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 160.0
+     },
+     {
+      "pick": {
+       "item": "F/c1",
+       "kind": "card",
+       "skill": "F",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.883952,
+       "bac_weight": 0.5,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 176.0
+     }
+    ],
+    "ended": "plan_done",
+    "resting": [],
+    "states": {
+     "A": [
+      1.2,
+      9.0,
+      1097
+     ],
+     "B": [
+      0.45,
+      5.0,
+      1098
+     ],
+     "C": [
+      -0.4,
+      3.0,
+      1099
+     ],
+     "E": [
+      0.1,
+      1.0,
+      1090
+     ]
+    },
+    "cards": {
+     "A/c0": {
+      "s": 1.077731797,
+      "d": 8.341762369,
+      "due": 1100,
+      "last": 1100,
+      "reps": 4,
+      "lapses": 1
+     },
+     "A/c1": {
+      "s": 6.800065575,
+      "d": 5.989228369,
+      "due": 1107,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 1
+     },
+     "A/c2": {
+      "s": 20.0,
+      "d": 4.0,
+      "due": 1110,
+      "last": 1090,
+      "reps": 4,
+      "lapses": 0
+     },
+     "B/c0": {
+      "s": 8.388326052,
+      "d": 4.990228369,
+      "due": 1108,
+      "last": 1100,
+      "reps": 2,
+      "lapses": 0
+     },
+     "C/c0": {
+      "s": 3.0,
+      "d": 7.0,
+      "due": 1102,
+      "last": 1099,
+      "reps": 2,
+      "lapses": 1
+     },
+     "D/c0": {
+      "s": 15.988315228,
+      "d": 4.990228369,
+      "due": 1116,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 0
+     },
+     "D/c1": {
+      "s": 15.988315228,
+      "d": 4.990228369,
+      "due": 1116,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 0
+     },
+     "D/c2": {
+      "s": 15.988315228,
+      "d": 4.990228369,
+      "due": 1116,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 0
+     },
+     "E/c0": {
+      "s": 15.988315228,
+      "d": 4.990228369,
+      "due": 1116,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 0
+     },
+     "E/c1": {
+      "s": 15.988315228,
+      "d": 4.990228369,
+      "due": 1116,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 0
+     },
+     "E/c2": {
+      "s": 15.988315228,
+      "d": 4.990228369,
+      "due": 1116,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 0
+     },
+     "F/c0": {
+      "s": 15.988315228,
+      "d": 4.990228369,
+      "due": 1116,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 0
+     },
+     "F/c1": {
+      "s": 15.988315228,
+      "d": 4.990228369,
+      "due": 1116,
+      "last": 1100,
+      "reps": 3,
       "lapses": 0
      }
     },

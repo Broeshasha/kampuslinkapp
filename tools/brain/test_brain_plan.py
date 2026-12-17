@@ -60,7 +60,7 @@ class PickerVectors(unittest.TestCase):
         v = load("picker.json")
         for s in v["sessions"]:
             prm = dict(bp.PARAMS, **s.get("params", {}))
-            ctx = mv.make_ctx(v["fixture"], params=prm)
+            ctx = mv.make_ctx(v["fixture"], params=prm, extra_cards=s.get("extra_cards"))
             out = mv.run_script(ctx, s["blocks"], s["finish_s"], s["answers"])
             exp = s["out"]
             self.assertEqual(len(out["steps"]), len(exp["steps"]), s["name"])
@@ -184,7 +184,8 @@ class PlannerVectors(unittest.TestCase):
         for c in v["plans"]:
             kw = dict(c["in"])
             speed = kw.pop("speed")
-            ctx = mv.make_ctx(v["fixture"], speed=speed)
+            ctx = mv.make_ctx(v["fixture"], speed=speed, today=kw.pop("today", None),
+                              extra_cards=kw.pop("extra_cards", None))
             out = bp.build_plan(ctx, **kw)
             self.assertEqual(json.loads(json.dumps(out)), c["out"], c["name"])
 
@@ -201,6 +202,21 @@ class PlannerVectors(unittest.TestCase):
         for c in v["done_line"]:
             self.assertEqual(bp.done_line(c["answers"], c["struggling"], c["rested"]), c["out"])
         self.assertEqual(v["done_texts_en"], bp.DONE_TEXTS_EN)
+        for c in v["review_share"]:
+            self.assertEqual(bp.review_share(c["due"]), c["out"])
+        for c in v["valve_open"]:
+            self.assertEqual(bp.valve_open(c["history"]), c["out"])
+        for c in v["bac_mode"]:
+            self.assertEqual(bp.in_bac_mode(c["today"], c["bac_day"]), c["out"])
+
+    def test_bac_mode_no_new_cards(self):
+        """Bac mode (advisor 17 Dec, evening): no learn block, practice optional and past-paper, no week count."""
+        v = load("planner.json")
+        for c in v["plans"]:
+            if c["out"].get("bac_mode"):
+                self.assertNotIn("learn", [b["kind"] for b in c["out"]["blocks"]], c["name"])
+                self.assertTrue(all(b.get("past_paper") for b in c["out"]["blocks"] if b["kind"] == "practice"))
+                self.assertNotIn("weeks", c["out"]["bac"] or {})
 
     def test_done_texts_calm(self):
         """The bad-day line: no score, no number, no guilt (advisor 17 Dec)."""
@@ -235,8 +251,11 @@ class PlannerVectors(unittest.TestCase):
 class DayVectors(unittest.TestCase):
     """Spec 10.7: a day across the stream's subjects (advisor 17 Dec)."""
 
-    def mods(self, v, speed=1.0):
-        return [(m, mv.make_ctx(v["fixtures"][m], speed=speed), c) for m, c in v["coefs"]]
+    def mods(self, v, speed=1.0, today=None, extra=False):
+        pre = {"m1": "", "m2": "Y"}
+        return [(m, mv.make_ctx(v["fixtures"][m], speed=speed, today=today,
+                                extra_cards=mv.extra_due(pre[m]) if extra and m in pre else None), c)
+                for m, c in v["coefs"]]
 
     def test_vectors(self):
         v = load("day.json")
@@ -252,10 +271,15 @@ class DayVectors(unittest.TestCase):
         for d in v["days"]:
             kw = dict(d["in"])
             speed = kw.pop("speed", 1.0)
+            today = kw.pop("today", None)
+            extra = kw.pop("extra_cards", False)
             if "daily5" in kw:
                 kw["daily5"] = [tuple(x) for x in kw["daily5"]]
-            out = bp.build_day_plan(self.mods(v, speed), **kw)
+            out = bp.build_day_plan(self.mods(v, speed, today, extra), **kw)
             self.assertEqual(json.loads(json.dumps(out)), d["out"], d["name"])
+            self.assertEqual(json.loads(json.dumps(bp.focus_credit(out))), d["focus_credit"], d["name"])
+        for c in v["day_modules"]:
+            self.assertEqual([list(x) for x in bp.day_modules(v["bac_subjects"], c["stream"], c["ids"])], c["out"])
 
     def test_shape(self):
         v = load("day.json")
@@ -264,7 +288,9 @@ class DayVectors(unittest.TestCase):
             blocks = [b for s in plan["segments"] for b in s["blocks"]]
             self.assertLessEqual(sum(b["budget_s"] for b in blocks), m * 60 + 1e-6)
             self.assertLessEqual(sum(b["budget_s"] for b in blocks if b["kind"] == "review"), 0.4 * m * 60 + 1e-6)
-            self.assertEqual(sum(1 for s in plan["segments"] if s.get("focus")), 1)
+            # 1 focus module; 2 when the plan is 30 minutes or more (advisor 17 Dec, evening)
+            self.assertEqual(sum(1 for s in plan["segments"] if s.get("focus")), 2 if m >= 30 else 1)
+            self.assertAlmostEqual(sum(bp.focus_credit(plan).values()), m * 60, delta=1e-6)
 
     def test_official_coefficients(self):
         """Placement only on subjects with coefficient >= 3, from app_config.bac_subjects (not from memory)."""

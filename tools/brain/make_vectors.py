@@ -164,7 +164,10 @@ def bac_cap_vectors():
     for cid in (0, 7, 101, 4000, 250123):
         for today, due in ((1100, 1150), (1100, 1245), (1100, 1246), (1100, 1400), (1150, 1300), (1180, 1300), (1200, 1300),
                            (1209, 1260), (1210, 1260), (1230, 1260),
-                           (1243, 1300), (1244, 1300), (1250, 1300), (1100, 1100)):
+                           (1243, 1300), (1244, 1300), (1250, 1300), (1100, 1100),
+                           # advisor 17 Dec (evening): never a due day after bac - 3 (spread over [bac-13, bac-3])
+                           (1230, 1257), (1230, 1256), (1240, 1250), (1250, 1258), (1255, 1270), (1256, 1270),
+                           (1257, 1270), (1235, 1300)):
             cases.append({"id": cid, "due": due, "today": today, "bac_day": bac,
                           "out": bc.bac_cap_due(cid, due, today, bac)})
     cases.append({"id": 7, "due": 1400, "today": 1100, "bac_day": None, "out": bc.bac_cap_due(7, 1400, 1100, None)})
@@ -190,7 +193,7 @@ def bac_cap_vectors():
     after = [dict(c) for c in cards]
     changed = bc.apply_bac_cap(after, 1170, bac)
     dump("bac_cap.json", {"spec": "BRAIN_V1_SPEC.md section 3.2 (advisor 17 Dec)", "cap_days": bc.BAC_CAP_DAYS,
-                          "spread_days": bc.BAC_SPREAD_DAYS, "spread_min_days": bc.BAC_SPREAD_MIN_DAYS, "bac_day": bac, "cap_day": cap, "hash31": hashes,
+                          "spread_days": bc.BAC_SPREAD_DAYS, "spread_min_days": bc.BAC_SPREAD_MIN_DAYS, "last_due_days": bc.BAC_LAST_DUE_DAYS, "bac_day": bac, "cap_day": cap, "hash31": hashes,
                           "cases": cases, "sequences": seqs,
                           "apply": {"today": 1170, "before": cards, "after": after, "changed": changed}})
 

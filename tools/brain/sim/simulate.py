@@ -185,7 +185,7 @@ def new_day(d):
     return {"day": d + 1, "studied": False, "answers": 0, "right": 0, "minutes": 0.0, "triples": 0,
             "plan_min": None, "short": False, "overrun_s": None, "notes": None, "review_share": None,
             "ladder": 0, "rests": 0, "safe": 0, "solid_new": [], "explain_mc": 0, "explain_generic": 0,
-            "reviews": 0, "done_line": None, "focus": None, "focus_s": {}, "extras": 0}
+            "reviews": 0, "done_line": None, "focus": None, "focus_s": {}, "extras": 0, "new_cards": 0}
 
 
 def play(ses, st, ctx, today, day, run_log, mc_hist, quit_left=None):
@@ -216,6 +216,7 @@ def play(ses, st, ctx, today, day, run_log, mc_hist, quit_left=None):
             day["answers"] += 1
             day["right"] += 1 if ok else 0
             day["reviews"] += 1 if pk["kind"] == "card" else 0
+            day["new_cards"] += 1 if pk["reason"] == "learn: new card" else 0
             run_log.append(ok)
             if pk.get("safe"):
                 day["safe"] += 1
@@ -291,6 +292,7 @@ def run_student(kind, graph, seed, params, days=DAYS, start_day=START_DAY, bac_d
     skill_ids = [s["id"] for s in graph["skills"]]
     out = {"kind": kind, "seed": seed, "days": [], "sessions": [], "grades": {1: 0, 2: 0, 3: 0, 4: 0}}
     promise = None
+    first_day = None        # the student's first plan day (d5_hint_first_days trial)
     mods = [(states, cards, st, skill_ids)]
 
     # placement (day 0, before the first plan) - lazy skips it ("Skip, I'll start normally")
@@ -310,9 +312,11 @@ def run_student(kind, graph, seed, params, days=DAYS, start_day=START_DAY, bac_d
     for d in range(days):
         today = start_day + d
         st.decay(today)
+        if first_day is None and studies(kind, d):
+            first_day = today
         ctx = bp.Ctx(skills=graph["skills"], items=graph["items"], states=states, cards=cards, today=today,
                      bac_frequency=graph["bac_frequency"], bac_day=bac_day, item_last_seen=last_seen,
-                     resting=set(), speed=speed, params=params)
+                     resting=set(), speed=speed, params=params, first_day=first_day)
         cands = server.sample(q_items, 15)  # the server's 15 Daily 5 candidates for the stream
         day = new_day(d)
         if studies(kind, d):
@@ -350,7 +354,8 @@ def run_student(kind, graph, seed, params, days=DAYS, start_day=START_DAY, bac_d
                 day["overrun_s"] = max(day["overrun_s"] or -1e9, ses.elapsed - ses.finish_s)
             day["triples"] = triples(run_log)
             day["minutes"] = total_elapsed / 60.0
-            history.append({"day": today, "done_s": total_elapsed, "quit": day_quit, "short": plan["short"]})
+            history.append({"day": today, "done_s": total_elapsed, "quit": day_quit, "short": plan["short"],
+                            "new": day["new_cards"]})
             day["extras"] = extras
             day["solid_new"] = [s for s in skill_ids if bp.level_of(states, s) == "solid"
                                 and levels_before[s] != "solid"]
@@ -367,10 +372,11 @@ def run_student(kind, graph, seed, params, days=DAYS, start_day=START_DAY, bac_d
     return finish_run(out, mods)
 
 
-def load_stream(stream, bac_subjects=None):
-    """[(module, graph, coef share, subject)] of a stream, in stream order (official app_config.bac_subjects)."""
+def load_stream(stream, bac_subjects=None, extra_modules=()):
+    """[(module, graph, coef share, subject)] of a stream, in stream order (official app_config.bac_subjects), then
+    extra_modules (stream modules without an official coefficient: weight 1, bp.day_modules)."""
     out = []
-    for m, subj, coef in bp.stream_modules(bac_subjects or BAC_SUBJECTS, stream):
+    for m, subj, coef in bp.day_modules(bac_subjects or BAC_SUBJECTS, stream, extra_modules):
         out.append((m, load_graph(module=m), coef, subj))
     return out
 
@@ -398,6 +404,7 @@ def run_stream_student(kind, stream_mods, seed, params, days=DAYS, start_day=STA
     server = random.Random(f"server:{seed}:{stream}")
     out = {"kind": kind, "seed": seed, "days": [], "sessions": [], "grades": {1: 0, 2: 0, 3: 0, 4: 0}}
     rnd_quit = kp["quit_s"]
+    first_day = None        # the student's first plan day (d5_hint_first_days trial)
 
     # placement: only subjects with coefficient >= 3 (official coefficients); svt (2) starts from the prior
     if kp["placement"]:
@@ -426,13 +433,15 @@ def run_stream_student(kind, stream_mods, seed, params, days=DAYS, start_day=STA
         day = new_day(d)
         ctxs = {}
         sprior = bp.stream_prior([M[m]["states"] for m in order]) if stream_prior_on else 0.0
+        if first_day is None and studies(kind, d):
+            first_day = today
         for m in order:
             M[m]["st"].decay(today)
             g = M[m]["g"]
             ctxs[m] = bp.Ctx(skills=g["skills"], items=g["items"], states=M[m]["states"], cards=M[m]["cards"],
                              today=today, bac_frequency=g["bac_frequency"], bac_day=bac_day,
                              item_last_seen=M[m]["seen"], resting=set(), speed=speed, params=params,
-                             prior_fallback=sprior)
+                             prior_fallback=sprior, first_day=first_day)
         mods = [(m, ctxs[m], M[m]["coef"]) for m in order]
         # server: 15 Daily 5 candidates of the stream, subjects weighted by coefficient
         cands = []
@@ -463,8 +472,19 @@ def run_stream_student(kind, stream_mods, seed, params, days=DAYS, start_day=STA
             prior = bp.student_prior(merged, [s for m in order for s in M[m]["skills"]], sprior)
             focus0 = bp.choose_focus(mods, f7, kp["minutes"] * 60)
             fill = [dict(x, id=f"{focus0}|{x['id']}") for x in ctxs[focus0].daily5_fill()] if focus0 else []
+            fmin = params.get("d5_focus_min", 0)
+            fids = ()
+            if fmin and focus0 is not None:
+                # (c) trial: the day's focus module(s) (2 when the plan is >= 30 min, as build_day_plan does)
+                fmods = {focus0}
+                if kp["minutes"] >= bp.TWO_FOCUS_MINUTES:
+                    f2 = bp.choose_focus(mods, dict(f7, **{focus0: f7.get(focus0, 0.0) + kp["minutes"] * 30}),
+                                         kp["minutes"] * 30, exclude=[focus0])
+                    if f2 is not None:
+                        fmods.add(f2)
+                fids = {c["id"] for c in cands if int(c["id"].split("|", 1)[0]) in fmods}
             d5 = bp.daily5_select(cands, merged, today, weak=weak, bac_w=bw, prior=prior, fill=fill,
-                                  min_p=params["daily5_min_p"])
+                                  min_p=params["daily5_min_p"], focus_ids=fids, focus_min=fmin)
             d5 = [(int(x.split("|", 1)[0]), x.split("|", 1)[1]) for x in d5]
             plan = bp.build_day_plan(mods, chosen_minutes=kp["minutes"], history=history, daily5=d5,
                                      focus_s=f7, params=params)
@@ -499,7 +519,7 @@ def run_stream_student(kind, stream_mods, seed, params, days=DAYS, start_day=STA
             if not day_quit:
                 while bp.extra_allowed(extras, params) and M[order[0]]["st"].r.random() < kp["more_p"]:
                     f7b = dict(f7)
-                    for mm, sec in ([(plan["focus"], B)] if plan["focus"] is not None else []) + \
+                    for mm, sec in list(bp.focus_credit(plan).items()) + \
                             [(x, params["extra_minutes"] * 60) for x in extra_focus]:
                         f7b[mm] = f7b.get(mm, 0.0) + sec
                     fm = bp.choose_focus(mods, f7b, params["extra_minutes"] * 60)
@@ -519,14 +539,15 @@ def run_stream_student(kind, stream_mods, seed, params, days=DAYS, start_day=STA
                     day["overrun_s"] = max(day["overrun_s"], ses.elapsed - fs)
             # focus credit (spec 10.7): the plan's finish line for the day's focus module, + 5 min per 'bit more'
             # (planned time, not time done: a student who stops early still rotates through the subjects)
-            if plan["focus"] is not None:
-                focus_log.append((today, plan["focus"], B))
+            for mm, sec in bp.focus_credit(plan).items():    # 1 or 2 focus modules (>= 30 min plans)
+                focus_log.append((today, mm, sec))
             for mm in extra_focus:
                 focus_log.append((today, mm, params["extra_minutes"] * 60))
             day["extras"] = extras
             day["triples"] = triples(run_log)
             day["minutes"] = total / 60.0
-            history.append({"day": today, "done_s": total, "quit": day_quit, "short": plan["short"]})
+            history.append({"day": today, "done_s": total, "quit": day_quit, "short": plan["short"],
+                            "new": day["new_cards"]})
             day["solid_new"] = [s for m in order for s in M[m]["skills"]
                                 if bp.level_of(M[m]["states"], s) == "solid" and levels_before[(m, s)] != "solid"]
             strug = last_ses.struggling() if last_ses else False
@@ -554,9 +575,9 @@ def grade_counter_patch(counter):
     return orig
 
 
-def run_all(params, seeds=5, days=DAYS, graph=None, stream=None, **kw):
+def run_all(params, seeds=5, days=DAYS, graph=None, stream=None, extra_modules=(), **kw):
     """One module (graph) or a whole stream (stream = "m" / "se": a full day across its subjects)."""
-    smods = load_stream(stream) if stream else None
+    smods = load_stream(stream, extra_modules=extra_modules) if stream else None
     graph = graph or (None if stream else load_graph())
     res = {}
     for kind in KINDS:
@@ -718,14 +739,25 @@ def main():
     ap.add_argument("--out", default=os.path.join(HERE, "results.json"))
     ap.add_argument("--module", type=int, default=3013)
     ap.add_argument("--stream", default=None, help="m or se: a full day across the stream's subjects")
+    ap.add_argument("--extra-modules", default="", help="full day: stream modules without official coef, e.g. 3006")
+    ap.add_argument("--set-k-min", type=float, default=None, help="try another Elo K floor (brain_core.K_MIN)")
+    ap.add_argument("--guess-tf", action="store_true", help="true/false right by chance half the time")
+    ap.add_argument("--no-placement", action="store_true", help="no student takes the placement (philosophy)")
     a = ap.parse_args()
+    if a.set_k_min is not None:
+        bc.K_MIN = a.set_k_min
+    if a.no_placement:
+        for v in KINDS.values():
+            v["placement"] = False
     params = dict(bp.PARAMS)
     for kv in a.set:
         k, v = kv.split("=", 1)
         params[k] = json.loads(v) if k != "shares" else eval(v)  # noqa: S307 (local tuning only)
     t0 = time.time()
+    kw = {"guess_tf": True} if a.guess_tf and not a.stream else {}
+    extra = tuple(int(x) for x in a.extra_modules.split(",") if x.strip())
     graph, res = run_all(params, a.seeds, a.days, graph=None if a.stream else load_graph(module=a.module),
-                         stream=a.stream)
+                         stream=a.stream, extra_modules=extra, **kw)
     rules = evaluate(res)
     secs = time.time() - t0
     print(f"graph: {graph['source']}  ({len(graph['skills'])} skills, {len(graph['items'])} items)  {secs:.1f}s")

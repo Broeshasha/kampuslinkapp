@@ -38,6 +38,10 @@ PARAMS = {
     "short_plan_fraction": 0.6,  # short plan when the median of the last 3 sessions < 60 % of the chosen minutes
     "extra_minutes": 5,
     "extra_max_per_day": 2,
+    # Simulator trials (round 3, advisor 17 Dec evening). DEFAULT OFF; not in the Dart port until adopted.
+    "d5_hint_first_days": 0,     # (b) > 0: in the student's first N days (from the first plan), Daily 5 questions
+    "d5_hint_first_n": 4,        #     of a skill with n < d5_hint_first_n get the hint first (b - hint_b, normal score)
+    "d5_focus_min": 0,           # (c) > 0: at least this many of the full-day Daily 5 from the day's focus module(s)
 }
 
 GROUPS = ("review", "ready", "weak")
@@ -157,7 +161,9 @@ class Ctx:
     """The phone's brain view of ONE module for today. Mutated by Session.record (Elo + FSRS)."""
 
     def __init__(self, *, skills, items, states, cards, today, bac_frequency=None, bac_day=None,
-                 item_last_seen=None, resting=None, speed=1.0, fsrs=None, params=None, prior_fallback=0.0):
+                 item_last_seen=None, resting=None, speed=1.0, fsrs=None, params=None, prior_fallback=0.0,
+                 first_day=None):
+        self.first_day = first_day                     # the student's first plan day (only for d5_hint_first_days)
         self.skills = list(skills)                     # [{id, chapter, order, prereqs, bac_priority}] curriculum order
         self.skill_ids = [s["id"] for s in self.skills]
         self.skill_info = {s["id"]: s for s in self.skills}
@@ -301,6 +307,19 @@ def _closest(ctx, items, target, used, p_of):
     return best
 
 
+def _most_forgotten(ctx, items, used):
+    """Backlog review order: the largest (1 - P) x bac weight first; ties: id."""
+    best, best_key = None, None
+    for it in items:
+        if it["id"] in used:
+            continue
+        p = card_p(ctx.cards[it["id"]], ctx.today, ctx.fsrs)
+        key = (-rnd((1.0 - p) * ctx.bac_w(it["skill"]), 12), it["id"])
+        if best_key is None or key < best_key:
+            best, best_key = (it, p), key
+    return best
+
+
 def _pick(item, kind, group, reason, p, ctx, hint=False):
     skill = item["skill"] if item else None
     return {"item": item["id"] if item else None, "kind": kind, "skill": skill, "group": group, "reason": reason,
@@ -378,6 +397,12 @@ class Session:
         if pk["kind"] == "question" and not pk["hint"] and pk["p"] is not None and pk["p"] < prm["hint_below_p"]:
             pk["hint"] = True
             pk["reason"] += " + hint first"
+        hd = prm.get("d5_hint_first_days", 0)
+        if (hd and pk["kind"] == "question" and pk["group"] == "daily5" and not pk["hint"]
+                and ctx.first_day is not None and ctx.today - ctx.first_day < hd
+                and state_of(ctx.states, pk["skill"])[1] < prm.get("d5_hint_first_n", 4)):
+            pk["hint"] = True    # (b) trial: first weeks, a Daily 5 question of a barely rated skill
+            pk["reason"] += " + hint first (first weeks)"
         est = self._est(pk)
         if self.elapsed + est > self.finish_s + prm["grace_s"]:
             self.ended = "finish_line"
@@ -420,7 +445,7 @@ class Session:
         if kind == "daily5":
             return None
         if kind == "review":
-            return self._group_pick("review")
+            return self._group_pick("review", forgotten=b.get("order") == "forgotten")
         if kind == "learn":
             s = b["skill"]
             if s in ctx.resting:
@@ -467,12 +492,15 @@ class Session:
                 return pk
         return None
 
-    def _group_pick(self, group):
+    def _group_pick(self, group, forgotten=False):
         ctx = self.ctx
         T = ctx.params["target_p"]
         if group == "review":
             items = [ctx.items[c] for c in ctx.due_cards() if c in ctx.items]
-            got = _closest(ctx, items, T, self.used, lambda it: card_p(ctx.cards[it["id"]], ctx.today, ctx.fsrs))
+            if forgotten:   # backlog: the most forgotten x highest bac weight first (advisor 17 Dec, evening)
+                got = _most_forgotten(ctx, items, self.used)
+            else:
+                got = _closest(ctx, items, T, self.used, lambda it: card_p(ctx.cards[it["id"]], ctx.today, ctx.fsrs))
             if not got:
                 return None
             return _pick(got[0], "card", "review", "due review", got[1], ctx)
@@ -676,7 +704,7 @@ def explanation_for(item, chosen):
 
 
 def daily5_select(candidates, states, today, *, weak=(), bac_w=None, n=5, max_per_skill=2, target=None, prior=0.0,
-                  min_p=None, fill=()):
+                  min_p=None, fill=(), focus_ids=(), focus_min=0):
     """Picks n of the day's candidates (normally 15). Returns ids, easiest first.
 
     candidates: [{id, skill?, difficulty?, b?}] in the file's order. Items without a skill use the prior.
@@ -696,7 +724,27 @@ def daily5_select(candidates, states, today, *, weak=(), bac_w=None, n=5, max_pe
         scored.append((rnd(abs(p - T) - bonus, 12), hash31(f"{c['id']}|{today}"), c["id"], s, p))
     scored.sort()
     chosen, per = [], {}
+    if focus_min > 0:
+        # (c) trial (PARAMS d5_focus_min, default 0 = off): first at least focus_min of the day's focus module(s):
+        # focus candidates in score order, then `fill` (the focus module's own items) when there are too few.
+        fset = set(focus_ids)
+        for _, _, cid, s, p in scored:
+            if len(chosen) >= min(n, focus_min):
+                break
+            if cid in fset and not (s and per.get(s, 0) >= max_per_skill):
+                chosen.append((p, cid))
+                if s:
+                    per[s] = per.get(s, 0) + 1
+        have = {c for _, c in chosen}
+        for f in fill:
+            if len(chosen) >= min(n, focus_min):
+                break
+            if f["id"] not in have:
+                chosen.append((f["p"], f["id"]))
+                have.add(f["id"])
     for _, _, cid, s, p in scored:
+        if focus_min > 0 and any(cid == c for _, c in chosen):
+            continue
         if len(chosen) == n:
             break
         if s and per.get(s, 0) >= max_per_skill:
@@ -758,10 +806,47 @@ def plan_minutes(chosen, history, params=PARAMS):
     return min(m, chosen), m < chosen
 
 
+BAC_MODE_DAYS = 14        # advisor 17 Dec (evening): the last 2 weeks (from bac day - 14) = bac mode
+REVIEW_SHARE = 0.40       # due reviews take at most 0.40 x B ...
+REVIEW_SHARE_MANY = 0.50  # ... 0.50 x B when more than 10 cards are due (advisor 17 Dec, evening)
+REVIEW_MANY_DUE = 10
+VALVE_DAYS = 3            # backlog safety valve: 0 new cards on the last 3 study days -> 1 new card per plan
+TWO_FOCUS_MINUTES = 30    # a full-day plan of 30 minutes or more has 2 focus modules
+DEFAULT_COEF = 1.0        # a stream module without an official coefficient: weight 1 (never 0)
+
+
+def in_bac_mode(today, bac_day):
+    """Advisor 17 Dec (evening): bac mode = the last 2 weeks (bac day - 14 .. bac day): reviews + Daily 5 + optional
+    past-paper practice, no new cards, no learn block."""
+    return bac_day is not None and bac_day - BAC_MODE_DAYS <= today <= bac_day
+
+
+def review_share(due_count):
+    return REVIEW_SHARE_MANY if due_count > REVIEW_MANY_DUE else REVIEW_SHARE
+
+
+def valve_open(history):
+    """Backlog safety valve (advisor 17 Dec, evening): the student learned 0 new cards on each of the last 3 study
+    days (history entries carry "new" = new cards learned that day; an entry without it does not count)."""
+    last = list(history)[-VALVE_DAYS:]
+    return len(last) == VALVE_DAYS and all(h.get("new", 1) == 0 for h in last)
+
+
+def new_card_count(minutes, backlog, history, params=PARAMS, split=1):
+    """New cards for a learn block: max(2, minutes // 3) (split over 2 focus modules: max(2, minutes // 6));
+    none while the due reviews do not fit (backlog first), except 1 when the safety valve is open."""
+    if backlog:
+        return 1 if valve_open(history) else 0
+    return max(params["new_cards_min"], minutes // (3 * split))
+
+
 def bac_line(today, bac_day, is_estimate, hide):
-    """Spec 10.6: the plan card's calm bac line, in weeks. None when hidden or past."""
+    """Spec 10.6: the plan card's calm bac line, in weeks. None when hidden or past. In bac mode: a calm line with no
+    number (no countdown pressure, advisor 17 Dec evening); still hideable."""
     if hide or bac_day is None or bac_day < today:
         return None
+    if in_bac_mode(today, bac_day):
+        return {"key": "bac_mode", "estimate": bool(is_estimate)}
     weeks = bc.round_half_up((bac_day - today) / 7.0)
     return {"key": "bac_weeks", "weeks": weeks, "estimate": bool(is_estimate)}
 
@@ -790,26 +875,37 @@ def build_plan(ctx: Ctx, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=N
         est = min(est, 0.5 * B)
         blocks.append({"kind": "daily5", "budget_s": rnd(est, 3), "items": list(daily5)})
         used_s += est
+    bac_mode = in_bac_mode(ctx.today, ctx.bac_day)
     due = ctx.due_cards()
     due_est = sum(est_seconds(ctx.items[c], ctx.speed, prm) for c in due if c in ctx.items)
-    rev = min(due_est, 0.40 * B, max(0.0, B - used_s))
+    rev = min(due_est, review_share(len(due)) * B, max(0.0, B - used_s))
+    backlog = due_est > rev + 1e-9
     if rev > 0:
-        blocks.append({"kind": "review", "budget_s": rnd(rev, 3), "due": len(due)})
+        b = {"kind": "review", "budget_s": rnd(rev, 3), "due": len(due)}
+        if backlog:
+            b["order"] = "forgotten"   # backlog: most forgotten x bac weight first (advisor 17 Dec, evening)
+        blocks.append(b)
         used_s += rev
-    s = ctx.learn_skill()
+    s = None if bac_mode else ctx.learn_skill()
     if s is not None:
         learn = min(0.30 * B, max(0.0, B - used_s))
         if learn >= 60:
-            # no new cards while the due reviews do not fit in today's review block (backlog first)
-            k = max(prm["new_cards_min"], minutes // 3) if due_est <= rev + 1e-9 else 0
+            # no new cards while the due reviews do not fit in today's review block (backlog first, safety valve)
+            k = new_card_count(minutes, backlog, history, prm)
             blocks.append({"kind": "learn", "budget_s": rnd(learn, 3), "skill": s,
                            "new_cards": [c["id"] for c in ctx.new_cards(s)][:k]})
             used_s += learn
     rest = B - used_s
     if rest >= 60:
-        blocks.append({"kind": "practice", "budget_s": rnd(rest, 3), "optional": True, "promise": promise})
-    return {"minutes": minutes, "short": short, "finish_s": B, "blocks": blocks,
-            "bac": bac_line(ctx.today, ctx.bac_day, bac_is_estimate, hide_bac)}
+        b = {"kind": "practice", "budget_s": rnd(rest, 3), "optional": True, "promise": promise}
+        if bac_mode:
+            b["past_paper"] = True     # bac mode: the optional practice offers a past bac paper
+        blocks.append(b)
+    out = {"minutes": minutes, "short": short, "finish_s": B, "blocks": blocks,
+           "bac": bac_line(ctx.today, ctx.bac_day, bac_is_estimate, hide_bac)}
+    if bac_mode:
+        out["bac_mode"] = True
+    return out
 
 
 DONE_TEXTS_EN = {  # English source; ar/fr NEED NATIVE CHECK. Never a score, a number, guilt or a comparison.
@@ -865,6 +961,20 @@ def stream_modules(bac_subjects, stream):
         mods = sub.get("modules") or []
         for m in mods:
             out.append((m, sub["key"], float(sub.get("coef") or 1) / len(mods)))
+    return out
+
+
+def day_modules(bac_subjects, stream, stream_module_ids=()):
+    """The full day's modules (advisor 17 Dec, evening): the official ones (stream_modules) in stream order, then
+    every other module of the student's stream with weight DEFAULT_COEF (1, never 0, so no subject vanishes until
+    its official coefficient is in): [(module_id, subject_key, coef)]. A module without an official subject is its
+    own subject, key "m<id>"."""
+    out = stream_modules(bac_subjects, stream)
+    have = {m for m, _, _ in out}
+    for m in stream_module_ids:
+        if m not in have:
+            out.append((m, f"m{m}", DEFAULT_COEF))
+            have.add(m)
     return out
 
 
@@ -932,41 +1042,79 @@ def build_day_plan(mods, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=N
             est = sum(est_seconds(ctxs[m].items[i], ctxs[m].speed, params) for i in ids if i in ctxs[m].items)
             segs.append({"module": m, "blocks": [{"kind": "daily5", "budget_s": rnd(est * scale, 3), "items": ids}]})
             used_s += est * scale
-    due_est = {}
+    first = mods[0][1] if mods else None
+    bac_mode = first is not None and in_bac_mode(first.today, first.bac_day)
+    due_est, due_n = {}, 0
     for m, ctx, _ in mods:
         e = sum(est_seconds(ctx.items[c], ctx.speed, params) for c in ctx.due_cards() if c in ctx.items)
         if e > 0:
             due_est[m] = e
+        due_n += len(ctx.due_cards())
     tot = sum(due_est.values())
-    rev = min(tot, 0.40 * B, max(0.0, B - used_s))
+    rev = min(tot, review_share(due_n) * B, max(0.0, B - used_s))
+    backlog = tot > rev + 1e-9
     if rev > 0:
         for m, _, _ in mods:
             if m in due_est:
-                # rounded DOWN to 3 decimals so the review blocks together never exceed 0.40 x B
-                segs.append({"module": m, "blocks": [{"kind": "review",
-                                                      "budget_s": math.floor(rev * due_est[m] / tot * 1000) / 1000,
-                                                      "due": len(ctxs[m].due_cards())}]})
+                # rounded DOWN to 3 decimals so the review blocks together never exceed the review share x B
+                b = {"kind": "review", "budget_s": math.floor(rev * due_est[m] / tot * 1000) / 1000,
+                     "due": len(ctxs[m].due_cards())}
+                if backlog:
+                    b["order"] = "forgotten"
+                segs.append({"module": m, "blocks": [b]})
         used_s += rev
-    focus = choose_focus(mods, focus_s or {}, B)
-    if focus is not None:
-        ctx = ctxs[focus]
+    # 1 focus module; 2 when the plan is 30 minutes or more (advisor 17 Dec, evening). Each of 2 gets half the
+    # focus credit (B / 2), half the learn share (0.15 x B) and half of the rest as optional practice.
+    n_focus = 2 if minutes >= TWO_FOCUS_MINUTES else 1
+    fs = dict(focus_s or {})
+    focuses = []
+    for _ in range(n_focus):
+        f = choose_focus(mods, fs, B / n_focus, exclude=focuses)
+        if f is None:
+            break
+        focuses.append(f)
+        fs[f] = fs.get(f, 0.0) + B / n_focus
+    learned = []     # (segment blocks, module) in focus order
+    for i, f in enumerate(focuses):
+        ctx = ctxs[f]
         blocks = []
-        s = ctx.learn_skill()
+        s = None if bac_mode else ctx.learn_skill()
         if s is not None:
-            learn = min(0.30 * B, max(0.0, B - used_s))
+            learn = min(0.30 * B / len(focuses), max(0.0, B - used_s))
             if learn >= 60:
-                # no new cards while the due reviews of the stream do not fit in today's review blocks (backlog first)
-                k = max(params["new_cards_min"], minutes // 3) if tot <= rev + 1e-9 else 0
+                # no new cards while the stream's due reviews do not fit (backlog first; safety valve: 1 card)
+                k = new_card_count(minutes, backlog, history, params, split=len(focuses))
+                if backlog and i > 0:
+                    k = 0      # the valve gives ONE new card per plan, to the first focus module
                 blocks.append({"kind": "learn", "budget_s": rnd(learn, 3), "skill": s,
                                "new_cards": [c["id"] for c in ctx.new_cards(s)][:k]})
                 used_s += learn
-        rest = B - used_s
-        if rest >= 60:
-            blocks.append({"kind": "practice", "budget_s": rnd(rest, 3), "optional": True,
-                           "promise": promise if promise in ctx.skill_info else None})
+        learned.append((f, blocks))
+    rest = B - used_s
+    for i, (f, blocks) in enumerate(learned):
+        ctx = ctxs[f]
+        part = rest / len(learned) if i < len(learned) - 1 else rest - rest / len(learned) * (len(learned) - 1)
+        if part >= 60:
+            b = {"kind": "practice", "budget_s": rnd(part, 3), "optional": True,
+                 "promise": promise if promise in ctx.skill_info else None}
+            if bac_mode:
+                b["past_paper"] = True
+            blocks.append(b)
         if blocks:
-            segs.append({"module": focus, "blocks": blocks, "focus": True})
-    return {"minutes": minutes, "short": short, "finish_s": B, "focus": focus, "segments": segs}
+            segs.append({"module": f, "blocks": blocks, "focus": True})
+    out = {"minutes": minutes, "short": short, "finish_s": B, "focus": focuses[0] if focuses else None,
+           "segments": segs}
+    if len(focuses) > 1:
+        out["focus2"] = focuses[1]
+    if bac_mode:
+        out["bac_mode"] = True
+    return out
+
+
+def focus_credit(plan):
+    """The day's focus credit (spec 10.7): the finish line split over the plan's focus modules: {module: seconds}."""
+    fs = [f for f in (plan.get("focus"), plan.get("focus2")) if f is not None]
+    return {f: plan["finish_s"] / len(fs) for f in fs}
 
 
 def day_session(ctx, segment, elapsed_s, finish_s, last=False, carry=()):
