@@ -1,4 +1,4 @@
-"""Writes tools/brain/vectors/{picker,planner,placement,daily5}.json from brain_plan.py (the stage 2 reference).
+"""Writes tools/brain/vectors/{picker,planner,placement,daily5,day}.json from brain_plan.py (the stage 2 reference).
 
 Run: python tools/brain/make_plan_vectors.py
 Re-run only when the stage 2 spec changes on purpose; then the Dart side must pass the new files too.
@@ -148,15 +148,16 @@ def picker_vectors():
                      "answers": [True, False, True, True, False, False, True],
                      "out": run_script(c, plan["blocks"], plan["finish_s"], [True, False, True, True, False, False,
                                                                               True])})
-    # again_gap variant (spec 9.10, off by default)
-    prm = dict(bp.PARAMS, again_gap=2)
-    c = make_ctx(fx, params=prm)
-    sessions.append({"name": "again_gap_2", "params": {"again_gap": 2}, "blocks": [{"kind": "review", "budget_s": 300}],
-                     "finish_s": 300, "answers": [False, True, True, True],
-                     "out": run_script(c, [{"kind": "review", "budget_s": 300}], 300, [False, True, True, True])})
+    # Again comes back in the NEXT session, never the same one (spec 9.10, advisor 17 Dec)
+    c = make_ctx(fx)
+    rb = [{"kind": "review", "budget_s": 300}]
+    first = run_script(c, rb, 300, [False, True, True, True])
+    second = run_script(c, rb, 300, [True, True, True, True])
+    again = {"blocks": rb, "finish_s": 300, "answers_first": [False, True, True, True],
+             "answers_second": [True, True, True, True], "first": first, "second": second}
     dump("picker.json", {"spec": "BRAIN_V1_SPEC.md sections 8-9", "params": {k: (list(map(list, v)) if k == "shares" else v)
                                                                             for k, v in bp.PARAMS.items()},
-                         "fixture": fx, "basics": basics, "sessions": sessions})
+                         "fixture": fx, "basics": basics, "sessions": sessions, "again_next_session": again})
 
 
 # ---------------------------------------------------------------- planner.json
@@ -175,6 +176,8 @@ def planner_vectors():
             {"day": TODAY - 2, "done_s": 200, "quit": False}, {"day": TODAY - 1, "done_s": 250, "quit": False}]}, {}),
         ("bac_hidden", {"chosen_minutes": 15, "hide_bac": True}, {}),
         ("odd_minutes_and_promise", {"chosen_minutes": 12, "promise": "C"}, {}),
+        ("longer_after_quits", {"chosen_minutes": 15, "longer": True, "history": [
+            {"day": TODAY - 6, "done_s": 290, "quit": True}, {"day": TODAY - 3, "done_s": 330, "quit": True}]}, {}),
     ]
     for name, kw, cx in variants:
         c = make_ctx(fx, speed=cx.get("speed", 1.0))
@@ -193,8 +196,72 @@ def planner_vectors():
                              (BAC_DAY - 3, BAC_DAY, True, False), (BAC_DAY + 1, BAC_DAY, True, False),
                              (TODAY, None, True, False))]
     ex = [{"extras_today": n, "allowed": bp.extra_allowed(n)} for n in (0, 1, 2, 3)]
+    lo = [{"today": t, "short": sh, "last_offer_day": l, "out": bp.longer_offer(t, sh, l)}
+          for t, sh, l in ((TODAY, True, None), (TODAY, False, None), (TODAY, True, TODAY - 6), (TODAY, True, TODAY - 7),
+                           (TODAY, True, TODAY))]
+    dl = [{"answers": a, "struggling": st, "rested": r, "out": bp.done_line(a, st, r)}
+          for a, st, r in (([True] * 4 + [False] * 4, False, False), ([True] * 3 + [False] * 1, False, False),
+                           ([True] * 15 + [False] * 5, False, False), ([True] * 14 + [False] * 6, False, False),
+                           ([True] * 10, True, False), ([True] * 10, False, True), ([], False, False))]
     dump("planner.json", {"spec": "BRAIN_V1_SPEC.md section 10", "fixture": fx, "plans": cases, "plan_minutes": pm,
-                          "bac_line": bl, "extra_allowed": ex, "extra_blocks": bp.extra_blocks()[0]})
+                          "bac_line": bl, "extra_allowed": ex, "extra_blocks": bp.extra_blocks()[0],
+                          "longer_offer": lo, "done_line": dl, "done_texts_en": bp.DONE_TEXTS_EN})
+
+
+# ---------------------------------------------------------------- day.json (spec 10.7: a day across subjects)
+BAC_SUBJECTS_OFFICIAL = {  # app_config.bac_subjects as set by backend/sql/61_MOT2_BAC_WEEK.sql and 91_BAC_M_OPEN.sql
+    "se": [{"key": "svt", "modules": [3001], "coef": 6}, {"key": "math", "modules": [3004], "coef": 5},
+           {"key": "phys", "modules": [3002, 3003], "coef": 5}],
+    "m": [{"key": "svt", "modules": [3011], "coef": 2}, {"key": "math", "modules": [3014], "coef": 7},
+          {"key": "phys", "modules": [3012, 3013], "coef": 6}],
+}
+
+
+def renamed_fixture(prefix, theta_shift):
+    """The shared fixture with every id prefixed (a second module) and its ratings shifted."""
+    fx = copy.deepcopy(fixture())
+    ren = lambda x: f"{prefix}{x}"  # noqa: E731
+    for sk in fx["skills"]:
+        sk["id"] = ren(sk["id"])
+        sk["prereqs"] = [ren(p) for p in sk["prereqs"]]
+    for it in fx["items"]:
+        it["id"], it["skill"] = ren(it["id"]), ren(it["skill"])
+    fx["states"] = {ren(k): [v[0] + theta_shift, v[1], v[2]] for k, v in fx["states"].items()}
+    fx["cards"] = {ren(k): dict(v, id=ren(k)) for k, v in fx["cards"].items()}
+    fx["bac_frequency"] = {ren(k): v for k, v in fx["bac_frequency"].items()}
+    return fx
+
+
+def day_vectors():
+    fxs = {"m1": fixture(), "m2": renamed_fixture("Y", -0.6), "m3": renamed_fixture("Z", 0.0)}
+    fxs["m3"]["states"], fxs["m3"]["cards"] = {}, {}   # a module never started
+    coefs = [("m1", 7.0), ("m2", 3.0), ("m3", 3.0)]
+
+    def mods():
+        return [(m, make_ctx(fxs[m]), c) for m, c in coefs]
+    needs = {m: r6(bp.module_need(ctx, c)) for m, ctx, c in mods()}
+    focus = []
+    for f_s in ({}, {"m1": 1800}, {"m1": 1800, "m2": 600}, {"m1": 600, "m2": 600, "m3": 600}):
+        for B in (600, 1800):
+            focus.append({"focus_s": f_s, "finish_s": B, "out": bp.choose_focus(mods(), f_s, B)})
+    focus.append({"focus_s": {}, "finish_s": 900, "exclude": ["m1"], "out": bp.choose_focus(mods(), {}, 900, ["m1"])})
+    days = []
+    for name, kw in (("fifteen", {"chosen_minutes": 15}),
+                     ("thirty_daily5", {"chosen_minutes": 30, "daily5": [["m2", "YA/q0"], ["m1", "A/q2"],
+                                                                          ["m3", "ZE/q0"], ["m1", "B/q2"]]}),
+                     ("after_m1_week", {"chosen_minutes": 20, "focus_s": {"m1": 3000, "m2": 200}}),
+                     ("short_plan", {"chosen_minutes": 15, "history": [{"done_s": 290, "quit": True}] * 3})):
+        kw2 = dict(kw)
+        if "daily5" in kw2:
+            kw2["daily5"] = [tuple(x) for x in kw2["daily5"]]
+        days.append({"name": name, "in": kw, "out": bp.build_day_plan(mods(), **kw2)})
+    dump("day.json", {"spec": "BRAIN_V1_SPEC.md section 10.7 (advisor 17 Dec)", "fixtures": fxs, "coefs": coefs,
+                      "bac_subjects": BAC_SUBJECTS_OFFICIAL,
+                      "stream_modules": {k: bp.stream_modules(BAC_SUBJECTS_OFFICIAL, k) for k in ("se", "m", "tm")},
+                      "subject_coefs": {k: bp.subject_coefs(BAC_SUBJECTS_OFFICIAL, k) for k in ("se", "m")},
+                      "placement_official": {k: bp.placement_allocate(bp.subject_coefs(BAC_SUBJECTS_OFFICIAL, k))
+                                             for k in ("se", "m")},
+                      "needs": needs, "focus": focus, "days": days})
 
 
 # ---------------------------------------------------------------- placement.json
@@ -291,4 +358,5 @@ if __name__ == "__main__":
     planner_vectors()
     placement_vectors()
     daily5_vectors()
-    print("wrote picker.json, planner.json, placement.json, daily5.json")
+    day_vectors()
+    print("wrote picker.json, planner.json, placement.json, daily5.json, day.json")

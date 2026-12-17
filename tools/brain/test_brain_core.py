@@ -105,6 +105,60 @@ class FsrsTest(unittest.TestCase):
             self.assertEqual(g, GRADES[c["grade"]], msg=str(c))
 
 
+class BacCapTest(unittest.TestCase):
+    """Advisor 17 Dec: no due day after (bac day - 14); capped cards spread over the 3-5 weeks before."""
+
+    def setUp(self):
+        self.v = load("bac_cap.json")
+
+    def test_cases(self):
+        for h in self.v["hash31"]:
+            self.assertEqual(bc.hash31(h["in"]), h["out"])
+        for c in self.v["cases"]:
+            self.assertEqual(bc.bac_cap_due(c["id"], c["due"], c["today"], c["bac_day"]), c["out"], msg=str(c))
+
+    def test_rules(self):
+        bac, cap = self.v["bac_day"], self.v["cap_day"]
+        for today in range(1000, cap + 5):
+            for cid in range(40):
+                due = bc.bac_cap_due(cid, cap + 50, today, bac)
+                if today >= cap - bc.BAC_SPREAD_DAYS + 1:
+                    self.assertEqual(due, cap + 50)       # reviewed inside the window: that was the last one
+                else:
+                    self.assertLessEqual(due, cap)
+                    self.assertGreaterEqual(due, cap - bc.BAC_SPREAD_DAYS + 1)
+                    lo = max(cap - bc.BAC_SPREAD_DAYS + 1,
+                             min(cap - bc.BAC_SPREAD_MIN_DAYS + 1, today + (cap - today + 1) // 2))
+                    self.assertGreaterEqual(due, lo)
+                    self.assertLessEqual(lo, cap - bc.BAC_SPREAD_MIN_DAYS + 1)   # window >= 3 weeks
+                    self.assertGreater(due - today, 14)                         # never pulled to the next days
+        # spread: 1000 capped cards fill the 35-day window, no day gets more than ~2x its share
+        days = {}
+        for cid in range(1000):
+            d = bc.bac_cap_due(cid, cap + 100, 1100, bac)
+            days[d] = days.get(d, 0) + 1
+        self.assertEqual(len(days), bc.BAC_SPREAD_DAYS)
+        self.assertLess(max(days.values()), 2 * 1000 / bc.BAC_SPREAD_DAYS)
+
+    def test_review_sequences(self):
+        f = bc.Fsrs()
+        for seq in self.v["sequences"]:
+            card = None
+            for st in seq["steps"]:
+                card, ivl = f.review(card, GRADES[st["grade"]], st["day"], card_id=seq["id"], bac_day=self.v["bac_day"])
+                self.assertAlmostEqual(card["s"], st["s"], delta=TOL)
+                for k in ("due", "last", "reps", "lapses"):
+                    self.assertEqual(card[k], st[k], msg=f'{seq["name"]} {k}')
+                self.assertEqual(ivl, st["interval"])
+                self.assertEqual(bc.box_from_interval(ivl), st["box"])
+
+    def test_apply(self):
+        a = self.v["apply"]
+        cards = [dict(c) for c in a["before"]]
+        self.assertEqual(bc.apply_bac_cap(cards, a["today"], self.v["bac_day"]), a["changed"])
+        self.assertEqual(cards, a["after"])
+
+
 class BoxTest(unittest.TestCase):
     def test_migration(self):
         for c in load("boxes.json")["migration"]:

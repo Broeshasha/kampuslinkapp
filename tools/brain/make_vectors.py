@@ -155,6 +155,46 @@ def fsrs_vectors():
     })
 
 
+# ---------------------------------------------------------------- bac_cap.json (advisor 17 Dec)
+def bac_cap_vectors():
+    f = bc.Fsrs()
+    bac = 1259  # 2027-06-13 (an estimate)
+    cap = bac - bc.BAC_CAP_DAYS
+    cases = []
+    for cid in (0, 7, 101, 4000, 250123):
+        for today, due in ((1100, 1150), (1100, 1245), (1100, 1246), (1100, 1400), (1150, 1300), (1180, 1300), (1200, 1300),
+                           (1209, 1260), (1210, 1260), (1230, 1260),
+                           (1243, 1300), (1244, 1300), (1250, 1300), (1100, 1100)):
+            cases.append({"id": cid, "due": due, "today": today, "bac_day": bac,
+                          "out": bc.bac_cap_due(cid, due, today, bac)})
+    cases.append({"id": 7, "due": 1400, "today": 1100, "bac_day": None, "out": bc.bac_cap_due(7, 1400, 1100, None)})
+    hashes = [{"in": str(i), "out": bc.hash31(str(i))} for i in (0, 7, 101, 4000, 250123)]
+
+    names = {v: k for k, v in bc.GRADE_NAMES.items()}
+
+    def on_due(start_day, grades, cid):
+        card, day, out = None, start_day, []
+        for g in grades:
+            card, ivl = f.review(card, g, day, card_id=cid, bac_day=bac)
+            out.append({"day": day, "grade": names[g], "interval": ivl, "box": bc.box_from_interval(ivl),
+                        **{k: card[k] for k in ("s", "d", "due", "last", "reps", "lapses")}})
+            day = card["due"]
+        return out
+    G, E, A = bc.GOOD, bc.EASY, bc.AGAIN
+    seqs = [{"name": "good_on_due_capped", "id": 101, "steps": on_due(1100, [G] * 8, 101)},
+            {"name": "easy_on_due_capped", "id": 4000, "steps": on_due(1080, [E] * 5 + [A, G, G], 4000)}]
+    cards = [{"id": 1, "s": 200.0, "d": 5.0, "due": 1400, "last": 1150, "reps": 6, "lapses": 0},
+             {"id": 2, "s": 30.0, "d": 5.0, "due": 1190, "last": 1160, "reps": 4, "lapses": 0},
+             {"id": 3, "s": 90.0, "d": 4.0, "due": 1250, "last": 1160, "reps": 5, "lapses": 1},
+             {"id": 4, "s": 60.0, "d": 6.0, "due": 1245, "last": 1185, "reps": 5, "lapses": 0}]
+    after = [dict(c) for c in cards]
+    changed = bc.apply_bac_cap(after, 1170, bac)
+    dump("bac_cap.json", {"spec": "BRAIN_V1_SPEC.md section 3.2 (advisor 17 Dec)", "cap_days": bc.BAC_CAP_DAYS,
+                          "spread_days": bc.BAC_SPREAD_DAYS, "spread_min_days": bc.BAC_SPREAD_MIN_DAYS, "bac_day": bac, "cap_day": cap, "hash31": hashes,
+                          "cases": cases, "sequences": seqs,
+                          "apply": {"today": 1170, "before": cards, "after": after, "changed": changed}})
+
+
 # ---------------------------------------------------------------- boxes.json
 def box_vectors():
     mig = []
@@ -221,6 +261,7 @@ if __name__ == "__main__":
     elo_vectors()
     level_vectors()
     fsrs_vectors()
+    bac_cap_vectors()
     box_vectors()
     pack_vectors()
     skill_state_vectors()
