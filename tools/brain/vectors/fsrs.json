@@ -1,0 +1,2991 @@
+{
+ "spec": "BRAIN_V1_SPEC.md section 3",
+ "version": "FSRS-6",
+ "w": [
+  0.212,
+  1.2931,
+  2.3065,
+  8.2956,
+  6.4133,
+  0.8334,
+  3.0194,
+  0.001,
+  1.8722,
+  0.1666,
+  0.796,
+  1.4835,
+  0.0614,
+  0.2629,
+  1.6483,
+  0.6014,
+  1.8729,
+  0.5425,
+  0.0912,
+  0.0658,
+  0.1542
+ ],
+ "retention": 0.9,
+ "max_interval": 36500,
+ "factor": 0.9803464944134797,
+ "formulas": [
+  {
+   "t": 0,
+   "s": 0.001,
+   "r": 1.0,
+   "interval": 1
+  },
+  {
+   "t": 1,
+   "s": 0.001,
+   "r": 0.3456694429039765,
+   "interval": 1
+  },
+  {
+   "t": 3,
+   "s": 0.001,
+   "r": 0.29183300144059393,
+   "interval": 1
+  },
+  {
+   "t": 30,
+   "s": 0.001,
+   "r": 0.20462320899343966,
+   "interval": 1
+  },
+  {
+   "t": 0,
+   "s": 0.212,
+   "r": 1.0,
+   "interval": 1
+  },
+  {
+   "t": 1,
+   "s": 0.212,
+   "r": 0.7661957302284143,
+   "interval": 1
+  },
+  {
+   "t": 3,
+   "s": 0.212,
+   "r": 0.6595032117265339,
+   "interval": 1
+  },
+  {
+   "t": 30,
+   "s": 0.212,
+   "r": 0.4668712814735086,
+   "interval": 1
+  },
+  {
+   "t": 0,
+   "s": 1.0,
+   "r": 1.0,
+   "interval": 1
+  },
+  {
+   "t": 1,
+   "s": 1.0,
+   "r": 0.9,
+   "interval": 1
+  },
+  {
+   "t": 3,
+   "s": 1.0,
+   "r": 0.8093881035731708,
+   "interval": 1
+  },
+  {
+   "t": 30,
+   "s": 1.0,
+   "r": 0.5906333946776322,
+   "interval": 1
+  },
+  {
+   "t": 0,
+   "s": 2.3065,
+   "r": 1.0,
+   "interval": 2
+  },
+  {
+   "t": 1,
+   "s": 2.3065,
+   "r": 0.9468474993825461,
+   "interval": 2
+  },
+  {
+   "t": 3,
+   "s": 2.3065,
+   "r": 0.8809479557659419,
+   "interval": 2
+  },
+  {
+   "t": 30,
+   "s": 2.3065,
+   "r": 0.6675263338730357,
+   "interval": 2
+  },
+  {
+   "t": 0,
+   "s": 14.0,
+   "r": 1.0,
+   "interval": 14
+  },
+  {
+   "t": 1,
+   "s": 14.0,
+   "r": 0.9896177413439055,
+   "interval": 14
+  },
+  {
+   "t": 3,
+   "s": 14.0,
+   "r": 0.9710249447368242,
+   "interval": 14
+  },
+  {
+   "t": 30,
+   "s": 14.0,
+   "r": 0.8398775815953543,
+   "interval": 14
+  },
+  {
+   "t": 0,
+   "s": 365.0,
+   "r": 1.0,
+   "interval": 365
+  },
+  {
+   "t": 1,
+   "s": 365.0,
+   "r": 0.9995864779055293,
+   "interval": 365
+  },
+  {
+   "t": 3,
+   "s": 365.0,
+   "r": 0.9987632559734441,
+   "interval": 365
+  },
+  {
+   "t": 30,
+   "s": 365.0,
+   "r": 0.9881214426222933,
+   "interval": 365
+  }
+ ],
+ "sequences": [
+  {
+   "name": "pyfsrs_test_memo_state",
+   "start": null,
+   "reference": {
+    "s": 53.62691,
+    "d": 6.3574867,
+    "tolerance": 0.0001
+   },
+   "steps": [
+    {
+     "day": 0,
+     "grade": "again",
+     "r_before": null,
+     "interval": 0,
+     "box": 1,
+     "s": 0.212,
+     "d": 6.4133,
+     "due": 0,
+     "last": 0,
+     "reps": 1,
+     "lapses": 0
+    },
+    {
+     "day": 0,
+     "grade": "good",
+     "r_before": null,
+     "interval": 1,
+     "box": 2,
+     "s": 0.24668918777567272,
+     "d": 6.402115069296838,
+     "due": 1,
+     "last": 0,
+     "reps": 2,
+     "lapses": 0
+    },
+    {
+     "day": 1,
+     "grade": "good",
+     "r_before": 0.7808502770196439,
+     "interval": 2,
+     "box": 2,
+     "s": 2.0214772516381925,
+     "d": 6.3909413235243795,
+     "due": 3,
+     "last": 1,
+     "reps": 3,
+     "lapses": 0
+    },
+    {
+     "day": 4,
+     "grade": "good",
+     "r_before": 0.8706766387290052,
+     "interval": 8,
+     "box": 4,
+     "s": 7.863698841006284,
+     "d": 6.379778751497693,
+     "due": 12,
+     "last": 4,
+     "reps": 4,
+     "lapses": 0
+    },
+    {
+     "day": 12,
+     "grade": "good",
+     "r_before": 0.8988150628247803,
+     "interval": 22,
+     "box": 5,
+     "s": 21.91771315315244,
+     "d": 6.368627342043034,
+     "due": 34,
+     "last": 12,
+     "reps": 5,
+     "lapses": 0
+    },
+    {
+     "day": 33,
+     "grade": "good",
+     "r_before": 0.902911513863123,
+     "interval": 54,
+     "box": 5,
+     "s": 53.626902917141386,
+     "d": 6.357487083997829,
+     "due": 87,
+     "last": 33,
+     "reps": 6,
+     "lapses": 0
+    }
+   ]
+  },
+  {
+   "name": "good_on_due",
+   "start": null,
+   "steps": [
+    {
+     "day": 700,
+     "grade": "good",
+     "r_before": null,
+     "interval": 2,
+     "box": 2,
+     "s": 2.3065,
+     "d": 2.118103970459015,
+     "due": 702,
+     "last": 700,
+     "reps": 1,
+     "lapses": 0
+    },
+    {
+     "day": 702,
+     "grade": "good",
+     "r_before": 0.9094932559773545,
+     "interval": 11,
+     "box": 4,
+     "s": 10.964332335820703,
+     "d": 2.1112142357853942,
+     "due": 713,
+     "last": 702,
+     "reps": 2,
+     "lapses": 0
+    },
+    {
+     "day": 713,
+     "grade": "good",
+     "r_before": 0.8997767176252719,
+     "interval": 46,
+     "box": 5,
+     "s": 46.28021728755687,
+     "d": 2.1043313908464474,
+     "due": 759,
+     "last": 713,
+     "reps": 3,
+     "lapses": 0
+    },
+    {
+     "day": 759,
+     "grade": "good",
+     "r_before": 0.9004166937961715,
+     "interval": 163,
+     "box": 5,
+     "s": 162.862201638749,
+     "d": 2.0974554287524394,
+     "due": 922,
+     "last": 759,
+     "reps": 4,
+     "lapses": 0
+    },
+    {
+     "day": 922,
+     "grade": "good",
+     "r_before": 0.8999418855553694,
+     "interval": 497,
+     "box": 5,
+     "s": 497.44719360027415,
+     "d": 2.0905863426205253,
+     "due": 1419,
+     "last": 922,
+     "reps": 5,
+     "lapses": 0
+    },
+    {
+     "day": 1419,
+     "grade": "good",
+     "r_before": 0.9000617768063983,
+     "interval": 1346,
+     "box": 5,
+     "s": 1345.528777542589,
+     "d": 2.083724125574743,
+     "due": 2765,
+     "last": 1419,
+     "reps": 6,
+     "lapses": 0
+    },
+    {
+     "day": 2765,
+     "grade": "good",
+     "r_before": 0.8999759422592774,
+     "interval": 3292,
+     "box": 5,
+     "s": 3292.279595699509,
+     "d": 2.0768687707460067,
+     "due": 6057,
+     "last": 2765,
+     "reps": 7,
+     "lapses": 0
+    },
+    {
+     "day": 6057,
+     "grade": "good",
+     "r_before": 0.9000058345801907,
+     "interval": 7398,
+     "box": 5,
+     "s": 7397.830529065616,
+     "d": 2.070020271272099,
+     "due": 13455,
+     "last": 6057,
+     "reps": 8,
+     "lapses": 0
+    }
+   ]
+  },
+  {
+   "name": "lapses_on_due",
+   "start": null,
+   "steps": [
+    {
+     "day": 700,
+     "grade": "good",
+     "r_before": null,
+     "interval": 2,
+     "box": 2,
+     "s": 2.3065,
+     "d": 2.118103970459015,
+     "due": 702,
+     "last": 700,
+     "reps": 1,
+     "lapses": 0
+    },
+    {
+     "day": 702,
+     "grade": "good",
+     "r_before": 0.9094932559773545,
+     "interval": 11,
+     "box": 4,
+     "s": 10.964332335820703,
+     "d": 2.1112142357853942,
+     "due": 713,
+     "last": 702,
+     "reps": 2,
+     "lapses": 0
+    },
+    {
+     "day": 713,
+     "grade": "good",
+     "r_before": 0.8997767176252719,
+     "interval": 46,
+     "box": 5,
+     "s": 46.28021728755687,
+     "d": 2.1043313908464474,
+     "due": 759,
+     "last": 713,
+     "reps": 3,
+     "lapses": 0
+    },
+    {
+     "day": 759,
+     "grade": "again",
+     "r_before": 0.9004166937961715,
+     "interval": 0,
+     "box": 1,
+     "s": 2.932580454163811,
+     "d": 7.389975788014609,
+     "due": 759,
+     "last": 759,
+     "reps": 4,
+     "lapses": 1
+    },
+    {
+     "day": 759,
+     "grade": "again",
+     "r_before": null,
+     "interval": 0,
+     "box": 1,
+     "s": 0.9700241144423933,
+     "d": 9.12733115898188,
+     "due": 759,
+     "last": 759,
+     "reps": 5,
+     "lapses": 1
+    },
+    {
+     "day": 759,
+     "grade": "good",
+     "r_before": null,
+     "interval": 1,
+     "box": 2,
+     "s": 1.021267223866037,
+     "d": 9.113432197119735,
+     "due": 760,
+     "last": 759,
+     "reps": 6,
+     "lapses": 1
+    },
+    {
+     "day": 760,
+     "grade": "hard",
+     "r_before": 0.9014392357545421,
+     "interval": 2,
+     "box": 2,
+     "s": 1.634045550217798,
+     "d": 9.396683347685304,
+     "due": 762,
+     "last": 760,
+     "reps": 7,
+     "lapses": 1
+    },
+    {
+     "day": 762,
+     "grade": "good",
+     "r_before": 0.8855262392566995,
+     "interval": 3,
+     "box": 3,
+     "s": 3.1316452259058947,
+     "d": 9.382515033634457,
+     "due": 765,
+     "last": 762,
+     "reps": 8,
+     "lapses": 1
+    },
+    {
+     "day": 765,
+     "grade": "again",
+     "r_before": 0.9029232146274897,
+     "interval": 0,
+     "box": 1,
+     "s": 0.6858935499280518,
+     "d": 9.782265259750256,
+     "due": 765,
+     "last": 765,
+     "reps": 9,
+     "lapses": 2
+    },
+    {
+     "day": 765,
+     "grade": "good",
+     "r_before": null,
+     "interval": 1,
+     "box": 2,
+     "s": 0.7387851894913244,
+     "d": 9.767711363787344,
+     "due": 766,
+     "last": 765,
+     "reps": 10,
+     "lapses": 2
+    },
+    {
+     "day": 766,
+     "grade": "easy",
+     "r_before": 0.8778914783078967,
+     "interval": 2,
+     "box": 2,
+     "s": 1.92912939194749,
+     "d": 9.675319695512359,
+     "due": 768,
+     "last": 766,
+     "reps": 11,
+     "lapses": 2
+    }
+   ]
+  },
+  {
+   "name": "easy_on_due",
+   "start": null,
+   "steps": [
+    {
+     "day": 700,
+     "grade": "easy",
+     "r_before": null,
+     "interval": 8,
+     "box": 4,
+     "s": 8.2956,
+     "d": 1.0,
+     "due": 708,
+     "last": 700,
+     "reps": 1,
+     "lapses": 0
+    },
+    {
+     "day": 708,
+     "grade": "easy",
+     "r_before": 0.9024733005284542,
+     "interval": 66,
+     "box": 5,
+     "s": 65.62422616189995,
+     "d": 1.0,
+     "due": 774,
+     "last": 708,
+     "reps": 2,
+     "lapses": 0
+    },
+    {
+     "day": 774,
+     "grade": "easy",
+     "r_before": 0.899607248317662,
+     "interval": 397,
+     "box": 5,
+     "s": 396.77502334975827,
+     "d": 1.0,
+     "due": 1171,
+     "last": 774,
+     "reps": 3,
+     "lapses": 0
+    },
+    {
+     "day": 1171,
+     "grade": "easy",
+     "r_before": 0.8999610517384561,
+     "interval": 1875,
+     "box": 5,
+     "s": 1874.91695540745,
+     "d": 1.0,
+     "due": 3046,
+     "last": 1171,
+     "reps": 4,
+     "lapses": 0
+    },
+    {
+     "day": 3046,
+     "grade": "easy",
+     "r_before": 0.8999969570898693,
+     "interval": 7265,
+     "box": 5,
+     "s": 7265.432894791249,
+     "d": 1.0,
+     "due": 10311,
+     "last": 3046,
+     "reps": 5,
+     "lapses": 0
+    }
+   ]
+  },
+  {
+   "name": "hard_on_due",
+   "start": null,
+   "steps": [
+    {
+     "day": 700,
+     "grade": "hard",
+     "r_before": null,
+     "interval": 1,
+     "box": 2,
+     "s": 1.2931,
+     "d": 5.112170705601055,
+     "due": 701,
+     "last": 700,
+     "reps": 1,
+     "lapses": 0
+    },
+    {
+     "day": 701,
+     "grade": "hard",
+     "r_before": 0.9166697187203525,
+     "interval": 3,
+     "box": 3,
+     "s": 3.249411765857168,
+     "d": 6.7404595108297,
+     "due": 704,
+     "last": 701,
+     "reps": 2,
+     "lapses": 0
+    },
+    {
+     "day": 704,
+     "grade": "hard",
+     "r_before": 0.9053921242774386,
+     "interval": 7,
+     "box": 4,
+     "s": 6.728346299675289,
+     "d": 7.821393497998797,
+     "due": 711,
+     "last": 704,
+     "reps": 3,
+     "lapses": 0
+    },
+    {
+     "day": 711,
+     "grade": "hard",
+     "r_before": 0.8972577583229556,
+     "interval": 12,
+     "box": 4,
+     "s": 11.916432357612777,
+     "d": 8.538967850205447,
+     "due": 723,
+     "last": 711,
+     "reps": 4,
+     "lapses": 0
+    },
+    {
+     "day": 723,
+     "grade": "hard",
+     "r_before": 0.8995191734957616,
+     "interval": 18,
+     "box": 5,
+     "s": 18.236288308240983,
+     "d": 9.015327144165033,
+     "due": 741,
+     "last": 723,
+     "reps": 5,
+     "lapses": 0
+    },
+    {
+     "day": 741,
+     "grade": "hard",
+     "r_before": 0.9008934765015372,
+     "interval": 25,
+     "box": 5,
+     "s": 25.39873370884227,
+     "d": 9.331556641838505,
+     "due": 766,
+     "last": 741,
+     "reps": 6,
+     "lapses": 0
+    }
+   ]
+  },
+  {
+   "name": "first_grade_again",
+   "start": null,
+   "steps": [
+    {
+     "day": 700,
+     "grade": "again",
+     "r_before": null,
+     "interval": 0,
+     "box": 1,
+     "s": 0.212,
+     "d": 6.4133,
+     "due": 700,
+     "last": 700,
+     "reps": 1,
+     "lapses": 0
+    }
+   ]
+  },
+  {
+   "name": "first_grade_hard",
+   "start": null,
+   "steps": [
+    {
+     "day": 700,
+     "grade": "hard",
+     "r_before": null,
+     "interval": 1,
+     "box": 2,
+     "s": 1.2931,
+     "d": 5.112170705601055,
+     "due": 701,
+     "last": 700,
+     "reps": 1,
+     "lapses": 0
+    }
+   ]
+  },
+  {
+   "name": "first_grade_easy",
+   "start": null,
+   "steps": [
+    {
+     "day": 700,
+     "grade": "easy",
+     "r_before": null,
+     "interval": 8,
+     "box": 4,
+     "s": 8.2956,
+     "d": 1.0,
+     "due": 708,
+     "last": 700,
+     "reps": 1,
+     "lapses": 0
+    }
+   ]
+  },
+  {
+   "name": "late_and_early",
+   "start": null,
+   "steps": [
+    {
+     "day": 700,
+     "grade": "good",
+     "r_before": null,
+     "interval": 2,
+     "box": 2,
+     "s": 2.3065,
+     "d": 2.118103970459015,
+     "due": 702,
+     "last": 700,
+     "reps": 1,
+     "lapses": 0
+    },
+    {
+     "day": 730,
+     "grade": "good",
+     "r_before": 0.6675263338730357,
+     "interval": 37,
+     "box": 5,
+     "s": 37.42063838925624,
+     "d": 2.1112142357853942,
+     "due": 767,
+     "last": 730,
+     "reps": 2,
+     "lapses": 0
+    },
+    {
+     "day": 731,
+     "grade": "hard",
+     "r_before": 0.9960202163918086,
+     "interval": 40,
+     "box": 5,
+     "s": 39.67790818362485,
+     "d": 4.7482847615945705,
+     "due": 771,
+     "last": 731,
+     "reps": 3,
+     "lapses": 0
+    },
+    {
+     "day": 731,
+     "grade": "again",
+     "r_before": null,
+     "interval": 0,
+     "box": 1,
+     "s": 11.057116873294763,
+     "d": 8.259025282096593,
+     "due": 731,
+     "last": 731,
+     "reps": 4,
+     "lapses": 0
+    },
+    {
+     "day": 731,
+     "grade": "good",
+     "r_before": null,
+     "interval": 11,
+     "box": 4,
+     "s": 11.057116873294763,
+     "d": 8.245994626111333,
+     "due": 742,
+     "last": 731,
+     "reps": 5,
+     "lapses": 0
+    },
+    {
+     "day": 800,
+     "grade": "again",
+     "r_before": 0.7388723335561931,
+     "interval": 0,
+     "box": 1,
+     "s": 1.8524304577298711,
+     "d": 9.408698730136175,
+     "due": 800,
+     "last": 800,
+     "reps": 6,
+     "lapses": 1
+    },
+    {
+     "day": 900,
+     "grade": "easy",
+     "r_before": 0.5407063454883437,
+     "interval": 16,
+     "box": 5,
+     "s": 16.151154841733728,
+     "d": 9.196341769683698,
+     "due": 916,
+     "last": 900,
+     "reps": 7,
+     "lapses": 1
+    }
+   ]
+  },
+  {
+   "name": "from_box_4",
+   "start": {
+    "id": 101,
+    "s": 7.0,
+    "d": 5.0,
+    "due": 712,
+    "last": 705,
+    "reps": 3,
+    "lapses": 0
+   },
+   "steps": [
+    {
+     "day": 712,
+     "grade": "good",
+     "r_before": 0.9,
+     "interval": 23,
+     "box": 5,
+     "s": 23.36269083385946,
+     "d": 4.9902283692968386,
+     "due": 735,
+     "last": 712,
+     "reps": 4,
+     "lapses": 0
+    },
+    {
+     "day": 720,
+     "grade": "again",
+     "r_before": 0.9563477985861891,
+     "interval": 0,
+     "box": 1,
+     "s": 1.899462007121623,
+     "d": 8.338550500731797,
+     "due": 720,
+     "last": 720,
+     "reps": 5,
+     "lapses": 1
+    },
+    {
+     "day": 721,
+     "grade": "good",
+     "r_before": 0.9378447933541924,
+     "interval": 3,
+     "box": 3,
+     "s": 3.39774367158485,
+     "d": 8.325440319527903,
+     "due": 724,
+     "last": 721,
+     "reps": 6,
+     "lapses": 1
+    }
+   ]
+  },
+  {
+   "name": "from_box_1",
+   "start": {
+    "id": 101,
+    "s": 0.5,
+    "d": 5.0,
+    "due": 710,
+    "last": 709,
+    "reps": 0,
+    "lapses": 0
+   },
+   "steps": [
+    {
+     "day": 710,
+     "grade": "again",
+     "r_before": 0.8458846451494336,
+     "interval": 0,
+     "box": 1,
+     "s": 0.19489054338959907,
+     "d": 8.341762369296838,
+     "due": 710,
+     "last": 710,
+     "reps": 1,
+     "lapses": 1
+    },
+    {
+     "day": 710,
+     "grade": "good",
+     "r_before": null,
+     "interval": 1,
+     "box": 2,
+     "s": 0.2280392940384581,
+     "d": 8.328648976224379,
+     "due": 711,
+     "last": 710,
+     "reps": 2,
+     "lapses": 1
+    },
+    {
+     "day": 711,
+     "grade": "good",
+     "r_before": 0.7732661317685044,
+     "interval": 1,
+     "box": 2,
+     "s": 1.2303257594842283,
+     "d": 8.315548696544992,
+     "due": 712,
+     "last": 711,
+     "reps": 3,
+     "lapses": 1
+    }
+   ]
+  }
+ ],
+ "grades": [
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "easy"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "easy"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "easy"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "easy"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "easy"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "easy"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "easy"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "easy"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "easy"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "easy"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "easy"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "good"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "hard"
+  },
+  {
+   "correct": true,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "hard"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 0,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 4000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 5001,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 20000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 60001,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": false,
+   "time_ms": 900000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 0,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 4000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 5001,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 20000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 60001,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 10,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 10,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": null,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": null,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 0,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 0,
+   "level": "solid",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 30,
+   "level": "learning",
+   "grade": "again"
+  },
+  {
+   "correct": false,
+   "hint": true,
+   "time_ms": 900000,
+   "expected_time_s": 30,
+   "level": "solid",
+   "grade": "again"
+  }
+ ]
+}

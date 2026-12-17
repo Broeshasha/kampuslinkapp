@@ -1,0 +1,474 @@
+{
+ "spec": "BRAIN_V1_SPEC.md section 2",
+ "levels": [
+  {
+   "theta": -4.0,
+   "n": 0,
+   "level": "new"
+  },
+  {
+   "theta": -4.0,
+   "n": 1,
+   "level": "new"
+  },
+  {
+   "theta": -4.0,
+   "n": 1.5,
+   "level": "new"
+  },
+  {
+   "theta": -4.0,
+   "n": 2,
+   "level": "learning"
+  },
+  {
+   "theta": -4.0,
+   "n": 3.5,
+   "level": "learning"
+  },
+  {
+   "theta": -4.0,
+   "n": 4,
+   "level": "learning"
+  },
+  {
+   "theta": -4.0,
+   "n": 7.5,
+   "level": "learning"
+  },
+  {
+   "theta": -4.0,
+   "n": 8,
+   "level": "learning"
+  },
+  {
+   "theta": -4.0,
+   "n": 50,
+   "level": "learning"
+  },
+  {
+   "theta": -0.5,
+   "n": 0,
+   "level": "new"
+  },
+  {
+   "theta": -0.5,
+   "n": 1,
+   "level": "new"
+  },
+  {
+   "theta": -0.5,
+   "n": 1.5,
+   "level": "new"
+  },
+  {
+   "theta": -0.5,
+   "n": 2,
+   "level": "learning"
+  },
+  {
+   "theta": -0.5,
+   "n": 3.5,
+   "level": "learning"
+  },
+  {
+   "theta": -0.5,
+   "n": 4,
+   "level": "learning"
+  },
+  {
+   "theta": -0.5,
+   "n": 7.5,
+   "level": "learning"
+  },
+  {
+   "theta": -0.5,
+   "n": 8,
+   "level": "learning"
+  },
+  {
+   "theta": -0.5,
+   "n": 50,
+   "level": "learning"
+  },
+  {
+   "theta": 0.0,
+   "n": 0,
+   "level": "new"
+  },
+  {
+   "theta": 0.0,
+   "n": 1,
+   "level": "new"
+  },
+  {
+   "theta": 0.0,
+   "n": 1.5,
+   "level": "new"
+  },
+  {
+   "theta": 0.0,
+   "n": 2,
+   "level": "learning"
+  },
+  {
+   "theta": 0.0,
+   "n": 3.5,
+   "level": "learning"
+  },
+  {
+   "theta": 0.0,
+   "n": 4,
+   "level": "learning"
+  },
+  {
+   "theta": 0.0,
+   "n": 7.5,
+   "level": "learning"
+  },
+  {
+   "theta": 0.0,
+   "n": 8,
+   "level": "learning"
+  },
+  {
+   "theta": 0.0,
+   "n": 50,
+   "level": "learning"
+  },
+  {
+   "theta": 0.29999,
+   "n": 0,
+   "level": "new"
+  },
+  {
+   "theta": 0.29999,
+   "n": 1,
+   "level": "new"
+  },
+  {
+   "theta": 0.29999,
+   "n": 1.5,
+   "level": "new"
+  },
+  {
+   "theta": 0.29999,
+   "n": 2,
+   "level": "learning"
+  },
+  {
+   "theta": 0.29999,
+   "n": 3.5,
+   "level": "learning"
+  },
+  {
+   "theta": 0.29999,
+   "n": 4,
+   "level": "learning"
+  },
+  {
+   "theta": 0.29999,
+   "n": 7.5,
+   "level": "learning"
+  },
+  {
+   "theta": 0.29999,
+   "n": 8,
+   "level": "learning"
+  },
+  {
+   "theta": 0.29999,
+   "n": 50,
+   "level": "learning"
+  },
+  {
+   "theta": 0.3,
+   "n": 0,
+   "level": "new"
+  },
+  {
+   "theta": 0.3,
+   "n": 1,
+   "level": "new"
+  },
+  {
+   "theta": 0.3,
+   "n": 1.5,
+   "level": "new"
+  },
+  {
+   "theta": 0.3,
+   "n": 2,
+   "level": "learning"
+  },
+  {
+   "theta": 0.3,
+   "n": 3.5,
+   "level": "learning"
+  },
+  {
+   "theta": 0.3,
+   "n": 4,
+   "level": "getting_there"
+  },
+  {
+   "theta": 0.3,
+   "n": 7.5,
+   "level": "getting_there"
+  },
+  {
+   "theta": 0.3,
+   "n": 8,
+   "level": "getting_there"
+  },
+  {
+   "theta": 0.3,
+   "n": 50,
+   "level": "getting_there"
+  },
+  {
+   "theta": 0.9999,
+   "n": 0,
+   "level": "new"
+  },
+  {
+   "theta": 0.9999,
+   "n": 1,
+   "level": "new"
+  },
+  {
+   "theta": 0.9999,
+   "n": 1.5,
+   "level": "new"
+  },
+  {
+   "theta": 0.9999,
+   "n": 2,
+   "level": "learning"
+  },
+  {
+   "theta": 0.9999,
+   "n": 3.5,
+   "level": "learning"
+  },
+  {
+   "theta": 0.9999,
+   "n": 4,
+   "level": "getting_there"
+  },
+  {
+   "theta": 0.9999,
+   "n": 7.5,
+   "level": "getting_there"
+  },
+  {
+   "theta": 0.9999,
+   "n": 8,
+   "level": "getting_there"
+  },
+  {
+   "theta": 0.9999,
+   "n": 50,
+   "level": "getting_there"
+  },
+  {
+   "theta": 1.0,
+   "n": 0,
+   "level": "new"
+  },
+  {
+   "theta": 1.0,
+   "n": 1,
+   "level": "new"
+  },
+  {
+   "theta": 1.0,
+   "n": 1.5,
+   "level": "new"
+  },
+  {
+   "theta": 1.0,
+   "n": 2,
+   "level": "learning"
+  },
+  {
+   "theta": 1.0,
+   "n": 3.5,
+   "level": "learning"
+  },
+  {
+   "theta": 1.0,
+   "n": 4,
+   "level": "getting_there"
+  },
+  {
+   "theta": 1.0,
+   "n": 7.5,
+   "level": "getting_there"
+  },
+  {
+   "theta": 1.0,
+   "n": 8,
+   "level": "solid"
+  },
+  {
+   "theta": 1.0,
+   "n": 50,
+   "level": "solid"
+  },
+  {
+   "theta": 2.5,
+   "n": 0,
+   "level": "new"
+  },
+  {
+   "theta": 2.5,
+   "n": 1,
+   "level": "new"
+  },
+  {
+   "theta": 2.5,
+   "n": 1.5,
+   "level": "new"
+  },
+  {
+   "theta": 2.5,
+   "n": 2,
+   "level": "learning"
+  },
+  {
+   "theta": 2.5,
+   "n": 3.5,
+   "level": "learning"
+  },
+  {
+   "theta": 2.5,
+   "n": 4,
+   "level": "getting_there"
+  },
+  {
+   "theta": 2.5,
+   "n": 7.5,
+   "level": "getting_there"
+  },
+  {
+   "theta": 2.5,
+   "n": 8,
+   "level": "solid"
+  },
+  {
+   "theta": 2.5,
+   "n": 50,
+   "level": "solid"
+  }
+ ],
+ "readiness": {
+  "states": {
+   "A": [
+    1.2,
+    9
+   ],
+   "B": [
+    0.4,
+    5
+   ],
+   "C": [
+    0.1,
+    10
+   ],
+   "D": [
+    2.0,
+    1
+   ],
+   "E": [
+    -0.2,
+    3
+   ]
+  },
+  "cases": [
+   {
+    "prereqs": [],
+    "known": null,
+    "ready": true
+   },
+   {
+    "prereqs": [
+     "A"
+    ],
+    "known": null,
+    "ready": true
+   },
+   {
+    "prereqs": [
+     "A",
+     "B"
+    ],
+    "known": null,
+    "ready": true
+   },
+   {
+    "prereqs": [
+     "A",
+     "C"
+    ],
+    "known": null,
+    "ready": false
+   },
+   {
+    "prereqs": [
+     "D"
+    ],
+    "known": null,
+    "ready": false
+   },
+   {
+    "prereqs": [
+     "Z"
+    ],
+    "known": null,
+    "ready": false
+   },
+   {
+    "prereqs": [
+     "Z"
+    ],
+    "known": [
+     "A",
+     "B",
+     "C",
+     "D",
+     "E"
+    ],
+    "ready": true
+   },
+   {
+    "prereqs": [
+     "A",
+     "Z"
+    ],
+    "known": [
+     "A",
+     "B"
+    ],
+    "ready": true
+   },
+   {
+    "prereqs": [
+     "B",
+     "E"
+    ],
+    "known": null,
+    "ready": false
+   },
+   {
+    "prereqs": [
+     "E"
+    ],
+    "known": [
+     "A"
+    ],
+    "ready": true
+   }
+  ]
+ }
+}
