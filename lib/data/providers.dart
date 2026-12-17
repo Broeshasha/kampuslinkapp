@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/supabase/supabase_bootstrap.dart';
+import 'brain/brain_providers.dart' show brainProvider;
 import 'bundle/bundle_importer.dart';
 import 'db/app_database.dart';
 import 'learning/progress_repository.dart';
@@ -25,6 +26,8 @@ final progressRepositoryProvider = Provider<ProgressRepository>(
   (ref) => ProgressRepository(
     ref.watch(appDatabaseProvider),
     ref.watch(outboxRepositoryProvider),
+    // Brain V1: does nothing unless its server switch is on
+    brain: ref.watch(brainProvider),
   ),
 );
 

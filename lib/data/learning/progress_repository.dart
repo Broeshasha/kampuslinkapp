@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../core/analytics/analytics.dart';
+import '../brain/brain_service.dart';
 import '../db/app_database.dart';
 import '../sync/outbox_repository.dart';
 import 'leitner.dart';
@@ -13,15 +14,32 @@ String _dayKey(DateTime d) =>
 /// Local-first progress (MASTER_PLAN 7.6): the phone updates its own tables
 /// immediately (works offline) AND queues the op for the server, atomically.
 class ProgressRepository {
-  ProgressRepository(this._db, this._outbox, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  ProgressRepository(
+    this._db,
+    this._outbox, {
+    DateTime Function()? now,
+    this.brain,
+  }) : _now = now ?? DateTime.now;
 
   final AppDatabase _db;
   final OutboxRepository _outbox;
   final DateTime Function() _now;
 
-  Future<void> reviewCard(int cardId, {required bool correct}) =>
-      _db.transaction(() async {
+  /// Brain V1: when its switch is on, FSRS decides box + due instead of
+  /// Leitner. Off (or null): exactly the old path below.
+  final Brain? brain;
+
+  Future<void> reviewCard(
+    int cardId, {
+    required bool correct,
+    int? timeMs,
+    String source = BrainSource.free,
+  }) {
+    final b = brain;
+    if (b != null && b.on) {
+      return _reviewWithBrain(b, cardId, correct, timeMs, source);
+    }
+    return _db.transaction(() async {
         final now = _now();
         final current = await (_db.select(
           _db.cardProgress,
@@ -48,6 +66,43 @@ class ProgressRepository {
           'at': _now().toUtc().toIso8601String(),
         });
       });
+  }
+
+  /// Brain on: FSRS (spec 3) writes the box number back (spec 4.2) so
+  /// learn_card_progress stays valid; the 'review' op is the SAME as before.
+  /// One instant for last_reviewed_at and 'at', so the server's copy is
+  /// never "newer" than the phone's and the merge keeps the FSRS due date.
+  Future<void> _reviewWithBrain(
+    Brain b,
+    int cardId,
+    bool correct,
+    int? timeMs,
+    String source,
+  ) => _db.transaction(() async {
+    final now = _now();
+    final next = await b.reviewCard(
+      cardId,
+      correct: correct,
+      now: now,
+      timeMs: timeMs,
+      source: source,
+    );
+    await _db
+        .into(_db.cardProgress)
+        .insertOnConflictUpdate(
+          CardProgressCompanion(
+            cardId: Value(cardId),
+            box: Value(next.box),
+            dueAt: Value(next.dueAt),
+            lastReviewedAt: Value(now),
+          ),
+        );
+    await _outbox.enqueue('review', {
+      'card_id': cardId,
+      'correct': correct,
+      'at': now.toUtc().toIso8601String(),
+    });
+  });
 
   Future<void> completeLesson(int lessonId, {int? score}) => _db.transaction(
     () async {
