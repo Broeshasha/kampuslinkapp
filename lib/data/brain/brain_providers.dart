@@ -7,6 +7,7 @@ import '../../core/config/app_config.dart' show packageInfoProvider;
 import '../../core/connectivity/connectivity.dart' show isOnlineProvider;
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/logging/logger.dart';
+import '../catalog/catalog.dart' show catalogValueProvider;
 import '../providers.dart' show appDatabaseProvider;
 import 'brain_backup.dart';
 import 'brain_config.dart';
@@ -20,6 +21,8 @@ final brainProvider = Provider<Brain>(
     enabled: () => ref.read(brainEnabledProvider),
     online: () => ref.read(isOnlineProvider),
     now: ref.watch(brainClockProvider),
+    // the bac cap (spec 3.2) uses app_config.bac_date; no date = no cap
+    bacDay: () => brainBacDayOf(ref.read(catalogValueProvider)?.config ?? const {}).day,
   ),
 );
 
@@ -76,6 +79,8 @@ class BrainRunner {
       // fresh install: what the server kept comes back BEFORE the boxes move
       final restored = await backup.restoreOnce();
       if (restored != 'error') await brain.ensureMigrated();
+      // a new or edited bac date re-caps the cards once (spec 3.2)
+      await brain.recapForBac();
       await _ref.read(brainUploaderProvider).run(force: background);
       await backup.run(force: background);
     } catch (error, stack) {

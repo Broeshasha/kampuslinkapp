@@ -251,7 +251,9 @@ class PlanCtx {
     Fsrs? fsrs,
     this.params = planParams,
     double priorFallback = 0.0,
+    String Function(String item)? cardKey,
   })  : skills = List.unmodifiable(skills),
+        cardKey = cardKey ?? _sameKey,
         skillIds = [for (final s in skills) s.id],
         skillInfo = {for (final s in skills) s.id: s},
         bacPoints = bacPoints ?? const {},
@@ -290,6 +292,11 @@ class PlanCtx {
   final Fsrs fsrs;
   final PlanParams params;
   late final double prior;
+
+  /// The text the bac cap hashes for a card item (spec 3.2: str(card_id)). The vectors use the item id itself;
+  /// the app maps `c:<id>` to `<id>` so the session agrees with the stored review (Brain.reviewCard).
+  final String Function(String item) cardKey;
+  static String _sameKey(String item) => item;
 
   double qp(PlanItem it) => questionP(it, states, prior);
 
@@ -928,7 +935,7 @@ class PlanSession {
       final res = ctx.fsrs.review(ctx.cards[pick.item], g, ctx.today);
       var card = res.card;
       if (res.interval > 0 && ctx.bacDay != null) {
-        final due = bacCapDueKey(pick.item, card.due, ctx.today, ctx.bacDay);
+        final due = bacCapDueKey(ctx.cardKey(pick.item), card.due, ctx.today, ctx.bacDay);
         if (due != card.due) card = card.copyWith(due: due);
       }
       ctx.cards[pick.item] = card;

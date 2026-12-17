@@ -6,6 +6,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../brain/box_migration.dart' show brainDayOf;
 import '../../core/auth/auth_controller.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/logging/logger.dart';
@@ -15,6 +16,15 @@ import '../providers.dart' show kampusApiProvider;
 /// kept in prefs per account. Signed out, or never asked and offline = OFF.
 /// While off the app behaves exactly as before (Leitner boxes, no brain
 /// writes, no brain calls other than this daily check).
+
+/// The bac day for the brain (spec 3.2, 10.6): app_config.bac_date (the same
+/// founder setting as the "about N weeks" line) as a brain day; [estimate] =
+/// app_config.bac_date_confirmed is not true. day null = no date (no bac cap,
+/// no bac line).
+({int? day, bool estimate}) brainBacDayOf(Map<String, dynamic> config) {
+  final at = DateTime.tryParse('${config['bac_date'] ?? ''}');
+  return (day: at == null ? null : brainDayOf(at), estimate: config['bac_date_confirmed'] != true);
+}
 
 /// One answer of brain_config() (+ when it was asked, for which account).
 class BrainConfig {

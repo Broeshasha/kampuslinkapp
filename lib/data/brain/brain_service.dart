@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../brain/bac_cap.dart' show applyBacCap;
 import '../../brain/box_migration.dart';
 import '../../brain/elo.dart';
 import '../../brain/fsrs.dart';
@@ -83,6 +84,9 @@ const brainDirtyPrefix = 'brain:dirty:';
 const brainMigratedKey = 'brain:migrated';
 const brainRestoredKey = 'brain:restored';
 
+/// The bac day the cards were last capped for (spec 3.2: a set / edited bac date re-caps every card once).
+const brainBacCapKey = 'brain:bac_cap';
+
 /// Events kept on the phone this long after they were uploaded.
 const brainEventKeep = Duration(days: 30);
 
@@ -113,16 +117,29 @@ class Brain {
     bool Function()? online,
     DateTime Function()? now,
     Fsrs? fsrs,
+    int? Function()? bacDay,
   }) : _isOn = enabled,
        _online = online ?? (() => true),
        _now = now ?? DateTime.now,
-       _fsrs = fsrs ?? Fsrs();
+       _fsrs = fsrs ?? Fsrs(),
+       _bacDayOf = bacDay ?? (() => null);
 
   final AppDatabase _db;
   final bool Function() _isOn;
   final bool Function() _online;
   final DateTime Function() _now;
   final Fsrs _fsrs;
+  final int? Function() _bacDayOf;
+
+  /// The bac day (brain day of app_config.bac_date, an estimate), or null =
+  /// no bac cap (spec 3.2). Read at every review: the date may be edited.
+  int? get bacDay {
+    try {
+      return _bacDayOf();
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Read at every call: the switch can change while the app runs.
   bool get on {
@@ -468,7 +485,10 @@ class Brain {
       expectedTimeS: info?.expectedTimeS,
       level: level,
     );
-    final r = _fsrs.review(card, grade, today, cardId: cardId);
+    // bac cap + spread (spec 3.2, advisor 17 Dec): Hard / Good / Easy due days
+    // never after bac - 14; no bac date = no cap. Again stays due today: the
+    // picker shows it in the NEXT session (never twice in one).
+    final r = _fsrs.review(card, grade, today, cardId: cardId, bacDay: bacDay);
     await _putCard(r.card, module, skill);
     await _event(
       kind: 'review',
@@ -539,6 +559,38 @@ class Brain {
         moved++;
       }
       await _put(brainMigratedKey, '${_now().toUtc().toIso8601String()} $moved');
+    });
+    return moved;
+  }
+
+  /// Spec 3.2: the bac date was set or edited (or seen for the first time):
+  /// every card due after the new cap day moves into the spread window (only
+  /// earlier, never later), card_progress follows. Once per bac day. Returns
+  /// how many cards moved.
+  Future<int> recapForBac() async {
+    if (!on) return 0;
+    final day = bacDay;
+    final mark = day == null ? 'none' : '$day';
+    if (await _get(brainBacCapKey) == mark) return 0;
+    var moved = 0;
+    await _db.transaction(() async {
+      if (day != null) {
+        final rows = await _db.select(_db.brainCards).get();
+        final moduleOf = {for (final r in rows) r.cardId: r.moduleId};
+        final res = applyBacCap([for (final r in rows) _fromRow(r)], brainDayOf(_now()), day);
+        final byId = {for (final c in res.cards) c.id: c};
+        for (final id in res.changed) {
+          final due = byId[id]!.due;
+          await (_db.update(_db.brainCards)..where((t) => t.cardId.equals(id))).write(BrainCardsCompanion(due: Value(due)));
+          await (_db.update(_db.cardProgress)..where((t) => t.cardId.equals(id))).write(
+            CardProgressCompanion(dueAt: Value(brainDayStart(due))),
+          );
+          final m = moduleOf[id] ?? 0;
+          if (m != 0) await _markDirty(m);
+        }
+        moved = res.changed.length;
+      }
+      await _put(brainBacCapKey, mark);
     });
     return moved;
   }

@@ -7,6 +7,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kampuslink/brain/bac_cap.dart';
 import 'package:kampuslink/brain/box_migration.dart';
 import 'package:kampuslink/brain/card_memory_pack.dart';
 import 'package:kampuslink/brain/fsrs.dart';
@@ -596,6 +597,82 @@ void main() {
       await brain.answers([const BrainAnswer(questionId: 201, correct: true, source: 'free')]);
       await backup().run(force: true);
       expect((calls.last['p_items'] as List).first['rev'], 8);
+    });
+  });
+
+  group('bac cap + spread (spec 3.2, advisor 17 Dec)', () {
+    late int today;
+    late int? bac;
+    late Brain capped;
+
+    setUp(() {
+      on = true;
+      today = brainDayOf(clock.now);
+      bac = today + 60; // cap day = today + 46, outside the spread window
+      capped = Brain(db, enabled: () => on, online: () => online, now: clock.call, bacDay: () => bac);
+    });
+
+    Future<void> putCard(int id, {required double s, required int due, required int last}) => db
+        .into(db.brainCards)
+        .insert(BrainCardsCompanion.insert(
+          cardId: Value(id),
+          moduleId: 3013,
+          skillId: const Value('A'),
+          stability: s,
+          difficulty: 4,
+          due: due,
+          last: last,
+          reps: const Value(6),
+        ));
+
+    test('a Good review never lands after bac - 14; spread by card id', () async {
+      await putCard(101, s: 200, due: today, last: today - 200);
+      final raw = Fsrs().review(
+          FsrsCard(id: 101, s: 200, d: 4, due: today, last: today - 200, reps: 6, lapses: 0), Grade.good, today);
+      expect(raw.card.due, greaterThan(today + 46));
+      final r = await capped.reviewCard(101, correct: true, now: clock.now, timeMs: 12000);
+      final row = (await db.select(db.brainCards).get()).single;
+      expect(row.due, bacCapDue(101, raw.card.due, today, bac));
+      expect(row.due, lessThanOrEqualTo(today + 46));
+      expect(r.dueAt, brainDayStart(row.due));
+    });
+
+    test('no bac date: no cap (the old interval)', () async {
+      bac = null;
+      await putCard(101, s: 200, due: today, last: today - 200);
+      await capped.reviewCard(101, correct: true, now: clock.now, timeMs: 12000);
+      final raw = Fsrs().review(
+          FsrsCard(id: 101, s: 200, d: 4, due: today, last: today - 200, reps: 6, lapses: 0), Grade.good, today);
+      expect((await db.select(db.brainCards).get()).single.due, raw.card.due);
+    });
+
+    test('Again stays due today (the next session shows it)', () async {
+      await putCard(101, s: 200, due: today, last: today - 200);
+      final r = await capped.reviewCard(101, correct: false, now: clock.now);
+      expect((await db.select(db.brainCards).get()).single.due, today);
+      expect(r.box, 1);
+    });
+
+    test('a new or edited bac date re-caps the cards once; only earlier', () async {
+      await putCard(101, s: 300, due: today + 300, last: today - 1);
+      await putCard(102, s: 5, due: today + 5, last: today - 1);
+      await db.into(db.cardProgress).insert(CardProgressCompanion.insert(cardId: const Value(101), box: const Value(5)));
+      expect(await capped.recapForBac(), 1);
+      final rows = {for (final r in await db.select(db.brainCards).get()) r.cardId: r.due};
+      expect(rows[101], bacCapDue(101, today + 300, today, bac));
+      expect(rows[102], today + 5);
+      expect((await cp(101))!.dueAt, brainDayStart(rows[101]!));
+      expect(await capped.recapForBac(), 0); // same bac day: nothing
+      bac = bac! + 30; // a later date: cards stay until their next review
+      expect(await capped.recapForBac(), 0);
+      expect((await db.select(db.brainCards).get()).firstWhere((r) => r.cardId == 101).due, rows[101]);
+    });
+
+    test('switch off: no re-cap', () async {
+      on = false;
+      await putCard(101, s: 300, due: today + 300, last: today - 1);
+      expect(await capped.recapForBac(), 0);
+      expect((await db.select(db.brainCards).get()).single.due, today + 300);
     });
   });
 }
