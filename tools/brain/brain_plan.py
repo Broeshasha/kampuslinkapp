@@ -1,0 +1,977 @@
+"""Fhemt Brain V1, stage 2: picker, daily planner, placement, personal Daily 5, game order, recap and notes.
+
+Spec: docs/claude/BRAIN_V1_SPEC.md "Stage 2" (sections 8-17). Python reference; the Dart side follows the same spec
+and the shared vectors tools/brain/vectors/{picker,planner,placement,daily5}.json.
+Standard library only. Pure: no clock, no network. Randomness only through Rng (Park-Miller) or hash31, so Dart and
+Python give the same picks.
+"""
+
+from __future__ import annotations
+
+import math
+
+import brain_core as bc
+
+# ---------------------------------------------------------------------------
+# Parameters (spec section 8). The simulator may tune these; every change is written in the spec.
+# ---------------------------------------------------------------------------
+
+PARAMS = {
+    "target_p": 0.85,            # picker aims at this chance of success
+    "easy_p": 0.95,              # ladder "easier item" and the safe item aim here
+    "shares": (("review", 0.40), ("ready", 0.30), ("weak", 0.30)),
+    "repeat_skill_factor": 0.5,  # skill priority x 0.5 for each pick of that skill already in this session
+    "ready_rank_factor": 0.85,   # ready skill priority x 0.85^rank (curriculum order)
+    "overhead_s": 4,             # feedback screen per item
+    "key_idea_s": 20,
+    "worked_example_s": 60,
+    "grace_s": 120,              # never START an item that would end more than 2 min after the finish line
+    "new_cards_min": 2,          # new cards per learn block = max(2, minutes // 3)
+    "again_gap": 0,              # >0: a card graded Again may come back in the same session after this many items
+    "safe_after_misses": 2,      # after 2 misses in a row (any skill) the next item is a safe one
+    "hint_below_p": 0.75,        # a question whose P is still under this (target - 0.10) gets its hint first
+    "hint_b": 1.0,               # a hint shown first by the brain = the item counts 1.0 easier (b - 1) for the meter
+    "ladder_misses": 2,          # 2 misses in a row on one skill start the struggle ladder
+    "videos": False,             # video slot hidden until videos exist (design 10.11)
+    "daily5_min_p": 0.5,         # a Daily 5 candidate under 50 % for this student is replaced by an own item
+    "short_plan_fraction": 0.6,  # short plan when the median of the last 3 sessions < 60 % of the chosen minutes
+    "extra_minutes": 5,
+    "extra_max_per_day": 2,
+}
+
+GROUPS = ("review", "ready", "weak")
+MINUTE_CHOICES = (10, 15, 20, 30)
+DEFAULT_MINUTES = 15
+
+# ---------------------------------------------------------------------------
+# Deterministic randomness (spec 8.1)
+# ---------------------------------------------------------------------------
+
+M31 = 2147483647  # 2^31 - 1
+
+
+def hash31(text: str) -> int:
+    """h = (h * 31 + byte) mod (2^31 - 1) over the UTF-8 bytes; 0 -> 1. Exact with doubles (Dart web safe)."""
+    h = 0
+    for byte in text.encode("utf-8"):
+        h = (h * 31 + byte) % M31
+    return h or 1
+
+
+class Rng:
+    """Park-Miller 'minimal standard' (x = x * 48271 mod 2^31-1). Products stay < 2^47: exact on every platform."""
+
+    def __init__(self, seed: int):
+        self.x = seed % M31 or 1
+
+    def next_int(self) -> int:
+        self.x = (self.x * 48271) % M31
+        return self.x
+
+    def next_float(self) -> float:  # in (0, 1)
+        return self.next_int() / M31
+
+    def below(self, n: int) -> int:
+        return int(self.next_float() * n)
+
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+
+
+def item_b(item) -> float:
+    b = item.get("b")
+    return float(b) if b is not None else bc.b_from_difficulty(item.get("difficulty"))
+
+
+def state_of(states, skill):
+    st = states.get(skill)
+    return (st[0], st[1]) if st else (0.0, 0.0)
+
+
+def level_of(states, skill):
+    th, n = state_of(states, skill)
+    return bc.skill_level(th, n)
+
+
+def card_p(card, today, fsrs) -> float:
+    """Chance of recall of a reviewed card today = FSRS retrievability."""
+    t = max(0, today - card["last"])
+    return fsrs.retrievability(t, card["s"]) if t > 0 else 1.0
+
+
+def question_p(item, states, prior=0.0) -> float:
+    """P for a question. A skill with no rating at all uses the student's prior (spec 9.1), else theta 0."""
+    st = states.get(item.get("skill"))
+    th = st[0] if st else prior
+    return bc.p_success(th, item_b(item))
+
+
+def student_prior(states, skill_ids):
+    """Spec 9.1: mean theta of the module's skills with n >= 2, when there are at least 3 of them; else 0."""
+    th = [states[s][0] for s in skill_ids if s in states and states[s][1] >= 2]
+    return sum(th) / len(th) if len(th) >= 3 else 0.0
+
+
+def est_seconds(item, speed, params=PARAMS) -> float:
+    e = item.get("expected_time_s") or bc.DEFAULT_EXPECTED_TIME_S
+    return e * speed + params["overhead_s"]
+
+
+def bac_norm(bac_frequency) -> float:
+    return max([v.get("points", 0) for v in bac_frequency.values()] or [0])
+
+
+def weeks_left(today, bac_day):
+    if bac_day is None:
+        return None
+    return (bac_day - today) / 7.0
+
+
+def bac_weight(skill, bac_frequency, bac_priority, wl, norm) -> float:
+    """Spec 9.2: 0.5 + f x urgency + priority bonus (>= 0.25). f = bac points / the module's max points (0..1)."""
+    pts = (bac_frequency.get(skill) or {}).get("points", 0)
+    f = pts / norm if norm > 0 else 0.0
+    urgency = 1.0 if wl is None else 1.0 + min(1.0, max(0.0, (16.0 - wl) / 16.0))
+    # bac_priority is text (learn_skills.bac_priority; today only "low" / "normal" on TM chapters, else null)
+    prio = {"high": 0.3, "low": -0.25}.get(bac_priority, 0.0)
+    return 0.5 + f * urgency + prio
+
+
+def speed_update(speed, time_ms, expected_time_s) -> float:
+    """Spec 10.2: the student's own speed (time / expected), slow moving average, start 1.0."""
+    e = expected_time_s if expected_time_s and expected_time_s > 0 else bc.DEFAULT_EXPECTED_TIME_S
+    r = min(3.0, max(0.3, (time_ms / 1000.0) / e))
+    return 0.9 * speed + 0.1 * r
+
+
+# ---------------------------------------------------------------------------
+# Brain context: everything the picker reads (spec 9.1)
+# ---------------------------------------------------------------------------
+
+
+class Ctx:
+    """The phone's brain view of ONE module for today. Mutated by Session.record (Elo + FSRS)."""
+
+    def __init__(self, *, skills, items, states, cards, today, bac_frequency=None, bac_day=None,
+                 item_last_seen=None, resting=None, speed=1.0, fsrs=None, params=None):
+        self.skills = list(skills)                     # [{id, chapter, order, prereqs, bac_priority}] curriculum order
+        self.skill_ids = [s["id"] for s in self.skills]
+        self.skill_info = {s["id"]: s for s in self.skills}
+        self.known = set(self.skill_ids)
+        self.rank = {s: i for i, s in enumerate(self.skill_ids)}
+        self.items = {it["id"]: it for it in items}
+        self.questions = {}                            # skill -> [question items] (id order)
+        self.card_items = {}                           # skill -> [card items]
+        for it in sorted(items, key=lambda x: x["id"]):
+            (self.card_items if it["kind"] == "card" else self.questions).setdefault(it["skill"], []).append(it)
+        self.states = states                           # {skill: (theta, n, last_day)}
+        self.cards = cards                             # {card_id: fsrs card dict} reviewed cards only
+        self.today = today
+        self.bac_frequency = bac_frequency or {}
+        self.norm = bac_norm(self.bac_frequency)
+        self.bac_day = bac_day
+        self.item_last_seen = item_last_seen if item_last_seen is not None else {}
+        self.resting = resting if resting is not None else set()   # skills resting today (ladder end)
+        self.speed = speed
+        self.fsrs = fsrs or bc.Fsrs()
+        self.params = params or PARAMS
+        self.prior = student_prior(states, self.skill_ids)   # fixed for the day
+
+    def qp(self, item):
+        return question_p(item, self.states, self.prior)
+
+    def bac_w(self, skill):
+        info = self.skill_info.get(skill, {})
+        return bac_weight(skill, self.bac_frequency, info.get("bac_priority"), weeks_left(self.today, self.bac_day),
+                          self.norm)
+
+    def ready_skills(self):
+        """Ready group (spec 9.3): ready to learn and still 'new' (n < 2), not resting, has questions."""
+        out = []
+        for s in self.skill_ids:
+            if s in self.resting or not self.questions.get(s):
+                continue
+            if level_of(self.states, s) != "new":
+                continue
+            if bc.is_ready(self.skill_info[s].get("prereqs") or [], self.states, self.known):
+                out.append(s)
+        return out
+
+    def weak_skills(self):
+        """Weak group: started skills (level learning / getting there), not resting."""
+        return [s for s in self.skill_ids if s not in self.resting and self.questions.get(s)
+                and level_of(self.states, s) in ("learning", "getting_there")]
+
+    def due_cards(self):
+        """Review group: reviewed cards due today or earlier, skill not resting. Sorted by id."""
+        out = []
+        for cid in sorted(self.cards):
+            c = self.cards[cid]
+            it = self.items.get(cid)
+            if c["due"] <= self.today and (it is None or it.get("skill") not in self.resting):
+                out.append(cid)
+        return out
+
+    def learn_skill(self):
+        """The learn block's skill (spec 10.1): ready, not solid, not resting, and new (n < 2) or with unseen cards.
+        Best ready-group priority (bac weight x 0.85^rank in curriculum order)."""
+        cands = []
+        for s in self.skill_ids:
+            if s in self.resting or not self.questions.get(s) or level_of(self.states, s) == "solid":
+                continue
+            if level_of(self.states, s) != "new" and not self.new_cards(s):
+                continue
+            if bc.is_ready(self.skill_info[s].get("prereqs") or [], self.states, self.known):
+                cands.append(s)
+        return _skill_priority(self, "ready", cands, {})
+
+    def daily5_fill(self, n=5):
+        """Own items for Daily 5 slots: due cards (P closest to target), then one question per weak skill (closest
+        to target, skills by weak priority). Each: {id, kind, p}."""
+        T = self.params["target_p"]
+        out = []
+        due = sorted(self.due_cards(), key=lambda c: (round(abs(card_p(self.cards[c], self.today, self.fsrs) - T), 12), c))
+        for c in due[:n]:
+            out.append({"id": c, "kind": "card", "p": card_p(self.cards[c], self.today, self.fsrs)})
+        picks = {}
+        weak = self.weak_skills()
+        while len(out) < n and weak:
+            s = _skill_priority(self, "weak", weak, picks)
+            got = _closest(self, self.questions.get(s, []), T, {o["id"] for o in out}, self.qp)
+            picks[s] = picks.get(s, 0) + 1
+            if got:
+                out.append({"id": got[0]["id"], "kind": "question", "p": got[1]})
+            if picks[s] > 1:
+                weak = [w for w in weak if w != s]
+        return out
+
+    def new_cards(self, skill):
+        return [it for it in self.card_items.get(skill, []) if it["id"] not in self.cards]
+
+
+# ---------------------------------------------------------------------------
+# Picker (spec 9)
+# ---------------------------------------------------------------------------
+
+
+def _skill_priority(ctx, group, skills, skill_picks):
+    """Spec 9.4: the skill to work on inside a group. Returns the best skill or None."""
+    rf, kf = ctx.params["repeat_skill_factor"], ctx.params["ready_rank_factor"]
+    best, best_key = None, None
+    for rank, s in enumerate(skills):  # skills come in curriculum order
+        if group == "ready":
+            pr = ctx.bac_w(s) * kf ** rank
+        else:
+            th, _ = state_of(ctx.states, s)
+            pr = ctx.bac_w(s) * (1.5 - bc.p_success(th, 0.0))
+
+        pr *= rf ** skill_picks.get(s, 0)
+        key = (-pr, ctx.rank[s])
+        if best_key is None or key < best_key:
+            best, best_key = s, key
+    return best
+
+
+def _closest(ctx, items, target, used, p_of):
+    """Spec 9.5: the item with P closest to target; ties: never/oldest seen first, then hash31(id|day), then id."""
+    best, best_key = None, None
+    for it in items:
+        if it["id"] in used:
+            continue
+        p = p_of(it)
+        seen = ctx.item_last_seen.get(it["id"], -1)
+        key = (round(abs(p - target), 12), seen, hash31(f"{it['id']}|{ctx.today}"), it["id"])
+        if best_key is None or key < best_key:
+            best, best_key = (it, p), key
+    return best
+
+
+def _pick(item, kind, group, reason, p, ctx, hint=False):
+    skill = item["skill"] if item else None
+    return {"item": item["id"] if item else None, "kind": kind, "skill": skill, "group": group, "reason": reason,
+            "p": round(p, 6) if p is not None else None,
+            "bac_weight": round(ctx.bac_w(skill), 6) if skill else None, "hint": hint}
+
+
+class Session:
+    """One study session (a plan or 'a bit more'). Spec 9 + 10.4.
+
+    blocks: [{"kind": daily5|review|learn|practice|mixed, "budget_s": n, "items": [...]?, "skill": s?}]
+    """
+
+    def __init__(self, ctx: Ctx, blocks, finish_s, mode="plan"):
+        self.ctx = ctx
+        self.blocks = [dict(b) for b in blocks]
+        self.finish_s = finish_s
+        self.mode = mode
+        self.elapsed = 0.0
+        self.block_i = 0
+        self.block_spent = 0.0
+        self.used = set()
+        self.log = []            # answered picks with results
+        self.skill_picks = {}
+        self.group_counts = {g: 0 for g in GROUPS}
+        self.ladder = {}         # skill -> {"misses": n, "step": 0..}
+        self.pending = None      # a ladder pick that must come next
+        self.queue = []          # learn block queue (key idea + new cards)
+        self.again_wait = []     # (card_id, items_after) cards graded Again (only when again_gap > 0)
+        self.ended = None        # reason when the session is over
+        self.ladder_events = 0
+        self._start_block()
+
+    # -- blocks -------------------------------------------------------------
+    def _start_block(self):
+        self.block_spent = 0.0
+        self.queue = []
+        while self.block_i < len(self.blocks):
+            b = self.blocks[self.block_i]
+            if b["kind"] == "daily5":
+                self.queue = [("d5", i) for i in b.get("items", [])]
+            elif b["kind"] == "learn":
+                s = b["skill"]
+                self.queue = [("key_idea", s)] + [("new_card", c) for c in b.get("new_cards", [])]
+            return
+
+    def _next_block(self):
+        self.block_i += 1
+        self._start_block()
+
+    def _block(self):
+        return self.blocks[self.block_i] if self.block_i < len(self.blocks) else None
+
+    # -- the next item --------------------------------------------------------
+    def next(self):
+        """Returns the next pick dict, or None when the session is over (self.ended says why)."""
+        if self.ended:
+            return None
+        ctx, prm = self.ctx, self.ctx.params
+        if self.elapsed >= self.finish_s:
+            self.ended = "finish_line"
+            return None
+        pk = self._ladder_pick() or self._safe_pick()
+        while pk is None:
+            b = self._block()
+            if b is None:
+                self.ended = "plan_done"
+                return None
+            if self.block_spent >= b["budget_s"] and not self.queue:
+                self._next_block()
+                continue
+            pk = self._block_pick(b)
+            if pk is None:
+                self._next_block()
+        if pk["kind"] == "question" and not pk["hint"] and pk["p"] is not None and pk["p"] < prm["hint_below_p"]:
+            pk["hint"] = True
+            pk["reason"] += " + hint first"
+        est = self._est(pk)
+        if self.elapsed + est > self.finish_s + prm["grace_s"]:
+            self.ended = "finish_line"
+            return None
+        pk["est_s"] = round(est, 3)
+        return pk
+
+    def _est(self, pk):
+        prm = self.ctx.params
+        if pk["kind"] == "worked_example":
+            return prm["worked_example_s"]
+        if pk["kind"] == "key_idea":
+            return prm["key_idea_s"]
+        if pk["kind"] == "video":
+            return 90
+        return est_seconds(self.ctx.items[pk["item"]], self.ctx.speed, prm)
+
+    def _block_pick(self, b):
+        ctx = self.ctx
+        while self.queue:
+            kind, ref = self.queue.pop(0)
+            if kind == "key_idea":
+                if ref in ctx.resting:
+                    continue
+                return {"item": f"key:{ref}", "kind": "key_idea", "skill": ref, "group": "learn",
+                        "reason": "learn: key idea", "p": None, "bac_weight": round(ctx.bac_w(ref), 6), "hint": False}
+            it = ctx.items.get(ref)
+            if it is None or ref in self.used or it["skill"] in ctx.resting:
+                continue
+            if kind == "new_card":
+                if ref in ctx.cards:
+                    continue
+                return _pick(it, "card", "learn", "learn: new card", ctx.qp(it), ctx)
+            if it["kind"] == "card":
+                if ref not in ctx.cards:
+                    continue
+                return _pick(it, "card", "daily5", "daily 5: own due review", card_p(ctx.cards[ref], ctx.today, ctx.fsrs), ctx)
+            return _pick(it, "question", "daily5", "daily 5", ctx.qp(it), ctx)
+        kind = b["kind"]
+        if kind == "daily5":
+            return None
+        if kind == "review":
+            return self._group_pick("review")
+        if kind == "learn":
+            s = b["skill"]
+            if s in ctx.resting:
+                return None
+            return self._skill_item(s, "learn", "learn: ready skill")
+        if kind == "practice":  # ready and weak skills, equal shares (deficit rule), the recap promise first
+            pr = b.get("promise")
+            if pr and not self.skill_picks.get(pr) and pr not in ctx.resting and pr in ctx.weak_skills():
+                pk = self._skill_item(pr, "weak", "weak skill (recap promise)")
+                if pk:
+                    return pk
+            first = "ready" if self.group_counts["ready"] < self.group_counts["weak"] else "weak"
+            second = "weak" if first == "ready" else "ready"
+            return self._group_pick(first) or self._group_pick(second) or self._group_pick("review")
+        # mixed: deficit rule over the shares (spec 9.3)
+        return self._mixed_pick()
+
+    def _mixed_pick(self):
+        shares = dict(self.ctx.params["shares"])
+        n = sum(self.group_counts.values()) + 1
+        order = sorted(GROUPS, key=lambda g: (-(shares[g] * n - self.group_counts[g]), GROUPS.index(g)))
+        for g in order:
+            pk = self._group_pick(g)
+            if pk:
+                return pk
+        return None
+
+    def _group_pick(self, group):
+        ctx = self.ctx
+        T = ctx.params["target_p"]
+        if group == "review":
+            back = self._again_back()
+            if back:
+                return back
+            items = [ctx.items[c] for c in ctx.due_cards() if c in ctx.items]
+            got = _closest(ctx, items, T, self.used, lambda it: card_p(ctx.cards[it["id"]], ctx.today, ctx.fsrs))
+            if not got:
+                return None
+            return _pick(got[0], "card", "review", "due review", got[1], ctx)
+        skills = ctx.ready_skills() if group == "ready" else ctx.weak_skills()
+        skills = [s for s in skills if any(q["id"] not in self.used for q in ctx.questions.get(s, []))]
+        s = _skill_priority(ctx, group, skills, self.skill_picks)
+        if s is None:
+            return None
+        return self._skill_item(s, group, "ready skill" if group == "ready" else "weak skill")
+
+    def _again_back(self):
+        gap = self.ctx.params["again_gap"]
+        if gap <= 0:
+            return None
+        for i, (cid, after) in enumerate(self.again_wait):
+            if after >= gap:
+                self.again_wait.pop(i)
+                it = self.ctx.items[cid]
+                return _pick(it, "card", "review", "again (same session)",
+                             card_p(self.ctx.cards[cid], self.ctx.today, self.ctx.fsrs), self.ctx)
+        return None
+
+    def _skill_item(self, skill, group, reason, target=None, hint=False):
+        ctx = self.ctx
+        T = target if target is not None else ctx.params["target_p"]
+        got = _closest(ctx, ctx.questions.get(skill, []), T, self.used, lambda it: ctx.qp(it))
+        if not got:
+            return None
+        return _pick(got[0], "question", group, reason, got[1], ctx, hint=hint)
+
+    # -- struggle ladder (spec 9.6) ---------------------------------------------
+    def _ladder_pick(self):
+        if self.pending:
+            pk, self.pending = self.pending, None
+            return pk
+        return None
+
+    def _plan_ladder(self, skill, last_b):
+        """Called after a miss on a question of `skill` (ladder state already updated)."""
+        ctx, prm = self.ctx, self.ctx.params
+        lad = self.ladder[skill]
+        while True:
+            step = lad["step"]
+            if step == 0:
+                return
+            if step == 1:  # an easier item: lower b than the missed one if possible, aim at easy_p
+                cands = [q for q in ctx.questions.get(skill, []) if item_b(q) < last_b] or ctx.questions.get(skill, [])
+                got = _closest(ctx, cands, prm["easy_p"], self.used, lambda it: ctx.qp(it))
+                if got:
+                    self.pending = _pick(got[0], "question", "ladder", "ladder: easier item", got[1], ctx)
+                    self.ladder_events += 1
+                    return
+                lad["step"] = 2
+                continue
+            if step == 2:  # the same kind of easy item, now with its hint shown first
+                got = _closest(ctx, ctx.questions.get(skill, []), prm["easy_p"], self.used,
+                               lambda it: ctx.qp(it))
+                if got:
+                    self.pending = _pick(got[0], "question", "ladder", "ladder: hint", got[1], ctx, hint=True)
+                    return
+                lad["step"] = 3
+                continue
+            if step == 3:
+                self.pending = {"item": f"we:{skill}", "kind": "worked_example", "skill": skill, "group": "ladder",
+                                "reason": "ladder: worked example", "p": None,
+                                "bac_weight": round(ctx.bac_w(skill), 6), "hint": False}
+                return
+            if step == 4:
+                if prm["videos"]:
+                    self.pending = {"item": f"video:{skill}", "kind": "video", "skill": skill, "group": "ladder",
+                                    "reason": "ladder: video", "p": None, "bac_weight": round(ctx.bac_w(skill), 6),
+                                    "hint": False}
+                    return
+                lad["step"] = 5
+                continue
+            # step 5: the skill rests today ("We'll come back to this tomorrow")
+            ctx.resting.add(skill)
+            self.log.append({"kind": "rest", "skill": skill})
+            lad["step"] = 0
+            return
+
+    def _safe_pick(self):
+        """Spec 9.7: after 2 misses in a row (any skills), the next item is the safest available."""
+        ctx, prm = self.ctx, self.ctx.params
+        k = prm["safe_after_misses"]
+        answered = [e for e in self.log if e.get("correct") is not None]
+        if len(answered) < k or any(e["correct"] for e in answered[-k:]):
+            return None
+
+        best = None
+        for cid in ctx.due_cards():
+            if cid in self.used or cid not in ctx.items:
+                continue
+            p = card_p(ctx.cards[cid], ctx.today, ctx.fsrs)
+            key = (-round(p, 12), cid)
+            if best is None or key < best[0]:
+                best = (key, ctx.items[cid], "card", p)
+        for s in ctx.skill_ids:
+            if s in ctx.resting or level_of(ctx.states, s) == "new":
+                continue
+            for q in ctx.questions.get(s, []):
+                if q["id"] in self.used:
+                    continue
+                p = ctx.qp(q)
+                key = (-round(p, 12), q["id"])
+                if best is None or key < best[0]:
+                    best = (key, q, "question", p)
+        if best is None:
+            return None
+        pk = _pick(best[1], best[2], "safe", "safe item after 2 misses", best[3], ctx)
+        pk["safe"] = True
+        return pk
+
+    # -- results ----------------------------------------------------------------
+    def record(self, pick, *, correct=None, time_ms=0, hint_used=False, source="plan", chosen=None):
+        """Applies one result: Elo for questions, FSRS for cards, ladder, time. Returns a feedback dict."""
+        ctx = self.ctx
+        kind = pick["kind"]
+        spent = (time_ms or 0) / 1000.0
+        if kind in ("question", "card"):
+            spent += ctx.params["overhead_s"]
+        elif kind == "worked_example":
+            spent = max(spent, ctx.params["worked_example_s"])
+        elif kind == "key_idea":
+            spent = max(spent, ctx.params["key_idea_s"])
+        elif kind == "video":
+            spent = max(spent, 90)
+        self.elapsed += spent
+        if pick.get("group") not in ("ladder", "safe"):
+            self.block_spent += spent
+        fb = {"explain": None}
+        skill = pick.get("skill")
+        if kind in ("question", "card"):
+            self.used.add(pick["item"])
+            ctx.item_last_seen[pick["item"]] = ctx.today
+            if pick["group"] in GROUPS:
+                self.group_counts[pick["group"]] += 1
+            self.skill_picks[skill] = self.skill_picks.get(skill, 0) + 1
+            for w in self.again_wait:
+                w[1] += 1
+        entry = {"item": pick["item"], "kind": kind, "skill": skill, "group": pick["group"], "reason": pick["reason"],
+                 "p": pick.get("p"), "correct": correct if kind in ("question", "card") else None,
+                 "hint": hint_used, "safe": pick.get("safe", False), "time_ms": time_ms}
+        self.log.append(entry)
+        it = ctx.items.get(pick["item"])
+        if kind == "question":
+            th, n = state_of(ctx.states, skill)
+            if pick.get("hint"):  # hint shown first by the brain: an easier item, normal score (spec 9.9)
+                b_used, score = item_b(it) - ctx.params["hint_b"], (1.0 if correct else 0.0)
+            else:  # stage 1 rule: a hint the student opened = score 0.5
+                b_used, score = item_b(it), bc.answer_score(correct, hint_used)
+            th2, n2 = bc.elo_update(th, n, b_used, score, bc.source_weight(source))
+            ctx.states[skill] = (th2, n2, ctx.today)
+            if not correct:
+                fb["explain"] = explanation_for(it, chosen)
+                pulled = bc.pull_skill_cards([ctx.cards[c] for c in sorted(ctx.cards)],
+                                             {c: ctx.items[c]["skill"] for c in ctx.cards if c in ctx.items},
+                                             skill, ctx.today)
+                fb["pulled"] = pulled
+            self._ladder_after(skill, correct, it)
+            ctx.speed = speed_update(ctx.speed, time_ms, it.get("expected_time_s"))
+        elif kind == "card":
+            level = level_of(ctx.states, skill)
+            g = bc.grade_from_answer(correct, False, time_ms, it.get("expected_time_s"), level)
+            new, ivl = ctx.fsrs.review(ctx.cards.get(pick["item"]), g, ctx.today, card_id=pick["item"])
+            ctx.cards[pick["item"]] = new
+            if ivl == 0 and ctx.params["again_gap"] > 0:
+                self.again_wait.append([pick["item"], 0])
+            ctx.speed = speed_update(ctx.speed, time_ms, it.get("expected_time_s"))
+        elif kind == "worked_example":
+            lad = self.ladder.setdefault(skill, {"misses": 0, "step": 0})
+            lad["step"] = 4
+            self._plan_ladder(skill, 0.0)
+        elif kind == "video":
+            lad = self.ladder.setdefault(skill, {"misses": 0, "step": 0})
+            lad["step"] = 5
+            self._plan_ladder(skill, 0.0)
+        return fb
+
+    def _ladder_after(self, skill, correct, item):
+        lad = self.ladder.setdefault(skill, {"misses": 0, "step": 0})
+        if correct:
+            lad["misses"], lad["step"] = 0, 0
+            return
+        lad["misses"] += 1
+        if lad["step"] > 0:
+            lad["step"] += 1
+        elif lad["misses"] >= self.ctx.params["ladder_misses"]:
+            lad["step"] = 1
+        if lad["step"] > 0:
+            self._plan_ladder(skill, item_b(item))
+
+    def struggling(self) -> bool:
+        """For notes (spec 15): a ladder is open, a skill rested, or 2 of the last 3 answers were misses."""
+        if any(l["step"] > 0 for l in self.ladder.values()) or any(e.get("kind") == "rest" for e in self.log):
+            return True
+        ans = [e["correct"] for e in self.log if e.get("correct") is not None][-3:]
+        return ans.count(False) >= 2
+
+
+def explanation_for(item, chosen):
+    """Spec 9.8: a wrong choice that matches a known misconception shows that explanation."""
+    if item is None or chosen is None:
+        return {"kind": "generic", "misconception": None}
+    mc = (item.get("mc") or {}).get(str(chosen))
+    return {"kind": "misconception", "misconception": mc} if mc else {"kind": "generic", "misconception": None}
+
+
+# ---------------------------------------------------------------------------
+# Daily 5 (spec 12) and solo game order (spec 13)
+# ---------------------------------------------------------------------------
+
+
+def daily5_select(candidates, states, today, *, weak=(), bac_w=None, n=5, max_per_skill=2, target=None, prior=0.0,
+                  min_p=None, fill=()):
+    """Picks n of the day's candidates (normally 15). Returns ids, easiest first.
+
+    candidates: [{id, skill?, difficulty?, b?}] in the file's order. Items without a skill use the prior.
+    Candidates with P under min_p (0.5) are never picked; their slots go to `fill` (the student's own due
+    reviews, then own weak-skill questions: Ctx.daily5_fill), in that order. Design 3.11 "plus due reviews".
+    """
+    T = target if target is not None else PARAMS["target_p"]
+    mp = PARAMS["daily5_min_p"] if min_p is None else min_p
+    weak = set(weak)
+    scored = []
+    for c in candidates:
+        s = c.get("skill")
+        p = question_p(c, states, prior) if s else bc.p_success(prior, item_b(c))
+        if p < mp:
+            continue
+        bonus = (0.05 if s in weak else 0.0) + (0.03 * min(1.0, (bac_w or {}).get(s, 0.0) / 2.0) if s else 0.0)
+        scored.append((round(abs(p - T) - bonus, 12), hash31(f"{c['id']}|{today}"), c["id"], s, p))
+    scored.sort()
+    chosen, per = [], {}
+    for _, _, cid, s, p in scored:
+        if len(chosen) == n:
+            break
+        if s and per.get(s, 0) >= max_per_skill:
+            continue
+        chosen.append((p, cid))
+        if s:
+            per[s] = per.get(s, 0) + 1
+    if len(chosen) < n:  # relax the per-skill cap
+        have = {c for _, c in chosen}
+        for _, _, cid, s, p in scored:
+            if len(chosen) == n:
+                break
+            if cid not in have:
+                chosen.append((p, cid))
+                have.add(cid)
+    have = {c for _, c in chosen}
+    for f in fill:  # own items for the slots no candidate could fill
+        if len(chosen) == n:
+            break
+        if f["id"] not in have:
+            chosen.append((f["p"], f["id"]))
+            have.add(f["id"])
+    chosen.sort(key=lambda x: (-round(x[0], 12), x[1]))
+    return [c for _, c in chosen]
+
+
+def daily5_fallback(candidates, n=5):
+    """Brain off / old logic: the file's first n (the shared Daily 5)."""
+    return [c["id"] for c in candidates[:n]]
+
+
+def order_game_pool(pool, states, target=None, prior=0.0):
+    """Solo levels: the level's question pool ordered by closeness to 85 % for this student, then id."""
+    T = target if target is not None else PARAMS["target_p"]
+    return [c["id"] for c in sorted(pool, key=lambda c: (round(abs(question_p(c, states, prior) - T), 12), c["id"]))]
+
+
+# ---------------------------------------------------------------------------
+# Daily planner (spec 10)
+# ---------------------------------------------------------------------------
+
+
+def plan_minutes(chosen, history, params=PARAMS):
+    """Spec 10.3: chosen minutes, or a shorter plan when the last 3 sessions were much shorter.
+
+    history: [{"day", "done_s", "quit", "short"}] of the last sessions (most recent last). quit = the student
+    stopped before the plan ended (a plan that ran out of work is not a quit); short = that day's plan was a short
+    plan. Quits and short plans count; a "bit more" makes done_s (and so the next plan) longer again.
+    Returns (minutes, short: bool).
+    """
+    chosen = chosen if chosen in MINUTE_CHOICES else DEFAULT_MINUTES
+    last = [h["done_s"] for h in history[-3:] if h.get("quit") or h.get("short")]
+    if len(last) < 2:
+        return chosen, False
+    med = sorted(last)[(len(last) - 1) // 2]  # lower median of the last 2-3 sessions
+    if med >= params["short_plan_fraction"] * chosen * 60:
+        return chosen, False
+    m = max(5, 5 * bc.round_half_up(med / 300.0))
+    return min(m, chosen), m < chosen
+
+
+def bac_line(today, bac_day, is_estimate, hide):
+    """Spec 10.6: the plan card's calm bac line, in weeks. None when hidden or past."""
+    if hide or bac_day is None or bac_day < today:
+        return None
+    weeks = bc.round_half_up((bac_day - today) / 7.0)
+    return {"key": "bac_weeks", "weeks": weeks, "estimate": bool(is_estimate)}
+
+
+def build_plan(ctx: Ctx, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=None, daily5_done=False,
+               bac_is_estimate=True, hide_bac=False, promise=None):
+    """Spec 10.1-10.5. Returns {"minutes", "short", "finish_s", "blocks", "bac"}.
+
+    daily5: the day's personal Daily 5 ids (from daily5_select) or None.
+    promise: a skill the fair-game recap promised for today (goes first in the practice block).
+    """
+    prm = ctx.params
+    minutes, short = plan_minutes(chosen_minutes, list(history), prm)
+    B = minutes * 60
+    blocks = []
+    used_s = 0.0
+    if daily5 and not daily5_done:
+        est = sum(est_seconds(ctx.items[i], ctx.speed, prm) for i in daily5 if i in ctx.items)
+        est = min(est, 0.5 * B)
+        blocks.append({"kind": "daily5", "budget_s": round(est, 3), "items": list(daily5)})
+        used_s += est
+    due = ctx.due_cards()
+    due_est = sum(est_seconds(ctx.items[c], ctx.speed, prm) for c in due if c in ctx.items)
+    rev = min(due_est, 0.40 * B, max(0.0, B - used_s))
+    if rev > 0:
+        blocks.append({"kind": "review", "budget_s": round(rev, 3), "due": len(due)})
+        used_s += rev
+    s = ctx.learn_skill()
+    if s is not None:
+        learn = min(0.30 * B, max(0.0, B - used_s))
+        if learn >= 60:
+            k = max(prm["new_cards_min"], minutes // 3)
+            blocks.append({"kind": "learn", "budget_s": round(learn, 3), "skill": s,
+                           "new_cards": [c["id"] for c in ctx.new_cards(s)][:k]})
+            used_s += learn
+    rest = B - used_s
+    if rest >= 60:
+        blocks.append({"kind": "practice", "budget_s": round(rest, 3), "optional": True, "promise": promise})
+    return {"minutes": minutes, "short": short, "finish_s": B, "blocks": blocks,
+            "bac": bac_line(ctx.today, ctx.bac_day, bac_is_estimate, hide_bac)}
+
+
+def extra_allowed(extras_today, params=PARAMS):
+    """'A bit more' (spec 10.5): 5 minutes, at most 2 per day, only when the student taps it."""
+    return extras_today < params["extra_max_per_day"]
+
+
+def extra_blocks(params=PARAMS):
+    s = params["extra_minutes"] * 60
+    return [{"kind": "mixed", "budget_s": s}], s
+
+
+# ---------------------------------------------------------------------------
+# Placement (spec 11)
+# ---------------------------------------------------------------------------
+
+PLACEMENT_N = 10
+PLACEMENT_K = 0.8
+PLACEMENT_THETA = 2.5
+
+
+def placement_allocate(coefs, n=PLACEMENT_N):
+    """coefs: [(subject, bac coefficient)] in the stream's order. Largest remainder; every subject >= 1 when n allows.
+
+    Returns {subject: count}. Ties: bigger remainder, then the input order.
+    """
+    coefs = [(s, c) for s, c in coefs if c > 0]
+    if not coefs:
+        return {}
+    total = sum(c for _, c in coefs)
+    base = {s: int(math.floor(n * c / total)) for s, c in coefs}
+    if n >= len(coefs):
+        for s, _ in coefs:
+            base[s] = max(1, base[s])
+    left = n - sum(base.values())
+    rema = sorted(((-(n * c / total - math.floor(n * c / total)), i, s) for i, (s, c) in enumerate(coefs)))
+    i = 0
+    while left > 0:
+        base[rema[i % len(rema)][2]] += 1
+        left -= 1
+        i += 1
+    while left < 0:  # minimum-1 pushed us over: take back from the biggest allocations (last in order first)
+        s = max(reversed(coefs), key=lambda x: base[x[0]])[0]
+        base[s] -= 1
+        left += 1
+    return base
+
+
+class Placement:
+    """Adaptive 10-question placement (spec 11). bank: {subject: [{id, cluster, skill, difficulty}]}"""
+
+    def __init__(self, coefs, bank, n=PLACEMENT_N):
+        self.order = [s for s, c in coefs if c > 0 and bank.get(s)]
+        self.alloc = placement_allocate([(s, c) for s, c in coefs if s in self.order], n)
+        self.bank = bank
+        self.level = {s: 2 for s in self.order}
+        self.theta = {s: 0.0 for s in self.order}
+        self.asked = {s: [] for s in self.order}
+        self.used = set()
+        self.skipped = False
+
+    def done(self):
+        return self.skipped or all(len(self.asked[s]) >= self.alloc.get(s, 0) for s in self.order)
+
+    def next(self):
+        if self.done():
+            return None
+        # the subject with the biggest share still to ask (then the stream order)
+        best = None
+        for i, s in enumerate(self.order):
+            a = self.alloc.get(s, 0)
+            if a == 0 or len(self.asked[s]) >= a:
+                continue
+            key = (-((a - len(self.asked[s])) / a), i)
+            if best is None or key < best[0]:
+                best = (key, s)
+        s = best[1]
+        lv = self.level[s]
+        clusters_used = {}
+        for q in self.asked[s]:
+            clusters_used[q["cluster"]] = clusters_used.get(q["cluster"], 0) + 1
+        cand = [q for q in self.bank[s] if q["id"] not in self.used]
+        if not cand:
+            self.asked[s].extend([{"cluster": None}] * (self.alloc[s] - len(self.asked[s])))
+            return self.next()
+        # closest level (lower first on a tie), least used cluster, then bank order
+        q = min(cand, key=lambda q: (abs((q.get("difficulty") or 2) - lv), (q.get("difficulty") or 2) > lv,
+                                     clusters_used.get(q["cluster"], 0), self.bank[s].index(q)))
+        return {"subject": s, **q}
+
+    def record(self, q, correct):
+        s = q["subject"]
+        self.used.add(q["id"])
+        self.asked[s].append({"cluster": q["cluster"], "id": q["id"], "correct": bool(correct)})
+        b = bc.b_from_difficulty(q.get("difficulty"))
+        th = self.theta[s] + PLACEMENT_K * ((1.0 if correct else 0.0) - bc.p_success(self.theta[s], b))
+        self.theta[s] = max(-PLACEMENT_THETA, min(PLACEMENT_THETA, th))
+        self.level[s] = min(3, self.level[s] + 1) if correct else max(1, self.level[s] - 1)
+
+    def skip(self):
+        self.skipped = True
+
+    def result(self):
+        """{subject: start theta} for subjects with at least one answer (4 decimals)."""
+        return {s: bc.round_half_up(self.theta[s] * 10000) / 10000.0 for s in self.order
+                if any(a.get("id") for a in self.asked[s])}
+
+
+def apply_placement(states, skills, theta, today, recheck=False):
+    """Every skill of the subject without real data (n < 2) starts at theta with weight n = 1.
+
+    recheck (trimester): skills with n < 4 move halfway to the new theta; n is kept (at least 1).
+    """
+    for s in skills:
+        th, n = state_of(states, s)
+        if not recheck:
+            if n < 2:
+                states[s] = (theta, 1.0, today)
+        elif n < 4:
+            states[s] = (0.5 * th + 0.5 * theta, max(n, 1.0), today)
+    return states
+
+
+def trimester_of(year, month):
+    """School trimester id: Sep-Dec = T1 of that school year, Jan-Mar = T2, Apr-Aug = T3."""
+    if month >= 9:
+        return (year, 1)
+    return (year - 1, 2) if month <= 3 else (year - 1, 3)
+
+
+def recheck_allowed(last_ym, today_ym):
+    """The optional re-check: once per trimester (a new trimester since the last placement)."""
+    if last_ym is None:
+        return False
+    return trimester_of(*today_ym) != trimester_of(*last_ym)
+
+
+# ---------------------------------------------------------------------------
+# Fair-game recap (spec 14) and "knows me" notes (spec 15)
+# ---------------------------------------------------------------------------
+
+
+def recap_line(answers, states_after, skill_order=None):
+    """One kind line right after Night Battle / a challenge.
+
+    answers: [{skill?, correct}]. Returns {"key": "recap", "right": x, "total": n, "skill": s or None}.
+    skill = the most-missed skill that the plan will really pick (weak after the half-weight update); ties: order.
+    """
+    right = sum(1 for a in answers if a.get("correct"))
+    miss = {}
+    for a in answers:
+        if not a.get("correct") and a.get("skill"):
+            miss[a["skill"]] = miss.get(a["skill"], 0) + 1
+    order = {s: i for i, s in enumerate(skill_order or sorted(miss))}
+    skill = None
+    for s in sorted(miss, key=lambda s: (-miss[s], order.get(s, 1 << 30), s)):
+        if level_of(states_after, s) in ("learning", "getting_there"):
+            skill = s
+            break
+    return {"key": "recap", "right": right, "total": len(answers), "skill": skill}
+
+
+NOTE_KEYS = ("skill_solid", "mistake_gone", "plan_for_stream")
+NOTE_TEXTS_EN = {  # English source; ar/fr NEED NATIVE CHECK. Never a countdown, a number of days, or a comparison.
+    "skill_solid": "You've got {skill} now.",
+    "mistake_gone": "That mistake about {topic} hasn't come back for a week.",
+    "plan_for_stream": "Your plan is built for {stream}.",
+}
+
+
+def pick_note(today, *, notes_log, solid_today=(), mc_history=None, struggling=False, stream=None):
+    """At most one note a day, never during a struggle. notes_log: [(day, key, param)].
+
+    mc_history: {misconception: {"seen": [days], "right_since": n}}.
+    Returns {"key", "param"} or None.
+    """
+    if struggling or any(d == today for d, _, _ in notes_log):
+        return None
+    recent = {(k, p) for d, k, p in notes_log if today - d < 7}
+    for s in solid_today:
+        if ("skill_solid", s) not in recent and not any(k == "skill_solid" and p == s for _, k, p in notes_log):
+            return {"key": "skill_solid", "param": s}
+    for mc in sorted(mc_history or {}):
+        h = mc_history[mc]
+        seen = h.get("seen", [])
+        if len(seen) >= 2 and today - max(seen) >= 7 and h.get("right_since", 0) >= 3 \
+                and not any(k == "mistake_gone" and p == mc for _, k, p in notes_log):
+            return {"key": "mistake_gone", "param": mc}
+    if stream and not any(k == "plan_for_stream" for d, k, _ in notes_log if today - d < 7):
+        return {"key": "plan_for_stream", "param": stream}
+    return None
