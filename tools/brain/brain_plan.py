@@ -844,7 +844,8 @@ DAY_WEAK_BONUS = 0.5     # need x (1 + 0.5 x min(1, weak skills / 5) + ...)
 DAY_WEAK_FULL = 5
 DAY_DUE_BONUS = 0.25     # ... + 0.25 x min(1, due cards / 10))
 DAY_DUE_FULL = 10
-DAY_WINDOW = 7           # focus time is balanced over the last 7 days
+DAY_WINDOW = 14          # focus credit is balanced over the student's last 14 plans (study days, not calendar days;
+                         # 7 starved SVT (share 13 %): a module needs share x window >= ~1 plan to ever win)
 
 
 def stream_prior(module_states):
@@ -885,8 +886,9 @@ def module_need(ctx, coef):
 
 def choose_focus(mods, focus_s, finish_s, exclude=()):
     """The day's focus module (learn + practice blocks). mods: [(module, ctx, coef)] in stream order; focus_s:
-    {module: focus credit of the last 7 days (today included)}; credit = the plan's finish line (seconds) on each day
-    the module was the focus + 300 s per 'bit more' on it: PLANNED time, so a student who stops early still rotates. Each module's target share = need / sum(need);
+    {module: focus credit of the student's last 14 plans (study days; calendar days would make a 2-days-a-week student
+    see only 2 subjects)}; credit = the plan's finish line (seconds) on each day the module was the focus + 300 s per
+    'bit more' on it: PLANNED time, so a student who stops early still rotates. Each module's target share = need / sum(need);
     the focus = the largest deficit share x (sum focus_s + finish_s) - focus_s[m]; ties: stream order.
     Returns the module id or None (no module has work)."""
     needs = [(m, module_need(ctx, c)) for m, ctx, c in mods if m not in exclude]
@@ -939,7 +941,9 @@ def build_day_plan(mods, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=N
     if rev > 0:
         for m, _, _ in mods:
             if m in due_est:
-                segs.append({"module": m, "blocks": [{"kind": "review", "budget_s": rnd(rev * due_est[m] / tot, 3),
+                # rounded DOWN to 3 decimals so the review blocks together never exceed 0.40 x B
+                segs.append({"module": m, "blocks": [{"kind": "review",
+                                                      "budget_s": math.floor(rev * due_est[m] / tot * 1000) / 1000,
                                                       "due": len(ctxs[m].due_cards())}]})
         used_s += rev
     focus = choose_focus(mods, focus_s or {}, B)

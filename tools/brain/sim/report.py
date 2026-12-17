@@ -363,8 +363,13 @@ def write_md(docs, d):
     w("### What the FAILs mean")
     w("")
     w(f"1. **Strong students above 90 %** where it fails (strong: 3013 {sv(r13, 'strong')}, maths {sv(r14, 'strong')}, "
-      f"philosophy {sv(r06, 'strong')}). Known limit accepted by the advisor: too few level-3 items, so a strong "
-      "student runs out of hard enough items. Asked the content team for level-3 items (CONTENT_REQUESTS_BRAIN.md).")
+      f"philosophy {sv(r06, 'strong')}). Known limit accepted by the advisor. New finding in round 2: the bigger "
+      "cause is the brain's rating lag, not only the content. Strong students answer level-1 items most of the time "
+      "(3013: 93 % of their questions are level 1, 7 % level 2, under 1 % level 3, although 3013 has 312 level-3 "
+      "items), because the meter's K shrinks to 0.1-0.15 after many answers and the brain's theta stays about 1.0 "
+      "under the true one (estimate error in section 6). Level-3 items are still scarce in maths (5.7 % of "
+      "questions) and philosophy (6 %), so the content request stays (CONTENT_REQUESTS_BRAIN.md); the K floor is "
+      "open question 7.")
     w(f"2. **Weak students under 75 % over some 7 days** (worst 7 days: 3013 {w7(r13)}, maths {w7(r14)}, philosophy "
       f"{w7(r06)}; over the month {sv(r13, 'weak')} / {sv(r14, 'weak')} / {sv(r06, 'weak')}). The brain already shows "
       "the hint first under 75 % and never goes under 60 % as shown; for the weakest students in later chapters "
@@ -376,9 +381,10 @@ def write_md(docs, d):
     w("Plan per day (spec 10.7): Daily 5 from all subjects (15 candidates weighted by coefficient, the personal "
       "choice of spec 12), the due reviews of every module (40 % of the plan together), then the focus module "
       "(learn + practice, all the time left). Focus = the module with the largest deficit `need share x (focus "
-      "seconds of the last 7 days + today's plan) - its own focus seconds`, need = coefficient x (1 + 0.5 x min(1, "
-      "weak skills / 5) + 0.25 x min(1, due cards / 10)). Physics and chemistry share the physical sciences "
-      "coefficient 6 (3 each). 'A bit more' = 5 minutes of the next focus module.")
+      "credit of the last 14 plans + today's plan) - its own credit`, credit = the plan's planned seconds, need = "
+      "coefficient x (1 + 0.5 x min(1, (weak + ready skills) / 5) + 0.25 x min(1, due cards / 10)). Physics and "
+      "chemistry share the physical sciences coefficient 6 (3 each). 'A bit more' = 5 minutes of the next focus "
+      "module.")
     w("")
     pass_table(w, R["day_m"]["rules"], K)
     w("")
@@ -396,11 +402,15 @@ def write_md(docs, d):
     rd = R["day_m"]["rules"]
     w(f"Reading: the focus follows the coefficients (maths 7 gets the most, SVT 2 the least but it comes back), "
       "weak / ready skills and due cards move it a little; reviews of every module run every day whatever the focus. "
-      "Focus credit is the PLANNED time (the plan's finish line), so a student who stops early still rotates. "
+      "Focus credit is the PLANNED time over the last 14 PLANS, so a student who stops early or studies 2 days a "
+      "week still rotates. "
       f"Success: strong {sv(rd, 'strong')}, average {sv(rd, 'average')}, weak {sv(rd, 'weak')}, lazy {sv(rd, 'lazy')}. "
-      "A full day is harder for weak students than a single module: the cross-subject Daily 5 and the reviews come "
-      "from subjects where the brain has less evidence (SVT is not placed), and later chapters are hard for them in "
-      "every subject.")
+      "A full day is harder for weak students than a single module. Why (worst students checked one by one): in a "
+      "full day each subject gets only a few answers a day, so a rating that starts wrong settles slowly. The 10 "
+      "placement questions sometimes rate a weak student too high in one subject (e.g. maths +0.16 for a student "
+      "whose true level is about -0.5); his Daily 5 items of that subject are then judged easy, shown without the "
+      "hint, and only ~50 % right until the rating catches up. SVT (not placed) and later chapters add to it. This "
+      "is open question 5; the per-module runs above do not have it because one module gets all the answers.")
     w("")
     w("![success full day](brain_sim/success_day_m.svg)")
     w("")
@@ -476,14 +486,15 @@ def write_md(docs, d):
     w("")
     w("Other numbers (30 days, per student):")
     w("")
-    w("| Run | Kind | Study days | Safe items | 'A bit more' | Wrong answers with a misconception explanation | Notes per study day | Calm 'done' line |")
-    w("|---|---|---|---|---|---|---|---|")
+    w("| Run | Kind | Study days | Safe items | 'A bit more' | Wrong answers with a misconception explanation | Notes per study day | Calm 'done' line | Rating error day 30 |")
+    w("|---|---|---|---|---|---|---|---|---|")
     for name in ("3013", "3014", "3006", "day_m"):
         for k in K:
             s_ = R[name]["summary"][k]
             mc = "-" if s_["explain_mc_share"] is None else f"{s_['explain_mc_share'] * 100:.0f} %"
             w(f"| {name} | {k} | {s_['study_days_per_seed']:.0f} | {s_['safe_items']:.1f} | {s_['extras']:.1f} | "
-              f"{mc} | {s_['notes_per_study_day']:.2f} | {s_['calm_share'] * 100:.0f} % of study days |")
+              f"{mc} | {s_['notes_per_study_day']:.2f} | {s_['calm_share'] * 100:.0f} % of study days | "
+              f"{s_['est_err_day30']:.2f} |")
     w("")
     w("## 7. Parameter changes made because of the simulator")
     w("")
@@ -561,9 +572,14 @@ QUESTIONS = [
     "4. Subjects without an official coefficient in app_config.bac_subjects (philosophy, languages, history-"
     "geography, Islamic sciences): keep them out of the planner's focus until the coefficients are verified, or give "
     "them a small default weight?",
-    "5. Weak students in a full day: Daily 5 items from subjects with little evidence are the hardest part. Should a "
-    "weak student's Daily 5 favour subjects the brain already knows (e.g. at most 1 item of an unplaced subject)?",
+    "5. Weak students in a full day (success under 80 %, worst 7 days around 60 %): ratings settle slowly when "
+    "each subject gets a few answers a day, and placement can over-rate a subject. Options: (a) shrink the placement "
+    "result more (x 0.5 instead of x 0.7), (b) in the first 2 weeks, show the hint first on Daily 5 items of skills "
+    "with n < 4, (c) take Daily 5 candidates mostly from the focus subject. Which do you prefer us to simulate?",
     "6. True/false guessing floor (P = 0.5 + 0.5 P) in stage 4 with real data, not now: OK?",
+    "7. Strong students: the meter's K floor (0.1) makes the rating lag fast learners by about 1.0, so they mostly "
+    "get level-1 items. Try a higher K floor (e.g. 0.2) now in the simulator (a stage 1 change: new elo vectors), or "
+    "wait for stage 4 calibration?",
 ]
 
 

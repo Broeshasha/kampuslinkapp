@@ -450,8 +450,9 @@ def run_stream_student(kind, stream_mods, seed, params, days=DAYS, start_day=STA
             day["studied"] = True
             levels_before = {(m, s): bp.level_of(M[m]["states"], s) for m in order for s in M[m]["skills"]}
             f7 = {}
+            last_days = sorted({dd for dd, _, _ in focus_log})[-bp.DAY_WINDOW:]   # the last 14 plans (study days)
             for dd, m, sec in focus_log:
-                if today - dd < bp.DAY_WINDOW:
+                if dd in last_days:
                     f7[m] = f7.get(m, 0.0) + sec
             merged = {}
             weak, bw = [], {}
