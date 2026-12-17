@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../brain/plan_core.dart';
-import '../../brain/planner.dart' show extraAllowed, extraBlocks;
+import '../../brain/planner.dart' show DaySegment, daySession, doneLine, extraAllowed, extraBlocks;
 import '../../brain/recap_notes.dart' show pickNote;
 import '../../brain/skill_levels.dart' show SkillLevelName;
 import '../../core/theme/tokens.dart';
@@ -62,13 +62,30 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
   Explanation? _explain;
   String? _restNote;
   String? _note;
+  bool _calm = false;
   bool _short = false;
   bool _extraMode = false;
   bool _finished = false;
+
+  /// Seconds of the sessions already over today in this page (earlier
+  /// segments of the day plan, the plan before "a bit more").
   double _doneS = 0;
   final _clock = Stopwatch();
   final List<Pick> _allPicks = [];
   late final BrainPlanService _svc = ref.read(brainPlanServiceProvider);
+
+  /// The day plan (spec 10.7): its segments run in order, one module each,
+  /// on ONE plan state shared by every module's run.
+  TodayPlan? _plan;
+  int _seg = 0;
+  double _planElapsed = 0; // seconds of the plan's finished segments
+  late int _module = widget.moduleId;
+  final Map<int, BrainRun?> _runs = {};
+  BrainPlanState? _state;
+
+  /// The day's answers so far in this page (safe item across segments, 9.7).
+  final List<bool> _answers = [];
+  final Set<String> _rested = {};
 
   @override
   void initState() {
@@ -79,48 +96,99 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
   @override
   void dispose() {
     // left before the finish line: a quit (spec 10.3), no reproach anywhere
-    final ses = _ses, run = _run;
-    if (!_finished && ses != null && run != null && ses.elapsed > 0) {
-      run.state.recordSession(_svc.today, _doneS + ses.elapsed, quit: !_extraMode, short: _short);
+    final ses = _ses, run = _run, st = _state;
+    if (!_finished && ses != null && run != null && st != null && _doneS + ses.elapsed > 0) {
+      _record(st, _doneS + ses.elapsed, quit: !_extraMode);
+      _logFocus(st);
       unawaited(_svc.saveRun(run));
-      unawaited(_svc.savePicks([..._allPicks]));
+      unawaited(_svc.savePicks([..._allPicks, ...ses.picks]));
     }
     super.dispose();
   }
 
+  /// The run of [module] (loaded once per page; null = not usable here).
+  Future<BrainRun?> _runOf(int module) async {
+    if (_runs.containsKey(module)) return _runs[module];
+    final run = await (widget.runOverride ?? () => _svc.run(module, state: _state))();
+    _state ??= run?.state;
+    return _runs[module] = run;
+  }
+
   Future<void> _load() async {
-    final run = await (widget.runOverride ?? () => _svc.run(widget.moduleId))();
+    if (widget.runOverride == null) _state = await readPlanState(_svc.db);
+    final cached = widget.extra ? null : await _svc.cachedPlan();
     if (!mounted) return;
-    if (run == null) {
-      setState(() => _show = _Show.nothing);
-      return;
+    final segs = cached?.dayPlan?.segments ?? const <DaySegment>[];
+    if (cached != null && segs.isNotEmpty && !(_state?.doneOn(_svc.today) ?? false)) {
+      _plan = cached;
+      _short = cached.plan.short;
+      if (await _startSegment(0)) return _advance();
     }
-    _run = run;
-    if (widget.extra) {
-      _startExtra(count: false);
-    } else {
-      final cached = await _svc.cachedPlan();
-      final plan = cached != null && cached.moduleId == widget.moduleId ? cached.plan : null;
-      if (plan == null) {
-        _startExtra(count: false);
-      } else {
-        _short = plan.short;
-        _ses = PlanSession(run.ctx, plan.blocks, plan.finishS);
-      }
+    if (!await _startExtra(count: false)) {
+      if (mounted) setState(() => _show = _Show.nothing);
+      return;
     }
     await _advance();
   }
 
-  void _startExtra({bool count = true}) {
-    final run = _run!;
-    if (count) {
-      _doneS += _ses?.elapsed ?? 0;
-      _allPicks.addAll(_ses?.picks ?? const []);
-      run.state.addExtra(_svc.today);
+  /// Starts segment [i] of the day plan (or the next usable one). false = none left.
+  Future<bool> _startSegment(int i) async {
+    final plan = _plan!, segs = plan.dayPlan!.segments;
+    for (var k = i; k < segs.length; k++) {
+      final m = int.tryParse(segs[k].module);
+      final run = m == null ? null : await _runOf(m);
+      if (run == null) continue;
+      _seg = k;
+      _run = run;
+      _module = m!;
+      _ses = daySession(run.ctx, segs[k], _planElapsed, plan.dayPlan!.finishS,
+          last: k == segs.length - 1, carry: _answers);
+      return true;
     }
+    return false;
+  }
+
+  /// "A bit more" (spec 10.5 + 10.7): 5 minutes, mixed, on the day's next
+  /// focus module. false = nothing to work on.
+  Future<bool> _startExtra({bool count = true}) async {
+    final st = _state;
+    final today = _svc.today;
+    final n = st?.extrasOn(today) ?? 0;
+    final extras = (await _svc.cachedPlan())?.extras ?? const <int>[];
+    final m = n < extras.length ? extras[n] : (_plan?.moduleId ?? widget.moduleId);
+    final run = await _runOf(m) ?? await _runOf(widget.moduleId);
+    if (run == null) return false;
+    if (count) {
+      // the last session's seconds and picks were counted by _finish
+      _state!.addExtra(today);
+      _state!.logFocus(today, run.moduleId, extraBlocks().$2, extra: true);
+    }
+    _run = run;
+    _module = run.moduleId;
     _extraMode = true;
     final (blocks, s) = extraBlocks();
-    _ses = PlanSession(run.ctx, blocks, s, mode: 'extra');
+    final k = planParams.safeAfterMisses;
+    _ses = PlanSession(run.ctx, blocks, s,
+        mode: 'extra', carry: _answers.length > k ? _answers.sublist(_answers.length - k) : _answers);
+    return true;
+  }
+
+  /// Today's done seconds go to the plan history (spec 10.3) once: [total] =
+  /// all seconds of this page so far, only the part not yet recorded is added.
+  double _recordedS = 0;
+  void _record(BrainPlanState st, double total, {required bool quit}) {
+    final add = total - _recordedS;
+    if (add <= 0) return;
+    st.recordSession(_svc.today, add, quit: quit, short: _short);
+    _recordedS = total;
+  }
+
+  /// The plan's focus credit (spec 10.7): its PLANNED finish line, once a day.
+  void _logFocus(BrainPlanState st) {
+    final p = _plan;
+    final focus = int.tryParse(p?.dayPlan?.focus ?? '');
+    if (_extraMode || p == null || focus == null) return;
+    st.logFocus(_svc.today, focus, p.dayPlan!.finishS);
   }
 
   String get _lang => BrainStrings.of(context).lang;
@@ -136,7 +204,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     _explain = null;
     while (true) {
       final pk = ses.next();
-      if (pk == null) return _finish();
+      if (pk == null) return _segmentOver();
       _pick = pk;
       final id = itemNumber(pk.item);
       switch (pk.kind) {
@@ -196,6 +264,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
   int _restSeen = 0;
   void _noteRest() {
     final rested = _ses!.rested;
+    _rested.addAll(rested);
     if (rested.length > _restSeen) {
       _restSeen = rested.length;
       _restNote = BrainStrings.of(context).restLine;
@@ -209,6 +278,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     final ms = _clock.elapsedMilliseconds;
     final chosen = _chosen;
     final fb = ses.record(pk, correct: correct, timeMs: ms, hintUsed: pk.hint, chosen: chosen?.toString());
+    _answered1(correct);
     final it = run.ctx.items[pk.item];
     final skill = pk.skill;
     final q = _q!;
@@ -251,6 +321,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     _clock.stop();
     final ms = _clock.elapsedMilliseconds;
     ses.record(pk, correct: knew, timeMs: ms);
+    _answered1(knew);
     final id = itemNumber(pk.item);
     if (id != null) {
       unawaited(ref.read(progressRepositoryProvider).reviewCard(id, correct: knew, timeMs: ms, source: BrainSource.plan));
@@ -272,66 +343,116 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     await _advance();
   }
 
+  /// One answer of the day (done line 10.4, safe item across segments 9.7).
+  void _answered1(bool correct) {
+    _answers.add(correct);
+    _state?.addAnswer(_svc.today, correct);
+  }
+
+  /// A session is over: the next segment of the day plan, else "Done for today".
+  Future<void> _segmentOver() async {
+    final ses = _ses!, prev = _run!, plan = _plan;
+    final segs = plan?.dayPlan?.segments ?? const <DaySegment>[];
+    if (!_extraMode && plan != null && ses.ended == 'plan_done' && _seg + 1 < segs.length) {
+      final elapsed = _planElapsed + ses.elapsed;
+      if (elapsed < plan.dayPlan!.finishS) {
+        final before = _planElapsed;
+        _planElapsed = elapsed;
+        if (await _startSegment(_seg + 1)) {
+          _doneS += ses.elapsed;
+          _allPicks.addAll(ses.picks);
+          _rested.addAll(ses.rested);
+          if (!identical(prev, _run)) await _svc.saveRun(prev);
+          _restSeen = 0;
+          return _advance();
+        }
+        _planElapsed = before;
+      }
+    }
+    return _finish();
+  }
+
   Future<void> _finish() async {
-    final ses = _ses!, run = _run!;
+    final ses = _ses!, run = _run!, st = _state ?? run.state;
     _finished = true;
     _doneS += ses.elapsed;
     _allPicks.addAll(ses.picks);
+    _rested.addAll(ses.rested);
     final today = _svc.today;
-    run.state.recordSession(today, ses.elapsed, quit: false, short: _short);
-    if (!_extraMode) run.state.markDone(today);
+    _record(st, _doneS, quit: false);
+    if (!_extraMode) {
+      st.markDone(today);
+      _logFocus(st);
+    }
     // one "knows me" note at most a day, never during a struggle (spec 15)
+    final runs = [for (final r in _runs.values) ?r];
     final solid = [
-      for (final s in run.ctx.skillIds)
-        if (run.levelsBefore[s] != 'solid' && run.ctx.levelOfSkill(s).key == 'solid') s,
+      for (final r in runs)
+        for (final s in r.ctx.skillIds)
+          if (r.levelsBefore[s] != 'solid' && r.ctx.levelOfSkill(s).key == 'solid') s,
     ];
+    final struggling = ses.struggling();
     final n = pickNote(
       today,
-      notesLog: run.state.notes,
+      notesLog: st.notes,
       solidToday: solid,
-      mcHistory: run.state.mcHistory,
-      struggling: ses.struggling(),
+      mcHistory: st.mcHistory,
+      struggling: struggling,
       stream: _svc.stream,
     );
     String? note;
-    // advisor 17 Dec: a bad day (under 60 % right) ends with one calm, kind
-    // line; never a score, never guilt, and no other note that day
-    final answered = [for (final e in ses.log) if (e.correct != null) e.correct!];
-    final bad = answered.length >= 3 && answered.where((c) => c).length < 0.6 * answered.length;
-    if (bad) {
-      note = BrainStrings.of(context).badDay;
-    } else if (n != null) {
-      final b = BrainStrings.of(context);
+    // spec 10.4 (advisor 17 Dec): a bad day ends with one calm, kind line
+    // (in place of the usual body); never a score, a number or guilt, and no
+    // other note that day
+    final b = BrainStrings.of(context);
+    final calm = doneLine(st.answersOn(today), struggling: struggling, restedToday: _rested.isNotEmpty) == 'done_calm';
+    if (!calm && n != null) {
       final param = n.param ?? '';
+      String? title;
+      for (final r in runs) {
+        title ??= r.data.skills.any((s) => s.skill.id == param) ? r.data.skillTitle(param, b.lang, r.ladder) : null;
+      }
+      String? mc;
+      for (final r in runs) {
+        mc ??= pickLang(r.misconceptions[param]?.text, b.lang);
+      }
       note = switch (n.key) {
-        'skill_solid' => b.noteSolid(run.data.skillTitle(param, b.lang, run.ladder) ?? param),
-        'mistake_gone' => b.noteMistake(pickLang(run.misconceptions[param]?.text, b.lang) ?? param),
+        'skill_solid' => b.noteSolid(title ?? param),
+        'mistake_gone' => b.noteMistake(mc ?? param),
         _ => b.notePlanStream(param),
       };
-      run.state.addNote(today, n.key, n.param);
+      st.addNote(today, n.key, n.param);
+    }
+    for (final r in runs) {
+      if (!identical(r, run)) await _svc.saveRun(r);
     }
     await _svc.saveRun(run);
     await _svc.savePicks(_allPicks);
     if (!mounted) return;
     setState(() {
       _note = note;
+      _calm = calm;
       _show = _Show.done;
     });
   }
 
-  void _more() {
+  Future<void> _more() async {
     _finished = false;
     _restNote = null;
-    _startExtra();
     setState(() => _show = _Show.loading);
-    unawaited(_advance());
+    if (!await _startExtra()) {
+      _finished = true;
+      if (mounted) setState(() => _show = _Show.done);
+      return;
+    }
+    await _advance();
   }
 
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
     final b = BrainStrings.of(context);
-    final accent = fc.subject(subjectForModule(widget.moduleId));
+    final accent = fc.subject(subjectForModule(_module));
     final Widget body = switch (_show) {
       _Show.loading => const Center(child: CircularProgressIndicator()),
       _Show.nothing => Center(
@@ -342,8 +463,9 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
       ),
       _Show.done => _DoneView(
         note: _note,
+        calm: _calm,
         accent: accent,
-        onMore: extraAllowed(_run?.state.extrasOn(_svc.today) ?? 2) ? _more : null,
+        onMore: extraAllowed(_state?.extrasOn(_svc.today) ?? 2) ? () => unawaited(_more()) : null,
         onHome: () => Navigator.of(context).maybePop(),
       ),
       _Show.item => _item(context, accent),
@@ -362,7 +484,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
                 // calm progress to the finish line: a bar, no numbers, no clock
                 child: LinearProgressIndicator(
                   key: const ValueKey('brain-finish-bar'),
-                  value: (_ses!.elapsed / _ses!.finishS).clamp(0.0, 1.0),
+                  value: _progress(_ses!),
                   minHeight: 8,
                   color: accent,
                   backgroundColor: fc.surfaceSunken,
@@ -372,6 +494,13 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
       ),
       body: SafeArea(child: body),
     );
+  }
+
+  /// Progress to the day's finish line (a day plan: all its segments).
+  double _progress(PlanSession ses) {
+    final done = _extraMode ? ses.elapsed : _planElapsed + ses.elapsed;
+    final all = _extraMode ? ses.finishS : _planElapsed + ses.finishS;
+    return all <= 0 ? 1.0 : (done / all).clamp(0.0, 1.0);
   }
 
   Widget _item(BuildContext context, Color accent) {
@@ -514,9 +643,12 @@ class _Panel extends StatelessWidget {
 /// "Done for today": a small one-shot burst, the note, "A bit more" (max 2
 /// a day) and Home. Nothing starts by itself.
 class _DoneView extends StatelessWidget {
-  const _DoneView({required this.note, required this.accent, required this.onMore, required this.onHome});
+  const _DoneView({required this.note, this.calm = false, required this.accent, required this.onMore, required this.onHome});
 
   final String? note;
+
+  /// A bad day (spec 10.4): the calm line replaces the usual body.
+  final bool calm;
   final Color accent;
   final VoidCallback? onMore;
   final VoidCallback onHome;
@@ -536,7 +668,12 @@ class _DoneView extends StatelessWidget {
             const SizedBox(height: KSpace.md),
             Text(b.doneForToday, textAlign: TextAlign.center, style: FType.display.copyWith(color: fc.text)),
             const SizedBox(height: KSpace.sm),
-            Text(b.doneBody, textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.textSoft)),
+            Text(
+              calm ? b.doneCalm : b.doneBody,
+              key: ValueKey(calm ? 'brain-done-calm' : 'brain-done-body'),
+              textAlign: TextAlign.center,
+              style: FType.body.copyWith(color: fc.textSoft),
+            ),
             if (note != null) ...[
               const SizedBox(height: KSpace.lg),
               Text(note!, key: const ValueKey('brain-note'), textAlign: TextAlign.center, style: FType.bodyStrong.copyWith(color: fc.text)),

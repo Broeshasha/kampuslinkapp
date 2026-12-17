@@ -201,14 +201,16 @@ class BrainStrings {
   String notePlanStream(String stream) => _t('خطتك مبنية لشعبة $stream.', 'Ton plan est fait pour la filière $stream.', 'Your plan is built for $stream.');
 
   // ------------------------------------------------- bad day + longer plan
-  // "Some days are harder. That's normal. Tomorrow's plan starts gently."
-  String get badDay => _t(
-    'بعض الأيام أصعب من غيرها، وهذا عادي. خطة الغد تبدأ بهدوء.',
-    'Certains jours sont plus durs, c’est normal. Le plan de demain commence en douceur.',
-    'Some days are harder. That’s normal. Tomorrow’s plan starts gently.',
+  // Spec 10.4 (advisor 17 Dec) done_calm, after the title "Done for today.":
+  // "Some of this was hard, and you kept going. Tomorrow's plan picks up from here."
+  // Never a score, a number, guilt or a comparison.
+  String get doneCalm => _t(
+    'كان بعض هذا صعبًا، وواصلت رغم ذلك. خطة الغد تنطلق من هنا.',
+    'Certaines choses étaient difficiles, et tu as continué. Le plan de demain reprend à partir d’ici.',
+    'Some of this was hard, and you kept going. Tomorrow’s plan picks up from here.',
   );
 
-  // "Want a longer plan today?" (optional, at most once a week)
+  // "Want a longer plan today?" (optional, at most once a week: planner.dart longerOffer)
   String get longerOffer => _t('هل تريد خطة أطول اليوم؟', 'Un plan plus long aujourd’hui ?', 'Want a longer plan today?');
 
   // "Make it longer"

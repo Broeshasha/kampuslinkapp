@@ -14,7 +14,7 @@ import '../catalog/catalog.dart' show catalogValueProvider;
 import '../db/app_database.dart';
 import '../providers.dart' show appDatabaseProvider;
 import '../../brain/skill_levels.dart' show SkillLevelName;
-import 'brain_config.dart' show brainClockProvider, brainEnabledProvider;
+import 'brain_config.dart' show brainBacDayOf, brainClockProvider, brainEnabledProvider;
 import 'brain_plan_data.dart';
 import 'brain_providers.dart' show brainProvider;
 import 'brain_service.dart';
@@ -29,11 +29,16 @@ import 'brain_service.dart';
 const liteQuestionsPerSkill = 8;
 
 /// The plan the Home card shows (cached for the day in key_values).
+/// Spec 10.7: one plan across the stream's subjects ([dayPlan]); [plan] is
+/// its short view for the card (one review step, then the focus module's
+/// learn + practice) and [moduleId] the day's focus module.
 class TodayPlan {
   const TodayPlan({
     required this.day,
     required this.moduleId,
     required this.plan,
+    this.dayPlan,
+    this.extras = const [],
     this.learnSkill,
     this.learnTitle,
     required this.computedAtMs,
@@ -42,6 +47,12 @@ class TodayPlan {
   final int day;
   final int moduleId;
   final DailyPlan plan;
+
+  /// The segments to run in order (null = a plan cached by an older build).
+  final DayPlan? dayPlan;
+
+  /// "A bit more" modules in order (the next focus with today's credit, at most 2).
+  final List<int> extras;
   final String? learnSkill;
 
   /// {ar, fr, en} short title of the learn block's skill (null = unknown).
@@ -52,6 +63,8 @@ class TodayPlan {
     'day': day,
     'module': moduleId,
     'plan': plan.toJson(),
+    if (dayPlan != null) 'day_plan': dayPlan!.toJson(),
+    'extras': extras,
     'learn_skill': learnSkill,
     'learn_title': learnTitle,
     'at': computedAtMs,
@@ -64,6 +77,8 @@ class TodayPlan {
         day: (v['day'] as num).toInt(),
         moduleId: (v['module'] as num).toInt(),
         plan: DailyPlan.fromJson((v['plan'] as Map).cast<String, dynamic>()),
+        dayPlan: v['day_plan'] is Map ? DayPlan.fromJson((v['day_plan'] as Map).cast<String, dynamic>()) : null,
+        extras: [for (final e in (v['extras'] is List ? v['extras'] as List : const [])) (e as num).toInt()],
         learnSkill: v['learn_skill'] as String?,
         learnTitle: v['learn_title'],
         computedAtMs: (v['at'] as num?)?.toInt() ?? 0,
@@ -99,22 +114,75 @@ class PlanCardState {
   final bool bacEstimate;
 }
 
-/// Input of the background plan (plain JSON: works on the web too).
-Map<String, Object?> _planInIsolate(Map<String, Object?> input) {
-  final ctx = planCtxFromJson((input['ctx'] as Map).cast<String, Object?>());
-  final plan = buildPlan(
-    ctx,
+/// The background day plan (spec 10.7; plain JSON in and out: works on the
+/// web too). input: mods [{module, coef, ctx}] in stream order, minutes,
+/// history, longer, focus_s, promise.
+Map<String, Object?> dayPlanInIsolate(Map<String, Object?> input) {
+  final raw = [for (final m in input['mods'] as List) (m as Map).cast<String, Object?>()];
+  // a module without 3 rated skills starts from the student's stream prior
+  final prior = streamPrior([for (final m in raw) planStatesFromJson((m['ctx'] as Map).cast<String, Object?>())]);
+  final mods = <DayModule>[
+    for (final m in raw)
+      (
+        module: '${m['module']}',
+        ctx: planCtxFromJson((m['ctx'] as Map).cast<String, Object?>(), priorFallback: prior),
+        coef: (m['coef'] as num).toDouble(),
+      ),
+  ];
+  final credit = {
+    for (final e in ((input['focus_s'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toDouble(),
+  };
+  final day = buildDayPlan(
+    mods,
     chosenMinutes: (input['minutes'] as num).toInt(),
     history: [for (final h in input['history'] as List) PlanHistory.fromJson((h as Map).cast<String, dynamic>())],
-    bacIsEstimate: input['bac_estimate'] == true,
-    hideBac: input['hide_bac'] == true,
+    focusS: credit,
     promise: input['promise'] as String?,
+    longer: input['longer'] == true,
   );
-  String? learn;
-  for (final b in plan.blocks) {
-    if (b.kind == 'learn') learn = b.skill;
+  // "a bit more" (10.7): the next focus with today's credit added
+  final extras = <String>[];
+  final after = Map.of(credit);
+  if (day.focus != null) after[day.focus!] = (after[day.focus!] ?? 0.0) + day.finishS;
+  final (_, extraS) = extraBlocks();
+  for (var i = 0; i < planParams.extraMaxPerDay; i++) {
+    final f = chooseFocus(mods, after, extraS);
+    if (f == null) break;
+    extras.add(f);
+    after[f] = (after[f] ?? 0.0) + extraS;
   }
-  return {'plan': plan.toJson(), 'learn': learn};
+  String? learn;
+  for (final s in day.segments) {
+    for (final b in s.blocks) {
+      if (b.kind == 'learn') learn = b.skill;
+    }
+  }
+  return {'day': day.toJson(), 'learn': learn, 'extras': extras};
+}
+
+/// The card's short view of a day plan: one review step (all subjects), then
+/// the focus module's blocks.
+DailyPlan dayPlanSummary(DayPlan d, BacLine? bac) {
+  var review = 0.0;
+  var due = 0;
+  final rest = <PlanBlock>[];
+  for (final s in d.segments) {
+    for (final b in s.blocks) {
+      if (b.kind == 'review') {
+        review += b.budgetS;
+        due += b.due ?? 0;
+      } else if (s.focus) {
+        rest.add(b);
+      }
+    }
+  }
+  return DailyPlan(
+    minutes: d.minutes,
+    short: d.short,
+    finishS: d.finishS,
+    blocks: [if (review > 0) PlanBlock(kind: 'review', budgetS: rnd(review, 3), due: due), ...rest],
+    bac: bac,
+  );
 }
 
 /// The live inputs of one module for a session (main isolate).
@@ -162,11 +230,7 @@ class BrainPlanService {
   int get today => brainDayOf(now());
 
   /// The bac day from app_config (an estimate until confirmed), or null.
-  ({int? day, bool estimate}) bacDay() {
-    final c = config().config;
-    final at = DateTime.tryParse('${c['bac_date'] ?? ''}');
-    return (day: at == null ? null : brainDayOf(at), estimate: c['bac_date_confirmed'] != true);
-  }
+  ({int? day, bool estimate}) bacDay() => brainBacDayOf(config().config);
 
   String? get stream {
     final s = '${config().me['bac_stream'] ?? ''}'.trim();
@@ -183,26 +247,22 @@ class BrainPlanService {
     ];
   }
 
-  /// Today's module: the recap promise's, else the one studied most recently, else the first.
-  Future<int?> todayModule(BrainPlanState st) async {
-    final mods = await storedModules();
-    if (mods.isEmpty) return null;
-    final p = st.promise;
-    if (p != null && p.day == today && mods.contains(p.module)) return p.module;
-    int? best;
-    var bestDay = -1;
-    for (final m in mods) {
-      final states = await brain.skillStates(m);
-      var last = -1;
-      for (final r in states.values) {
-        if (r.lastDay > last) last = r.lastDay;
-      }
-      if (last > bestDay) {
-        best = m;
-        bestDay = last;
-      }
-    }
-    return best ?? mods.first;
+  /// The day's modules in stream order with their coefficient share (spec
+  /// 10.7): the OFFICIAL app_config.bac_subjects of the student's stream,
+  /// stored on this phone. A stream without official coefficients (TM) or
+  /// none of its modules here: every stored module, weight 1.
+  Future<List<({int module, double coef})>> dayModules() async {
+    final stored = await storedModules();
+    final c = config();
+    final s = '${c.me['bac_stream'] ?? ''}'.trim().toLowerCase();
+    final all = c.config['bac_subjects'];
+    final official = all is Map && s.isNotEmpty ? streamModules(all.cast<String, dynamic>(), s) : const <StreamModule>[];
+    final out = [
+      for (final m in official)
+        if (stored.contains(m.module)) (module: m.module, coef: m.coef),
+    ];
+    if (out.isNotEmpty) return out;
+    return [for (final m in stored) (module: m, coef: 1.0)];
   }
 
   Future<Map<String, Object?>> _misconceptionOptions(int moduleId) async {
@@ -219,12 +279,13 @@ class BrainPlanService {
   );
 
   /// The live context of [moduleId] for a session (or a skill map / placement).
-  Future<BrainRun?> run(int moduleId) async {
+  /// [state]: the plan state to share (a day plan runs several modules on one state).
+  Future<BrainRun?> run(int moduleId, {BrainPlanState? state}) async {
     final data = await moduleData(moduleId);
     if (!data.usable) return null;
     final subject = brainSubjectOf(moduleId)!;
     final ladder = await cdn.ladder(subject);
-    final st = await readPlanState(db);
+    final st = state ?? await readPlanState(db);
     final states = await brain.skillStates(moduleId);
     final cards = planCards(await brain.moduleCards(moduleId));
     final bac = bacDay();
@@ -243,6 +304,9 @@ class BrainPlanService {
       itemLastSeen: await readSeen(db, moduleId),
       speed: st.speed(moduleId),
       params: params,
+      priorFallback: await streamPriorNow(),
+      // the bac cap hashes the card id like Brain.reviewCard does ('c:12' -> '12')
+      cardKey: (item) => '${itemNumber(item) ?? item}',
     );
     return BrainRun(
       data: data,
@@ -254,51 +318,74 @@ class BrainPlanService {
     );
   }
 
+  /// Spec 10.7: the mean rating over the day's modules (a module without 3
+  /// rated skills starts there).
+  Future<double> streamPriorNow() async =>
+      streamPrior([for (final m in await dayModules()) await brain.skillStates(m.module)]);
+
+  /// Today's plan; a plan cached by an older build (one module) is rebuilt.
   Future<TodayPlan?> cachedPlan() async {
     final p = TodayPlan.fromJson(await getJson(db, brainPlanKey));
-    return p != null && p.day == today ? p : null;
+    return p != null && p.day == today && p.dayPlan != null ? p : null;
   }
 
-  /// Builds today's plan in the background and keeps it for the day.
+  /// Builds today's plan across the stream's subjects (spec 10.7) in the
+  /// background and keeps it for the day.
   Future<TodayPlan?> computePlan() async {
     final st = await readPlanState(db);
-    final module = await todayModule(st);
-    if (module == null) return null;
-    final data = await moduleData(module);
-    if (!data.usable) return null;
-    final subject = brainSubjectOf(module)!;
-    final ladder = await cdn.ladder(subject);
     final bac = bacDay();
+    final mods = <Map<String, Object?>>[];
+    final datas = <int, BrainModuleData>{};
+    for (final m in await dayModules()) {
+      final data = await moduleData(m.module);
+      if (!data.usable) continue;
+      final subject = brainSubjectOf(m.module)!;
+      datas[m.module] = data;
+      mods.add({
+        'module': m.module,
+        'coef': m.coef,
+        'ctx': planInputJson(
+          data: data,
+          states: await brain.skillStates(m.module),
+          cards: planCards(await brain.moduleCards(m.module)),
+          today: today,
+          bacPoints: await cdn.bacPoints(subject),
+          bacDay: bac.day,
+          seen: await readSeen(db, m.module),
+          speed: st.speed(m.module),
+        ),
+      });
+    }
+    if (mods.isEmpty) return null;
     final promise = st.promise;
-    final input = <String, Object?>{
-      'ctx': planInputJson(
-        data: data,
-        states: await brain.skillStates(module),
-        cards: planCards(await brain.moduleCards(module)),
-        today: today,
-        bacPoints: await cdn.bacPoints(subject),
-        bacDay: bac.day,
-        seen: await readSeen(db, module),
-        speed: st.speed(module),
-      ),
+    final out = await compute(dayPlanInIsolate, <String, Object?>{
+      'mods': mods,
       'minutes': st.minutes,
-      // "make it longer" today: the chosen minutes, no short plan
-      'history': st.longerOn(today) ? const <Object?>[] : [for (final h in st.history) h.toJson()],
-      'bac_estimate': bac.estimate,
-      'hide_bac': st.hideBac,
-      'promise': promise != null && promise.day == today && promise.module == module ? promise.skill : null,
-    };
-    final out = await compute(_planInIsolate, input);
+      'history': [for (final h in st.history) h.toJson()],
+      // "make it longer" today: the chosen minutes, no short plan (10.3)
+      'longer': st.longerOn(today),
+      'focus_s': st.focusCredit(today),
+      // buildDayPlan keeps it only when it is a skill of the focus module
+      'promise': promise != null && promise.day == today ? promise.skill : null,
+    });
+    final day = DayPlan.fromJson((out['day'] as Map).cast<String, dynamic>());
+    final focus = int.tryParse(day.focus ?? '') ??
+        (day.segments.isEmpty ? null : int.tryParse(day.segments.first.module)) ??
+        (mods.first['module'] as int);
     final learn = out['learn'] as String?;
     Object? title;
-    for (final s in data.skills) {
+    for (final s in datas[focus]?.skills ?? const <BrainSkillInfo>[]) {
       if (s.skill.id == learn) title = s.title;
     }
-    title ??= learn == null ? null : ladder.skills[learn]?['short_title'];
+    if (title == null && learn != null && brainSubjectOf(focus) != null) {
+      title = (await cdn.ladder(brainSubjectOf(focus)!)).skills[learn]?['short_title'];
+    }
     final plan = TodayPlan(
       day: today,
-      moduleId: module,
-      plan: DailyPlan.fromJson((out['plan'] as Map).cast<String, dynamic>()),
+      moduleId: focus,
+      plan: dayPlanSummary(day, bacLine(today, bac.day, isEstimate: bac.estimate, hide: st.hideBac)),
+      dayPlan: day,
+      extras: [for (final e in out['extras'] as List) ?int.tryParse('$e')],
       learnSkill: learn,
       learnTitle: title,
       computedAtMs: now().millisecondsSinceEpoch,
@@ -327,8 +414,9 @@ class BrainPlanService {
   Future<String> describe() async {
     final p = await cachedPlan();
     if (p == null) return 'no plan for today yet';
-    return 'module ${p.moduleId}, ${p.plan.minutes} min${p.plan.short ? ' (short plan)' : ''}, '
-        'learn ${p.learnSkill ?? '-'}\n${const JsonEncoder.withIndent('  ').convert(p.plan.toJson())}';
+    return 'focus ${p.moduleId}, ${p.plan.minutes} min${p.plan.short ? ' (short plan)' : ''}, '
+        'learn ${p.learnSkill ?? '-'}, a bit more: ${p.extras.join(', ')}\n'
+        '${const JsonEncoder.withIndent('  ').convert(p.dayPlan?.toJson() ?? p.plan.toJson())}';
   }
 }
 
@@ -374,7 +462,7 @@ class BrainPlanController extends AsyncNotifier<PlanCardState?> {
       extrasToday: st.extrasOn(svc.today),
       placementOffer: !st.placementOffered,
       bacEstimate: bac.estimate,
-      longerOffer: p.plan.short && st.longerOffer(svc.today),
+      longerOffer: longerOffer(svc.today, p.plan.short, st.lastLongerOffer),
     );
   }
 

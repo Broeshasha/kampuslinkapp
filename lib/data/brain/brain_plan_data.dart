@@ -8,6 +8,7 @@ import '../../brain/elo.dart';
 import '../../brain/fsrs.dart';
 import '../../brain/plan_core.dart';
 import '../../brain/planner.dart';
+import '../../brain/planner.dart' as planner show longerOffer;
 import '../../brain/recap_notes.dart';
 import '../../ui/fhemt/tokens.dart' show FSubject, subjectForModule;
 import '../content/content_source.dart' show cdnBaseUrl;
@@ -405,12 +406,13 @@ class BrainPlanState {
     _j['history'] = [for (final h in list.skip(list.length > 10 ? list.length - 10 : 0)) h.toJson()];
   }
 
+  /// The day "make it longer" was last shown (tapped or dismissed), or null.
+  int? get lastLongerOffer => (_j['longer_offer'] as num?)?.toInt();
+
   /// Short plan (advisor 17 Dec): "make it longer" offered at most once a
-  /// week, one optional tap that can be dismissed.
-  bool longerOffer(int day) {
-    final last = (_j['longer_offer'] as num?)?.toInt();
-    return last == null || day - last >= 7;
-  }
+  /// week, one optional tap that can be dismissed. The rule itself lives in
+  /// planner.dart (longerOffer); this is it for a short plan.
+  bool longerOffer(int day) => planner.longerOffer(day, true, lastLongerOffer);
 
   void longerAnswered(int day, {required bool longer}) {
     _j['longer_offer'] = day;
@@ -419,6 +421,56 @@ class BrainPlanState {
 
   /// Today the student asked for the full plan (no short plan today).
   bool longerOn(int day) => (_j['longer_day'] as num?)?.toInt() == day;
+
+  /// Today's answers (right / wrong, all sessions of the day) for the done
+  /// line (spec 10.4). Only today's are kept.
+  List<bool> answersOn(int day) {
+    final a = _map(_j['ans']);
+    if (a['day'] != day || a['r'] is! List) return const [];
+    return [for (final x in a['r'] as List) x == 1];
+  }
+
+  void addAnswer(int day, bool correct) => _j['ans'] = {
+    'day': day,
+    'r': [for (final x in answersOn(day)) x ? 1 : 0, correct ? 1 : 0],
+  };
+
+  /// Focus credit log (spec 10.7): [day, module, seconds, 'p' plan | 'x' a bit more].
+  /// The plan's entry is its PLANNED finish line (a student who stops early
+  /// still rotates); each "bit more" adds 300 s. Kept: the last 40 study days.
+  List<(int, int, double, String)> get focusLog => [
+    for (final e in (_j['focus'] is List ? _j['focus'] as List : const []))
+      if (e is List && e.length >= 4 && e[0] is num && e[1] is num && e[2] is num)
+        ((e[0] as num).toInt(), (e[1] as num).toInt(), (e[2] as num).toDouble(), '${e[3]}'),
+  ];
+
+  void logFocus(int day, int module, double seconds, {bool extra = false}) {
+    final list = [
+      for (final e in focusLog)
+        if (extra || !(e.$1 == day && e.$4 == 'p')) e, // one plan entry per day
+      (day, module, seconds, extra ? 'x' : 'p'),
+    ];
+    final days = {for (final e in list) e.$1}.toList()..sort();
+    final keep = days.length > 40 ? days.sublist(days.length - 40).toSet() : days.toSet();
+    _j['focus'] = [
+      for (final e in list)
+        if (keep.contains(e.$1)) [e.$1, e.$2, e.$3, e.$4],
+    ];
+  }
+
+  /// Focus credit per module over the last 14 PLANS (study days before
+  /// [today]; spec 10.7), plus today's entries when [withToday] ("a bit more").
+  Map<String, double> focusCredit(int today, {bool withToday = false}) {
+    final log = focusLog;
+    final before = {for (final e in log) if (e.$1 < today) e.$1}.toList()..sort();
+    final days = (before.length > dayWindow ? before.sublist(before.length - dayWindow) : before).toSet();
+    if (withToday) days.add(today);
+    final out = <String, double>{};
+    for (final e in log) {
+      if (days.contains(e.$1)) out['${e.$2}'] = (out['${e.$2}'] ?? 0.0) + e.$3;
+    }
+    return out;
+  }
 
   bool doneOn(int day) => _map(_j['done'])['day'] == day;
   void markDone(int day) => _j['done'] = {'day': day};
@@ -537,7 +589,7 @@ Map<String, Object?> planInputJson({
   'speed': speed,
 };
 
-PlanCtx planCtxFromJson(Map<String, Object?> j, {PlanParams params = planParams}) {
+PlanCtx planCtxFromJson(Map<String, Object?> j, {PlanParams params = planParams, double priorFallback = 0.0}) {
   final m = j.cast<String, dynamic>();
   return PlanCtx(
     skills: [
@@ -576,5 +628,16 @@ PlanCtx planCtxFromJson(Map<String, Object?> j, {PlanParams params = planParams}
     itemLastSeen: {for (final e in _map(m['seen']).entries) e.key: (e.value as num).toInt()},
     speed: (m['speed'] as num?)?.toDouble() ?? 1.0,
     params: params,
+    priorFallback: priorFallback,
   );
 }
+
+/// The skill ratings inside a [planInputJson] (for the stream prior, spec 10.7).
+Map<String, SkillRating> planStatesFromJson(Map<String, Object?> j) => {
+  for (final e in _map(j['states']).entries)
+    e.key: SkillRating(
+      theta: ((e.value as List)[0] as num).toDouble(),
+      n: ((e.value as List)[1] as num).toDouble(),
+      lastDay: ((e.value as List)[2] as num).toInt(),
+    ),
+};

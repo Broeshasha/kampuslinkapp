@@ -126,6 +126,86 @@ void main() {
     expect(st.longerOn(18), isFalse);
   });
 
+  test('"make it longer": BrainPlanState uses the planner rule (one place)', () {
+    final st = BrainPlanState.empty();
+    for (final d in [10, 16, 17]) {
+      expect(st.longerOffer(d), longerOffer(d, true, st.lastLongerOffer));
+    }
+    st.longerAnswered(10, longer: false);
+    for (final d in [11, 16, 17, 30]) {
+      expect(st.longerOffer(d), longerOffer(d, true, st.lastLongerOffer));
+      expect(longerOffer(d, false, st.lastLongerOffer), isFalse, reason: 'never on a normal plan');
+    }
+  });
+
+  test("today's answers feed the calm done line (spec 10.4)", () {
+    final st = BrainPlanState.empty();
+    for (final c in [true, false, false, true, false]) {
+      st.addAnswer(5, c);
+    }
+    expect(st.answersOn(5), [true, false, false, true, false]);
+    expect(doneLine(st.answersOn(5)), 'done_calm');
+    expect(st.answersOn(6), isEmpty);
+    st.addAnswer(6, true);
+    expect(st.answersOn(6), [true]); // a new day starts empty
+    expect(doneLine(st.answersOn(6)), 'done');
+    expect(doneLine(st.answersOn(6), restedToday: true), 'done_calm');
+  });
+
+  test('focus credit: planned seconds over the last 14 plans, one plan entry a day', () {
+    final st = BrainPlanState.empty();
+    for (var d = 1; d <= 20; d++) {
+      st.logFocus(d, d.isEven ? 3014 : 3013, 900);
+    }
+    st.logFocus(20, 3012, 600); // the plan was rebuilt today: replaces today's plan entry
+    st.logFocus(20, 3011, 300, extra: true);
+    // days 6..19 (14 plans before today)
+    final c = st.focusCredit(20);
+    expect(c, {'3013': 7 * 900.0, '3014': 7 * 900.0});
+    final t = st.focusCredit(20, withToday: true);
+    expect(t['3012'], 600);
+    expect(t['3011'], 300);
+    expect(st.focusLog.where((e) => e.$1 == 20).length, 2);
+  });
+
+  test('day plan in the background = buildDayPlan; the card view merges the reviews', () {
+    final v = jsonDecode(File('tools/brain/vectors/day.json').readAsStringSync()) as Map<String, dynamic>;
+    final fxs = v['fixtures'] as Map<String, dynamic>;
+    Map<String, Object?> input(Map<String, dynamic> fx) => {
+          'skills': fx['skills'],
+          'items': fx['items'],
+          'states': fx['states'],
+          'cards': {
+            for (final e in (fx['cards'] as Map<String, dynamic>).entries) e.key: {...(e.value as Map), 'id': 0},
+          },
+          'today': fx['today'],
+          'bac': {for (final e in (fx['bac_frequency'] as Map).entries) e.key: e.value['points']},
+          'bac_day': fx['bac_day'],
+          'seen': const {},
+          'speed': 1.0,
+        };
+    final coefs = [for (final c in v['coefs'] as List) (c[0] as String, (c[1] as num).toDouble())];
+    final want = (v['days'] as List).firstWhere((d) => d['name'] == 'after_m1_week') as Map<String, dynamic>;
+    final out = dayPlanInIsolate({
+      'mods': [for (final (m, c) in coefs) {'module': m, 'coef': c, 'ctx': input(fxs[m] as Map<String, dynamic>)}],
+      'minutes': 20,
+      'history': const [],
+      'focus_s': {'m1': 3000, 'm2': 200},
+    });
+    final day = DayPlan.fromJson((out['day'] as Map).cast<String, dynamic>());
+    expect(day.focus, want['out']['focus']);
+    expect(jsonDecode(jsonEncode(day.toJson())), want['out']);
+    expect(out['learn'], 'YC');
+    expect((out['extras'] as List).length, 2);
+    final sum = dayPlanSummary(day, null);
+    expect([for (final b in sum.blocks) b.kind], ['review', 'learn', 'practice']);
+    expect(sum.blocks.first.budgetS, 96);
+    expect(sum.blocks.first.due, 6);
+    final tp = TodayPlan(day: 1100, moduleId: 3014, plan: sum, dayPlan: day, extras: const [3013], computedAtMs: 1);
+    final back = TodayPlan.fromJson(jsonDecode(jsonEncode(tp.toJson())))!;
+    expect(jsonEncode(back.toJson()), jsonEncode(tp.toJson()));
+  });
+
   test('a session ends at the finish line', () {
     final v = jsonDecode(File('tools/brain/vectors/picker.json').readAsStringSync()) as Map<String, dynamic>;
     final ctx = ctxOf(v['fixture'] as Map<String, dynamic>);

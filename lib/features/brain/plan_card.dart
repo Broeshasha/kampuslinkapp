@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../brain/plan_core.dart' show minuteChoices;
+import '../../brain/planner.dart' show extraAllowed;
 import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_plan_data.dart' show pickLang;
 import '../../data/brain/brain_plan_service.dart';
@@ -242,7 +243,7 @@ class BrainPlanCard extends ConsumerWidget {
       onStart: open,
       onMinutes: (m) => unawaited(ctl.setMinutes(m)),
       onHideBac: () => unawaited(ctl.hideBac()),
-      onMore: st.extrasToday < 2 ? () => open(extra: true) : null,
+      onMore: extraAllowed(st.extrasToday) ? () => open(extra: true) : null,
       onPlacement: () async {
         await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute(builder: (_) => const PlacementPage()),
