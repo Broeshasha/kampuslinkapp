@@ -17,12 +17,18 @@ import 'package:kampuslink/data/brain/brain_plan_service.dart';
 import 'package:kampuslink/features/brain/placement_page.dart';
 import 'package:kampuslink/features/brain/plan_card.dart';
 import 'package:kampuslink/features/brain/skill_map_page.dart';
+import 'package:kampuslink/l10n/app_localizations.dart';
 
 import 'plan_vectors_test.dart' show ctxOf;
 
 Widget host(Widget child, {bool brainOn = false}) => ProviderScope(
       overrides: [brainEnabledProvider.overrideWithValue(brainOn)],
-      child: MaterialApp(locale: const Locale('en'), home: Scaffold(body: child)),
+      child: MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: child),
+      ),
     );
 
 PlanCardState cardState({bool done = false, int extras = 0}) => PlanCardState(
