@@ -1,0 +1,24 @@
+# Worker kl-brain: the Brain V1 collector (docs/claude/BRAIN_V1_DESIGN.md 3.1 + 10). HTTP only: no cron, no Durable
+# Object. https://brain.kampus-link.com (custom domain, dashboard) or https://kl-brain.chidafarai06.workers.dev (POST /v1/events, GET /health). Founder steps: docs/claude/DEPLOY_KL_BRAIN.md
+# Secrets (never in this file; the founder types or pipes them: npx wrangler secret put NAME):
+#   BRAIN_ID_KEY  (required) key of the anonymous id HMAC. Without it /v1/events answers 503 and stores nothing.
+#   SB_ANON       (optional) Supabase anon key (public value), only for older-format (non-ES256) login tokens.
+name = "kl-brain"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+keep_vars = true   # a deploy never removes values set in the dashboard
+
+[vars]
+SB_URL = "https://fumhbixyhdflfkweabir.supabase.co"   # project URL, not a secret (the app and kl-live have it too)
+
+# R2: the files.kampus-link.com bucket (same as kl-home FILES / kl-live CONTENT). Write only, prefix brain/events/.
+# Keys have a random part and R2 public domains never list a bucket, so the files cannot be found from outside.
+# Lifecycle rule (founder, once): delete brain/events/ after 60 days (README.md).
+[[r2_buckets]]
+binding = "BRAIN"
+bucket_name = "kampuslink-uploads"
+
+[observability]
+enabled = true
