@@ -40,6 +40,7 @@ import '../../ui/fhemt/home/v2/chapter_art.dart';
 import '../../ui/states.dart';
 import '../../render/math_text.dart';
 import '../assess/assess_entries.dart';
+import '../brain/skill_map_page.dart' show SkillMapButton;
 import '../channels/channels_entry.dart';
 import '../games/games_pages.dart';
 import '../preview/preview_page.dart';
@@ -147,6 +148,8 @@ class _ModuleScaffold extends ConsumerWidget {
                   title: title,
                   actions: [
                     ?drafts,
+                    // Brain V1 stage 2: the skill map (brain on + V2 only)
+                    SkillMapButton(moduleId: module.id),
                     // this subject's channel + its unread badge (if joined)
                     ChannelsEntryButton(subject: subjectForModule(module.id)),
                   ],
@@ -171,6 +174,7 @@ class _ModuleScaffold extends ConsumerWidget {
           title: title,
           actions: [
             ?drafts,
+            SkillMapButton(moduleId: module.id),
             ChannelsEntryButton(subject: subjectForModule(module.id)),
           ],
         ),
