@@ -43,7 +43,7 @@ casually. The stage 4 nightly job needs the same key (store it as a GitHub secre
 
 ## R2
 
-Binding `BRAIN` = bucket `kampuslink-uploads` (the files.kampus-link.com bucket, also bound by kl-home `FILES` and
+Binding `BRAIN` = bucket `kl-brain-private` (the files.kampus-link.com bucket, also bound by kl-home `FILES` and
 kl-live `CONTENT`). The Worker only writes under `brain/events/`:
 
 ```
@@ -60,11 +60,11 @@ bucket with no public domain at all, create one (e.g. `kl-brain-private`) and ch
 Command (from this folder, after `npx wrangler login`):
 
 ```
-npx wrangler r2 bucket lifecycle add kampuslink-uploads brain-events-60d brain/events/ --expire-days 60
-npx wrangler r2 bucket lifecycle list kampuslink-uploads
+npx wrangler r2 bucket lifecycle add kl-brain-private brain-events-60d brain/events/ --expire-days 60
+npx wrangler r2 bucket lifecycle list kl-brain-private
 ```
 
-Or in the dashboard: R2 Object Storage > `kampuslink-uploads` > Settings > Object lifecycle rules > Add rule >
+Or in the dashboard: R2 Object Storage > `kl-brain-private` > Settings > Object lifecycle rules > Add rule >
 name `brain-events-60d`, prefix `brain/events/`, "Delete uploaded objects" after **60** days > Save.
 Check that the rule's prefix is exactly `brain/events/` so no lesson file is ever touched.
 

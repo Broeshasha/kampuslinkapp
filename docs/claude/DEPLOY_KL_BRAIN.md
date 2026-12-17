@@ -17,7 +17,11 @@ cd C:\kampuslink\backend\workers\kl-brain
 npx wrangler login
 ```
 
-## 2. Deploy
+## 2. Make the private bucket (once), then deploy
+```
+npx wrangler r2 bucket create kl-brain-private
+```
+(No public domain on it, ever.) Then:
 ```
 npx wrangler deploy
 ```
@@ -44,11 +48,12 @@ At the prompt, type or paste the Supabase **anon / publishable** key (Supabase >
 public value (every phone has it). Without it, new-format tokens still work (checked locally with Supabase's public key).
 
 ## 5. Keep raw events 60 days (R2 lifecycle rule, once)
+The bucket was made in step 2. The 60-day rule:
 ```
-npx wrangler r2 bucket lifecycle add kampuslink-uploads brain-events-60d brain/events/ --expire-days 60
+npx wrangler r2 bucket lifecycle add kl-brain-private brain-events-60d brain/events/ --expire-days 60
 ```
-Check: `npx wrangler r2 bucket lifecycle list kampuslink-uploads` shows `brain-events-60d`, prefix `brain/events/`, 60 days.
-Dashboard instead: R2 Object Storage > kampuslink-uploads > Settings > Object lifecycle rules > Add rule > name
+Check: `npx wrangler r2 bucket lifecycle list kl-brain-private` shows `brain-events-60d`, prefix `brain/events/`, 60 days.
+Dashboard instead: R2 Object Storage > kl-brain-private > Settings > Object lifecycle rules > Add rule > name
 `brain-events-60d`, prefix `brain/events/` (exactly this, so lesson files are never touched), delete after 60 days > Save.
 
 ## 6. Own domain (Algerian networks often block *.workers.dev)
