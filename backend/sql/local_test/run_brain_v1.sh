@@ -45,6 +45,33 @@ for n in 160:162:SCHEMA 161:163:FUNCTIONS; do
   echo "-- $R after rollback"; db -v ON_ERROR_STOP=1 -f $RUN | last 3 | head -1
   echo "-- $T";        db -f $TEST | passed
 done
+echo '== 164 (brain bac settings, advisor 17 Dec evening)'
+AC() { db -At -c "select md5(string_agg(key || '=' || value::text, '|' order by key)) from app_config"; }
+AC0=$(AC)
+echo "-- 165 before 164 (must FAIL)"; db -f 165_TEST_BRAIN_BAC_SETTINGS.sql | failed
+echo "-- 164";        db -v ON_ERROR_STOP=1 -f 164_BRAIN_BAC_SETTINGS.sql | last 3 | head -1
+echo "-- 164 again";  db -v ON_ERROR_STOP=1 -f 164_BRAIN_BAC_SETTINGS.sql | last 3 | head -1
+echo "-- 165";        db -f 165_TEST_BRAIN_BAC_SETTINGS.sql | passed
+echo "-- 163 still";  db -f 163_TEST_BRAIN_V1_FUNCTIONS.sql | passed
+same 164
+echo '-- proof: brain coefficients + bac date set in brain_settings (as the advisor will send them later)'
+db -q -c "insert into brain_settings (key, value) values ('bac_subjects', '{\"m\":[{\"key\":\"philo\",\"modules\":[3006],\"coef\":2}]}'), ('bac_date', '\"2027-06-14T08:30:00+01:00\"') on conflict (key) do update set value = excluded.value"
+same "brain_settings rows"
+if [ "$(AC)" = "$AC0" ]; then echo "  app_config: IDENTICAL"; else echo "  app_config: CHANGED (FAIL)"; fi
+db -q -c "delete from brain_settings where key in ('bac_subjects', 'bac_date')"
+echo '-- negative control: the SAME change made in app_config DOES change the 1.4.0 fingerprint (so the check works)'
+OLD=$(db -At -c "select value::text from app_config where key = 'bac_date'")
+db -q -c "insert into app_config (key, value) values ('bac_date', '\"2027-06-14T08:30:00+01:00\"') on conflict (key) do update set value = excluded.value"
+if [ "$(fp)" = "$FP0" ]; then echo "  fingerprint after an app_config change: IDENTICAL (check is blind!)"; else echo "  fingerprint after an app_config change: CHANGED (expected: the check sees app_config)"; fi
+if [ -z "$OLD" ]; then db -q -c "delete from app_config where key = 'bac_date'"; else db -q -c "update app_config set value = '$OLD'::jsonb where key = 'bac_date'"; fi
+same "app_config restored"
+echo '-- 164 rollback x2'; db -v ON_ERROR_STOP=1 -f 164_ROLLBACK_BRAIN_BAC_SETTINGS.sql | last 3 | head -1
+                       db -v ON_ERROR_STOP=1 -f 164_ROLLBACK_BRAIN_BAC_SETTINGS.sql | last 3 | head -1
+echo "-- 165 after rollback (must FAIL)"; db -f 165_TEST_BRAIN_BAC_SETTINGS.sql | failed
+echo "-- 163 after 164 rollback"; db -f 163_TEST_BRAIN_V1_FUNCTIONS.sql | passed
+echo "-- 164 after rollback"; db -v ON_ERROR_STOP=1 -f 164_BRAIN_BAC_SETTINGS.sql | last 3 | head -1
+echo "-- 165";        db -f 165_TEST_BRAIN_BAC_SETTINGS.sql | passed
+same "164 final"
 echo '-- 162 again at the end'; db -f 162_TEST_BRAIN_V1_SCHEMA.sql | passed
 echo '== switch still off at the end:'; db -At -c "select value from brain_settings where key = 'mode'"
 echo '== tables empty at the end (tests rolled back):'; db -At -c "select (select count(*) from brain_skill_state) + (select count(*) from brain_card_memory)"
