@@ -1,4 +1,5 @@
 import '../../data/notif_v2/notif_admin.dart' show isNotifAdminProvider;
+import '../brain/founder_brain_page.dart' show brainInspectorAllowedProvider;
 import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
 import '../notif_v2/notif_settings_page.dart' show NotifSettingsTile;
 
@@ -1215,6 +1216,14 @@ class _FounderTools extends ConsumerWidget {
             icon: Icons.campaign_outlined,
             title: 'Notifications (founder)',
             onTap: () => context.push('/founder/notifs'),
+          ),
+        // Brain V1 inspector (this phone's brain): founder only
+        if (ref.watch(brainInspectorAllowedProvider))
+          _Row(
+            key: const ValueKey('me-founder-brain'),
+            icon: Icons.psychology_outlined,
+            title: 'Brain (founder)',
+            onTap: () => context.push('/founder/brain'),
           ),
         // Content V2 preview: debug builds, or the founder in the test build (the server shows V2 to testers only)
         if (kDebugMode ||
