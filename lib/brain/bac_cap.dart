@@ -15,29 +15,37 @@ const int bacSpreadDays = 35;
 /// ... and never over fewer than 3 weeks.
 const int bacSpreadMinDays = 21;
 
-const int _m31 = 2147483647;
+/// 2^31 - 1.
+const int m31 = 2147483647;
 
 /// h = (h * 31 + byte) mod (2^31 - 1) over the UTF-8 bytes; 0 -> 1 (spec 8.1). Products stay below 2^37:
-/// exact on the web build too.
-int bacCapHash31(String text) {
+/// exact on the web build too. Lives here like Python's brain_core.hash31 (the bac cap spread uses it; the
+/// picker re-exports it from plan_core.dart).
+int hash31(String text) {
   var h = 0;
   for (final b in utf8.encode(text)) {
-    h = (h * 31 + b) % _m31;
+    h = (h * 31 + b) % m31;
   }
   return h == 0 ? 1 : h;
 }
+
+/// Old name (stage 1 test); same function.
+int bacCapHash31(String text) => hash31(text);
 
 /// A due day after the cap day (bac day - 14) moves to a fixed day of the spread window before the cap day.
 /// Window = [lo, cap], lo = max(cap - 34, min(cap - 20, today + (cap - today + 1) ~/ 2)); day = lo +
 /// hash31('$cardId') mod (cap - lo + 1). No change without a bac day, when the due day is not after the cap day, or
 /// when today is already inside the window (today >= cap - 34: that review was the card's last one before the bac).
-int bacCapDue(int cardId, int due, int today, int? bacDay) {
+int bacCapDue(int cardId, int due, int today, int? bacDay) => bacCapDueKey('$cardId', due, today, bacDay);
+
+/// [bacCapDue] with the card id as text (the planner keys cards by text id; Python hashes str(card_id)).
+int bacCapDueKey(String cardKey, int due, int today, int? bacDay) {
   if (bacDay == null) return due;
   final cap = bacDay - bacCapDays;
   if (due <= cap || today >= cap - bacSpreadDays + 1) return due;
   final half = today + (cap - today + 1) ~/ 2;
   final lo = math.max(cap - bacSpreadDays + 1, math.min(cap - bacSpreadMinDays + 1, half));
-  return lo + bacCapHash31('$cardId') % (cap - lo + 1);
+  return lo + hash31(cardKey) % (cap - lo + 1);
 }
 
 /// The bac date was set or edited: re-cap every card. Returns the new list and the changed ids (sorted).

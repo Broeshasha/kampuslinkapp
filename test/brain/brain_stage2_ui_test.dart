@@ -19,7 +19,7 @@ import 'package:kampuslink/features/brain/plan_card.dart';
 import 'package:kampuslink/features/brain/skill_map_page.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 
-import 'plan_vectors_test.dart' show ctxOf;
+import 'plan_fixture.dart' show ctxOf;
 
 Widget host(Widget child, {bool brainOn = false}) => ProviderScope(
       overrides: [brainEnabledProvider.overrideWithValue(brainOn)],

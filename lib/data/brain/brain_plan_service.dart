@@ -228,11 +228,10 @@ class BrainPlanService {
     final states = await brain.skillStates(moduleId);
     final cards = planCards(await brain.moduleCards(moduleId));
     final bac = bacDay();
-    // no hint texts published: never "hint first" (the student would not see one)
-    // advisor 17 Dec: an Again card comes back in the NEXT session, never
-    // in the same one (againGap 0; the card is due again from today)
-    final base = planParams.copyWith(againGap: 0);
-    final params = ladder.isEmpty ? base.copyWith(hintBelowP: 0.0, hintB: 0.0) : base;
+    // no hint texts published: never "hint first" (the student would not see one).
+    // Again cards: the picker itself never shows an item twice in a session
+    // (spec 9.10, advisor 17 Dec), so no extra rule here.
+    final params = ladder.isEmpty ? planParams.copyWith(hintBelowP: 0.0, hintB: 0.0) : planParams;
     final ctx = PlanCtx(
       skills: [for (final s in data.skills) s.skill],
       items: data.items,

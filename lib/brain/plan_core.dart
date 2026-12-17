@@ -1,12 +1,14 @@
 // Brain V1 stage 2: the picker and its session (spec BRAIN_V1_SPEC.md sections 8-9, 10.4).
 // Pure Dart port of tools/brain/brain_plan.py. No clock, no network, no Flutter.
 // Must replay tools/brain/vectors/picker.json pick by pick (test/brain/plan_vectors_test.dart).
-import 'dart:convert';
 import 'dart:math' as math;
 
+import 'bac_cap.dart';
 import 'elo.dart';
 import 'fsrs.dart';
 import 'skill_levels.dart';
+
+export 'bac_cap.dart' show hash31, m31;
 
 // ---------------------------------------------------------------------------
 // Parameters (spec 8.2)
@@ -25,7 +27,6 @@ class PlanParams {
     this.videoS = 90,
     this.graceS = 120,
     this.newCardsMin = 2,
-    this.againGap = 0,
     this.safeAfterMisses = 2,
     this.hintBelowP = 0.75,
     this.hintB = 1.0,
@@ -50,7 +51,6 @@ class PlanParams {
   final double videoS;
   final double graceS;
   final int newCardsMin;
-  final int againGap;
   final int safeAfterMisses;
   final double hintBelowP;
   final double hintB;
@@ -63,7 +63,7 @@ class PlanParams {
   final int extraMinutes;
   final int extraMaxPerDay;
 
-  PlanParams copyWith({int? againGap, bool? videos, double? hintBelowP, double? hintB}) => PlanParams(
+  PlanParams copyWith({bool? videos, double? hintBelowP, double? hintB}) => PlanParams(
         targetP: targetP,
         easyP: easyP,
         shares: shares,
@@ -75,7 +75,6 @@ class PlanParams {
         videoS: videoS,
         graceS: graceS,
         newCardsMin: newCardsMin,
-        againGap: againGap ?? this.againGap,
         safeAfterMisses: safeAfterMisses,
         hintBelowP: hintBelowP ?? this.hintBelowP,
         hintB: hintB ?? this.hintB,
@@ -99,16 +98,7 @@ const int defaultMinutes = 15;
 // Deterministic randomness and rounding (spec 8.1)
 // ---------------------------------------------------------------------------
 
-const int m31 = 2147483647;
-
-/// h = (h * 31 + byte) mod (2^31 - 1) over the UTF-8 bytes; 0 -> 1.
-int hash31(String text) {
-  var h = 0;
-  for (final b in utf8.encode(text)) {
-    h = (h * 31 + b) % m31;
-  }
-  return h == 0 ? 1 : h;
-}
+// hash31 and m31 live in bac_cap.dart (Python: brain_core.hash31) and are re-exported above.
 
 /// Park-Miller minimal standard (x = x * 48271 mod 2^31-1).
 class Rng {
@@ -196,13 +186,14 @@ double questionP(PlanItem item, Map<String, SkillRating> states, [double prior =
   return pSuccess(st?.theta ?? prior, itemB(item));
 }
 
-/// Spec 9.1: mean theta of the module's skills with n >= 2 when there are at least 3; else 0.
-double studentPrior(Map<String, SkillRating> states, List<String> skillIds) {
+/// Spec 9.1: mean theta of the module's skills with n >= 2 when there are at least 3; else [fallback]: 0, or in a
+/// day across subjects the stream prior (spec 10.7, [streamPrior]).
+double studentPrior(Map<String, SkillRating> states, List<String> skillIds, [double fallback = 0.0]) {
   final th = [
     for (final s in skillIds)
       if (states[s] != null && states[s]!.n >= 2) states[s]!.theta,
   ];
-  if (th.length < 3) return 0.0;
+  if (th.length < 3) return fallback;
   var sum = 0.0;
   for (final t in th) {
     sum += t;
@@ -259,6 +250,7 @@ class PlanCtx {
     this.speed = 1.0,
     Fsrs? fsrs,
     this.params = planParams,
+    double priorFallback = 0.0,
   })  : skills = List.unmodifiable(skills),
         skillIds = [for (final s in skills) s.id],
         skillInfo = {for (final s in skills) s.id: s},
@@ -275,7 +267,7 @@ class PlanCtx {
       target.putIfAbsent(it.skill ?? '', () => []).add(it);
     }
     norm = bacNorm(this.bacPoints);
-    prior = studentPrior(states, skillIds);
+    prior = studentPrior(states, skillIds, priorFallback); // fixed for the day
   }
 
   final List<PlanSkill> skills;
@@ -569,7 +561,11 @@ class _Ladder {
 // ---------------------------------------------------------------------------
 
 class PlanSession {
-  PlanSession(this.ctx, List<PlanBlock> blocks, this.finishS, {this.mode = 'plan'}) : blocks = List.of(blocks) {
+  /// [carry]: the last answers (right / wrong) of the day's previous segment (spec 10.7): 2 misses there still give
+  /// a safe item first here (9.7).
+  PlanSession(this.ctx, List<PlanBlock> blocks, this.finishS, {this.mode = 'plan', Iterable<bool> carry = const []})
+      : blocks = List.of(blocks),
+        carry = List.unmodifiable(carry) {
     _startBlock();
   }
 
@@ -577,6 +573,7 @@ class PlanSession {
   final List<PlanBlock> blocks;
   final double finishS;
   final String mode;
+  final List<bool> carry;
   double elapsed = 0.0;
   int blockI = 0;
   double blockSpent = 0.0;
@@ -587,7 +584,6 @@ class PlanSession {
   final Map<String, _Ladder> _ladder = {};
   Pick? pending;
   List<(String, String)> queue = [];
-  final List<List<Object>> againWait = []; // [cardId, itemsAfter]
 
   /// finish_line | plan_done when over.
   String? ended;
@@ -749,8 +745,6 @@ class PlanSession {
   Pick? _groupPick(String group) {
     final t = ctx.params.targetP;
     if (group == 'review') {
-      final back = _againBack();
-      if (back != null) return back;
       final items = [for (final c in ctx.dueCards()) if (ctx.items[c] != null) ctx.items[c]!];
       final got = closest(ctx, items, t, used, (it) => cardP(ctx.cards[it.id]!, ctx.today, ctx.fsrs));
       if (got == null) return null;
@@ -764,19 +758,6 @@ class PlanSession {
     final s = skillPriority(ctx, group, skills, skillPicks);
     if (s == null) return null;
     return _skillItem(s, group, group == 'ready' ? 'ready skill' : 'weak skill');
-  }
-
-  Pick? _againBack() {
-    final gap = ctx.params.againGap;
-    if (gap <= 0) return null;
-    for (var i = 0; i < againWait.length; i++) {
-      if ((againWait[i][1] as int) >= gap) {
-        final cid = againWait.removeAt(i)[0] as String;
-        return _pick(ctx.items[cid]!, 'card', 'review', 'again (same session)',
-            cardP(ctx.cards[cid]!, ctx.today, ctx.fsrs), ctx);
-      }
-    }
-    return null;
   }
 
   Pick? _skillItem(String skill, String group, String reason, {double? target, bool hint = false}) {
@@ -851,8 +832,8 @@ class PlanSession {
 
   Pick? _safePick() {
     final k = ctx.params.safeAfterMisses;
-    final answered = [for (final e in log) if (e.correct != null) e];
-    if (answered.length < k || answered.sublist(answered.length - k).any((e) => e.correct!)) return null;
+    final answered = [...carry, for (final e in log) if (e.correct != null) e.correct!];
+    if (answered.length < k || answered.sublist(answered.length - k).any((c) => c)) return null;
     List<Object?>? bestKey;
     (PlanItem, String, double)? best;
     for (final cid in ctx.dueCards()) {
@@ -904,9 +885,6 @@ class PlanSession {
       ctx.itemLastSeen[pick.item] = ctx.today;
       if (groupCounts.containsKey(pick.group)) groupCounts[pick.group] = groupCounts[pick.group]! + 1;
       if (skill != null) skillPicks[skill] = (skillPicks[skill] ?? 0) + 1;
-      for (final w in againWait) {
-        w[1] = (w[1] as int) + 1;
-      }
     }
     log.add(LogEntry(
       item: pick.item,
@@ -944,9 +922,16 @@ class PlanSession {
       final level = levelOf(ctx.states[skill]);
       final g = gradeFromAnswer(
           correct: correct == true, hintUsed: false, timeMs: timeMs, expectedTimeS: it.expectedTimeS, level: level);
+      // Again: due today, but never twice in one session ([used]): it comes back in the NEXT session (a "bit more"
+      // the same day, or tomorrow's plan). Advisor 17 Dec. Hard / Good / Easy: bac cap + spread (3.2), hashed on
+      // the card's text id like Python's str(card_id).
       final res = ctx.fsrs.review(ctx.cards[pick.item], g, ctx.today);
-      ctx.cards[pick.item] = res.card;
-      if (res.interval == 0 && prm.againGap > 0) againWait.add([pick.item, 0]);
+      var card = res.card;
+      if (res.interval > 0 && ctx.bacDay != null) {
+        final due = bacCapDueKey(pick.item, card.due, ctx.today, ctx.bacDay);
+        if (due != card.due) card = card.copyWith(due: due);
+      }
+      ctx.cards[pick.item] = card;
       ctx.speed = speedUpdate(ctx.speed, timeMs, it.expectedTimeS);
     } else if (kind == 'worked_example' || kind == 'video') {
       skipView(pick);

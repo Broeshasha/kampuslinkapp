@@ -13,11 +13,12 @@ const double placementResultMax = 1.5;
 const int placementMainCoef = 3;
 
 /// coefs: [(subject, bac coefficient)] in the stream order. Only the main subjects (coef >= 3; all when none).
-Map<String, int> placementAllocate(List<(String, int)> coefs, {int n = placementN, int mainCoef = placementMainCoef}) {
+/// num: the official coefficients come as numbers (Python float), e.g. from subjectCoefs.
+Map<String, int> placementAllocate(List<(String, num)> coefs, {int n = placementN, int mainCoef = placementMainCoef}) {
   var cs = [for (final c in coefs) if (c.$2 > 0) c];
   if (cs.any((c) => c.$2 >= mainCoef)) cs = [for (final c in cs) if (c.$2 >= mainCoef) c];
   if (cs.isEmpty) return {};
-  var total = 0;
+  num total = 0;
   for (final c in cs) {
     total += c.$2;
   }
@@ -83,7 +84,7 @@ class _Asked {
 
 /// Adaptive placement. bank: {subject: [questions in bank order]}.
 class Placement {
-  Placement(List<(String, int)> coefs, this.bank, {int n = placementN})
+  Placement(List<(String, num)> coefs, this.bank, {int n = placementN})
       : order = [for (final c in coefs) if (c.$2 > 0 && (bank[c.$1]?.isNotEmpty ?? false)) c.$1] {
     alloc = placementAllocate([for (final c in coefs) if (order.contains(c.$1)) c], n: n);
     for (final s in order) {

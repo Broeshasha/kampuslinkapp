@@ -1,81 +1,69 @@
 // Brain V1 stage 2: the Dart port must replay the 4 shared vector files written by tools/brain/make_plan_vectors.py
 // exactly (tolerance 1e-6). Spec: docs/claude/BRAIN_V1_SPEC.md sections 8-15.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kampuslink/brain/elo.dart';
-import 'package:kampuslink/brain/fsrs.dart';
 import 'package:kampuslink/brain/placement.dart';
 import 'package:kampuslink/brain/plan_core.dart';
 import 'package:kampuslink/brain/planner.dart';
 import 'package:kampuslink/brain/recap_notes.dart';
 
+import 'plan_fixture.dart';
 import 'vectors.dart';
 
-PlanItem itemOf(Map<String, dynamic> j) => PlanItem(
-      id: j['id'] as String,
-      kind: (j['kind'] as String?) ?? 'q',
-      skill: j['skill'] as String?,
-      difficulty: (j['difficulty'] as num?)?.toInt(),
-      expectedTimeS: j['expected_time_s'] as num?,
-      mc: {for (final e in ((j['mc'] as Map?) ?? const {}).entries) e.key as String: e.value as String},
-      b: (j['b'] as num?)?.toDouble(),
-    );
-
-Map<String, SkillRating> statesOf(Map<String, dynamic> j) => {
-      for (final e in j.entries)
-        e.key: SkillRating(
-          theta: dbl((e.value as List)[0]),
-          n: dbl((e.value as List)[1]),
-          lastDay: ((e.value as List)[2] as num).toInt(),
-        ),
-    };
-
-PlanCtx ctxOf(Map<String, dynamic> fx, {double speed = 1.0, PlanParams params = planParams}) {
-  final skills = [
-    for (final s in fx['skills'] as List)
-      PlanSkill(
-        id: s['id'] as String,
-        chapter: s['chapter'] as String?,
-        order: (s['order'] as num).toInt(),
-        prereqs: [for (final p in s['prereqs'] as List) p as String],
-        bacPriority: s['bac_priority'] as String?,
-      ),
-  ];
-  final cards = <String, FsrsCard>{
-    for (final e in (fx['cards'] as Map<String, dynamic>).entries)
-      e.key: FsrsCard(
-        id: 0,
-        s: dbl(e.value['s']),
-        d: dbl(e.value['d']),
-        due: (e.value['due'] as num).toInt(),
-        last: (e.value['last'] as num).toInt(),
-        reps: (e.value['reps'] as num).toInt(),
-        lapses: (e.value['lapses'] as num).toInt(),
-      ),
-  };
-  return PlanCtx(
-    skills: skills,
-    items: [for (final i in fx['items'] as List) itemOf(i as Map<String, dynamic>)],
-    states: statesOf(fx['states'] as Map<String, dynamic>),
-    cards: cards,
-    today: (fx['today'] as num).toInt(),
-    bacPoints: {
-      for (final e in (fx['bac_frequency'] as Map<String, dynamic>).entries) e.key: dbl(e.value['points']),
-    },
-    bacDay: (fx['bac_day'] as num?)?.toInt(),
-    speed: speed,
-    params: params,
-  );
-}
-
-void near(Object? actual, Object? expected, String what) {
-  if (expected == null) {
-    expect(actual, isNull, reason: what);
-  } else if (expected is num) {
-    expect(actual, isA<num>(), reason: what);
-    expect((actual as num).toDouble(), closeTo(expected.toDouble(), tol), reason: what);
-  } else {
-    expect(actual, expected, reason: what);
+/// Replays one picker.json script on [ctx] (pick by pick) and checks the end state.
+void checkScript(PlanCtx ctx, List<PlanBlock> blocks, double finishS, List<bool> answers, Map<String, dynamic> out) {
+  final ses = PlanSession(ctx, blocks, finishS);
+  final steps = out['steps'] as List;
+  var k = 0;
+  for (var i = 0; i < steps.length; i++) {
+    final want = steps[i] as Map<String, dynamic>;
+    final pk = ses.next();
+    expect(pk, isNotNull, reason: 'step $i');
+    final wp = want['pick'] as Map<String, dynamic>;
+    final got = pk!.toJson();
+    for (final key in wp.keys) {
+      near(got[key], wp[key], 'step $i $key');
+    }
+    Feedback fb;
+    if (pk.isAnswerable) {
+      final ok = k < answers.length ? answers[k] : true;
+      k++;
+      final it = ctx.items[pk.item]!;
+      fb = ses.record(pk,
+          correct: ok,
+          timeMs: (it.expectedTimeS! * 1000).toInt(),
+          hintUsed: pk.hint,
+          chosen: ok ? null : '0');
+    } else {
+      fb = ses.record(pk, timeMs: 0);
+    }
+    final we = want['explain'] as Map?;
+    if (we == null) {
+      expect(fb.explain, isNull, reason: 'step $i explain');
+    } else {
+      expect(fb.explain!.kind, we['kind'], reason: 'step $i explain');
+      expect(fb.explain!.misconception, we['misconception'], reason: 'step $i mc');
+    }
+    expect(fb.pulled, want['pulled'], reason: 'step $i pulled');
+    near(ses.elapsed, want['elapsed'], 'step $i elapsed');
   }
+  expect(ses.next(), isNull);
+  expect(ses.ended, out['ended']);
+  expect(ctx.resting.toList()..sort(), out['resting']);
+  (out['states'] as Map).forEach((sk, st) {
+    final r = ctx.states[sk]!;
+    near(r.theta, st[0], 'theta $sk');
+    near(r.n, st[1], 'n $sk');
+    expect(r.lastDay, st[2]);
+  });
+  (out['cards'] as Map).forEach((c, w) {
+    final card = ctx.cards[c]!;
+    near(card.s, w['s'], 's $c');
+    near(card.d, w['d'], 'd $c');
+    expect([card.due, card.last, card.reps, card.lapses], [w['due'], w['last'], w['reps'], w['lapses']],
+        reason: 'card $c');
+  });
+  expect(ctx.cards.length, (out['cards'] as Map).length);
+  near(ctx.speed, out['speed'], 'speed');
 }
 
 void main() {
@@ -117,68 +105,21 @@ void main() {
 
     for (final s in v['sessions'] as List) {
       test('session ${s['name']}', () {
-        final params = (s['params']?['again_gap'] != null)
-            ? planParams.copyWith(againGap: (s['params']['again_gap'] as num).toInt())
-            : planParams;
-        final ctx = ctxOf(fx, params: params);
+        final ctx = ctxOf(fx);
         final blocks = [for (final b in s['blocks'] as List) PlanBlock.fromJson(b as Map<String, dynamic>)];
-        final ses = PlanSession(ctx, blocks, dbl(s['finish_s']));
-        final answers = [for (final a in s['answers'] as List) a as bool];
-        final out = s['out'] as Map<String, dynamic>;
-        final steps = out['steps'] as List;
-        var k = 0;
-        for (var i = 0; i < steps.length; i++) {
-          final want = steps[i] as Map<String, dynamic>;
-          final pk = ses.next();
-          expect(pk, isNotNull, reason: 'step $i');
-          final wp = want['pick'] as Map<String, dynamic>;
-          final got = pk!.toJson();
-          for (final key in wp.keys) {
-            near(got[key], wp[key], 'step $i $key');
-          }
-          Feedback fb;
-          if (pk.isAnswerable) {
-            final ok = k < answers.length ? answers[k] : true;
-            k++;
-            final it = ctx.items[pk.item]!;
-            fb = ses.record(pk,
-                correct: ok,
-                timeMs: (it.expectedTimeS! * 1000).toInt(),
-                hintUsed: pk.hint,
-                chosen: ok ? null : '0');
-          } else {
-            fb = ses.record(pk, timeMs: 0);
-          }
-          final we = want['explain'] as Map?;
-          if (we == null) {
-            expect(fb.explain, isNull, reason: 'step $i explain');
-          } else {
-            expect(fb.explain!.kind, we['kind'], reason: 'step $i explain');
-            expect(fb.explain!.misconception, we['misconception'], reason: 'step $i mc');
-          }
-          expect(fb.pulled, want['pulled'], reason: 'step $i pulled');
-          near(ses.elapsed, want['elapsed'], 'step $i elapsed');
-        }
-        expect(ses.next(), isNull);
-        expect(ses.ended, out['ended']);
-        expect(ctx.resting.toList()..sort(), out['resting']);
-        (out['states'] as Map).forEach((sk, st) {
-          final r = ctx.states[sk]!;
-          near(r.theta, st[0], 'theta $sk');
-          near(r.n, st[1], 'n $sk');
-          expect(r.lastDay, st[2]);
-        });
-        (out['cards'] as Map).forEach((c, w) {
-          final card = ctx.cards[c]!;
-          near(card.s, w['s'], 's $c');
-          near(card.d, w['d'], 'd $c');
-          expect([card.due, card.last, card.reps, card.lapses], [w['due'], w['last'], w['reps'], w['lapses']],
-              reason: 'card $c');
-        });
-        expect(ctx.cards.length, (out['cards'] as Map).length);
-        near(ctx.speed, out['speed'], 'speed');
+        checkScript(ctx, blocks, dbl(s['finish_s']), [for (final a in s['answers'] as List) a as bool],
+            s['out'] as Map<String, dynamic>);
       });
     }
+
+    test('Again comes back in the NEXT session, never the same one', () {
+      final a = v['again_next_session'] as Map<String, dynamic>;
+      final ctx = ctxOf(fx);
+      final blocks = [for (final b in a['blocks'] as List) PlanBlock.fromJson(b as Map<String, dynamic>)];
+      List<bool> bools(Object? l) => [for (final x in l as List) x as bool];
+      checkScript(ctx, blocks, dbl(a['finish_s']), bools(a['answers_first']), a['first'] as Map<String, dynamic>);
+      checkScript(ctx, blocks, dbl(a['finish_s']), bools(a['answers_second']), a['second'] as Map<String, dynamic>);
+    });
   });
 
   group('planner.json', () {
@@ -197,6 +138,7 @@ void main() {
           daily5Done: inp['daily5_done'] as bool? ?? false,
           hideBac: inp['hide_bac'] as bool? ?? false,
           promise: inp['promise'] as String?,
+          longer: inp['longer'] as bool? ?? false,
         );
         final want = c['out'] as Map<String, dynamic>;
         final got = plan.toJson();
@@ -231,6 +173,16 @@ void main() {
       }
       for (final e in v['extra_allowed'] as List) {
         expect(extraAllowed((e['extras_today'] as num).toInt()), e['allowed']);
+      }
+      for (final l in v['longer_offer'] as List) {
+        expect(longerOffer((l['today'] as num).toInt(), l['short'] as bool, (l['last_offer_day'] as num?)?.toInt()),
+            l['out'],
+            reason: '$l');
+      }
+      for (final d in v['done_line'] as List) {
+        final key = doneLine([for (final a in d['answers'] as List) a as bool],
+            struggling: d['struggling'] as bool, restedToday: d['rested'] as bool);
+        expect({'key': key}, d['out'], reason: '$d');
       }
       final (blocks, s) = extraBlocks();
       expect(s, 300);

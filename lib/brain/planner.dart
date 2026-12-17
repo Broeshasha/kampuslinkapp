@@ -1,5 +1,5 @@
-// Brain V1 stage 2: daily planner, personal Daily 5, solo game order (spec sections 10, 12, 13).
-// Pure Dart port of tools/brain/brain_plan.py. Vectors: tools/brain/vectors/{planner,daily5}.json.
+// Brain V1 stage 2: daily planner, a day across subjects, personal Daily 5, solo game order (spec sections 10, 12, 13).
+// Pure Dart port of tools/brain/brain_plan.py. Vectors: tools/brain/vectors/{planner,daily5,day}.json.
 import 'dart:math' as math;
 
 import 'elo.dart';
@@ -164,9 +164,11 @@ DailyPlan buildPlan(
   bool bacIsEstimate = true,
   bool hideBac = false,
   String? promise,
+  bool longer = false,
 }) {
   final prm = ctx.params;
-  final (minutes, short) = planMinutes(chosenMinutes, history, prm);
+  // longer: the student tapped "Make it longer" today: the chosen minutes, no short plan (10.3).
+  final (minutes, short) = planMinutes(chosenMinutes, longer ? const [] : history, prm);
   final bb = (minutes * 60).toDouble();
   final blocks = <PlanBlock>[];
   var usedS = 0.0;
@@ -195,7 +197,8 @@ DailyPlan buildPlan(
   if (s != null) {
     final learn = math.min(0.30 * bb, math.max(0.0, bb - usedS));
     if (learn >= 60) {
-      final k = math.max(prm.newCardsMin, minutes ~/ 3);
+      // no new cards while the due reviews do not fit in today's review block (backlog first, advisor 17 Dec)
+      final k = dueEst <= rev + 1e-9 ? math.max(prm.newCardsMin, minutes ~/ 3) : 0;
       blocks.add(PlanBlock(
           kind: 'learn', budgetS: rnd(learn, 3), skill: s, newCards: [for (final c in ctx.newCards(s).take(k)) c.id]));
       usedS += learn;
@@ -214,10 +217,292 @@ DailyPlan buildPlan(
   );
 }
 
+/// Spec 10.3 (advisor 17 Dec): a short plan may show ONE optional, dismissable "Make it longer" tap, at most once
+/// per 7 days (shown = tapped or dismissed: the phone stores that day). Never any wording about stopping early.
+bool longerOffer(int today, bool short, int? lastOfferDay) => short && (lastOfferDay == null || today - lastOfferDay >= 7);
+
+/// Spec 10.4 (advisor 17 Dec): 'done', or 'done_calm' on a bad day (at least 5 answers today and under 75 % right,
+/// the session ended in a struggle, or a skill rested today). [answersToday]: right / wrong of all today's sessions.
+/// The texts live in lib/features/brain/brain_strings.dart. Never a score, a number, guilt or a comparison.
+String doneLine(List<bool> answersToday, {bool struggling = false, bool restedToday = false}) {
+  final n = answersToday.length;
+  final right = answersToday.where((a) => a).length;
+  final bad = (n >= 5 && right < 0.75 * n) || struggling || restedToday;
+  return bad ? 'done_calm' : 'done';
+}
+
 /// "A bit more" (spec 10.5): 5 minutes, at most 2 per day, only when the student taps it.
 bool extraAllowed(int extrasToday, [PlanParams params = planParams]) => extrasToday < params.extraMaxPerDay;
 
 (List<PlanBlock>, double) extraBlocks([PlanParams params = planParams]) {
   final s = (params.extraMinutes * 60).toDouble();
   return ([PlanBlock(kind: 'mixed', budgetS: s)], s);
+}
+
+// ---------------------------------------------------------------------------
+// A day across subjects (spec 10.7, advisor 17 Dec)
+// ---------------------------------------------------------------------------
+
+const double dayWeakBonus = 0.5; // need x (1 + 0.5 x min(1, (weak + ready) / 5) + ...)
+const int dayWeakFull = 5;
+const double dayDueBonus = 0.25; // ... + 0.25 x min(1, due cards / 10))
+const int dayDueFull = 10;
+
+/// Focus credit is balanced over the student's last 14 PLANS (study days, not calendar days).
+const int dayWindow = 14;
+
+/// Spec 10.7: the prior for a module without 3 rated skills = the mean theta of the rated skills (n >= 2) of all
+/// the stream's modules (at least 3 of them), else 0.
+double streamPrior(Iterable<Map<String, SkillRating>> moduleStates) {
+  final th = [
+    for (final st in moduleStates)
+      for (final v in st.values)
+        if (v.n >= 2) v.theta,
+  ];
+  if (th.length < 3) return 0.0;
+  var sum = 0.0;
+  for (final t in th) {
+    sum += t;
+  }
+  return sum / th.length;
+}
+
+/// One module of the stream: (module id, subject key, coefficient share).
+typedef StreamModule = ({int module, String subject, double coef});
+
+/// app_config.bac_subjects (the OFFICIAL stream data: {stream: [{key, modules, coef}]}) -> the stream's modules in
+/// stream order. A subject with k modules gives each coef / k (physics + chemistry = one bac subject).
+List<StreamModule> streamModules(Map<String, dynamic> bacSubjects, String stream) {
+  final out = <StreamModule>[];
+  for (final sub in (bacSubjects[stream] as List? ?? const [])) {
+    final m = (sub as Map).cast<String, dynamic>();
+    final mods = [for (final x in (m['modules'] as List? ?? const [])) (x as num).toInt()];
+    final coef = _coefOf(m['coef']);
+    for (final id in mods) {
+      out.add((module: id, subject: m['key'] as String, coef: coef / mods.length));
+    }
+  }
+  return out;
+}
+
+/// [(subject key, coef)] in stream order, for placementAllocate (spec 11).
+List<(String, double)> subjectCoefs(Map<String, dynamic> bacSubjects, String stream) => [
+      for (final sub in (bacSubjects[stream] as List? ?? const [])) ((sub as Map)['key'] as String, _coefOf(sub['coef'])),
+    ];
+
+/// Python float(coef or 1): a missing or zero coefficient counts 1.
+double _coefOf(Object? v) => (v is num && v != 0) ? v.toDouble() : 1.0;
+
+/// How much today's plan wants this module: coef x (1 + 0.5 min(1, (weak + ready) / 5) + 0.25 min(1, due / 10)).
+/// 0 when the module has no work.
+double moduleNeed(PlanCtx ctx, double coef) {
+  final weak = ctx.weakSkills().length, ready = ctx.readySkills().length, due = ctx.dueCards().length;
+  if (weak == 0 && ready == 0 && due == 0 && ctx.learnSkill() == null) return 0.0;
+  return coef *
+      (1.0 +
+          dayWeakBonus * math.min(1.0, (weak + ready) / dayWeakFull) +
+          dayDueBonus * math.min(1.0, due / dayDueFull));
+}
+
+/// One module of a day plan: its id (text: the vectors use 'm1'; the app uses the module id), today's context, coef.
+typedef DayModule = ({String module, PlanCtx ctx, double coef});
+
+/// The day's focus module (learn + practice). [focusS]: focus credit of the last 14 plans per module. Target share
+/// = need / sum(need); focus = the largest share x (sum credit + finishS) - credit; ties: stream order. Null when
+/// no module has work.
+String? chooseFocus(List<DayModule> mods, Map<String, double> focusS, double finishS, {Set<String> exclude = const {}}) {
+  final needs = [
+    for (final m in mods)
+      if (!exclude.contains(m.module)) (m.module, moduleNeed(m.ctx, m.coef)),
+  ];
+  var total = 0.0;
+  for (final n in needs) {
+    total += n.$2;
+  }
+  if (total <= 0) return null;
+  var pool = finishS;
+  for (final m in mods) {
+    pool += focusS[m.module] ?? 0.0;
+  }
+  String? best;
+  List<Object?>? bestKey;
+  for (var i = 0; i < needs.length; i++) {
+    final (m, n) = needs[i];
+    if (n <= 0) continue;
+    final key = [-rnd(n / total * pool - (focusS[m] ?? 0.0), 6), i];
+    if (bestKey == null || compareKeys(key, bestKey) < 0) {
+      best = m;
+      bestKey = key;
+    }
+  }
+  return best;
+}
+
+class DaySegment {
+  const DaySegment({required this.module, required this.blocks, this.focus = false});
+  final String module;
+  final List<PlanBlock> blocks;
+  final bool focus;
+
+  Map<String, Object?> toJson() => {
+        'module': module,
+        'blocks': [for (final b in blocks) b.toJson()],
+        if (focus) 'focus': true,
+      };
+
+  factory DaySegment.fromJson(Map<String, dynamic> j) => DaySegment(
+        module: j['module'] as String,
+        blocks: [for (final b in (j['blocks'] as List? ?? const [])) PlanBlock.fromJson((b as Map).cast<String, dynamic>())],
+        focus: j['focus'] as bool? ?? false,
+      );
+}
+
+class DayPlan {
+  const DayPlan({required this.minutes, required this.short, required this.finishS, this.focus, required this.segments});
+  final int minutes;
+  final bool short;
+  final double finishS;
+  final String? focus;
+  final List<DaySegment> segments;
+
+  Map<String, Object?> toJson() => {
+        'minutes': minutes,
+        'short': short,
+        'finish_s': finishS,
+        'focus': focus,
+        'segments': [for (final s in segments) s.toJson()],
+      };
+
+  factory DayPlan.fromJson(Map<String, dynamic> j) => DayPlan(
+        minutes: (j['minutes'] as num).toInt(),
+        short: j['short'] as bool? ?? false,
+        finishS: (j['finish_s'] as num).toDouble(),
+        focus: j['focus'] as String?,
+        segments: [
+          for (final s in (j['segments'] as List? ?? const [])) DaySegment.fromJson((s as Map).cast<String, dynamic>()),
+        ],
+      );
+}
+
+/// Spec 10.7: one plan across the stream's modules ([mods] in stream order). [daily5]: (module, item id) of the
+/// personal stream Daily 5, easiest first. Segments run in order, each a [PlanSession] of its module ([daySession]):
+/// Daily 5 items (grouped by module, first appearance), due reviews of EVERY module (0.40 x B together, shared by
+/// due time), then the focus module's learn + practice.
+DayPlan buildDayPlan(
+  List<DayModule> mods, {
+  int chosenMinutes = defaultMinutes,
+  List<PlanHistory> history = const [],
+  List<(String, String)>? daily5,
+  bool daily5Done = false,
+  Map<String, double> focusS = const {},
+  String? promise,
+  bool longer = false,
+  PlanParams params = planParams,
+}) {
+  final (minutes, short) = planMinutes(chosenMinutes, longer ? const [] : history, params);
+  final bb = (minutes * 60).toDouble();
+  final ctxs = {for (final m in mods) m.module: m.ctx};
+  final segs = <DaySegment>[];
+  var usedS = 0.0;
+  double estOf(String m, String id) {
+    final it = ctxs[m]?.items[id];
+    return it == null ? 0.0 : estSeconds(it, ctxs[m]!.speed, params);
+  }
+
+  if (daily5 != null && daily5.isNotEmpty && !daily5Done) {
+    var estAll = 0.0;
+    for (final (m, i) in daily5) {
+      estAll += estOf(m, i);
+    }
+    final scale = estAll > 0 ? math.min(1.0, 0.5 * bb / estAll) : 1.0;
+    final order = <String>[];
+    for (final (m, _) in daily5) {
+      if (!order.contains(m)) order.add(m);
+    }
+    for (final m in order) {
+      final ids = [for (final (mm, i) in daily5) if (mm == m) i];
+      var est = 0.0;
+      for (final i in ids) {
+        est += estOf(m, i);
+      }
+      segs.add(DaySegment(module: m, blocks: [PlanBlock(kind: 'daily5', budgetS: rnd(est * scale, 3), items: ids)]));
+      usedS += est * scale;
+    }
+  }
+  final dueEst = <String, double>{};
+  for (final m in mods) {
+    var e = 0.0;
+    for (final c in m.ctx.dueCards()) {
+      e += estOf(m.module, c);
+    }
+    if (e > 0) dueEst[m.module] = e;
+  }
+  var tot = 0.0;
+  for (final e in dueEst.values) {
+    tot += e;
+  }
+  final rev = math.min(math.min(tot, 0.40 * bb), math.max(0.0, bb - usedS));
+  if (rev > 0) {
+    for (final m in mods) {
+      final e = dueEst[m.module];
+      if (e == null) continue;
+      // rounded DOWN to 3 decimals so the review blocks together never exceed 0.40 x B
+      segs.add(DaySegment(module: m.module, blocks: [
+        PlanBlock(kind: 'review', budgetS: (rev * e / tot * 1000).floorToDouble() / 1000, due: m.ctx.dueCards().length),
+      ]));
+    }
+    usedS += rev;
+  }
+  final focus = chooseFocus(mods, focusS, bb);
+  if (focus != null) {
+    final ctx = ctxs[focus]!;
+    final blocks = <PlanBlock>[];
+    final s = ctx.learnSkill();
+    if (s != null) {
+      final learn = math.min(0.30 * bb, math.max(0.0, bb - usedS));
+      if (learn >= 60) {
+        // no new cards while the stream's due reviews do not fit in today's review blocks (backlog first)
+        final k = tot <= rev + 1e-9 ? math.max(params.newCardsMin, minutes ~/ 3) : 0;
+        blocks.add(PlanBlock(
+            kind: 'learn', budgetS: rnd(learn, 3), skill: s, newCards: [for (final c in ctx.newCards(s).take(k)) c.id]));
+        usedS += learn;
+      }
+    }
+    final rest = bb - usedS;
+    if (rest >= 60) {
+      blocks.add(PlanBlock(
+          kind: 'practice',
+          budgetS: rnd(rest, 3),
+          optional: true,
+          promise: promise != null && ctx.skillInfo.containsKey(promise) ? promise : null));
+    }
+    if (blocks.isNotEmpty) segs.add(DaySegment(module: focus, blocks: blocks, focus: true));
+  }
+  return DayPlan(minutes: minutes, short: short, finishS: bb, focus: focus, segments: segs);
+}
+
+/// A [PlanSession] for one segment of the day plan, with the day's time left as its finish line. The LAST segment's
+/// last block gets all the time left. [carry]: the day's last answers so far (safe item across segments, 9.7).
+PlanSession daySession(PlanCtx ctx, DaySegment segment, double elapsedS, double finishS,
+    {bool last = false, List<bool> carry = const []}) {
+  final left = math.max(0.0, finishS - elapsedS);
+  final blocks = List<PlanBlock>.of(segment.blocks);
+  if (last && blocks.isNotEmpty) {
+    var other = 0.0;
+    for (final b in blocks.take(blocks.length - 1)) {
+      other += b.budgetS;
+    }
+    final b = blocks.last;
+    blocks[blocks.length - 1] = PlanBlock(
+        kind: b.kind,
+        budgetS: rnd(math.max(b.budgetS, left - other), 3),
+        items: b.items,
+        skill: b.skill,
+        newCards: b.newCards,
+        due: b.due,
+        optional: b.optional,
+        promise: b.promise);
+  }
+  final k = ctx.params.safeAfterMisses;
+  return PlanSession(ctx, blocks, left, carry: carry.length > k ? carry.sublist(carry.length - k) : carry);
 }
