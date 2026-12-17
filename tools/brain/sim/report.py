@@ -412,7 +412,11 @@ def write_md(docs, d):
       "placement questions sometimes rate a weak student too high in one subject (e.g. maths +0.16 for a student "
       "whose true level is about -0.5); his Daily 5 items of that subject are then judged easy, shown without the "
       "hint, and only ~50 % right until the rating catches up. SVT (not placed) and later chapters add to it. This "
-      "is open question 5; the per-module runs above do not have it because one module gets all the answers.")
+      "is open question 5; the per-module runs above do not have it because one module gets all the answers. "
+      "Average students (5 days a week) end the month with about 10 due cards left over per day in the full day "
+      "(backlog rule FAIL for one student): 0.40 x B for the reviews of 4 modules is tight on a 15-minute plan; "
+      "backlog first (no new cards) slows it but the cards learned in the first weeks come due together. Open "
+      "question 8.")
     w("")
     w("![success full day](brain_sim/success_day_m.svg)")
     w("")
@@ -575,7 +579,7 @@ QUESTIONS = [
     "2. The last 2 weeks before the bac: the cap is off there (cards follow FSRS, due days may fall after the bac). "
     "Should those 2 weeks show anything special (e.g. only reviews and the Daily 5)?",
     "3. Full day: ONE focus module per plan (plus reviews of every module and a cross-subject Daily 5), balanced over "
-    "7 days by need = coefficient x (weak skills, due cards). OK, or should 30-minute plans get 2 focus modules?",
+    "the last 14 plans by need = coefficient x (weak + ready skills, due cards). OK, or should 30-minute plans get 2 focus modules?",
     "4. Subjects without an official coefficient in app_config.bac_subjects (philosophy, languages, history-"
     "geography, Islamic sciences): keep them out of the planner's focus until the coefficients are verified, or give "
     "them a small default weight?",
@@ -587,6 +591,8 @@ QUESTIONS = [
     "7. Strong students: the meter's K floor (0.1) makes the rating lag fast learners by about 1.0, so they mostly "
     "get level-1 items. Try a higher K floor (e.g. 0.2) now in the simulator (a stage 1 change: new elo vectors), or "
     "wait for stage 4 calibration?",
+    "8. Full day review budget: 0.40 x B is shared by 4 modules. Raise it to 0.50 x B when the stream has more "
+    "than 10 due cards (the focus block gets less), or keep 0.40 and let the reviews of the less urgent modules wait?",
 ]
 
 
