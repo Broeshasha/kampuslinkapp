@@ -279,6 +279,60 @@ class Brain {
     await _markDirty(module);
   }
 
+  /// Stage 2: one answer inside a brain session (spec 9.10). The picker has
+  /// already computed the new rating (hint-first rule 9.9), so it is stored
+  /// as given; a wrong answer pulls the skill's cards (4.3). Never throws.
+  Future<void> planAnswer({
+    required int moduleId,
+    required int questionId,
+    required String skillId,
+    required SkillRating rating,
+    required bool correct,
+    int? timeMs,
+    bool hintUsed = false,
+    int? difficulty,
+    String? ref,
+    String source = BrainSource.plan,
+  }) async {
+    if (!on) return;
+    try {
+      await _db.transaction(() async {
+        final now = _now();
+        await _event(
+          kind: 'answer',
+          source: source,
+          itemId: questionId,
+          ref: ref,
+          moduleId: moduleId,
+          skillId: skillId,
+          difficulty: difficulty,
+          timeMs: timeMs,
+          correct: correct,
+          hintUsed: hintUsed,
+          at: now,
+        );
+        final skills = await skillStates(moduleId);
+        skills[skillId] = rating;
+        await _saveSkills(moduleId, skills);
+        if (!correct) await _pullSkill(moduleId, skillId, brainDayOf(now));
+        await _markDirty(moduleId);
+      });
+    } catch (error, stack) {
+      appLog.error(error, stack, reason: 'brain plan answer');
+    }
+  }
+
+  /// Stage 2 placement (spec 11): the module's ratings replaced as a whole.
+  Future<void> putSkillStates(int moduleId, Map<String, SkillRating> skills) async {
+    if (!on) return;
+    try {
+      await _saveSkills(moduleId, skills);
+      await _markDirty(moduleId);
+    } catch (error, stack) {
+      appLog.error(error, stack, reason: 'brain put skills');
+    }
+  }
+
   /// A lesson opened in the reader.
   Future<void> view({required int lessonId, int? moduleId}) async {
     if (!on) return;

@@ -141,11 +141,12 @@ class Placement {
       if (used.contains(c.id)) continue;
       final d = c.difficulty ?? 2;
       final key = [(d - lv).abs(), d > lv ? 1 : 0, clustersUsed[c.cluster] ?? 0, idx];
-      var better = qKey == null;
-      if (!better && qKey != null) {
+      final prev = qKey;
+      var better = prev == null;
+      if (prev != null) {
         for (var k = 0; k < key.length; k++) {
-          if (key[k] != qKey[k]) {
-            better = key[k] < qKey[k];
+          if (key[k] != prev[k]) {
+            better = key[k] < prev[k];
             break;
           }
         }

@@ -5,6 +5,8 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ui/fhemt/models.dart' show asMap, asMaps;
+import '../brain/brain_config.dart' show brainEnabledProvider;
+import '../brain/brain_plan_data.dart' show brainSkillsKey;
 import '../bundle/bundle_importer.dart';
 import '../db/app_database.dart';
 import '../providers.dart';
@@ -137,16 +139,30 @@ class ContentV2Study {
   /// The module's V2 lessons on the phone, every chapter at [m.rev] when the
   /// server can be reached (an older stored rev is fine offline). Null when
   /// a chapter is missing and cannot be fetched (the page then shows V1).
-  Future<V2StudyModule?> prepare(V2Module m) async {
+  ///
+  /// [wantSkills] (Brain V1 stage 2, only while the brain is on): a chapter
+  /// stored before its skill list was kept is fetched once more.
+  Future<V2StudyModule?> prepare(V2Module m, {bool wantSkills = false}) async {
     if (m.chapters.isEmpty) return null;
     final v1 = _decodeIntMap(await _get(_v1Key(m.id)));
     for (final c in m.chapters) {
       final stored = asMap(_tryDecode(await _get(_chapterKey(m.id, c.ref))));
       // mv 2 (Brain V1): rows stored before kept no skill_id: fetched once more
-      if (stored['rev'] == m.rev && stored['mv'] == chapterMetaVersion) continue;
+      if (stored['rev'] == m.rev &&
+          stored['mv'] == chapterMetaVersion &&
+          (!wantSkills || await _get(brainSkillsKey(m.id, c.ref)) != null)) {
+        continue;
+      }
       List<Map<String, dynamic>>? lessons;
       try {
-        lessons = usableLessons(await _call(m.id, c.ref));
+        final answer = await _call(m.id, c.ref);
+        lessons = usableLessons(answer);
+        // Brain V1 stage 2: the chapter's skills (prerequisites, short
+        // titles) for the picker and the skill map; a small JSON
+        final skills = asMap(answer)['skills'];
+        if (lessons != null && skills is List) {
+          await _put(brainSkillsKey(m.id, c.ref), jsonEncode(skills));
+        }
       } catch (_) {
         lessons = null;
       }
@@ -191,7 +207,9 @@ class ContentV2Study {
     await _importer.deleteLessons(ids);
     await (_db.delete(_db.keyValues)..where(
           (t) =>
-              t.name.like('cv2:ch:$moduleId:%') | t.name.equals(_v1Key(moduleId)),
+              t.name.like('cv2:ch:$moduleId:%') |
+              t.name.like('cv2:sk:$moduleId:%') |
+              t.name.equals(_v1Key(moduleId)),
         ))
         .go();
   }
@@ -267,7 +285,7 @@ final contentV2StudyModuleProvider =
           if (x.id == moduleId) m = x;
         }
         if (m == null) return null;
-        return await s.prepare(m);
+        return await s.prepare(m, wantSkills: ref.watch(brainEnabledProvider));
       } catch (_) {
         return null;
       }
