@@ -1,5 +1,5 @@
 # Worker kl-brain: the Brain V1 collector (docs/claude/BRAIN_V1_DESIGN.md 3.1 + 10). HTTP only: no cron, no Durable
-# Object. https://kl-brain.<account>.workers.dev  (POST /v1/events, GET /health). Founder steps: docs/claude/DEPLOY_KL_BRAIN.md
+# Object. https://brain.kampus-link.com (custom domain, dashboard) or https://kl-brain.chidafarai06.workers.dev (POST /v1/events, GET /health). Founder steps: docs/claude/DEPLOY_KL_BRAIN.md
 # Secrets (never in this file; the founder types or pipes them: npx wrangler secret put NAME):
 #   BRAIN_ID_KEY  (required) key of the anonymous id HMAC. Without it /v1/events answers 503 and stores nothing.
 #   SB_ANON       (optional) Supabase anon key (public value), only for older-format (non-ES256) login tokens.
