@@ -13,6 +13,7 @@ import '../../core/config/phase2_flags.dart' show phase2FlagsProvider;
 import '../../core/theme/tokens.dart';
 import '../../data/catalog/catalog.dart' show catalogValueProvider;
 import '../../data/challenge/challenge_repository.dart';
+import '../../data/brain/brain_service.dart' show BrainSource;
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
@@ -221,7 +222,9 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
     ].length;
     // the answers count like any other (streak, review)
     unawaited(
-      ref.read(coreLoopRepositoryProvider).recordAnswers(games, answers),
+      ref
+          .read(coreLoopRepositoryProvider)
+          .recordAnswers(games, answers, source: BrainSource.challenge),
     );
     await _send();
   }
@@ -790,7 +793,11 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
       for (var i = 0; i < answers.length && i < qs.length; i++)
         if (answers[i] == qs[i].correct) 1,
     ].length;
-    unawaited(ref.read(coreLoopRepositoryProvider).recordAnswers(qs, answers));
+    unawaited(
+      ref
+          .read(coreLoopRepositoryProvider)
+          .recordAnswers(qs, answers, source: BrainSource.challenge),
+    );
     Analytics.log('challenge_played', {'score': score});
     unawaited(ref.read(unlockProvider.notifier).studied());
     try {

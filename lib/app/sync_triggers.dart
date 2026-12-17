@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/auth/auth_repository.dart';
 import '../core/config/phase2_flags.dart';
+import '../data/brain/brain_providers.dart' show brainRunnerProvider;
 import '../data/channels/channel_reads.dart';
 import '../data/channels/channels_repository.dart';
 import '../core/connectivity/connectivity.dart';
@@ -118,6 +119,10 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       _saveFeed();
+      // Brain V1: events + backup go out now (nothing while it is off)
+      if (mounted && ref.read(isSignedInProvider)) {
+        unawaited(ref.read(brainRunnerProvider).tick(background: true));
+      }
       if (mounted && ref.read(phase2FlagsProvider).channels) {
         unawaited(ref.read(channelReadStoreProvider).flush(force: true));
       }
@@ -131,6 +136,11 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     // B04: automatic pass (resume, timer, network back): a full pass at
     // most every 5 minutes; in between only unsent answers go out.
     ref.read(syncControllerProvider.notifier).syncNow(auto: true);
+    // Brain V1: the once-a-day switch check; when on, upload (30 min max)
+    // and backup (about twice a day). Off: no other call.
+    if (ref.read(isSignedInProvider)) {
+      unawaited(ref.read(brainRunnerProvider).tick());
+    }
     // Notifications V2: opened / received / nb_lobby events and a switch
     // changed offline go out with the normal sync (nothing when nothing waits)
     if (ref.read(notifV2Provider) && ref.read(isSignedInProvider)) {

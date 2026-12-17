@@ -31,7 +31,12 @@ class NbSession extends ChangeNotifier {
     this.subjectHint = '',
     this.stream = '',
     this.shared = false,
+    this.onMyAnswer,
   });
+
+  /// Brain V1: my answer to question [i] was revealed (right or not, my
+  /// time). Fair game: the brain counts it with half weight.
+  final void Function(int i, bool right, int? ms)? onMyAnswer;
 
   final String gameId;
   final NbConnect connect;
@@ -279,6 +284,8 @@ class NbSession extends ChangeNotifier {
         stage = NbStage.reveal;
         if (newReveal && m['snap'] == null) {
           NbEvents.answer(r.i, me?.ok ?? -1, myMs ?? -1);
+          final mine = myChoice;
+          if (mine != null) onMyAnswer?.call(r.i, mine == r.correct, myMs);
         }
       case 'top':
         top = NbTop.fromJson(m);

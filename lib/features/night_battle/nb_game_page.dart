@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_config.dart' show packageInfoProvider;
 import '../../core/theme/tokens.dart';
+import '../../data/brain/brain_providers.dart' show brainProvider;
+import '../../data/brain/brain_service.dart';
 import '../../data/core_loop/daily5_progress.dart' show bacStreamProvider;
 import '../../data/profile/wilayas.dart';
 import '../../render/compact_figure.dart';
@@ -44,6 +46,7 @@ class _NbGamePageState extends ConsumerState<NbGamePage> with WidgetsBindingObse
     WidgetsBinding.instance.addObserver(this);
     final game = ref.read(nbTonightProvider).value?.byId(widget.gameId);
     final repo = ref.read(nbRepositoryProvider);
+    final brain = ref.read(brainProvider);
     _session = NbSession(
       gameId: widget.gameId,
       connect: ref.read(nbConnectProvider),
@@ -54,6 +57,18 @@ class _NbGamePageState extends ConsumerState<NbGamePage> with WidgetsBindingObse
       subjectHint: game?.subject ?? '',
       stream: ref.read(bacStreamProvider) ?? '',
       shared: game?.shared ?? false,
+      // Brain V1 (nothing while it is off): no question ids in a Night
+      // Battle, so an event only (no skill)
+      onMyAnswer: (i, right, ms) => unawaited(
+        brain.answer(
+          BrainAnswer(
+            ref: 'nb:${widget.gameId}:$i',
+            correct: right,
+            timeMs: ms,
+            source: BrainSource.nightBattle,
+          ),
+        ),
+      ),
     );
     NbReactionMute.load();
     _session.start();

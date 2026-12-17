@@ -11,6 +11,8 @@ import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/config/phase2_flags.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/connectivity/connectivity.dart';
+import '../../data/brain/brain_providers.dart' show brainProvider;
+import '../../data/brain/brain_service.dart';
 import '../../data/games/game_bot.dart';
 import '../../data/games/game_progress.dart';
 import '../../data/games/game_session.dart';
@@ -592,6 +594,21 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
     final resume = _resumeItem;
     if (resume != null) unawaited(ref.read(resumeProvider.notifier).finished(resume));
     final shown = [for (var i = 0; i < s.answers.length; i++) s.items[i].source.id];
+    // Brain V1 (nothing while it is off): every answer of the level, its
+    // level 1-3 as the difficulty; the stored question gives the skill
+    unawaited(
+      ref.read(brainProvider).answers([
+        for (var i = 0; i < s.answers.length && i < s.items.length; i++)
+          BrainAnswer(
+            questionId: questionIdOfPoolId(s.items[i].source.id),
+            ref: s.items[i].source.id,
+            moduleId: widget.module.moduleId,
+            difficulty: s.items[i].source.level,
+            correct: s.answers[i] == s.items[i].correct,
+            source: BrainSource.game,
+          ),
+      ]),
+    );
     final seenSome = shown.any(s.seenBefore.contains);
     final world = widget.world;
     final total = s.target;
