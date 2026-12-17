@@ -800,7 +800,8 @@ def build_plan(ctx: Ctx, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=N
     if s is not None:
         learn = min(0.30 * B, max(0.0, B - used_s))
         if learn >= 60:
-            k = max(prm["new_cards_min"], minutes // 3)
+            # no new cards while the due reviews do not fit in today's review block (backlog first)
+            k = max(prm["new_cards_min"], minutes // 3) if due_est <= rev + 1e-9 else 0
             blocks.append({"kind": "learn", "budget_s": rnd(learn, 3), "skill": s,
                            "new_cards": [c["id"] for c in ctx.new_cards(s)][:k]})
             used_s += learn
@@ -954,7 +955,8 @@ def build_day_plan(mods, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=N
         if s is not None:
             learn = min(0.30 * B, max(0.0, B - used_s))
             if learn >= 60:
-                k = max(params["new_cards_min"], minutes // 3)
+                # no new cards while the due reviews of the stream do not fit in today's review blocks (backlog first)
+                k = max(params["new_cards_min"], minutes // 3) if tot <= rev + 1e-9 else 0
                 blocks.append({"kind": "learn", "budget_s": rnd(learn, 3), "skill": s,
                                "new_cards": [c["id"] for c in ctx.new_cards(s)][:k]})
                 used_s += learn

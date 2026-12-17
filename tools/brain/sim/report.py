@@ -320,8 +320,10 @@ def write_md(docs, d):
       "So M places maths 5 + physical sciences 5 questions; SVT starts from the prior.")
     w("6. **A day across subjects** (new spec 10.7): Daily 5 from all subjects, then the due reviews of every module, "
       "then ONE focus module (learn + practice) chosen by bac coefficient, weak skills and due reviews, balanced over "
-      "7 days. Section 3.")
+      "the last 14 plans. Section 3.")
     w("7. New runs: maths 3014 and philosophy 3006 (same table), the full M day, and 120 days ending at the bac.")
+    w("7b. **Backlog first** (found by the 120-day check): no new cards while the due reviews do not fit in the "
+      "review block (spec 10.1).")
     w("8. Confirmed without change: hint shown first = b - 1 with a normal score (it looks like normal help); "
       "Daily 5 swap of items under 50 %; level thresholds 8 / 1.0 and 4 / 0.3 until stage 4.")
     w("")
@@ -560,6 +562,11 @@ CHANGES = [
            "(full day)", "Full day: 3 misses in a row across a module change", "full day"),
     ("14", "Round 2: a module without 3 rated skills uses the stream prior (rated skills of all modules), not 0",
            "Full day: SVT is not placed (coefficient 2)", "no measurable change; kept as the natural prior"),
+    ("15", "Round 2: backlog first: no new cards in the learn block while the due reviews do not fit in the review "
+           "block (spec 10.1)", "120-day maths run: strong / average students piled up 60+ due cards near the bac "
+           "(backlog rule FAIL)", "120-day backlog rule PASS for every kind (section 4)"),
+    ("16", "Round 2: full day focus credit over the last 14 plans (not 7 calendar days)",
+           "2-days-a-week students saw only 2 subjects; with 7 plans SVT (share 13 %) could never win", "section 3"),
 ]
 
 QUESTIONS = [

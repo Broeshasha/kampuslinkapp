@@ -2256,6 +2256,73 @@
      }
     ]
    }
+  },
+  {
+   "name": "backlog_no_new_cards",
+   "in": {
+    "chosen_minutes": 15,
+    "speed": 6.0,
+    "history": [
+     {
+      "done_s": 290,
+      "quit": true
+     },
+     {
+      "done_s": 290,
+      "quit": true
+     },
+     {
+      "done_s": 290,
+      "quit": true
+     }
+    ]
+   },
+   "out": {
+    "minutes": 5,
+    "short": true,
+    "finish_s": 300,
+    "focus": "m1",
+    "segments": [
+     {
+      "module": "m1",
+      "blocks": [
+       {
+        "kind": "review",
+        "budget_s": 60.0,
+        "due": 3
+       }
+      ]
+     },
+     {
+      "module": "m2",
+      "blocks": [
+       {
+        "kind": "review",
+        "budget_s": 60.0,
+        "due": 3
+       }
+      ]
+     },
+     {
+      "module": "m1",
+      "blocks": [
+       {
+        "kind": "learn",
+        "budget_s": 90.0,
+        "skill": "C",
+        "new_cards": []
+       },
+       {
+        "kind": "practice",
+        "budget_s": 90.0,
+        "optional": true,
+        "promise": null
+       }
+      ],
+      "focus": true
+     }
+    ]
+   }
   }
  ]
 }

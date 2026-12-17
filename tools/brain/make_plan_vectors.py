@@ -178,6 +178,9 @@ def planner_vectors():
         ("odd_minutes_and_promise", {"chosen_minutes": 12, "promise": "C"}, {}),
         ("longer_after_quits", {"chosen_minutes": 15, "longer": True, "history": [
             {"day": TODAY - 6, "done_s": 290, "quit": True}, {"day": TODAY - 3, "done_s": 330, "quit": True}]}, {}),
+        # backlog first (advisor 17 Dec): the due reviews do not fit in 0.40 x B -> the learn block has no new cards
+        ("backlog_no_new_cards", {"chosen_minutes": 15, "history": [{"done_s": 290, "quit": True}] * 3},
+         {"speed": 4.0}),
     ]
     for name, kw, cx in variants:
         c = make_ctx(fx, speed=cx.get("speed", 1.0))
@@ -237,8 +240,8 @@ def day_vectors():
     fxs["m3"]["states"], fxs["m3"]["cards"] = {}, {}   # a module never started
     coefs = [("m1", 7.0), ("m2", 3.0), ("m3", 3.0)]
 
-    def mods():
-        return [(m, make_ctx(fxs[m]), c) for m, c in coefs]
+    def mods(speed=1.0):
+        return [(m, make_ctx(fxs[m], speed=speed), c) for m, c in coefs]
     needs = {m: r6(bp.module_need(ctx, c)) for m, ctx, c in mods()}
     focus = []
     for f_s in ({}, {"m1": 1800}, {"m1": 1800, "m2": 600}, {"m1": 600, "m2": 600, "m3": 600}):
@@ -250,11 +253,14 @@ def day_vectors():
                      ("thirty_daily5", {"chosen_minutes": 30, "daily5": [["m2", "YA/q0"], ["m1", "A/q2"],
                                                                           ["m3", "ZE/q0"], ["m1", "B/q2"]]}),
                      ("after_m1_week", {"chosen_minutes": 20, "focus_s": {"m1": 3000, "m2": 200}}),
-                     ("short_plan", {"chosen_minutes": 15, "history": [{"done_s": 290, "quit": True}] * 3})):
+                     ("short_plan", {"chosen_minutes": 15, "history": [{"done_s": 290, "quit": True}] * 3}),
+                     ("backlog_no_new_cards", {"chosen_minutes": 15, "speed": 6.0,
+                                               "history": [{"done_s": 290, "quit": True}] * 3})):
         kw2 = dict(kw)
+        speed = kw2.pop("speed", 1.0)   # the student's speed (8.3), not a build_day_plan argument
         if "daily5" in kw2:
             kw2["daily5"] = [tuple(x) for x in kw2["daily5"]]
-        days.append({"name": name, "in": kw, "out": bp.build_day_plan(mods(), **kw2)})
+        days.append({"name": name, "in": kw, "out": bp.build_day_plan(mods(speed), **kw2)})
     dump("day.json", {"spec": "BRAIN_V1_SPEC.md section 10.7 (advisor 17 Dec)", "fixtures": fxs, "coefs": coefs,
                       "bac_subjects": BAC_SUBJECTS_OFFICIAL,
                       "stream_modules": {k: bp.stream_modules(BAC_SUBJECTS_OFFICIAL, k) for k in ("se", "m", "tm")},

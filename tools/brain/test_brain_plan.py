@@ -235,8 +235,8 @@ class PlannerVectors(unittest.TestCase):
 class DayVectors(unittest.TestCase):
     """Spec 10.7: a day across the stream's subjects (advisor 17 Dec)."""
 
-    def mods(self, v):
-        return [(m, mv.make_ctx(v["fixtures"][m]), c) for m, c in v["coefs"]]
+    def mods(self, v, speed=1.0):
+        return [(m, mv.make_ctx(v["fixtures"][m], speed=speed), c) for m, c in v["coefs"]]
 
     def test_vectors(self):
         v = load("day.json")
@@ -251,9 +251,10 @@ class DayVectors(unittest.TestCase):
                              c["out"])
         for d in v["days"]:
             kw = dict(d["in"])
+            speed = kw.pop("speed", 1.0)
             if "daily5" in kw:
                 kw["daily5"] = [tuple(x) for x in kw["daily5"]]
-            out = bp.build_day_plan(self.mods(v), **kw)
+            out = bp.build_day_plan(self.mods(v, speed), **kw)
             self.assertEqual(json.loads(json.dumps(out)), d["out"], d["name"])
 
     def test_shape(self):
