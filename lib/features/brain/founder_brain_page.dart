@@ -9,6 +9,7 @@ import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_backup.dart';
 import '../../data/brain/brain_config.dart';
+import '../../data/brain/brain_plan_service.dart' show brainPlanServiceProvider;
 import '../../data/brain/brain_providers.dart';
 import '../../data/brain/brain_uploader.dart';
 import '../../data/db/app_database.dart';
@@ -81,6 +82,21 @@ Future<String> brainReport(WidgetRef ref) async {
   for (final s in skills) {
     b.writeln('m${s.moduleId} ${s.skillId}: theta ${s.rating.theta.toStringAsFixed(3)}, '
         'n ${s.rating.n}, ${_level(s.level)}, last day ${s.rating.lastDay}');
+  }
+  // stage 2: today's plan and the last session's picks with their reasons
+  final svc = ref.read(brainPlanServiceProvider);
+  b
+    ..writeln()
+    ..writeln('== Today\'s plan (stage 2) ==')
+    ..writeln(await svc.describe())
+    ..writeln()
+    ..writeln('== Last session: picks and reasons ==');
+  final picks = await svc.lastPicks();
+  if (picks.isEmpty) b.writeln('none yet');
+  for (final p in picks) {
+    if (p is! Map) continue;
+    b.writeln('${p['item']} | ${p['kind']} | ${p['skill'] ?? '-'} | ${p['group']} | ${p['reason']}'
+        ' | p ${p['p'] ?? '-'} | bac ${p['bac_weight'] ?? '-'}${p['hint'] == true ? ' | hint first' : ''}');
   }
   b
     ..writeln()

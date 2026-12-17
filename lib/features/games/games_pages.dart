@@ -13,6 +13,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../data/brain/brain_providers.dart' show brainProvider;
 import '../../data/brain/brain_service.dart';
+import '../../data/brain/brain_plan_service.dart' show brainGameOrderProvider;
 import '../../data/games/game_bot.dart';
 import '../../data/games/game_progress.dart';
 import '../../data/games/game_session.dart';
@@ -71,6 +72,8 @@ class GamesPlayTab extends ConsumerWidget {
     final progress = ref.watch(gameProgressProvider);
     final subject = subjectForModule(moduleId);
     final async = ref.watch(gameModuleProvider((moduleId, lang)));
+    // Brain V1 stage 2: the level order inputs, ready before a level starts
+    ref.watch(brainGameOrderProvider(moduleId));
     void retry() {
       ref.read(duelPoolStoreProvider).forgetFailure(moduleId);
       ref.invalidate(gameModuleProvider((moduleId, lang)));
@@ -524,6 +527,11 @@ class _LevelPlayPageState extends ConsumerState<LevelPlayPage> {
       lastSet: p.lastSet(widget.module.moduleId, setKey),
       random: random,
       bacOnly: length == GameLength.bacExercise,
+      // Brain V1 stage 2: this student's order (null while it is off)
+      brainOrder: ref
+          .read(brainGameOrderProvider(widget.module.moduleId))
+          .value
+          ?.order([for (final q in widget.spec.pool) (q.id, q.level)]),
     );
     // saved now: leaving mid-game also counts as «the last set»
     unawaited(p.setLastSet(widget.module.moduleId, setKey, [for (final q in qs) q.id]));

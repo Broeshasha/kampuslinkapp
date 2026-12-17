@@ -16,6 +16,7 @@ import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/states.dart' show LoadingView;
 import '../../data/unlock/unlock_stages.dart';
 import '../reminders/reminder_slot_prompt.dart';
+import '../brain/brain_daily5.dart';
 import 'fhemt_frame.dart';
 import '../cases/report_sheet.dart' show reportPlayedItem;
 
@@ -28,6 +29,9 @@ class Daily5Page extends ConsumerStatefulWidget {
   @override
   ConsumerState<Daily5Page> createState() => _Daily5PageState();
 }
+
+/// The provider container's Ref (personal Daily 5 reads providers after awaits).
+final _refProvider = Provider<Ref>((ref) => ref);
 
 /// Surprise freeze shown once per week on this phone.
 const surpriseShownKey = 'daily5_surprise_shown_week';
@@ -65,8 +69,13 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
             _clock.start();
             Analytics.log('daily5_started');
           }
-          return qs?.take(5).toList();
+          // Brain V1 stage 2: a file of 15 = this student's 5 (brain on);
+          // otherwise (and always while it is off) the file's first 5
+          if (qs == null || qs.length <= 5 || !mounted) return qs?.take(5).toList();
+          return personalDaily5(_ref, qs);
         });
+
+  Ref get _ref => ref.read(_refProvider);
 
   /// Try again (offline, or the download took too long).
   void _retry() {

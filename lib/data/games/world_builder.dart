@@ -268,6 +268,7 @@ List<PlayQuestion> drawForPlay(
   required List<String> lastSet,
   required math.Random random,
   bool bacOnly = false,
+  List<String>? brainOrder,
 }) {
   var pool = bacOnly ? level.pool.where((q) => q.bacYear != null).toList() : level.pool;
   if (pool.isEmpty) pool = level.pool;
@@ -281,6 +282,13 @@ List<PlayQuestion> drawForPlay(
     } else {
       fresh.add(q);
     }
+  }
+  // Brain V1 stage 2 (spec 13, brain on only): inside each group the
+  // student's order (closest to 85 % first) instead of a shuffle; served as is
+  if (brainOrder != null) {
+    final rank = {for (var i = 0; i < brainOrder.length; i++) brainOrder[i]: i};
+    int byBrain(PlayQuestion a, PlayQuestion b) => (rank[a.id] ?? 1 << 30).compareTo(rank[b.id] ?? 1 << 30);
+    return [...(fresh..sort(byBrain)), ...(seenOnly..sort(byBrain)), ...(again..sort(byBrain))].take(n).toList();
   }
   final picked = [
     ...(fresh..shuffle(random)),

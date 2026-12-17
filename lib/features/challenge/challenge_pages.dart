@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../brain/brain_recap.dart' show showBrainRecap;
 import '../../core/analytics/analytics.dart';
 import '../../core/config/phase2_flags.dart' show phase2FlagsProvider;
 import '../../core/theme/tokens.dart';
@@ -226,6 +227,10 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
           .read(coreLoopRepositoryProvider)
           .recordAnswers(games, answers, source: BrainSource.challenge),
     );
+    // Brain V1 stage 2: one kind recap line (brain on only; score unchanged)
+    unawaited(showBrainRecap(context, ref, [
+      for (var i = 0; i < answers.length && i < games.length; i++) (games[i].questionId, answers[i] == games[i].correct),
+    ]));
     await _send();
   }
 
@@ -798,6 +803,9 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
           .read(coreLoopRepositoryProvider)
           .recordAnswers(qs, answers, source: BrainSource.challenge),
     );
+    unawaited(showBrainRecap(context, ref, [
+      for (var i = 0; i < answers.length && i < qs.length; i++) (qs[i].questionId, answers[i] == qs[i].correct),
+    ]));
     Analytics.log('challenge_played', {'score': score});
     unawaited(ref.read(unlockProvider.notifier).studied());
     try {

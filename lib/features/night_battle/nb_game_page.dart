@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../brain/brain_recap.dart' show showBrainRecap;
 import '../../ui/fhemt/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,19 +60,34 @@ class _NbGamePageState extends ConsumerState<NbGamePage> with WidgetsBindingObse
       shared: game?.shared ?? false,
       // Brain V1 (nothing while it is off): no question ids in a Night
       // Battle, so an event only (no skill)
-      onMyAnswer: (i, right, ms) => unawaited(
-        brain.answer(
-          BrainAnswer(
-            ref: 'nb:${widget.gameId}:$i',
-            correct: right,
-            timeMs: ms,
-            source: BrainSource.nightBattle,
+      onMyAnswer: (i, right, ms) {
+        _recapAnswers[i] = right;
+        unawaited(
+          brain.answer(
+            BrainAnswer(
+              ref: 'nb:${widget.gameId}:$i',
+              correct: right,
+              timeMs: ms,
+              source: BrainSource.nightBattle,
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
+    // Brain V1 stage 2: one kind recap line when the game ends (brain on only)
+    _session.addListener(_maybeRecap);
     NbReactionMute.load();
     _session.start();
+  }
+
+  final Map<int, bool> _recapAnswers = {};
+  bool _recapShown = false;
+
+  void _maybeRecap() {
+    if (_recapShown || _session.stage != NbStage.ended || !mounted) return;
+    _recapShown = true;
+    final keys = _recapAnswers.keys.toList()..sort();
+    unawaited(showBrainRecap(context, ref, [for (final k in keys) (null, _recapAnswers[k]!)]));
   }
 
   @override
@@ -82,6 +98,7 @@ class _NbGamePageState extends ConsumerState<NbGamePage> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _session.removeListener(_maybeRecap);
     _session.dispose();
     super.dispose();
   }
