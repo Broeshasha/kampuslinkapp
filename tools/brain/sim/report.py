@@ -269,8 +269,8 @@ def write_md(docs, graph, rules, summ, daily, ex, secs, t_main):
       f"{rules['weak']['success_80_90']['value'] * 100:.1f} % (PASS), and never 3 misses in a row more than once a day "
       f"(PASS). But a 10-minute day has only about 13 answers, so one miss moves the day by 8 points: with a true "
       f"rate of 82 %, about 1 day in 4 falls under 75 % by chance alone. Over any 7 days the worst student is at "
-      f"{wk['weak_never_below_75_week']['value'] * 100:.1f} % (that student's skills sit ~0.9 under the easiest items "
-      "of chapters 3-4). Fix outside the brain: easier warm-up items (difficulty 'below 1') for chapters 3-4. "
+      f"{wk['weak_never_below_75_week']['value'] * 100:.1f} % (for the weakest students even the easiest items of "
+      "chapters 3-4 are ~55-65 %, and a hint only helps so much). Fix outside the brain: easier warm-up items (difficulty 'below 1') for chapters 3-4. "
       "Question for you: should the rule be measured per 7 days (our proposal) instead of per day?")
     w("")
     w("## 3. Key numbers per day (mean of the 10 students of each kind; days with no study show '-')")
@@ -352,15 +352,15 @@ def write_md(docs, graph, rules, summ, daily, ex, secs, t_main):
         w(f"| {name} | " + " | ".join(cells) + " | " + ", ".join(f"{v['success'][k] * 100:.1f}" for k in K) + " | "
           + ", ".join(f"{v['level_index_day30'][k]:.2f}" for k in K) + " |")
     w("")
-    w("   'Solid' means about 75-87 % on a medium item for strong and average students: a fair meaning of 'solid'. "
-      "Raising solid to theta 1.2 makes it mean ~85 % for average students too, at the cost of fewer 'solid' moments. "
-      "Weak students rarely reach 'getting there' in 30 days and their 'getting there' skills are only ~45 % on a medium "
-      "item (their evidence comes from easy items and hints). **Proposal: keep 8 / 1.0 and 4 / 0.3 for now; revisit "
-      "with real data in stage 4 (calibrated b).**")
+    w("   With today's thresholds 'solid' means about 87-88 % on a medium item for strong and average students, and "
+      "'getting there' 76-86 %: fair meanings. Weak students never reach 'solid' in 30 days and their 'getting there' "
+      "skills are only ~63 % on a medium item (their evidence comes from easy items and hints). Moving the solid line "
+      "to 0.8 or 1.2 changes the meaning by only a few points and does not change success. **Proposal: keep 8 / 1.0 "
+      "and 4 / 0.3 for now; revisit with real data in stage 4 (calibrated b).**")
     w(f"3. **A 365-day interval cap.** In 90 simulated days the longest interval given was "
       + ", ".join(f"{k} {ex['d90']['max_interval'][k]} days" for k in K)
-      + ". The cap would not change anything before the bac. What matters more for bac students: a card whose next "
-      "review falls AFTER the bac date is never seen again before the exam. **Proposal: no 365 cap; instead (later, "
+      + ". So intervals already pass the bac date (June) within 3 months of use; a 365 cap would change nothing "
+      "before the bac. What matters for bac students: a card whose next review falls AFTER the bac date is never seen again before the exam. **Proposal: no 365 cap; instead (later, "
       "advisor's choice) cap the interval so the due day is at most the bac date minus 7 days.**")
     eg = ex["easy_getting_there"]
     w("4. **Easy only on solid skills.** FSRS grades given (all 10 students of each kind, 30 days; 1 Again, 2 Hard, "
@@ -391,6 +391,9 @@ def write_md(docs, graph, rules, summ, daily, ex, secs, t_main):
       "prove learning gains. Real data (stage 4) will.")
     w("- The Daily 5 candidates are 15 random questions of the module (the real file mixes subjects).")
     w("- Time: expected_time_s x the student's speed x random noise; no breaks, no app overhead beyond 4 s per item.")
+    w("- The brain's rating lags students who learn fast (estimate error at day 30 ~1.0 for strong students): the "
+      "stage 1 K factor shrinks to 0.1-0.15 after many answers. Not a safety issue (it errs on the easy side); "
+      "stage 4 calibration can revisit K.")
     with open(os.path.join(docs, "BRAIN_SIM_REPORT.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(L) + "\n")
 
