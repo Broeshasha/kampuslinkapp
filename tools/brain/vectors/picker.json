@@ -24,7 +24,6 @@
   "worked_example_s": 60,
   "grace_s": 120,
   "new_cards_min": 2,
-  "again_gap": 0,
   "safe_after_misses": 2,
   "hint_below_p": 0.75,
   "hint_b": 1.0,
@@ -2788,180 +2787,253 @@
     },
     "speed": 1.0
    }
-  },
-  {
-   "name": "again_gap_2",
-   "params": {
-    "again_gap": 2
-   },
-   "blocks": [
+  }
+ ],
+ "again_next_session": {
+  "blocks": [
+   {
+    "kind": "review",
+    "budget_s": 300
+   }
+  ],
+  "finish_s": 300,
+  "answers_first": [
+   false,
+   true,
+   true,
+   true
+  ],
+  "answers_second": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "first": {
+   "steps": [
     {
-     "kind": "review",
-     "budget_s": 300
+     "pick": {
+      "item": "A/c0",
+      "kind": "card",
+      "skill": "A",
+      "group": "review",
+      "reason": "due review",
+      "p": 0.889065,
+      "bac_weight": 1.25,
+      "hint": false,
+      "est_s": 16.0
+     },
+     "result": {
+      "correct": false,
+      "time_ms": 12000,
+      "chosen": "0"
+     },
+     "explain": null,
+     "pulled": null,
+     "elapsed": 16.0
+    },
+    {
+     "pick": {
+      "item": "A/c1",
+      "kind": "card",
+      "skill": "A",
+      "group": "review",
+      "reason": "due review",
+      "p": 0.9,
+      "bac_weight": 1.25,
+      "hint": false,
+      "est_s": 16.0
+     },
+     "result": {
+      "correct": true,
+      "time_ms": 12000,
+      "chosen": null
+     },
+     "explain": null,
+     "pulled": null,
+     "elapsed": 32.0
+    },
+    {
+     "pick": {
+      "item": "B/c0",
+      "kind": "card",
+      "skill": "B",
+      "group": "review",
+      "reason": "due review",
+      "p": 0.782132,
+      "bac_weight": 0.65,
+      "hint": false,
+      "est_s": 16.0
+     },
+     "result": {
+      "correct": true,
+      "time_ms": 12000,
+      "chosen": null
+     },
+     "explain": null,
+     "pulled": null,
+     "elapsed": 48.0
     }
    ],
-   "finish_s": 300,
-   "answers": [
-    false,
-    true,
-    true,
-    true
-   ],
-   "out": {
-    "steps": [
-     {
-      "pick": {
-       "item": "A/c0",
-       "kind": "card",
-       "skill": "A",
-       "group": "review",
-       "reason": "due review",
-       "p": 0.889065,
-       "bac_weight": 1.25,
-       "hint": false,
-       "est_s": 16.0
-      },
-      "result": {
-       "correct": false,
-       "time_ms": 12000,
-       "chosen": "0"
-      },
-      "explain": null,
-      "pulled": null,
-      "elapsed": 16.0
-     },
-     {
-      "pick": {
-       "item": "A/c1",
-       "kind": "card",
-       "skill": "A",
-       "group": "review",
-       "reason": "due review",
-       "p": 0.9,
-       "bac_weight": 1.25,
-       "hint": false,
-       "est_s": 16.0
-      },
-      "result": {
-       "correct": true,
-       "time_ms": 12000,
-       "chosen": null
-      },
-      "explain": null,
-      "pulled": null,
-      "elapsed": 32.0
-     },
-     {
-      "pick": {
-       "item": "B/c0",
-       "kind": "card",
-       "skill": "B",
-       "group": "review",
-       "reason": "due review",
-       "p": 0.782132,
-       "bac_weight": 0.65,
-       "hint": false,
-       "est_s": 16.0
-      },
-      "result": {
-       "correct": true,
-       "time_ms": 12000,
-       "chosen": null
-      },
-      "explain": null,
-      "pulled": null,
-      "elapsed": 48.0
-     },
-     {
-      "pick": {
-       "item": "A/c0",
-       "kind": "card",
-       "skill": "A",
-       "group": "review",
-       "reason": "again (same session)",
-       "p": 1.0,
-       "bac_weight": 1.25,
-       "hint": false,
-       "est_s": 16.0
-      },
-      "result": {
-       "correct": true,
-       "time_ms": 12000,
-       "chosen": null
-      },
-      "explain": null,
-      "pulled": null,
-      "elapsed": 64.0
-     }
+   "ended": "plan_done",
+   "resting": [],
+   "states": {
+    "A": [
+     1.2,
+     9.0,
+     1097
     ],
-    "ended": "plan_done",
-    "resting": [],
-    "states": {
-     "A": [
-      1.2,
-      9.0,
-      1097
-     ],
-     "B": [
-      0.45,
-      5.0,
-      1098
-     ],
-     "C": [
-      -0.4,
-      3.0,
-      1099
-     ],
-     "E": [
-      0.1,
-      1.0,
-      1090
-     ]
+    "B": [
+     0.45,
+     5.0,
+     1098
+    ],
+    "C": [
+     -0.4,
+     3.0,
+     1099
+    ],
+    "E": [
+     0.1,
+     1.0,
+     1090
+    ]
+   },
+   "cards": {
+    "A/c0": {
+     "s": 1.077731797,
+     "d": 8.341762369,
+     "due": 1100,
+     "last": 1100,
+     "reps": 4,
+     "lapses": 1
     },
-    "cards": {
-     "A/c0": {
-      "s": 1.126830637,
-      "d": 8.328648976,
-      "due": 1101,
-      "last": 1100,
-      "reps": 5,
-      "lapses": 1
-     },
-     "A/c1": {
-      "s": 6.800065575,
-      "d": 5.989228369,
-      "due": 1107,
-      "last": 1100,
-      "reps": 3,
-      "lapses": 1
-     },
-     "A/c2": {
-      "s": 20.0,
-      "d": 4.0,
-      "due": 1110,
-      "last": 1090,
-      "reps": 4,
-      "lapses": 0
-     },
-     "B/c0": {
-      "s": 8.388326052,
-      "d": 4.990228369,
-      "due": 1108,
-      "last": 1100,
-      "reps": 2,
-      "lapses": 0
-     },
-     "C/c0": {
-      "s": 3.0,
-      "d": 7.0,
-      "due": 1102,
-      "last": 1099,
-      "reps": 2,
-      "lapses": 1
-     }
+    "A/c1": {
+     "s": 6.800065575,
+     "d": 5.989228369,
+     "due": 1107,
+     "last": 1100,
+     "reps": 3,
+     "lapses": 1
     },
-    "speed": 1.0
-   }
+    "A/c2": {
+     "s": 20.0,
+     "d": 4.0,
+     "due": 1110,
+     "last": 1090,
+     "reps": 4,
+     "lapses": 0
+    },
+    "B/c0": {
+     "s": 8.388326052,
+     "d": 4.990228369,
+     "due": 1108,
+     "last": 1100,
+     "reps": 2,
+     "lapses": 0
+    },
+    "C/c0": {
+     "s": 3.0,
+     "d": 7.0,
+     "due": 1102,
+     "last": 1099,
+     "reps": 2,
+     "lapses": 1
+    }
+   },
+   "speed": 1.0
+  },
+  "second": {
+   "steps": [
+    {
+     "pick": {
+      "item": "A/c0",
+      "kind": "card",
+      "skill": "A",
+      "group": "review",
+      "reason": "due review",
+      "p": 1.0,
+      "bac_weight": 1.25,
+      "hint": false,
+      "est_s": 16.0
+     },
+     "result": {
+      "correct": true,
+      "time_ms": 12000,
+      "chosen": null
+     },
+     "explain": null,
+     "pulled": null,
+     "elapsed": 16.0
+    }
+   ],
+   "ended": "plan_done",
+   "resting": [],
+   "states": {
+    "A": [
+     1.2,
+     9.0,
+     1097
+    ],
+    "B": [
+     0.45,
+     5.0,
+     1098
+    ],
+    "C": [
+     -0.4,
+     3.0,
+     1099
+    ],
+    "E": [
+     0.1,
+     1.0,
+     1090
+    ]
+   },
+   "cards": {
+    "A/c0": {
+     "s": 1.126830637,
+     "d": 8.328648976,
+     "due": 1101,
+     "last": 1100,
+     "reps": 5,
+     "lapses": 1
+    },
+    "A/c1": {
+     "s": 6.800065575,
+     "d": 5.989228369,
+     "due": 1107,
+     "last": 1100,
+     "reps": 3,
+     "lapses": 1
+    },
+    "A/c2": {
+     "s": 20.0,
+     "d": 4.0,
+     "due": 1110,
+     "last": 1090,
+     "reps": 4,
+     "lapses": 0
+    },
+    "B/c0": {
+     "s": 8.388326052,
+     "d": 4.990228369,
+     "due": 1108,
+     "last": 1100,
+     "reps": 2,
+     "lapses": 0
+    },
+    "C/c0": {
+     "s": 3.0,
+     "d": 7.0,
+     "due": 1102,
+     "last": 1099,
+     "reps": 2,
+     "lapses": 1
+    }
+   },
+   "speed": 1.0
   }
- ]
+ }
 }

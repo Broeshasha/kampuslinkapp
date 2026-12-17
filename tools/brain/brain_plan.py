@@ -27,7 +27,6 @@ PARAMS = {
     "worked_example_s": 60,
     "grace_s": 120,              # never START an item that would end more than 2 min after the finish line
     "new_cards_min": 2,          # new cards per learn block = max(2, minutes // 3)
-    "again_gap": 0,              # >0: a card graded Again may come back in the same session after this many items
     "safe_after_misses": 2,      # after 2 misses in a row (any skill) the next item is a safe one
     "hint_below_p": 0.75,        # a question whose P is still under this (target - 0.10) gets its hint first
     "hint_b": 1.0,               # a hint shown first by the brain = the item counts 1.0 easier (b - 1) for the meter
@@ -49,15 +48,8 @@ DEFAULT_MINUTES = 15
 # Deterministic randomness (spec 8.1)
 # ---------------------------------------------------------------------------
 
-M31 = 2147483647  # 2^31 - 1
-
-
-def hash31(text: str) -> int:
-    """h = (h * 31 + byte) mod (2^31 - 1) over the UTF-8 bytes; 0 -> 1. Exact with doubles (Dart web safe)."""
-    h = 0
-    for byte in text.encode("utf-8"):
-        h = (h * 31 + byte) % M31
-    return h or 1
+M31 = bc.M31
+hash31 = bc.hash31  # spec 8.1 (lives in brain_core: the bac cap spread uses it too)
 
 
 class Rng:
@@ -116,10 +108,12 @@ def question_p(item, states, prior=0.0) -> float:
     return bc.p_success(th, item_b(item))
 
 
-def student_prior(states, skill_ids):
-    """Spec 9.1: mean theta of the module's skills with n >= 2, when there are at least 3 of them; else 0."""
+def student_prior(states, skill_ids, fallback=0.0):
+    """Spec 9.1: mean theta of the module's skills with n >= 2, when there are at least 3 of them; else the
+    fallback: 0, or in a day across subjects the student's stream prior (spec 10.7: the same mean over the rated
+    skills of ALL the stream's modules)."""
     th = [states[s][0] for s in skill_ids if s in states and states[s][1] >= 2]
-    return sum(th) / len(th) if len(th) >= 3 else 0.0
+    return sum(th) / len(th) if len(th) >= 3 else fallback
 
 
 def est_seconds(item, speed, params=PARAMS) -> float:
@@ -163,7 +157,7 @@ class Ctx:
     """The phone's brain view of ONE module for today. Mutated by Session.record (Elo + FSRS)."""
 
     def __init__(self, *, skills, items, states, cards, today, bac_frequency=None, bac_day=None,
-                 item_last_seen=None, resting=None, speed=1.0, fsrs=None, params=None):
+                 item_last_seen=None, resting=None, speed=1.0, fsrs=None, params=None, prior_fallback=0.0):
         self.skills = list(skills)                     # [{id, chapter, order, prereqs, bac_priority}] curriculum order
         self.skill_ids = [s["id"] for s in self.skills]
         self.skill_info = {s["id"]: s for s in self.skills}
@@ -185,7 +179,7 @@ class Ctx:
         self.speed = speed
         self.fsrs = fsrs or bc.Fsrs()
         self.params = params or PARAMS
-        self.prior = student_prior(states, self.skill_ids)   # fixed for the day
+        self.prior = student_prior(states, self.skill_ids, prior_fallback)   # fixed for the day
 
     def qp(self, item):
         return question_p(item, self.states, self.prior)
@@ -320,8 +314,9 @@ class Session:
     blocks: [{"kind": daily5|review|learn|practice|mixed, "budget_s": n, "items": [...]?, "skill": s?}]
     """
 
-    def __init__(self, ctx: Ctx, blocks, finish_s, mode="plan"):
+    def __init__(self, ctx: Ctx, blocks, finish_s, mode="plan", carry=()):
         self.ctx = ctx
+        self.carry = [bool(x) for x in carry]   # last answers of the day's previous segment (spec 10.7): safe item
         self.blocks = [dict(b) for b in blocks]
         self.finish_s = finish_s
         self.mode = mode
@@ -335,7 +330,6 @@ class Session:
         self.ladder = {}         # skill -> {"misses": n, "step": 0..}
         self.pending = None      # a ladder pick that must come next
         self.queue = []          # learn block queue (key idea + new cards)
-        self.again_wait = []     # (card_id, items_after) cards graded Again (only when again_gap > 0)
         self.ended = None        # reason when the session is over
         self.ladder_events = 0
         self._start_block()
@@ -477,9 +471,6 @@ class Session:
         ctx = self.ctx
         T = ctx.params["target_p"]
         if group == "review":
-            back = self._again_back()
-            if back:
-                return back
             items = [ctx.items[c] for c in ctx.due_cards() if c in ctx.items]
             got = _closest(ctx, items, T, self.used, lambda it: card_p(ctx.cards[it["id"]], ctx.today, ctx.fsrs))
             if not got:
@@ -492,18 +483,6 @@ class Session:
         if s is None:
             return None
         return self._skill_item(s, group, "ready skill" if group == "ready" else "weak skill")
-
-    def _again_back(self):
-        gap = self.ctx.params["again_gap"]
-        if gap <= 0:
-            return None
-        for i, (cid, after) in enumerate(self.again_wait):
-            if after >= gap:
-                self.again_wait.pop(i)
-                it = self.ctx.items[cid]
-                return _pick(it, "card", "review", "again (same session)",
-                             card_p(self.ctx.cards[cid], self.ctx.today, self.ctx.fsrs), self.ctx)
-        return None
 
     def _skill_item(self, skill, group, reason, target=None, hint=False):
         ctx = self.ctx
@@ -569,8 +548,8 @@ class Session:
         """Spec 9.7: after 2 misses in a row (any skills), the next item is the safest available."""
         ctx, prm = self.ctx, self.ctx.params
         k = prm["safe_after_misses"]
-        answered = [e for e in self.log if e.get("correct") is not None]
-        if len(answered) < k or any(e["correct"] for e in answered[-k:]):
+        answered = self.carry + [e["correct"] for e in self.log if e.get("correct") is not None]
+        if len(answered) < k or any(answered[-k:]):
             return None
 
         best = None
@@ -622,8 +601,6 @@ class Session:
             if pick["group"] in GROUPS:
                 self.group_counts[pick["group"]] += 1
             self.skill_picks[skill] = self.skill_picks.get(skill, 0) + 1
-            for w in self.again_wait:
-                w[1] += 1
         entry = {"item": pick["item"], "kind": kind, "skill": skill, "group": pick["group"], "reason": pick["reason"],
                  "p": pick.get("p"), "correct": correct if kind in ("question", "card") else None,
                  "hint": hint_used, "safe": pick.get("safe", False), "time_ms": time_ms}
@@ -648,10 +625,11 @@ class Session:
         elif kind == "card":
             level = level_of(ctx.states, skill)
             g = bc.grade_from_answer(correct, False, time_ms, it.get("expected_time_s"), level)
-            new, ivl = ctx.fsrs.review(ctx.cards.get(pick["item"]), g, ctx.today, card_id=pick["item"])
+            # Again: due today, but never twice in one session (self.used): it comes back in the NEXT session
+            # (a "bit more" the same day, or tomorrow's plan). Advisor 17 Dec. Others: bac cap + spread (3.2).
+            new, ivl = ctx.fsrs.review(ctx.cards.get(pick["item"]), g, ctx.today, card_id=pick["item"],
+                                       bac_day=ctx.bac_day)
             ctx.cards[pick["item"]] = new
-            if ivl == 0 and ctx.params["again_gap"] > 0:
-                self.again_wait.append([pick["item"], 0])
             ctx.speed = speed_update(ctx.speed, time_ms, it.get("expected_time_s"))
         elif kind == "worked_example":
             lad = self.ladder.setdefault(skill, {"misses": 0, "step": 0})
@@ -788,15 +766,22 @@ def bac_line(today, bac_day, is_estimate, hide):
     return {"key": "bac_weeks", "weeks": weeks, "estimate": bool(is_estimate)}
 
 
+def longer_offer(today, short, last_offer_day):
+    """Spec 10.3 (advisor 17 Dec): a short plan may show ONE optional, dismissable "Make it longer" tap, at most
+    once per 7 days (shown = tapped or dismissed: the phone stores that day). Never any wording about stopping early."""
+    return bool(short) and (last_offer_day is None or today - last_offer_day >= 7)
+
+
 def build_plan(ctx: Ctx, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=None, daily5_done=False,
-               bac_is_estimate=True, hide_bac=False, promise=None):
+               bac_is_estimate=True, hide_bac=False, promise=None, longer=False):
     """Spec 10.1-10.5. Returns {"minutes", "short", "finish_s", "blocks", "bac"}.
 
     daily5: the day's personal Daily 5 ids (from daily5_select) or None.
     promise: a skill the fair-game recap promised for today (goes first in the practice block).
+    longer: the student tapped "Make it longer" today: the chosen minutes, no short plan.
     """
     prm = ctx.params
-    minutes, short = plan_minutes(chosen_minutes, list(history), prm)
+    minutes, short = plan_minutes(chosen_minutes, [] if longer else list(history), prm)
     B = minutes * 60
     blocks = []
     used_s = 0.0
@@ -815,7 +800,8 @@ def build_plan(ctx: Ctx, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=N
     if s is not None:
         learn = min(0.30 * B, max(0.0, B - used_s))
         if learn >= 60:
-            k = max(prm["new_cards_min"], minutes // 3)
+            # no new cards while the due reviews do not fit in today's review block (backlog first)
+            k = max(prm["new_cards_min"], minutes // 3) if due_est <= rev + 1e-9 else 0
             blocks.append({"kind": "learn", "budget_s": rnd(learn, 3), "skill": s,
                            "new_cards": [c["id"] for c in ctx.new_cards(s)][:k]})
             used_s += learn
@@ -826,6 +812,21 @@ def build_plan(ctx: Ctx, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=N
             "bac": bac_line(ctx.today, ctx.bac_day, bac_is_estimate, hide_bac)}
 
 
+DONE_TEXTS_EN = {  # English source; ar/fr NEED NATIVE CHECK. Never a score, a number, guilt or a comparison.
+    "done": "Done for today.",
+    "done_calm": "Done for today. Some of this was hard, and you kept going. Tomorrow's plan picks up from here.",
+}
+
+
+def done_line(answers_today, struggling=False, rested_today=False):
+    """Spec 10.4 (advisor 17 Dec): the "Done for today" line. On a bad day (at least 5 answers today and under 75 %
+    right, or the session ended in a struggle, or a skill rested today) a calm, kind line instead. Never a score.
+    answers_today: [correct booleans] of all of today's sessions."""
+    n = len(answers_today)
+    bad = (n >= 5 and sum(1 for a in answers_today if a) < 0.75 * n) or struggling or rested_today
+    return {"key": "done_calm" if bad else "done"}
+
+
 def extra_allowed(extras_today, params=PARAMS):
     """'A bit more' (spec 10.5): 5 minutes, at most 2 per day, only when the student taps it."""
     return extras_today < params["extra_max_per_day"]
@@ -834,6 +835,150 @@ def extra_allowed(extras_today, params=PARAMS):
 def extra_blocks(params=PARAMS):
     s = params["extra_minutes"] * 60
     return [{"kind": "mixed", "budget_s": s}], s
+
+
+# ---------------------------------------------------------------------------
+# A day across subjects (spec 10.7, advisor 17 Dec)
+# ---------------------------------------------------------------------------
+
+DAY_WEAK_BONUS = 0.5     # need x (1 + 0.5 x min(1, weak skills / 5) + ...)
+DAY_WEAK_FULL = 5
+DAY_DUE_BONUS = 0.25     # ... + 0.25 x min(1, due cards / 10))
+DAY_DUE_FULL = 10
+DAY_WINDOW = 14          # focus credit is balanced over the student's last 14 plans (study days, not calendar days;
+                         # 7 starved SVT (share 13 %): a module needs share x window >= ~1 plan to ever win)
+
+
+def stream_prior(module_states):
+    """Spec 10.7: the student's prior for a module without 3 rated skills = the mean theta of the rated skills
+    (n >= 2) of all the stream's modules (at least 3 of them), else 0. module_states: [states dict per module]."""
+    th = [v[0] for st in module_states for v in st.values() if v[1] >= 2]
+    return sum(th) / len(th) if len(th) >= 3 else 0.0
+
+
+def stream_modules(bac_subjects, stream):
+    """app_config.bac_subjects (the OFFICIAL stream data, e.g. {"m": [{"key", "modules", "coef"}]}) -> the stream's
+    modules in stream order: [(module_id, subject_key, coef share)]. A subject with k modules gives each module
+    coef / k (physics 3012 + chemistry 3013 = one bac subject)."""
+    out = []
+    for sub in bac_subjects.get(stream, []):
+        mods = sub.get("modules") or []
+        for m in mods:
+            out.append((m, sub["key"], float(sub.get("coef") or 1) / len(mods)))
+    return out
+
+
+def subject_coefs(bac_subjects, stream):
+    """[(subject_key, coef)] in stream order, for placement_allocate (spec 11)."""
+    return [(sub["key"], float(sub.get("coef") or 1)) for sub in bac_subjects.get(stream, [])]
+
+
+def module_need(ctx, coef):
+    """How much today's plan wants this module: coef x (1 + 0.5 x min(1, (weak + ready) / 5) + 0.25 x min(1, due / 10)).
+    Weak skills AND skills ready to learn both count as work: counting weak skills alone made the studied modules
+    grow their own need (practice makes skills 'weak' before 'solid') and starved a module never started (sim, round 2).
+    0 when the module has no work (no learn skill, no weak or ready skill, nothing due)."""
+    weak, ready, due = len(ctx.weak_skills()), len(ctx.ready_skills()), len(ctx.due_cards())
+    if not weak and not ready and not due and ctx.learn_skill() is None:
+        return 0.0
+    return coef * (1.0 + DAY_WEAK_BONUS * min(1.0, (weak + ready) / DAY_WEAK_FULL)
+                   + DAY_DUE_BONUS * min(1.0, due / DAY_DUE_FULL))
+
+
+def choose_focus(mods, focus_s, finish_s, exclude=()):
+    """The day's focus module (learn + practice blocks). mods: [(module, ctx, coef)] in stream order; focus_s:
+    {module: focus credit of the student's last 14 plans (study days; calendar days would make a 2-days-a-week student
+    see only 2 subjects)}; credit = the plan's finish line (seconds) on each day the module was the focus + 300 s per
+    'bit more' on it: PLANNED time, so a student who stops early still rotates. Each module's target share = need / sum(need);
+    the focus = the largest deficit share x (sum focus_s + finish_s) - focus_s[m]; ties: stream order.
+    Returns the module id or None (no module has work)."""
+    needs = [(m, module_need(ctx, c)) for m, ctx, c in mods if m not in exclude]
+    total = sum(n for _, n in needs)
+    if total <= 0:
+        return None
+    pool = sum(focus_s.get(m, 0.0) for m, _, _ in mods) + finish_s
+    best, best_key = None, None
+    for i, (m, n) in enumerate(needs):
+        if n <= 0:
+            continue
+        key = (-rnd(n / total * pool - focus_s.get(m, 0.0), 6), i)
+        if best_key is None or key < best_key:
+            best, best_key = m, key
+    return best
+
+
+def build_day_plan(mods, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=None, daily5_done=False,
+                   focus_s=None, promise=None, longer=False, params=PARAMS):
+    """Spec 10.7: one plan across the stream's modules. mods: [(module, ctx, coef)] in stream order.
+
+    daily5: [(module, item id)] (the personal stream Daily 5, easiest first). Returns {"minutes", "short",
+    "finish_s", "focus", "segments": [{"module", "blocks"}]}: run in order, each segment as a Session of its module
+    with the time left (day_session). Segments: Daily 5 items (grouped by module, first appearance), then due
+    reviews of EVERY module (0.40 x B together, shared by due time), then the focus module's learn + practice.
+    """
+    minutes, short = plan_minutes(chosen_minutes, [] if longer else list(history), params)
+    B = minutes * 60
+    ctxs = {m: ctx for m, ctx, _ in mods}
+    segs, used_s = [], 0.0
+    if daily5 and not daily5_done:
+        est_all = sum(est_seconds(ctxs[m].items[i], ctxs[m].speed, params) for m, i in daily5 if i in ctxs[m].items)
+        scale = min(1.0, 0.5 * B / est_all) if est_all > 0 else 1.0
+        order = []
+        for m, _ in daily5:
+            if m not in order:
+                order.append(m)
+        for m in order:
+            ids = [i for mm, i in daily5 if mm == m]
+            est = sum(est_seconds(ctxs[m].items[i], ctxs[m].speed, params) for i in ids if i in ctxs[m].items)
+            segs.append({"module": m, "blocks": [{"kind": "daily5", "budget_s": rnd(est * scale, 3), "items": ids}]})
+            used_s += est * scale
+    due_est = {}
+    for m, ctx, _ in mods:
+        e = sum(est_seconds(ctx.items[c], ctx.speed, params) for c in ctx.due_cards() if c in ctx.items)
+        if e > 0:
+            due_est[m] = e
+    tot = sum(due_est.values())
+    rev = min(tot, 0.40 * B, max(0.0, B - used_s))
+    if rev > 0:
+        for m, _, _ in mods:
+            if m in due_est:
+                # rounded DOWN to 3 decimals so the review blocks together never exceed 0.40 x B
+                segs.append({"module": m, "blocks": [{"kind": "review",
+                                                      "budget_s": math.floor(rev * due_est[m] / tot * 1000) / 1000,
+                                                      "due": len(ctxs[m].due_cards())}]})
+        used_s += rev
+    focus = choose_focus(mods, focus_s or {}, B)
+    if focus is not None:
+        ctx = ctxs[focus]
+        blocks = []
+        s = ctx.learn_skill()
+        if s is not None:
+            learn = min(0.30 * B, max(0.0, B - used_s))
+            if learn >= 60:
+                # no new cards while the due reviews of the stream do not fit in today's review blocks (backlog first)
+                k = max(params["new_cards_min"], minutes // 3) if tot <= rev + 1e-9 else 0
+                blocks.append({"kind": "learn", "budget_s": rnd(learn, 3), "skill": s,
+                               "new_cards": [c["id"] for c in ctx.new_cards(s)][:k]})
+                used_s += learn
+        rest = B - used_s
+        if rest >= 60:
+            blocks.append({"kind": "practice", "budget_s": rnd(rest, 3), "optional": True,
+                           "promise": promise if promise in ctx.skill_info else None})
+        if blocks:
+            segs.append({"module": focus, "blocks": blocks, "focus": True})
+    return {"minutes": minutes, "short": short, "finish_s": B, "focus": focus, "segments": segs}
+
+
+def day_session(ctx, segment, elapsed_s, finish_s, last=False, carry=()):
+    """A Session for one segment of the day plan, with the day's time left as its finish line. The LAST segment's
+    last block gets all the time left (unused time of earlier segments flows to it). carry = the day's last answers
+    so far (right / wrong): 2 misses at the end of one segment still give a safe item first in the next (9.7)."""
+    left = max(0.0, finish_s - elapsed_s)
+    blocks = [dict(b) for b in segment["blocks"]]
+    if last and blocks:
+        other = sum(b["budget_s"] for b in blocks[:-1])
+        blocks[-1]["budget_s"] = rnd(max(blocks[-1]["budget_s"], left - other), 3)
+    return Session(ctx, blocks, left, carry=list(carry)[-PARAMS["safe_after_misses"]:])
 
 
 # ---------------------------------------------------------------------------

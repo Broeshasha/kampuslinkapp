@@ -963,6 +963,108 @@
      "estimate": true
     }
    }
+  },
+  {
+   "name": "longer_after_quits",
+   "in": {
+    "chosen_minutes": 15,
+    "longer": true,
+    "history": [
+     {
+      "day": 1094,
+      "done_s": 290,
+      "quit": true
+     },
+     {
+      "day": 1097,
+      "done_s": 330,
+      "quit": true
+     }
+    ],
+    "speed": 1.0
+   },
+   "out": {
+    "minutes": 15,
+    "short": false,
+    "finish_s": 900,
+    "blocks": [
+     {
+      "kind": "review",
+      "budget_s": 48.0,
+      "due": 3
+     },
+     {
+      "kind": "learn",
+      "budget_s": 270.0,
+      "skill": "C",
+      "new_cards": [
+       "C/c1",
+       "C/c2"
+      ]
+     },
+     {
+      "kind": "practice",
+      "budget_s": 582.0,
+      "optional": true,
+      "promise": null
+     }
+    ],
+    "bac": {
+     "key": "bac_weeks",
+     "weeks": 23,
+     "estimate": true
+    }
+   }
+  },
+  {
+   "name": "backlog_no_new_cards",
+   "in": {
+    "chosen_minutes": 15,
+    "history": [
+     {
+      "done_s": 290,
+      "quit": true
+     },
+     {
+      "done_s": 290,
+      "quit": true
+     },
+     {
+      "done_s": 290,
+      "quit": true
+     }
+    ],
+    "speed": 4.0
+   },
+   "out": {
+    "minutes": 5,
+    "short": true,
+    "finish_s": 300,
+    "blocks": [
+     {
+      "kind": "review",
+      "budget_s": 120.0,
+      "due": 3
+     },
+     {
+      "kind": "learn",
+      "budget_s": 90.0,
+      "skill": "C",
+      "new_cards": []
+     },
+     {
+      "kind": "practice",
+      "budget_s": 90.0,
+      "optional": true,
+      "promise": null
+     }
+    ],
+    "bac": {
+     "key": "bac_weeks",
+     "weeks": 23,
+     "estimate": true
+    }
+   }
   }
  ],
  "plan_minutes": [
@@ -1142,5 +1244,177 @@
    "kind": "mixed",
    "budget_s": 300
   }
- ]
+ ],
+ "longer_offer": [
+  {
+   "today": 1100,
+   "short": true,
+   "last_offer_day": null,
+   "out": true
+  },
+  {
+   "today": 1100,
+   "short": false,
+   "last_offer_day": null,
+   "out": false
+  },
+  {
+   "today": 1100,
+   "short": true,
+   "last_offer_day": 1094,
+   "out": false
+  },
+  {
+   "today": 1100,
+   "short": true,
+   "last_offer_day": 1093,
+   "out": true
+  },
+  {
+   "today": 1100,
+   "short": true,
+   "last_offer_day": 1100,
+   "out": false
+  }
+ ],
+ "done_line": [
+  {
+   "answers": [
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "struggling": false,
+   "rested": false,
+   "out": {
+    "key": "done_calm"
+   }
+  },
+  {
+   "answers": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "struggling": false,
+   "rested": false,
+   "out": {
+    "key": "done"
+   }
+  },
+  {
+   "answers": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "struggling": false,
+   "rested": false,
+   "out": {
+    "key": "done"
+   }
+  },
+  {
+   "answers": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "struggling": false,
+   "rested": false,
+   "out": {
+    "key": "done_calm"
+   }
+  },
+  {
+   "answers": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "struggling": true,
+   "rested": false,
+   "out": {
+    "key": "done_calm"
+   }
+  },
+  {
+   "answers": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "struggling": false,
+   "rested": true,
+   "out": {
+    "key": "done_calm"
+   }
+  },
+  {
+   "answers": [],
+   "struggling": false,
+   "rested": false,
+   "out": {
+    "key": "done"
+   }
+  }
+ ],
+ "done_texts_en": {
+  "done": "Done for today.",
+  "done_calm": "Done for today. Some of this was hard, and you kept going. Tomorrow's plan picks up from here."
+ }
 }

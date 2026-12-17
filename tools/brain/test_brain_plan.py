@@ -1,4 +1,4 @@
-"""Stage 2 tests: replays tools/brain/vectors/{picker,planner,placement,daily5}.json and checks the spec's rules.
+"""Stage 2 tests: replays tools/brain/vectors/{picker,planner,placement,daily5,day}.json and checks the spec's rules.
 
 Run: python -m unittest discover -s tools/brain -p "test_*.py"
 """
@@ -75,6 +75,24 @@ class PickerVectors(unittest.TestCase):
             for k, st in exp["states"].items():
                 self.assertAlmostEqual(out["states"][k][0], st[0], delta=1e-8)
                 self.assertEqual(out["states"][k][1], st[1])
+
+
+    def test_again_next_session(self):
+        """Advisor 17 Dec: a card graded Again never comes back in the same session, but first in the next one."""
+        v = load("picker.json")
+        a = v["again_next_session"]
+        ctx = mv.make_ctx(v["fixture"])
+        first = mv.run_script(ctx, a["blocks"], a["finish_s"], a["answers_first"])
+        second = mv.run_script(ctx, a["blocks"], a["finish_s"], a["answers_second"])
+        self.assertEqual([x["pick"]["item"] for x in first["steps"]], [x["pick"]["item"] for x in a["first"]["steps"]])
+        self.assertEqual([x["pick"]["item"] for x in second["steps"]],
+                         [x["pick"]["item"] for x in a["second"]["steps"]])
+        missed = [x["pick"]["item"] for x in first["steps"] if x["result"].get("correct") is False]
+        items1 = [x["pick"]["item"] for x in first["steps"]]
+        self.assertTrue(missed)
+        for m in missed:
+            self.assertEqual(items1.count(m), 1)
+            self.assertIn(m, [x["pick"]["item"] for x in second["steps"]])
 
 
 class PickerRules(unittest.TestCase):
@@ -178,6 +196,27 @@ class PlannerVectors(unittest.TestCase):
             self.assertEqual(bp.bac_line(c["today"], c["bac_day"], c["estimate"], c["hide"]), c["out"])
         for c in v["extra_allowed"]:
             self.assertEqual(bp.extra_allowed(c["extras_today"]), c["allowed"])
+        for c in v["longer_offer"]:
+            self.assertEqual(bp.longer_offer(c["today"], c["short"], c["last_offer_day"]), c["out"])
+        for c in v["done_line"]:
+            self.assertEqual(bp.done_line(c["answers"], c["struggling"], c["rested"]), c["out"])
+        self.assertEqual(v["done_texts_en"], bp.DONE_TEXTS_EN)
+
+    def test_done_texts_calm(self):
+        """The bad-day line: no score, no number, no guilt (advisor 17 Dec)."""
+        for key, text in bp.DONE_TEXTS_EN.items():
+            low = text.lower()
+            self.assertFalse(any(ch.isdigit() for ch in low), key)
+            for bad in ("%", "only", "should", "failed", "wrong", "bad", "score", "behind", "lazy", "stop"):
+                self.assertNotIn(bad, low.replace("stopping", ""), key)
+
+    def test_longer_plan(self):
+        fx = load("planner.json")["fixture"]
+        hist = [{"done_s": 290, "quit": True}] * 3
+        self.assertTrue(bp.build_plan(mv.make_ctx(fx), chosen_minutes=15, history=hist)["short"])
+        long = bp.build_plan(mv.make_ctx(fx), chosen_minutes=15, history=hist, longer=True)
+        self.assertFalse(long["short"])
+        self.assertEqual(long["minutes"], 15)
 
     def test_plan_shape(self):
         fx = load("planner.json")["fixture"]
@@ -191,6 +230,47 @@ class PlannerVectors(unittest.TestCase):
             self.assertLessEqual(rv, 0.40 * m * 60 + 1e-6)
             self.assertEqual(plan["bac"]["key"], "bac_weeks")
             self.assertTrue(plan["bac"]["estimate"])
+
+
+class DayVectors(unittest.TestCase):
+    """Spec 10.7: a day across the stream's subjects (advisor 17 Dec)."""
+
+    def mods(self, v, speed=1.0):
+        return [(m, mv.make_ctx(v["fixtures"][m], speed=speed), c) for m, c in v["coefs"]]
+
+    def test_vectors(self):
+        v = load("day.json")
+        for k, exp in v["stream_modules"].items():
+            self.assertEqual([list(x) for x in bp.stream_modules(v["bac_subjects"], k)], exp)
+        for k, exp in v["placement_official"].items():
+            self.assertEqual(bp.placement_allocate(bp.subject_coefs(v["bac_subjects"], k)), exp)
+        for m, ctx, c in self.mods(v):
+            self.assertAlmostEqual(bp.module_need(ctx, c), v["needs"][m], delta=1e-8)
+        for c in v["focus"]:
+            self.assertEqual(bp.choose_focus(self.mods(v), c["focus_s"], c["finish_s"], c.get("exclude", ())),
+                             c["out"])
+        for d in v["days"]:
+            kw = dict(d["in"])
+            speed = kw.pop("speed", 1.0)
+            if "daily5" in kw:
+                kw["daily5"] = [tuple(x) for x in kw["daily5"]]
+            out = bp.build_day_plan(self.mods(v, speed), **kw)
+            self.assertEqual(json.loads(json.dumps(out)), d["out"], d["name"])
+
+    def test_shape(self):
+        v = load("day.json")
+        for m in bp.MINUTE_CHOICES:
+            plan = bp.build_day_plan(self.mods(v), chosen_minutes=m)
+            blocks = [b for s in plan["segments"] for b in s["blocks"]]
+            self.assertLessEqual(sum(b["budget_s"] for b in blocks), m * 60 + 1e-6)
+            self.assertLessEqual(sum(b["budget_s"] for b in blocks if b["kind"] == "review"), 0.4 * m * 60 + 1e-6)
+            self.assertEqual(sum(1 for s in plan["segments"] if s.get("focus")), 1)
+
+    def test_official_coefficients(self):
+        """Placement only on subjects with coefficient >= 3, from app_config.bac_subjects (not from memory)."""
+        v = load("day.json")
+        self.assertEqual(v["placement_official"]["m"], {"math": 5, "phys": 5})   # svt (coef 2) starts from the prior
+        self.assertEqual(sum(v["placement_official"]["se"].values()), 10)
 
 
 class PlacementVectors(unittest.TestCase):

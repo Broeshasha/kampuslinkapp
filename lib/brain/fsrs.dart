@@ -1,8 +1,10 @@
 // Brain V1 memory engine: FSRS-6 with its 21 default parameters, desired retention 0.9.
 // Spec: docs/claude/BRAIN_V1_SPEC.md section 3. Reference: tools/brain/brain_core.py (py-fsrs 6 formulas).
-// Days are brain days (whole local days since 2024-01-01). No learning steps: Again = due again today.
+// Days are brain days (whole local days since 2024-01-01). No learning steps: Again = due again today (the picker
+// shows it in the NEXT session). With a bac day, Hard/Good/Easy due days go through bacCapDue (spec 3.2).
 import 'dart:math' as math;
 
+import 'bac_cap.dart';
 import 'skill_levels.dart';
 
 /// FSRS-6 default parameters w0..w20 (py-fsrs 6 DEFAULT_PARAMETERS).
@@ -174,7 +176,8 @@ class Fsrs {
 
   /// One review on brain day [today]. [card] null = first review of card [cardId].
   /// Again -> interval 0 (due today). Lapse = Again on a card last reviewed on an earlier day.
-  ({FsrsCard card, int interval}) review(FsrsCard? card, Grade g, int today, {int? cardId}) {
+  /// [bacDay] (an estimate): the due day is capped at bac day - 14 and spread (bac_cap.dart, advisor 17 Dec).
+  ({FsrsCard card, int interval}) review(FsrsCard? card, Grade g, int today, {int? cardId, int? bacDay}) {
     double s2, d2;
     int reps, lapses, id;
     if (card == null) {
@@ -197,7 +200,8 @@ class Fsrs {
       id = card.id;
     }
     s2 = math.max(s2, stabilityMin);
-    final ivl = g == Grade.again ? 0 : intervalDays(s2);
+    var ivl = g == Grade.again ? 0 : intervalDays(s2);
+    if (ivl > 0 && bacDay != null) ivl = bacCapDue(id, today + ivl, today, bacDay) - today;
     return (
       card: FsrsCard(id: id, s: s2, d: d2, due: today + ivl, last: today, reps: reps, lapses: lapses),
       interval: ivl,

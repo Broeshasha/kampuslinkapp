@@ -35,6 +35,18 @@ def _clamp(x, lo, hi):
     return lo if x < lo else hi if x > hi else x
 
 
+M31 = 2147483647  # 2^31 - 1
+
+
+def hash31(text: str) -> int:
+    """h = (h * 31 + byte) mod (2^31 - 1) over the UTF-8 bytes; 0 -> 1. Exact with doubles (Dart web safe).
+    Spec 8.1 (also used by the bac cap spread, 3.2)."""
+    h = 0
+    for byte in text.encode("utf-8"):
+        h = (h * 31 + byte) % M31
+    return h or 1
+
+
 # ---------------------------------------------------------------------------
 # Skill meter (Elo), spec section 1
 # ---------------------------------------------------------------------------
@@ -192,10 +204,11 @@ class Fsrs:
         return _clamp(round_half_up(raw), 1, self.max_interval)
 
     # -- one review ---------------------------------------------------------
-    def review(self, card, g: int, today: int, card_id=None):
+    def review(self, card, g: int, today: int, card_id=None, bac_day=None):
         """card: dict {id,s,d,due,last,reps,lapses} or None for a never-reviewed card.
 
-        Returns (new_card, interval_days). Again -> interval 0 (due today, comes back in the same day).
+        Returns (new_card, interval_days). Again -> interval 0 (due today; the picker shows it in the NEXT session).
+        bac_day (brain day, an estimate): Hard/Good/Easy due days go through bac_cap_due (spec 3.2).
         """
         if card is None:
             s2 = self.init_stability(g)
@@ -216,8 +229,49 @@ class Fsrs:
             cid = card.get("id", card_id)
         s2 = max(s2, S_MIN)
         ivl = 0 if g == AGAIN else self.interval_days(s2)
+        if ivl > 0 and bac_day is not None:
+            ivl = bac_cap_due(cid if cid is not None else 0, today + ivl, today, bac_day) - today
         out = {"id": cid, "s": s2, "d": d2, "due": today + ivl, "last": today, "reps": reps, "lapses": lapses}
         return out, ivl
+
+
+# ---------------------------------------------------------------------------
+# Bac cap + spread (advisor 17 Dec), spec section 3.2
+# ---------------------------------------------------------------------------
+
+BAC_CAP_DAYS = 14      # no due day after (bac day - 14)
+BAC_SPREAD_DAYS = 35   # capped cards are spread over the 5 weeks before the cap day ...
+BAC_SPREAD_MIN_DAYS = 21  # ... and never fewer than 3 weeks
+
+
+def bac_cap_due(card_id, due: int, today: int, bac_day) -> int:
+    """A due day after the cap day (bac day - 14) moves to a fixed day of the spread window before the cap day.
+
+    cap = bac_day - 14. Window = [lo, cap], lo = max(cap - 34, min(cap - 20, today + (cap - today + 1) // 2)):
+    the 5 weeks before the cap day; when the cap day is only 5-10 weeks away the window starts at half of the time
+    left (so a card is not pulled much closer), but it never gets shorter than 3 weeks. Day = lo + hash31(str(card_id)) mod (cap - lo + 1): fixed per
+    card, spread over cards. No change when there is no bac day, when the due day is not after the cap day, or when
+    today is already inside the window (today >= cap - 34): that review WAS the card's last one before the bac.
+    """
+    if bac_day is None:
+        return due
+    cap = bac_day - BAC_CAP_DAYS
+    if due <= cap or today >= cap - BAC_SPREAD_DAYS + 1:
+        return due
+    lo = max(cap - BAC_SPREAD_DAYS + 1, min(cap - BAC_SPREAD_MIN_DAYS + 1, today + (cap - today + 1) // 2))
+    return lo + hash31(str(card_id)) % (cap - lo + 1)
+
+
+def apply_bac_cap(cards, today: int, bac_day):
+    """The bac date was set or edited: re-cap every card (changed in place). Returns the changed ids, sorted.
+    Only moves due days earlier; a later bac date leaves cards as they are (they reschedule at their next review)."""
+    changed = []
+    for c in cards:
+        d = bac_cap_due(c["id"], c["due"], today, bac_day)
+        if d != c["due"]:
+            c["due"] = d
+            changed.append(c["id"])
+    return sorted(changed)
 
 
 # ---------------------------------------------------------------------------
