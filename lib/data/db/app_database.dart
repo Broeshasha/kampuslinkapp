@@ -33,6 +33,8 @@ bool webStorageUnsafe(String? implementation) =>
     Outbox,
     KeyValues,
     FeedSeenEntries,
+    BrainEvents,
+    BrainCards,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -44,7 +46,7 @@ class AppDatabase extends _$AppDatabase {
   /// [migration] onUpgrade, a new drift_schemas/ snapshot and a migration
   /// test. Never drop or recreate a table that holds the student's data.
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   /// Indexes for the hot queries (feed, modules, lessons by module).
   /// IF NOT EXISTS: added to old phones on the next open, no migration.
@@ -66,6 +68,12 @@ class AppDatabase extends _$AppDatabase {
         'ON outbox (next_attempt_at, seq)',
     'CREATE INDEX IF NOT EXISTS idx_feed_seen_last '
         'ON feed_seen_entries (last_ms)',
+    // Brain V1 (v3): the uploader reads unsent events in order; the
+    // missed-skill rule reads one skill's cards.
+    'CREATE INDEX IF NOT EXISTS idx_brain_events_up '
+        'ON brain_events (uploaded, id)',
+    'CREATE INDEX IF NOT EXISTS idx_brain_cards_skill '
+        'ON brain_cards (module_id, skill_id)',
   ];
 
   @override
@@ -76,6 +84,11 @@ class AppDatabase extends _$AppDatabase {
       if (from < 2) {
         await m.createTable(feedSeenEntries);
         await _moveFeedSeenOutOfKeyValues();
+      }
+      if (from < 3) {
+        // Brain V1: two new, empty tables. Nothing else changes.
+        await m.createTable(brainEvents);
+        await m.createTable(brainCards);
       }
     },
     beforeOpen: (details) async {
