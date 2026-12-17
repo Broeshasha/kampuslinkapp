@@ -27,6 +27,9 @@ import '../../data/home/spot_acted.dart';
 import '../../data/motivation/motivation_providers.dart' show bacReadinessProvider;
 import '../../data/profile/live_division.dart' show liveDivisionProvider;
 import '../../data/profile/study_level.dart' show visibleModulesProvider;
+import '../../data/brain/brain_config.dart' show brainEnabledProvider;
+import '../../data/brain/brain_plan_service.dart' show brainPlanProvider;
+import '../brain/plan_card.dart' show BrainPlanCard;
 import '../../data/reminders/ramadan.dart' show shownReminderTime;
 import '../../data/reminders/reminder_controller.dart';
 import '../../data/resume/resume_store.dart';
@@ -146,6 +149,23 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
         ref.read(coreLoopRepositoryProvider).prefetchDaily5Ahead(stream),
       );
     }
+    // Brain V1 stage 2 (nothing while it is off): today's plan is built in
+    // the background 3 s after Home's first frame (compute, kept for the day)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _brainTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted && ref.read(brainEnabledProvider)) {
+          unawaited(ref.read(brainPlanProvider.notifier).ensure());
+        }
+      });
+    });
+  }
+
+  Timer? _brainTimer;
+
+  @override
+  void dispose() {
+    _brainTimer?.cancel();
+    super.dispose();
   }
 
   void _openSheet(StreakInfo info) {
@@ -682,6 +702,10 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                   reminderTime: reminderTime,
                   onReminder: isBac ? () => changeReminderSlot(context, ref) : null,
                 ),
+                // Brain V1 stage 2: today's plan first (brain on + a plan only)
+                planCard: ref.watch(brainEnabledProvider) && ref.watch(brainPlanProvider).value != null
+                    ? const BrainPlanCard()
+                    : null,
                 embeds: {
                   'nb': ?_nbCard(),
                   'league': const DivisionCard(),

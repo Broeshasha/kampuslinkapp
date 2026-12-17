@@ -34,7 +34,11 @@ class QuickQuestionCard extends StatefulWidget {
     this.bottomInset = 0,
     this.questionId,
     this.shuffleSeed = '',
+    this.onChosen,
   });
+
+  /// Brain V1 stage 2: the option index the student tapped (misconceptions).
+  final ValueChanged<int>? onChosen;
 
   /// Options shown in a stable shuffled order per student (null = as is).
   final int? questionId;
@@ -71,6 +75,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
     if (_answer != null) return;
     Haptics.selection();
     setState(() => _answer = i);
+    widget.onChosen?.call(i);
     widget.onAnswered(i == widget.correctIndex);
   }
 

@@ -53,7 +53,12 @@ class HomeV2View extends StatelessWidget {
     this.entrance = false,
     this.celebrate = false,
     this.onScroll,
+    this.planCard,
   });
+
+  /// Brain V1 stage 2 (brain on only): today's plan card drawn first, in
+  /// the hero's place (the server hero then stays out). null = as before.
+  final Widget? planCard;
 
   /// Ranked shelves, top to bottom.
   final List<HomeShelfV2> shelves;
@@ -152,7 +157,12 @@ class HomeV2View extends StatelessWidget {
           ),
         if (chips.length > 1)
           _Chips(chips: chips, selected: chip, onChip: onChip),
-        if (hero != null)
+        if (planCard != null)
+          Padding(
+            padding: const EdgeInsets.only(top: KSpace.sm, bottom: KSpace.lg),
+            child: planCard,
+          )
+        else if (hero != null)
           Padding(
             padding: const EdgeInsets.only(top: KSpace.sm, bottom: KSpace.lg),
             // wide Home column: the card lays its art beside the text (HeroPlanCard.wideFrom)
