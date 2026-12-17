@@ -362,12 +362,15 @@ def evaluate(res):
                                         sum(x["days"][-1]["level_index"] for x in runs) / len(runs))}
         over = max((d["overrun_s"] for x in runs for d in x["days"] if d["overrun_s"] is not None), default=0)
         r["finish_line_5min"] = {"pass": over <= 300, "value": over}
+        # backlog = reviewed cards due and not done at the end of a day. "Does not grow without end": the mean of
+        # the LAST 7 days is at most max(10 cards, 2 x the mean of days 10-16). 10 cards = about 2-3 minutes.
         bl_ok, bl_vals = True, []
+        n_days = len(runs[0]["days"])
         for x in runs:
             mid = sum(d["backlog"] for d in x["days"][9:16]) / 7.0
-            end = sum(d["backlog"] for d in x["days"][23:30]) / 7.0
+            end = sum(d["backlog"] for d in x["days"][n_days - 7:]) / 7.0
             bl_vals.append((mid, end))
-            if end > 1.5 * mid + 5:
+            if end > max(10.0, 2.0 * mid):
                 bl_ok = False
         r["backlog_bounded"] = {"pass": bl_ok, "value": bl_vals}
         if kind == "weak":

@@ -31,6 +31,8 @@ PARAMS = {
     "safe_after_misses": 2,      # after 2 misses in a row (any skill) the next item is a safe one
     "hint_below_p": 0.75,        # a question whose P is still under this (target - 0.10) gets its hint first
     "hint_b": 1.0,               # a hint shown first by the brain = the item counts 1.0 easier (b - 1) for the meter
+    "floor_p": 0.60,             # never pick an item whose P as shown (with its hint when it gets one) is under this
+    "fallback_floor_p": 0.50,    # "easiest available" (nothing reachable): still never under 50 % as shown
     "ladder_misses": 2,          # 2 misses in a row on one skill start the struggle ladder
     "videos": False,             # video slot hidden until videos exist (design 10.11)
     "daily5_min_p": 0.5,         # a Daily 5 candidate under 50 % for this student is replaced by an own item
@@ -78,6 +80,12 @@ class Rng:
 # ---------------------------------------------------------------------------
 # Small helpers
 # ---------------------------------------------------------------------------
+
+
+def rnd(x: float, digits: int) -> float:
+    """Half-up rounding to `digits` decimals: floor(x * 10^d + 0.5) / 10^d (spec 8.1). Never Python's round()."""
+    m = 10 ** digits
+    return math.floor(x * m + 0.5) / m
 
 
 def item_b(item) -> float:
@@ -182,6 +190,17 @@ class Ctx:
     def qp(self, item):
         return question_p(item, self.states, self.prior)
 
+    def qp_shown(self, item):
+        """P as the student meets the item: with its hint (b - hint_b) when P < hint_below_p (spec 9.9)."""
+        p = self.qp(item)
+        if p >= self.params["hint_below_p"]:
+            return p
+        st = self.states.get(item.get("skill"))
+        return bc.p_success(st[0] if st else self.prior, item_b(item) - self.params["hint_b"])
+
+    def reachable(self, item):
+        return self.qp_shown(item) >= self.params["floor_p"]
+
     def bac_w(self, skill):
         info = self.skill_info.get(skill, {})
         return bac_weight(skill, self.bac_frequency, info.get("bac_priority"), weeks_left(self.today, self.bac_day),
@@ -232,7 +251,7 @@ class Ctx:
         to target, skills by weak priority). Each: {id, kind, p}."""
         T = self.params["target_p"]
         out = []
-        due = sorted(self.due_cards(), key=lambda c: (round(abs(card_p(self.cards[c], self.today, self.fsrs) - T), 12), c))
+        due = sorted(self.due_cards(), key=lambda c: (rnd(abs(card_p(self.cards[c], self.today, self.fsrs) - T), 12), c))
         for c in due[:n]:
             out.append({"id": c, "kind": "card", "p": card_p(self.cards[c], self.today, self.fsrs)})
         picks = {}
@@ -282,7 +301,7 @@ def _closest(ctx, items, target, used, p_of):
             continue
         p = p_of(it)
         seen = ctx.item_last_seen.get(it["id"], -1)
-        key = (round(abs(p - target), 12), seen, hash31(f"{it['id']}|{ctx.today}"), it["id"])
+        key = (rnd(abs(p - target), 12), seen, hash31(f"{it['id']}|{ctx.today}"), it["id"])
         if best_key is None or key < best_key:
             best, best_key = (it, p), key
     return best
@@ -291,8 +310,8 @@ def _closest(ctx, items, target, used, p_of):
 def _pick(item, kind, group, reason, p, ctx, hint=False):
     skill = item["skill"] if item else None
     return {"item": item["id"] if item else None, "kind": kind, "skill": skill, "group": group, "reason": reason,
-            "p": round(p, 6) if p is not None else None,
-            "bac_weight": round(ctx.bac_w(skill), 6) if skill else None, "hint": hint}
+            "p": rnd(p, 6) if p is not None else None,
+            "bac_weight": rnd(ctx.bac_w(skill), 6) if skill else None, "hint": hint}
 
 
 class Session:
@@ -369,7 +388,7 @@ class Session:
         if self.elapsed + est > self.finish_s + prm["grace_s"]:
             self.ended = "finish_line"
             return None
-        pk["est_s"] = round(est, 3)
+        pk["est_s"] = rnd(est, 3)
         return pk
 
     def _est(self, pk):
@@ -390,7 +409,7 @@ class Session:
                 if ref in ctx.resting:
                     continue
                 return {"item": f"key:{ref}", "kind": "key_idea", "skill": ref, "group": "learn",
-                        "reason": "learn: key idea", "p": None, "bac_weight": round(ctx.bac_w(ref), 6), "hint": False}
+                        "reason": "learn: key idea", "p": None, "bac_weight": rnd(ctx.bac_w(ref), 6), "hint": False}
             it = ctx.items.get(ref)
             if it is None or ref in self.used or it["skill"] in ctx.resting:
                 continue
@@ -412,7 +431,7 @@ class Session:
             s = b["skill"]
             if s in ctx.resting:
                 return None
-            return self._skill_item(s, "learn", "learn: ready skill")
+            return self._skill_item(s, "learn", "learn: ready skill") or self._easiest_pick([s])
         if kind == "practice":  # ready and weak skills, equal shares (deficit rule), the recap promise first
             pr = b.get("promise")
             if pr and not self.skill_picks.get(pr) and pr not in ctx.resting and pr in ctx.weak_skills():
@@ -421,9 +440,28 @@ class Session:
                     return pk
             first = "ready" if self.group_counts["ready"] < self.group_counts["weak"] else "weak"
             second = "weak" if first == "ready" else "ready"
-            return self._group_pick(first) or self._group_pick(second) or self._group_pick("review")
+            return (self._group_pick(first) or self._group_pick(second) or self._group_pick("review")
+                    or self._easiest_pick(ctx.ready_skills() + ctx.weak_skills()))
         # mixed: deficit rule over the shares (spec 9.3)
-        return self._mixed_pick()
+        return self._mixed_pick() or self._easiest_pick(ctx.ready_skills() + ctx.weak_skills())
+
+    def _easiest_pick(self, skills):
+        """Spec 9.5: nothing reachable (every item under the floor): the easiest unused question of these skills
+        (highest P, then curriculum order, then id) whose P as shown is >= 0.5; else None (the session ends)."""
+        ctx = self.ctx
+        best = None
+        for s in skills:
+            if s in ctx.resting:
+                continue
+            for q in ctx.questions.get(s, []):
+                if q["id"] in self.used or ctx.qp_shown(q) < ctx.params["fallback_floor_p"]:
+                    continue
+                key = (-rnd(ctx.qp(q), 12), ctx.rank[s], q["id"])
+                if best is None or key < best[0]:
+                    best = (key, q)
+        if best is None:
+            return None
+        return _pick(best[1], "question", "easiest", "easiest available", ctx.qp(best[1]), ctx)
 
     def _mixed_pick(self):
         shares = dict(self.ctx.params["shares"])
@@ -448,7 +486,8 @@ class Session:
                 return None
             return _pick(got[0], "card", "review", "due review", got[1], ctx)
         skills = ctx.ready_skills() if group == "ready" else ctx.weak_skills()
-        skills = [s for s in skills if any(q["id"] not in self.used for q in ctx.questions.get(s, []))]
+        skills = [s for s in skills
+                  if any(q["id"] not in self.used and ctx.reachable(q) for q in ctx.questions.get(s, []))]
         s = _skill_priority(ctx, group, skills, self.skill_picks)
         if s is None:
             return None
@@ -469,7 +508,8 @@ class Session:
     def _skill_item(self, skill, group, reason, target=None, hint=False):
         ctx = self.ctx
         T = target if target is not None else ctx.params["target_p"]
-        got = _closest(ctx, ctx.questions.get(skill, []), T, self.used, lambda it: ctx.qp(it))
+        items = [q for q in ctx.questions.get(skill, []) if ctx.reachable(q)]
+        got = _closest(ctx, items, T, self.used, lambda it: ctx.qp(it))
         if not got:
             return None
         return _pick(got[0], "question", group, reason, got[1], ctx, hint=hint)
@@ -490,7 +530,7 @@ class Session:
             if step == 0:
                 return
             if step == 1:  # an easier item: lower b than the missed one if possible, aim at easy_p
-                cands = [q for q in ctx.questions.get(skill, []) if item_b(q) < last_b] or ctx.questions.get(skill, [])
+                cands = [q for q in ctx.questions.get(skill, []) if item_b(q) < last_b]
                 got = _closest(ctx, cands, prm["easy_p"], self.used, lambda it: ctx.qp(it))
                 if got:
                     self.pending = _pick(got[0], "question", "ladder", "ladder: easier item", got[1], ctx)
@@ -498,9 +538,9 @@ class Session:
                     return
                 lad["step"] = 2
                 continue
-            if step == 2:  # the same kind of easy item, now with its hint shown first
-                got = _closest(ctx, ctx.questions.get(skill, []), prm["easy_p"], self.used,
-                               lambda it: ctx.qp(it))
+            if step == 2:  # an item no harder than the missed one, now with its hint shown first
+                cands = [q for q in ctx.questions.get(skill, []) if item_b(q) <= last_b]
+                got = _closest(ctx, cands, prm["easy_p"], self.used, lambda it: ctx.qp(it))
                 if got:
                     self.pending = _pick(got[0], "question", "ladder", "ladder: hint", got[1], ctx, hint=True)
                     return
@@ -509,12 +549,12 @@ class Session:
             if step == 3:
                 self.pending = {"item": f"we:{skill}", "kind": "worked_example", "skill": skill, "group": "ladder",
                                 "reason": "ladder: worked example", "p": None,
-                                "bac_weight": round(ctx.bac_w(skill), 6), "hint": False}
+                                "bac_weight": rnd(ctx.bac_w(skill), 6), "hint": False}
                 return
             if step == 4:
                 if prm["videos"]:
                     self.pending = {"item": f"video:{skill}", "kind": "video", "skill": skill, "group": "ladder",
-                                    "reason": "ladder: video", "p": None, "bac_weight": round(ctx.bac_w(skill), 6),
+                                    "reason": "ladder: video", "p": None, "bac_weight": rnd(ctx.bac_w(skill), 6),
                                     "hint": False}
                     return
                 lad["step"] = 5
@@ -538,7 +578,7 @@ class Session:
             if cid in self.used or cid not in ctx.items:
                 continue
             p = card_p(ctx.cards[cid], ctx.today, ctx.fsrs)
-            key = (-round(p, 12), cid)
+            key = (-rnd(p, 12), cid)
             if best is None or key < best[0]:
                 best = (key, ctx.items[cid], "card", p)
         for s in ctx.skill_ids:
@@ -548,7 +588,7 @@ class Session:
                 if q["id"] in self.used:
                     continue
                 p = ctx.qp(q)
-                key = (-round(p, 12), q["id"])
+                key = (-rnd(p, 12), q["id"])
                 if best is None or key < best[0]:
                     best = (key, q, "question", p)
         if best is None:
@@ -675,7 +715,7 @@ def daily5_select(candidates, states, today, *, weak=(), bac_w=None, n=5, max_pe
         if p < mp:
             continue
         bonus = (0.05 if s in weak else 0.0) + (0.03 * min(1.0, (bac_w or {}).get(s, 0.0) / 2.0) if s else 0.0)
-        scored.append((round(abs(p - T) - bonus, 12), hash31(f"{c['id']}|{today}"), c["id"], s, p))
+        scored.append((rnd(abs(p - T) - bonus, 12), hash31(f"{c['id']}|{today}"), c["id"], s, p))
     scored.sort()
     chosen, per = [], {}
     for _, _, cid, s, p in scored:
@@ -701,7 +741,7 @@ def daily5_select(candidates, states, today, *, weak=(), bac_w=None, n=5, max_pe
         if f["id"] not in have:
             chosen.append((f["p"], f["id"]))
             have.add(f["id"])
-    chosen.sort(key=lambda x: (-round(x[0], 12), x[1]))
+    chosen.sort(key=lambda x: (-rnd(x[0], 12), x[1]))
     return [c for _, c in chosen]
 
 
@@ -713,7 +753,7 @@ def daily5_fallback(candidates, n=5):
 def order_game_pool(pool, states, target=None, prior=0.0):
     """Solo levels: the level's question pool ordered by closeness to 85 % for this student, then id."""
     T = target if target is not None else PARAMS["target_p"]
-    return [c["id"] for c in sorted(pool, key=lambda c: (round(abs(question_p(c, states, prior) - T), 12), c["id"]))]
+    return [c["id"] for c in sorted(pool, key=lambda c: (rnd(abs(question_p(c, states, prior) - T), 12), c["id"]))]
 
 
 # ---------------------------------------------------------------------------
@@ -763,25 +803,25 @@ def build_plan(ctx: Ctx, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=N
     if daily5 and not daily5_done:
         est = sum(est_seconds(ctx.items[i], ctx.speed, prm) for i in daily5 if i in ctx.items)
         est = min(est, 0.5 * B)
-        blocks.append({"kind": "daily5", "budget_s": round(est, 3), "items": list(daily5)})
+        blocks.append({"kind": "daily5", "budget_s": rnd(est, 3), "items": list(daily5)})
         used_s += est
     due = ctx.due_cards()
     due_est = sum(est_seconds(ctx.items[c], ctx.speed, prm) for c in due if c in ctx.items)
     rev = min(due_est, 0.40 * B, max(0.0, B - used_s))
     if rev > 0:
-        blocks.append({"kind": "review", "budget_s": round(rev, 3), "due": len(due)})
+        blocks.append({"kind": "review", "budget_s": rnd(rev, 3), "due": len(due)})
         used_s += rev
     s = ctx.learn_skill()
     if s is not None:
         learn = min(0.30 * B, max(0.0, B - used_s))
         if learn >= 60:
             k = max(prm["new_cards_min"], minutes // 3)
-            blocks.append({"kind": "learn", "budget_s": round(learn, 3), "skill": s,
+            blocks.append({"kind": "learn", "budget_s": rnd(learn, 3), "skill": s,
                            "new_cards": [c["id"] for c in ctx.new_cards(s)][:k]})
             used_s += learn
     rest = B - used_s
     if rest >= 60:
-        blocks.append({"kind": "practice", "budget_s": round(rest, 3), "optional": True, "promise": promise})
+        blocks.append({"kind": "practice", "budget_s": rnd(rest, 3), "optional": True, "promise": promise})
     return {"minutes": minutes, "short": short, "finish_s": B, "blocks": blocks,
             "bac": bac_line(ctx.today, ctx.bac_day, bac_is_estimate, hide_bac)}
 
@@ -801,16 +841,24 @@ def extra_blocks(params=PARAMS):
 # ---------------------------------------------------------------------------
 
 PLACEMENT_N = 10
-PLACEMENT_K = 0.8
-PLACEMENT_THETA = 2.5
+PLACEMENT_K = 0.6
+PLACEMENT_THETA = 2.5     # clamp while answering
+PLACEMENT_SHRINK = 0.7    # result = 0.7 x theta (10 answers are little evidence), then clamped to +-1.5
+PLACEMENT_RESULT_MAX = 1.5
 
 
-def placement_allocate(coefs, n=PLACEMENT_N):
-    """coefs: [(subject, bac coefficient)] in the stream's order. Largest remainder; every subject >= 1 when n allows.
+PLACEMENT_MAIN_COEF = 3
+
+
+def placement_allocate(coefs, n=PLACEMENT_N, main_coef=PLACEMENT_MAIN_COEF):
+    """coefs: [(subject, bac coefficient)] in the stream's order. Only the MAIN subjects (coefficient >= 3; all
+    subjects when none reaches 3). Largest remainder; every main subject >= 1 when n allows.
 
     Returns {subject: count}. Ties: bigger remainder, then the input order.
     """
     coefs = [(s, c) for s, c in coefs if c > 0]
+    if any(c >= main_coef for _, c in coefs):
+        coefs = [(s, c) for s, c in coefs if c >= main_coef]
     if not coefs:
         return {}
     total = sum(c for _, c in coefs)
@@ -888,8 +936,12 @@ class Placement:
 
     def result(self):
         """{subject: start theta} for subjects with at least one answer (4 decimals)."""
-        return {s: bc.round_half_up(self.theta[s] * 10000) / 10000.0 for s in self.order
-                if any(a.get("id") for a in self.asked[s])}
+        out = {}
+        for s in self.order:
+            if any(a.get("id") for a in self.asked[s]):
+                th = max(-PLACEMENT_RESULT_MAX, min(PLACEMENT_RESULT_MAX, PLACEMENT_SHRINK * self.theta[s]))
+                out[s] = bc.round_half_up(th * 10000) / 10000.0
+        return out
 
 
 def apply_placement(states, skills, theta, today, recheck=False):

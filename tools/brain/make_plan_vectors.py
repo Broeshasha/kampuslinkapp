@@ -1,0 +1,294 @@
+"""Writes tools/brain/vectors/{picker,planner,placement,daily5}.json from brain_plan.py (the stage 2 reference).
+
+Run: python tools/brain/make_plan_vectors.py
+Re-run only when the stage 2 spec changes on purpose; then the Dart side must pass the new files too.
+Every vector carries its fixture (skills, items, states, cards) so the Dart test needs nothing else.
+"""
+
+import copy
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import brain_core as bc  # noqa: E402
+import brain_plan as bp  # noqa: E402
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vectors")
+TODAY = 1100  # brain day (2027-01-05)
+BAC_DAY = 1259
+
+
+def dump(name, obj):
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(obj, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+
+
+def r6(x):
+    return None if x is None else round(x, 9)
+
+
+# ---------------------------------------------------------------- the shared fixture
+def fixture():
+    skills = [
+        {"id": "A", "chapter": "chapter_01", "order": 1, "prereqs": [], "bac_priority": None},
+        {"id": "B", "chapter": "chapter_01", "order": 2, "prereqs": ["A"], "bac_priority": None},
+        {"id": "C", "chapter": "chapter_01", "order": 3, "prereqs": ["A", "PRE-X"], "bac_priority": "low"},
+        {"id": "D", "chapter": "chapter_02", "order": 1, "prereqs": ["B", "C"], "bac_priority": None},
+        {"id": "E", "chapter": "chapter_02", "order": 2, "prereqs": [], "bac_priority": "high"},
+        {"id": "F", "chapter": "chapter_02", "order": 3, "prereqs": ["E"], "bac_priority": None},
+    ]
+    items = []
+    for s in "ABCDEF":
+        for i, d in enumerate((1, 1, 2, 2, 3, 3)):
+            items.append({"id": f"{s}/q{i}", "kind": "q", "skill": s, "difficulty": d,
+                          "expected_time_s": (15, 25, 40)[d - 1], "mc": {"0": f"MC-{s}-1"} if i % 2 == 0 else {}})
+        for i in range(3):
+            items.append({"id": f"{s}/c{i}", "kind": "card", "skill": s, "difficulty": 1 + i % 2,
+                          "expected_time_s": 12})
+    states = {"A": [1.2, 9.0, TODAY - 3], "B": [0.45, 5.0, TODAY - 2], "C": [-0.4, 3.0, TODAY - 1],
+              "E": [0.1, 1.0, TODAY - 10]}
+    cards = {
+        "A/c0": {"id": "A/c0", "s": 6.0, "d": 5.0, "due": TODAY - 1, "last": TODAY - 7, "reps": 3, "lapses": 0},
+        "A/c1": {"id": "A/c1", "s": 2.0, "d": 6.0, "due": TODAY, "last": TODAY - 2, "reps": 2, "lapses": 1},
+        "A/c2": {"id": "A/c2", "s": 20.0, "d": 4.0, "due": TODAY + 10, "last": TODAY - 10, "reps": 4, "lapses": 0},
+        "B/c0": {"id": "B/c0", "s": 1.0, "d": 5.0, "due": TODAY - 3, "last": TODAY - 4, "reps": 1, "lapses": 0},
+        "C/c0": {"id": "C/c0", "s": 3.0, "d": 7.0, "due": TODAY + 2, "last": TODAY - 1, "reps": 2, "lapses": 1},
+    }
+    bac = {"A": {"count": 50, "points": 30.0}, "B": {"count": 10, "points": 6.0}, "C": {"count": 80, "points": 40.0},
+           "D": {"count": 5, "points": 2.5}, "E": {"count": 0, "points": 0.0}}
+    return {"today": TODAY, "bac_day": BAC_DAY, "skills": skills, "items": items, "states": states, "cards": cards,
+            "bac_frequency": bac}
+
+
+def make_ctx(fx, params=None, speed=1.0):
+    states = {k: tuple(v) for k, v in copy.deepcopy(fx["states"]).items()}
+    return bp.Ctx(skills=fx["skills"], items=fx["items"], states=states, cards=copy.deepcopy(fx["cards"]),
+                  today=fx["today"], bac_frequency=fx["bac_frequency"], bac_day=fx["bac_day"], speed=speed,
+                  params=params or bp.PARAMS)
+
+
+def states_out(ctx):
+    return {k: [r6(v[0]), v[1], v[2]] for k, v in sorted(ctx.states.items())}
+
+
+def cards_out(ctx):
+    return {k: {"s": r6(c["s"]), "d": r6(c["d"]), "due": c["due"], "last": c["last"], "reps": c["reps"],
+                "lapses": c["lapses"]} for k, c in sorted(ctx.cards.items())}
+
+
+def pick_out(pk):
+    return {"item": pk["item"], "kind": pk["kind"], "skill": pk["skill"], "group": pk["group"],
+            "reason": pk["reason"], "p": r6(pk["p"]), "bac_weight": r6(pk["bac_weight"]), "hint": pk["hint"],
+            "est_s": r6(pk.get("est_s"))}
+
+
+def run_script(ctx, blocks, finish_s, answers, max_steps=60):
+    """answers: list of booleans used in order for questions and cards (then True forever)."""
+    ses = bp.Session(ctx, blocks, finish_s)
+    steps, k = [], 0
+    while len(steps) < max_steps:
+        pk = ses.next()
+        if pk is None:
+            break
+        res = {}
+        if pk["kind"] in ("question", "card"):
+            ok = answers[k] if k < len(answers) else True
+            k += 1
+            it = ctx.items[pk["item"]]
+            res = {"correct": ok, "time_ms": int(it["expected_time_s"] * 1000), "chosen": None if ok else "0"}
+            fb = ses.record(pk, correct=ok, time_ms=res["time_ms"], hint_used=pk["hint"], chosen=res["chosen"])
+        else:
+            fb = ses.record(pk, time_ms=0)
+        steps.append({"pick": pick_out(pk), "result": res, "explain": fb.get("explain"),
+                      "pulled": fb.get("pulled"), "elapsed": r6(ses.elapsed)})
+    return {"steps": steps, "ended": ses.ended, "resting": sorted(ctx.resting), "states": states_out(ctx),
+            "cards": cards_out(ctx), "speed": r6(ctx.speed)}
+
+
+# ---------------------------------------------------------------- picker.json
+def picker_vectors():
+    fx = fixture()
+    ctx = make_ctx(fx)
+    basics = {
+        "hash31": [{"in": s, "out": bp.hash31(s)} for s in ("", "a", "A/q0|1100", "فهمت", "chapter_02/q_017|1081")],
+        "rng": [{"seed": s, "ints": (lambda r: [r.next_int() for _ in range(5)])(bp.Rng(s))}
+                for s in (1, 42, bp.hash31("seed"), 2147483646)],
+        "prior": r6(ctx.prior),
+        "bac_weight": {s: r6(ctx.bac_w(s)) for s in "ABCDEF"},
+        "bac_weight_no_date": {s: r6(bp.bac_weight(s, fx["bac_frequency"], None, None, 40.0)) for s in "AC"},
+        "ready": ctx.ready_skills(), "weak": ctx.weak_skills(), "due": ctx.due_cards(),
+        "learn_skill": ctx.learn_skill(),
+        "question_p": {it["id"]: r6(ctx.qp(it)) for it in fx["items"] if it["kind"] == "q" and it["id"].endswith(("q0", "q2", "q4"))},
+        "card_p": {c: r6(bp.card_p(ctx.cards[c], ctx.today, ctx.fsrs)) for c in sorted(ctx.cards)},
+        "speed_update": [{"speed": s, "time_ms": t, "expected": e, "out": r6(bp.speed_update(s, t, e))}
+                         for s, t, e in ((1.0, 15000, 15), (1.0, 60000, 15), (1.4, 2000, 25), (0.8, 30000, None))],
+        "explanation_for": [{"item": i, "chosen": ch, "out": bp.explanation_for(ctx.items[i], ch)}
+                            for i, ch in (("A/q0", "0"), ("A/q0", "2"), ("A/q1", "0"), ("A/q0", None))],
+    }
+    sessions = []
+    scripts = {
+        "mixed_all_right": ([{"kind": "mixed", "budget_s": 600}], 600, []),
+        "mixed_struggle": ([{"kind": "mixed", "budget_s": 900}], 900,
+                           [True, False, False, False, False, False, True, False, False, True, False, False, False]),
+        "short_finish_line": ([{"kind": "mixed", "budget_s": 120}], 120, [True, True, False, True]),
+    }
+    for name, (blocks, fs, ans) in scripts.items():
+        c = make_ctx(fx)
+        sessions.append({"name": name, "blocks": blocks, "finish_s": fs, "answers": ans,
+                         "out": run_script(c, blocks, fs, ans)})
+    # a whole plan session (daily5 + review + learn + practice)
+    c = make_ctx(fx)
+    d5 = bp.daily5_select([c.items[i] for i in ("A/q2", "B/q2", "C/q0", "D/q0", "E/q4", "F/q0", "B/q4", "C/q2")],
+                          c.states, c.today, weak=c.weak_skills(), prior=c.prior, fill=c.daily5_fill())
+    plan = bp.build_plan(c, chosen_minutes=10, daily5=d5)
+    sessions.append({"name": "plan_10min", "blocks": plan["blocks"], "finish_s": plan["finish_s"],
+                     "answers": [True, False, True, True, False, False, True],
+                     "out": run_script(c, plan["blocks"], plan["finish_s"], [True, False, True, True, False, False,
+                                                                              True])})
+    # again_gap variant (spec 9.10, off by default)
+    prm = dict(bp.PARAMS, again_gap=2)
+    c = make_ctx(fx, params=prm)
+    sessions.append({"name": "again_gap_2", "params": {"again_gap": 2}, "blocks": [{"kind": "review", "budget_s": 300}],
+                     "finish_s": 300, "answers": [False, True, True, True],
+                     "out": run_script(c, [{"kind": "review", "budget_s": 300}], 300, [False, True, True, True])})
+    dump("picker.json", {"spec": "BRAIN_V1_SPEC.md sections 8-9", "params": {k: (list(map(list, v)) if k == "shares" else v)
+                                                                            for k, v in bp.PARAMS.items()},
+                         "fixture": fx, "basics": basics, "sessions": sessions})
+
+
+# ---------------------------------------------------------------- planner.json
+def planner_vectors():
+    fx = fixture()
+    cases = []
+    variants = [
+        ("default_15", {"chosen_minutes": 15}, {}),
+        ("ten_minutes_slow", {"chosen_minutes": 10}, {"speed": 1.6}),
+        ("thirty_with_daily5", {"chosen_minutes": 30, "daily5": ["A/q2", "B/q2", "C/q0", "E/q2", "F/q0"]}, {}),
+        ("daily5_done", {"chosen_minutes": 20, "daily5": ["A/q2", "B/q2"], "daily5_done": True}, {}),
+        ("short_plan_after_quits", {"chosen_minutes": 15, "history": [
+            {"day": TODAY - 6, "done_s": 290, "quit": True}, {"day": TODAY - 3, "done_s": 330, "quit": True},
+            {"day": TODAY - 1, "done_s": 900, "quit": False}]}, {}),
+        ("not_short_plan_ran_out", {"chosen_minutes": 20, "history": [
+            {"day": TODAY - 2, "done_s": 200, "quit": False}, {"day": TODAY - 1, "done_s": 250, "quit": False}]}, {}),
+        ("bac_hidden", {"chosen_minutes": 15, "hide_bac": True}, {}),
+        ("odd_minutes_and_promise", {"chosen_minutes": 12, "promise": "C"}, {}),
+    ]
+    for name, kw, cx in variants:
+        c = make_ctx(fx, speed=cx.get("speed", 1.0))
+        plan = bp.build_plan(c, **kw)
+        cases.append({"name": name, "in": {**kw, "speed": cx.get("speed", 1.0)}, "out": plan})
+    pm = []
+    for chosen, hist in ((15, []), (15, [{"done_s": 300, "quit": True}] * 3),
+                         (20, [{"done_s": 300, "quit": True}, {"done_s": 700, "quit": True}]),
+                         (10, [{"done_s": 590, "quit": True}] * 3),
+                         (30, [{"done_s": 1000, "quit": True}, {"done_s": 300, "short": True}, {"done_s": 600, "short": True}]),
+                         (15, [{"done_s": 300, "quit": True}, {"done_s": 600, "short": True}, {"done_s": 900}])):
+        m, s = bp.plan_minutes(chosen, hist)
+        pm.append({"chosen": chosen, "history": hist, "minutes": m, "short": s})
+    bl = [{"today": t, "bac_day": b, "estimate": e, "hide": h, "out": bp.bac_line(t, b, e, h)}
+          for t, b, e, h in ((TODAY, BAC_DAY, True, False), (TODAY, BAC_DAY, False, False), (TODAY, BAC_DAY, True, True),
+                             (BAC_DAY - 3, BAC_DAY, True, False), (BAC_DAY + 1, BAC_DAY, True, False),
+                             (TODAY, None, True, False))]
+    ex = [{"extras_today": n, "allowed": bp.extra_allowed(n)} for n in (0, 1, 2, 3)]
+    dump("planner.json", {"spec": "BRAIN_V1_SPEC.md section 10", "fixture": fx, "plans": cases, "plan_minutes": pm,
+                          "bac_line": bl, "extra_allowed": ex, "extra_blocks": bp.extra_blocks()[0]})
+
+
+# ---------------------------------------------------------------- placement.json
+def placement_vectors():
+    alloc = []
+    for coefs in ([("svt", 6), ("phy", 5), ("math", 5), ("ar", 3), ("fr", 2), ("en", 2), ("philo", 2)],
+                  [("math", 7), ("phy", 6), ("ar", 3), ("fr", 2)],
+                  [("philo", 6), ("ar", 5), ("hg", 4), ("fr", 3), ("en", 3), ("math", 2)],
+                  [("a", 2), ("b", 2), ("c", 1)],
+                  [("x", 3)]):
+        alloc.append({"coefs": coefs, "out": bp.placement_allocate(coefs)})
+    bank = {}
+    for subj in ("math", "phy", "svt"):
+        bank[subj] = [{"id": f"{subj}-{cl}-{d}", "cluster": f"{subj}-{cl}", "skill": f"{subj.upper()}-{cl}",
+                       "difficulty": d} for cl in range(4) for d in (1, 2, 3)]
+    seqs = []
+    for name, ans in (("all_right", [True] * 10), ("all_wrong", [False] * 10),
+                      ("mixed", [True, False, True, True, False, True, False, False, True, True])):
+        pl = bp.Placement([("svt", 6), ("phy", 5), ("math", 5), ("ar", 3), ("fr", 2)], bank)
+        asked = []
+        for a in ans:
+            q = pl.next()
+            if q is None:
+                break
+            asked.append({"id": q["id"], "subject": q["subject"], "difficulty": q["difficulty"], "correct": a})
+            pl.record(q, a)
+        seqs.append({"name": name, "answers": ans, "asked": asked, "done": pl.done(), "result": pl.result()})
+    pl = bp.Placement([("svt", 6), ("phy", 5), ("math", 5)], bank)
+    q = pl.next()
+    pl.record(q, True)
+    pl.skip()
+    seqs.append({"name": "skip_after_one", "answers": [True], "asked": [{"id": q["id"]}], "done": pl.done(),
+                 "result": pl.result(), "next_after_skip": pl.next()})
+    ap = []
+    st0 = {"A": (0.5, 6.0, 1000), "B": (0.2, 1.0, 1000), "C": (-0.3, 3.0, 1000)}
+    for theta, recheck in ((0.8, False), (-1.2, False), (0.8, True)):
+        st = dict(st0)
+        bp.apply_placement(st, ["A", "B", "C", "D"], theta, TODAY, recheck=recheck)
+        ap.append({"theta": theta, "recheck": recheck, "in": {k: list(v) for k, v in st0.items()},
+                   "out": {k: [r6(v[0]), v[1], v[2]] for k, v in sorted(st.items())}})
+    tri = [{"last": l, "today": t, "allowed": bp.recheck_allowed(l, t)}
+           for l, t in (((2026, 10), (2026, 12)), ((2026, 10), (2027, 1)), ((2027, 2), (2027, 3)),
+                        ((2027, 3), (2027, 4)), (None, (2027, 1)), ((2027, 5), (2027, 9)))]
+    dump("placement.json", {"spec": "BRAIN_V1_SPEC.md section 11", "k": bp.PLACEMENT_K, "n": bp.PLACEMENT_N,
+                            "allocate": alloc, "bank": bank, "sequences": seqs, "apply": ap, "recheck": tri})
+
+
+# ---------------------------------------------------------------- daily5.json (+ games, recap, notes)
+def daily5_vectors():
+    fx = fixture()
+    c = make_ctx(fx)
+    cand_ids = ["A/q0", "A/q2", "A/q4", "B/q0", "B/q2", "B/q4", "C/q0", "C/q2", "C/q4", "D/q0", "D/q2", "E/q2",
+                "E/q4", "F/q0", "F/q4"]
+    cands = [c.items[i] for i in cand_ids] + []
+    v1 = [{"id": "v1-1", "difficulty": 1}, {"id": "v1-2", "difficulty": 3}, {"id": "v1-3"}]
+    cases = []
+    fill = c.daily5_fill()
+    for name, cs, kw in (("fifteen", cands, {}),
+                         ("fifteen_with_fill", cands, {"fill": fill}),
+                         ("strict_min_p", cands, {"fill": fill, "min_p": 0.7}),
+                         ("v1_items_no_skill", cands[:3] + v1, {}),
+                         ("few_candidates", cands[:4], {"fill": fill})):
+        out = bp.daily5_select(cs, c.states, c.today, weak=c.weak_skills(),
+                               bac_w={s: c.bac_w(s) for s in "ABCDEF"}, prior=c.prior, **kw)
+        cases.append({"name": name, "candidates": [x["id"] for x in cs], "extra_items": v1 if "v1" in name else [],
+                      "kw": {k: v for k, v in kw.items()}, "out": out})
+    games = [{"pool": [x["id"] for x in cands], "out": bp.order_game_pool(cands, c.states, prior=c.prior)}]
+    st_after = {"A": (1.3, 10.0, TODAY), "B": (0.2, 5.5, TODAY), "C": (-0.5, 3.5, TODAY), "D": (0.0, 0.5, TODAY)}
+    recaps = []
+    for ans in ([{"skill": "B", "correct": False}, {"skill": "C", "correct": False}, {"skill": "C", "correct": False},
+                 {"skill": "A", "correct": True}],
+                [{"skill": "A", "correct": False}, {"skill": "D", "correct": False}, {"correct": True}],
+                [{"skill": "B", "correct": True}, {"correct": True}]):
+        recaps.append({"answers": ans, "out": bp.recap_line(ans, st_after, ["A", "B", "C", "D"])})
+    notes = []
+    for name, kw in (
+            ("solid_first", {"notes_log": [], "solid_today": ["B"], "mc_history": {}, "stream": "SE"}),
+            ("one_per_day", {"notes_log": [(TODAY, "plan_for_stream", "SE")], "solid_today": ["B"], "stream": "SE"}),
+            ("struggling", {"notes_log": [], "solid_today": ["B"], "struggling": True, "stream": "SE"}),
+            ("mistake_gone", {"notes_log": [(TODAY - 2, "plan_for_stream", "SE")],
+                              "mc_history": {"MC-A-1": {"seen": [TODAY - 12, TODAY - 9], "right_since": 4},
+                                             "MC-B-1": {"seen": [TODAY - 3], "right_since": 5}}, "stream": "SE"}),
+            ("stream_weekly", {"notes_log": [(TODAY - 8, "plan_for_stream", "SE")], "stream": "SE"}),
+            ("nothing", {"notes_log": [(TODAY - 1, "plan_for_stream", "SE"), (TODAY - 30, "skill_solid", "B")],
+                         "solid_today": ["B"], "stream": "SE"})):
+        notes.append({"name": name, "in": kw, "out": bp.pick_note(TODAY, **kw)})
+    dump("daily5.json", {"spec": "BRAIN_V1_SPEC.md sections 12-15", "fixture": fx, "fill": fill, "cases": cases,
+                         "games": games, "recap_states": {k: list(v) for k, v in st_after.items()}, "recaps": recaps,
+                         "notes": notes, "note_texts_en": bp.NOTE_TEXTS_EN})
+
+
+if __name__ == "__main__":
+    picker_vectors()
+    planner_vectors()
+    placement_vectors()
+    daily5_vectors()
+    print("wrote picker.json, planner.json, placement.json, daily5.json")

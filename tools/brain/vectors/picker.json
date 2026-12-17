@@ -1,0 +1,2967 @@
+{
+ "spec": "BRAIN_V1_SPEC.md sections 8-9",
+ "params": {
+  "target_p": 0.85,
+  "easy_p": 0.95,
+  "shares": [
+   [
+    "review",
+    0.4
+   ],
+   [
+    "ready",
+    0.3
+   ],
+   [
+    "weak",
+    0.3
+   ]
+  ],
+  "repeat_skill_factor": 0.5,
+  "ready_rank_factor": 0.85,
+  "overhead_s": 4,
+  "key_idea_s": 20,
+  "worked_example_s": 60,
+  "grace_s": 120,
+  "new_cards_min": 2,
+  "again_gap": 0,
+  "safe_after_misses": 2,
+  "hint_below_p": 0.75,
+  "hint_b": 1.0,
+  "floor_p": 0.6,
+  "fallback_floor_p": 0.5,
+  "ladder_misses": 2,
+  "videos": false,
+  "daily5_min_p": 0.5,
+  "short_plan_fraction": 0.6,
+  "extra_minutes": 5,
+  "extra_max_per_day": 2
+ },
+ "fixture": {
+  "today": 1100,
+  "bac_day": 1259,
+  "skills": [
+   {
+    "id": "A",
+    "chapter": "chapter_01",
+    "order": 1,
+    "prereqs": [],
+    "bac_priority": null
+   },
+   {
+    "id": "B",
+    "chapter": "chapter_01",
+    "order": 2,
+    "prereqs": [
+     "A"
+    ],
+    "bac_priority": null
+   },
+   {
+    "id": "C",
+    "chapter": "chapter_01",
+    "order": 3,
+    "prereqs": [
+     "A",
+     "PRE-X"
+    ],
+    "bac_priority": "low"
+   },
+   {
+    "id": "D",
+    "chapter": "chapter_02",
+    "order": 1,
+    "prereqs": [
+     "B",
+     "C"
+    ],
+    "bac_priority": null
+   },
+   {
+    "id": "E",
+    "chapter": "chapter_02",
+    "order": 2,
+    "prereqs": [],
+    "bac_priority": "high"
+   },
+   {
+    "id": "F",
+    "chapter": "chapter_02",
+    "order": 3,
+    "prereqs": [
+     "E"
+    ],
+    "bac_priority": null
+   }
+  ],
+  "items": [
+   {
+    "id": "A/q0",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-A-1"
+    }
+   },
+   {
+    "id": "A/q1",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "A/q2",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-A-1"
+    }
+   },
+   {
+    "id": "A/q3",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "A/q4",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-A-1"
+    }
+   },
+   {
+    "id": "A/q5",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "A/c0",
+    "kind": "card",
+    "skill": "A",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "A/c1",
+    "kind": "card",
+    "skill": "A",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "A/c2",
+    "kind": "card",
+    "skill": "A",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "B/q0",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-B-1"
+    }
+   },
+   {
+    "id": "B/q1",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "B/q2",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-B-1"
+    }
+   },
+   {
+    "id": "B/q3",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "B/q4",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-B-1"
+    }
+   },
+   {
+    "id": "B/q5",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "B/c0",
+    "kind": "card",
+    "skill": "B",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "B/c1",
+    "kind": "card",
+    "skill": "B",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "B/c2",
+    "kind": "card",
+    "skill": "B",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "C/q0",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-C-1"
+    }
+   },
+   {
+    "id": "C/q1",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "C/q2",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-C-1"
+    }
+   },
+   {
+    "id": "C/q3",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "C/q4",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-C-1"
+    }
+   },
+   {
+    "id": "C/q5",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "C/c0",
+    "kind": "card",
+    "skill": "C",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "C/c1",
+    "kind": "card",
+    "skill": "C",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "C/c2",
+    "kind": "card",
+    "skill": "C",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "D/q0",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-D-1"
+    }
+   },
+   {
+    "id": "D/q1",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "D/q2",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-D-1"
+    }
+   },
+   {
+    "id": "D/q3",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "D/q4",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-D-1"
+    }
+   },
+   {
+    "id": "D/q5",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "D/c0",
+    "kind": "card",
+    "skill": "D",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "D/c1",
+    "kind": "card",
+    "skill": "D",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "D/c2",
+    "kind": "card",
+    "skill": "D",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "E/q0",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-E-1"
+    }
+   },
+   {
+    "id": "E/q1",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "E/q2",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-E-1"
+    }
+   },
+   {
+    "id": "E/q3",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "E/q4",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-E-1"
+    }
+   },
+   {
+    "id": "E/q5",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "E/c0",
+    "kind": "card",
+    "skill": "E",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "E/c1",
+    "kind": "card",
+    "skill": "E",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "E/c2",
+    "kind": "card",
+    "skill": "E",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "F/q0",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-F-1"
+    }
+   },
+   {
+    "id": "F/q1",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "F/q2",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-F-1"
+    }
+   },
+   {
+    "id": "F/q3",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "F/q4",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-F-1"
+    }
+   },
+   {
+    "id": "F/q5",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "F/c0",
+    "kind": "card",
+    "skill": "F",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "F/c1",
+    "kind": "card",
+    "skill": "F",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "F/c2",
+    "kind": "card",
+    "skill": "F",
+    "difficulty": 1,
+    "expected_time_s": 12
+   }
+  ],
+  "states": {
+   "A": [
+    1.2,
+    9.0,
+    1097
+   ],
+   "B": [
+    0.45,
+    5.0,
+    1098
+   ],
+   "C": [
+    -0.4,
+    3.0,
+    1099
+   ],
+   "E": [
+    0.1,
+    1.0,
+    1090
+   ]
+  },
+  "cards": {
+   "A/c0": {
+    "id": "A/c0",
+    "s": 6.0,
+    "d": 5.0,
+    "due": 1099,
+    "last": 1093,
+    "reps": 3,
+    "lapses": 0
+   },
+   "A/c1": {
+    "id": "A/c1",
+    "s": 2.0,
+    "d": 6.0,
+    "due": 1100,
+    "last": 1098,
+    "reps": 2,
+    "lapses": 1
+   },
+   "A/c2": {
+    "id": "A/c2",
+    "s": 20.0,
+    "d": 4.0,
+    "due": 1110,
+    "last": 1090,
+    "reps": 4,
+    "lapses": 0
+   },
+   "B/c0": {
+    "id": "B/c0",
+    "s": 1.0,
+    "d": 5.0,
+    "due": 1097,
+    "last": 1096,
+    "reps": 1,
+    "lapses": 0
+   },
+   "C/c0": {
+    "id": "C/c0",
+    "s": 3.0,
+    "d": 7.0,
+    "due": 1102,
+    "last": 1099,
+    "reps": 2,
+    "lapses": 1
+   }
+  },
+  "bac_frequency": {
+   "A": {
+    "count": 50,
+    "points": 30.0
+   },
+   "B": {
+    "count": 10,
+    "points": 6.0
+   },
+   "C": {
+    "count": 80,
+    "points": 40.0
+   },
+   "D": {
+    "count": 5,
+    "points": 2.5
+   },
+   "E": {
+    "count": 0,
+    "points": 0.0
+   }
+  }
+ },
+ "basics": {
+  "hash31": [
+   {
+    "in": "",
+    "out": 1
+   },
+   {
+    "in": "a",
+    "out": 97
+   },
+   {
+    "in": "A/q0|1100",
+    "out": 1781202863
+   },
+   {
+    "in": "فهمت",
+    "out": 805414472
+   },
+   {
+    "in": "chapter_02/q_017|1081",
+    "out": 1889406505
+   }
+  ],
+  "rng": [
+   {
+    "seed": 1,
+    "ints": [
+     48271,
+     182605794,
+     1291394886,
+     1914720637,
+     2078669041
+    ]
+   },
+   {
+    "seed": 42,
+    "ints": [
+     2027382,
+     1226992407,
+     551494037,
+     961371815,
+     1404753842
+    ]
+   },
+   {
+    "seed": 3526257,
+    "ints": [
+     564743534,
+     577714696,
+     1790934321,
+     1088915359,
+     1223550317
+    ]
+   },
+   {
+    "seed": 2147483646,
+    "ints": [
+     2147435376,
+     1964877853,
+     856088761,
+     232763010,
+     68814606
+    ]
+   }
+  ],
+  "prior": 0.416666667,
+  "bac_weight": {
+   "A": 1.25,
+   "B": 0.65,
+   "C": 1.25,
+   "D": 0.5625,
+   "E": 0.8,
+   "F": 0.5
+  },
+  "bac_weight_no_date": {
+   "A": 1.25,
+   "C": 1.5
+  },
+  "ready": [
+   "E"
+  ],
+  "weak": [
+   "B",
+   "C"
+  ],
+  "due": [
+   "A/c0",
+   "A/c1",
+   "B/c0"
+  ],
+  "learn_skill": "C",
+  "question_p": {
+   "A/q0": 0.900249511,
+   "A/q2": 0.768524783,
+   "A/q4": 0.549833997,
+   "B/q0": 0.809998434,
+   "B/q2": 0.610639234,
+   "B/q4": 0.365864409,
+   "C/q0": 0.645656306,
+   "C/q2": 0.40131234,
+   "C/q4": 0.197816111,
+   "D/q0": 0.804815323,
+   "D/q2": 0.602685338,
+   "D/q4": 0.358165955,
+   "E/q0": 0.750260106,
+   "E/q2": 0.524979187,
+   "E/q4": 0.289050497,
+   "F/q0": 0.804815323,
+   "F/q2": 0.602685338,
+   "F/q4": 0.358165955
+  },
+  "card_p": {
+   "A/c0": 0.889064637,
+   "A/c1": 0.9,
+   "A/c2": 0.940344289,
+   "B/c0": 0.782132115,
+   "C/c0": 0.957335796
+  },
+  "speed_update": [
+   {
+    "speed": 1.0,
+    "time_ms": 15000,
+    "expected": 15,
+    "out": 1.0
+   },
+   {
+    "speed": 1.0,
+    "time_ms": 60000,
+    "expected": 15,
+    "out": 1.2
+   },
+   {
+    "speed": 1.4,
+    "time_ms": 2000,
+    "expected": 25,
+    "out": 1.29
+   },
+   {
+    "speed": 0.8,
+    "time_ms": 30000,
+    "expected": null,
+    "out": 0.82
+   }
+  ],
+  "explanation_for": [
+   {
+    "item": "A/q0",
+    "chosen": "0",
+    "out": {
+     "kind": "misconception",
+     "misconception": "MC-A-1"
+    }
+   },
+   {
+    "item": "A/q0",
+    "chosen": "2",
+    "out": {
+     "kind": "generic",
+     "misconception": null
+    }
+   },
+   {
+    "item": "A/q1",
+    "chosen": "0",
+    "out": {
+     "kind": "generic",
+     "misconception": null
+    }
+   },
+   {
+    "item": "A/q0",
+    "chosen": null,
+    "out": {
+     "kind": "generic",
+     "misconception": null
+    }
+   }
+  ]
+ },
+ "sessions": [
+  {
+   "name": "mixed_all_right",
+   "blocks": [
+    {
+     "kind": "mixed",
+     "budget_s": 600
+    }
+   ],
+   "finish_s": 600,
+   "answers": [],
+   "out": {
+    "steps": [
+     {
+      "pick": {
+       "item": "A/c0",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.889065,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 16.0
+     },
+     {
+      "pick": {
+       "item": "E/q0",
+       "kind": "question",
+       "skill": "E",
+       "group": "ready",
+       "reason": "ready skill",
+       "p": 0.75026,
+       "bac_weight": 0.8,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 35.0
+     },
+     {
+      "pick": {
+       "item": "C/q0",
+       "kind": "question",
+       "skill": "C",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.645656,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 54.0
+     },
+     {
+      "pick": {
+       "item": "A/c1",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.9,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 70.0
+     },
+     {
+      "pick": {
+       "item": "C/q1",
+       "kind": "question",
+       "skill": "C",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.658907,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 89.0
+     },
+     {
+      "pick": {
+       "item": "B/c0",
+       "kind": "card",
+       "skill": "B",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.782132,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 105.0
+     },
+     {
+      "pick": {
+       "item": "E/q1",
+       "kind": "question",
+       "skill": "E",
+       "group": "weak",
+       "reason": "weak skill",
+       "p": 0.767659,
+       "bac_weight": 0.8,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 124.0
+     },
+     {
+      "pick": {
+       "item": "C/q2",
+       "kind": "question",
+       "skill": "C",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.428433,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 153.0
+     },
+     {
+      "pick": {
+       "item": "B/q1",
+       "kind": "question",
+       "skill": "B",
+       "group": "weak",
+       "reason": "weak skill",
+       "p": 0.809998,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 172.0
+     },
+     {
+      "pick": {
+       "item": "E/q2",
+       "kind": "question",
+       "skill": "E",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.569455,
+       "bac_weight": 0.8,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 201.0
+     },
+     {
+      "pick": {
+       "item": "F/q0",
+       "kind": "question",
+       "skill": "F",
+       "group": "ready",
+       "reason": "ready skill",
+       "p": 0.804815,
+       "bac_weight": 0.5,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 220.0
+     },
+     {
+      "pick": {
+       "item": "F/q1",
+       "kind": "question",
+       "skill": "F",
+       "group": "ready",
+       "reason": "ready skill",
+       "p": 0.751677,
+       "bac_weight": 0.5,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 239.0
+     },
+     {
+      "pick": {
+       "item": "C/q3",
+       "kind": "question",
+       "skill": "C",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.454402,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 268.0
+     },
+     {
+      "pick": {
+       "item": "B/q0",
+       "kind": "question",
+       "skill": "B",
+       "group": "weak",
+       "reason": "weak skill",
+       "p": 0.81918,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 287.0
+     },
+     {
+      "pick": {
+       "item": "F/q2",
+       "kind": "question",
+       "skill": "F",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.550372,
+       "bac_weight": 0.5,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 316.0
+     },
+     {
+      "pick": {
+       "item": "E/q3",
+       "kind": "question",
+       "skill": "E",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.587907,
+       "bac_weight": 0.8,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 345.0
+     },
+     {
+      "pick": {
+       "item": "B/q2",
+       "kind": "question",
+       "skill": "B",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.637941,
+       "bac_weight": 0.65,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 374.0
+     },
+     {
+      "pick": {
+       "item": "F/q3",
+       "kind": "question",
+       "skill": "F",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.571068,
+       "bac_weight": 0.5,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 403.0
+     },
+     {
+      "pick": {
+       "item": "E/q4",
+       "kind": "question",
+       "skill": "E",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.359773,
+       "bac_weight": 0.8,
+       "hint": true,
+       "est_s": 44.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 40000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 447.0
+     },
+     {
+      "pick": {
+       "item": "B/q3",
+       "kind": "question",
+       "skill": "B",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.649676,
+       "bac_weight": 0.65,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 476.0
+     },
+     {
+      "pick": {
+       "item": "E/q5",
+       "kind": "question",
+       "skill": "E",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.389422,
+       "bac_weight": 0.8,
+       "hint": true,
+       "est_s": 44.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 40000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 520.0
+     },
+     {
+      "pick": {
+       "item": "B/q4",
+       "kind": "question",
+       "skill": "B",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.417003,
+       "bac_weight": 0.65,
+       "hint": true,
+       "est_s": 44.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 40000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 564.0
+     },
+     {
+      "pick": {
+       "item": "B/q5",
+       "kind": "question",
+       "skill": "B",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.439942,
+       "bac_weight": 0.65,
+       "hint": true,
+       "est_s": 44.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 40000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 608.0
+     }
+    ],
+    "ended": "finish_line",
+    "resting": [],
+    "states": {
+     "A": [
+      1.2,
+      9.0,
+      1097
+     ],
+     "B": [
+      0.843656915,
+      11.0,
+      1100
+     ],
+     "C": [
+      -0.088628907,
+      7.0,
+      1100
+     ],
+     "E": [
+      0.662813512,
+      7.0,
+      1100
+     ],
+     "F": [
+      0.361510663,
+      4.0,
+      1100
+     ]
+    },
+    "cards": {
+     "A/c0": {
+      "s": 22.034222051,
+      "d": 4.990228369,
+      "due": 1122,
+      "last": 1100,
+      "reps": 4,
+      "lapses": 0
+     },
+     "A/c1": {
+      "s": 6.800065575,
+      "d": 5.989228369,
+      "due": 1107,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 1
+     },
+     "A/c2": {
+      "s": 20.0,
+      "d": 4.0,
+      "due": 1110,
+      "last": 1090,
+      "reps": 4,
+      "lapses": 0
+     },
+     "B/c0": {
+      "s": 8.388326052,
+      "d": 4.990228369,
+      "due": 1108,
+      "last": 1100,
+      "reps": 2,
+      "lapses": 0
+     },
+     "C/c0": {
+      "s": 3.0,
+      "d": 7.0,
+      "due": 1102,
+      "last": 1099,
+      "reps": 2,
+      "lapses": 1
+     }
+    },
+    "speed": 1.0
+   }
+  },
+  {
+   "name": "mixed_struggle",
+   "blocks": [
+    {
+     "kind": "mixed",
+     "budget_s": 900
+    }
+   ],
+   "finish_s": 900,
+   "answers": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "out": {
+    "steps": [
+     {
+      "pick": {
+       "item": "A/c0",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.889065,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 16.0
+     },
+     {
+      "pick": {
+       "item": "E/q0",
+       "kind": "question",
+       "skill": "E",
+       "group": "ready",
+       "reason": "ready skill",
+       "p": 0.75026,
+       "bac_weight": 0.8,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 15000,
+       "chosen": "0"
+      },
+      "explain": {
+       "kind": "misconception",
+       "misconception": "MC-E-1"
+      },
+      "pulled": [],
+      "elapsed": 35.0
+     },
+     {
+      "pick": {
+       "item": "C/q0",
+       "kind": "question",
+       "skill": "C",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.645656,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 15000,
+       "chosen": "0"
+      },
+      "explain": {
+       "kind": "misconception",
+       "misconception": "MC-C-1"
+      },
+      "pulled": [
+       "C/c0"
+      ],
+      "elapsed": 54.0
+     },
+     {
+      "pick": {
+       "item": "A/q0",
+       "kind": "question",
+       "skill": "A",
+       "group": "safe",
+       "reason": "safe item after 2 misses",
+       "p": 0.90025,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 15000,
+       "chosen": "0"
+      },
+      "explain": {
+       "kind": "misconception",
+       "misconception": "MC-A-1"
+      },
+      "pulled": [
+       "A/c0",
+       "A/c2"
+      ],
+      "elapsed": 73.0
+     },
+     {
+      "pick": {
+       "item": "A/c1",
+       "kind": "card",
+       "skill": "A",
+       "group": "safe",
+       "reason": "safe item after 2 misses",
+       "p": 0.9,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 12000,
+       "chosen": "0"
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 89.0
+     },
+     {
+      "pick": {
+       "item": "A/q1",
+       "kind": "question",
+       "skill": "A",
+       "group": "safe",
+       "reason": "safe item after 2 misses",
+       "p": 0.875627,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 15000,
+       "chosen": "0"
+      },
+      "explain": {
+       "kind": "generic",
+       "misconception": null
+      },
+      "pulled": [],
+      "elapsed": 108.0
+     },
+     {
+      "pick": {
+       "item": "we:A",
+       "kind": "worked_example",
+       "skill": "A",
+       "group": "ladder",
+       "reason": "ladder: worked example",
+       "p": null,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 60.0
+      },
+      "result": {},
+      "explain": null,
+      "pulled": null,
+      "elapsed": 168.0
+     },
+     {
+      "pick": {
+       "item": "B/q0",
+       "kind": "question",
+       "skill": "B",
+       "group": "safe",
+       "reason": "safe item after 2 misses",
+       "p": 0.809998,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 187.0
+     },
+     {
+      "pick": {
+       "item": "B/c0",
+       "kind": "card",
+       "skill": "B",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.782132,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 12000,
+       "chosen": "0"
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 203.0
+     },
+     {
+      "pick": {
+       "item": "C/q1",
+       "kind": "question",
+       "skill": "C",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.577032,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 15000,
+       "chosen": "0"
+      },
+      "explain": {
+       "kind": "generic",
+       "misconception": null
+      },
+      "pulled": [],
+      "elapsed": 222.0
+     },
+     {
+      "pick": {
+       "item": "we:C",
+       "kind": "worked_example",
+       "skill": "C",
+       "group": "ladder",
+       "reason": "ladder: worked example",
+       "p": null,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 60.0
+      },
+      "result": {},
+      "explain": null,
+      "pulled": null,
+      "elapsed": 282.0
+     },
+     {
+      "pick": {
+       "item": "B/q1",
+       "kind": "question",
+       "skill": "B",
+       "group": "safe",
+       "reason": "safe item after 2 misses",
+       "p": 0.81918,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 301.0
+     },
+     {
+      "pick": {
+       "item": "E/q1",
+       "kind": "question",
+       "skill": "E",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.693001,
+       "bac_weight": 0.8,
+       "hint": true,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 15000,
+       "chosen": "0"
+      },
+      "explain": {
+       "kind": "generic",
+       "misconception": null
+      },
+      "pulled": [],
+      "elapsed": 320.0
+     },
+     {
+      "pick": {
+       "item": "we:E",
+       "kind": "worked_example",
+       "skill": "E",
+       "group": "ladder",
+       "reason": "ladder: worked example",
+       "p": null,
+       "bac_weight": 0.8,
+       "hint": false,
+       "est_s": 60.0
+      },
+      "result": {},
+      "explain": null,
+      "pulled": null,
+      "elapsed": 380.0
+     },
+     {
+      "pick": {
+       "item": "B/q2",
+       "kind": "question",
+       "skill": "B",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.637941,
+       "bac_weight": 0.65,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 25000,
+       "chosen": "0"
+      },
+      "explain": {
+       "kind": "misconception",
+       "misconception": "MC-B-1"
+      },
+      "pulled": [],
+      "elapsed": 409.0
+     },
+     {
+      "pick": {
+       "item": "B/q3",
+       "kind": "question",
+       "skill": "B",
+       "group": "safe",
+       "reason": "safe item after 2 misses + hint first",
+       "p": 0.579646,
+       "bac_weight": 0.65,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 25000,
+       "chosen": "0"
+      },
+      "explain": {
+       "kind": "generic",
+       "misconception": null
+      },
+      "pulled": [],
+      "elapsed": 438.0
+     },
+     {
+      "pick": {
+       "item": "we:B",
+       "kind": "worked_example",
+       "skill": "B",
+       "group": "ladder",
+       "reason": "ladder: worked example",
+       "p": null,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 60.0
+      },
+      "result": {},
+      "explain": null,
+      "pulled": null,
+      "elapsed": 498.0
+     }
+    ],
+    "ended": "plan_done",
+    "resting": [
+     "A",
+     "B",
+     "C",
+     "E"
+    ],
+    "states": {
+     "A": [
+      0.718154768,
+      11.0,
+      1100
+     ],
+     "B": [
+      0.09577576,
+      9.0,
+      1100
+     ],
+     "C": [
+      -0.951935674,
+      5.0,
+      1100
+     ],
+     "E": [
+      -0.498492321,
+      3.0,
+      1100
+     ]
+    },
+    "cards": {
+     "A/c0": {
+      "s": 22.034222051,
+      "d": 4.990228369,
+      "due": 1101,
+      "last": 1100,
+      "reps": 4,
+      "lapses": 0
+     },
+     "A/c1": {
+      "s": 0.524753009,
+      "d": 8.670455569,
+      "due": 1100,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 2
+     },
+     "A/c2": {
+      "s": 20.0,
+      "d": 4.0,
+      "due": 1101,
+      "last": 1090,
+      "reps": 4,
+      "lapses": 0
+     },
+     "B/c0": {
+      "s": 0.384696444,
+      "d": 8.341762369,
+      "due": 1100,
+      "last": 1100,
+      "reps": 2,
+      "lapses": 1
+     },
+     "C/c0": {
+      "s": 3.0,
+      "d": 7.0,
+      "due": 1101,
+      "last": 1099,
+      "reps": 2,
+      "lapses": 1
+     }
+    },
+    "speed": 1.0
+   }
+  },
+  {
+   "name": "short_finish_line",
+   "blocks": [
+    {
+     "kind": "mixed",
+     "budget_s": 120
+    }
+   ],
+   "finish_s": 120,
+   "answers": [
+    true,
+    true,
+    false,
+    true
+   ],
+   "out": {
+    "steps": [
+     {
+      "pick": {
+       "item": "A/c0",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.889065,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 16.0
+     },
+     {
+      "pick": {
+       "item": "E/q0",
+       "kind": "question",
+       "skill": "E",
+       "group": "ready",
+       "reason": "ready skill",
+       "p": 0.75026,
+       "bac_weight": 0.8,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 35.0
+     },
+     {
+      "pick": {
+       "item": "C/q0",
+       "kind": "question",
+       "skill": "C",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.645656,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 15000,
+       "chosen": "0"
+      },
+      "explain": {
+       "kind": "misconception",
+       "misconception": "MC-C-1"
+      },
+      "pulled": [
+       "C/c0"
+      ],
+      "elapsed": 54.0
+     },
+     {
+      "pick": {
+       "item": "A/c1",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.9,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 70.0
+     },
+     {
+      "pick": {
+       "item": "C/q1",
+       "kind": "question",
+       "skill": "C",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.577032,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 89.0
+     },
+     {
+      "pick": {
+       "item": "B/c0",
+       "kind": "card",
+       "skill": "B",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.782132,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 105.0
+     },
+     {
+      "pick": {
+       "item": "E/q1",
+       "kind": "question",
+       "skill": "E",
+       "group": "weak",
+       "reason": "weak skill",
+       "p": 0.767659,
+       "bac_weight": 0.8,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 124.0
+     }
+    ],
+    "ended": "finish_line",
+    "resting": [],
+    "states": {
+     "A": [
+      1.2,
+      9.0,
+      1097
+     ],
+     "B": [
+      0.45,
+      5.0,
+      1098
+     ],
+     "C": [
+      -0.618602341,
+      5.0,
+      1100
+     ],
+     "E": [
+      0.279626676,
+      3.0,
+      1100
+     ]
+    },
+    "cards": {
+     "A/c0": {
+      "s": 22.034222051,
+      "d": 4.990228369,
+      "due": 1122,
+      "last": 1100,
+      "reps": 4,
+      "lapses": 0
+     },
+     "A/c1": {
+      "s": 6.800065575,
+      "d": 5.989228369,
+      "due": 1107,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 1
+     },
+     "A/c2": {
+      "s": 20.0,
+      "d": 4.0,
+      "due": 1110,
+      "last": 1090,
+      "reps": 4,
+      "lapses": 0
+     },
+     "B/c0": {
+      "s": 8.388326052,
+      "d": 4.990228369,
+      "due": 1108,
+      "last": 1100,
+      "reps": 2,
+      "lapses": 0
+     },
+     "C/c0": {
+      "s": 3.0,
+      "d": 7.0,
+      "due": 1101,
+      "last": 1099,
+      "reps": 2,
+      "lapses": 1
+     }
+    },
+    "speed": 1.0
+   }
+  },
+  {
+   "name": "plan_10min",
+   "blocks": [
+    {
+     "kind": "daily5",
+     "budget_s": 115.0,
+     "items": [
+      "D/q0",
+      "F/q0",
+      "A/q2",
+      "C/q0",
+      "B/q2"
+     ]
+    },
+    {
+     "kind": "review",
+     "budget_s": 48.0,
+     "due": 3
+    },
+    {
+     "kind": "learn",
+     "budget_s": 180.0,
+     "skill": "C",
+     "new_cards": [
+      "C/c1",
+      "C/c2"
+     ]
+    },
+    {
+     "kind": "practice",
+     "budget_s": 257.0,
+     "optional": true,
+     "promise": null
+    }
+   ],
+   "finish_s": 600,
+   "answers": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true
+   ],
+   "out": {
+    "steps": [
+     {
+      "pick": {
+       "item": "D/q0",
+       "kind": "question",
+       "skill": "D",
+       "group": "daily5",
+       "reason": "daily 5",
+       "p": 0.804815,
+       "bac_weight": 0.5625,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 19.0
+     },
+     {
+      "pick": {
+       "item": "F/q0",
+       "kind": "question",
+       "skill": "F",
+       "group": "daily5",
+       "reason": "daily 5",
+       "p": 0.804815,
+       "bac_weight": 0.5,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 15000,
+       "chosen": "0"
+      },
+      "explain": {
+       "kind": "misconception",
+       "misconception": "MC-F-1"
+      },
+      "pulled": [],
+      "elapsed": 38.0
+     },
+     {
+      "pick": {
+       "item": "A/q2",
+       "kind": "question",
+       "skill": "A",
+       "group": "daily5",
+       "reason": "daily 5",
+       "p": 0.768525,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 67.0
+     },
+     {
+      "pick": {
+       "item": "C/q0",
+       "kind": "question",
+       "skill": "C",
+       "group": "daily5",
+       "reason": "daily 5 + hint first",
+       "p": 0.645656,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 86.0
+     },
+     {
+      "pick": {
+       "item": "B/q2",
+       "kind": "question",
+       "skill": "B",
+       "group": "daily5",
+       "reason": "daily 5 + hint first",
+       "p": 0.610639,
+       "bac_weight": 0.65,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 25000,
+       "chosen": "0"
+      },
+      "explain": {
+       "kind": "misconception",
+       "misconception": "MC-B-1"
+      },
+      "pulled": [],
+      "elapsed": 115.0
+     },
+     {
+      "pick": {
+       "item": "A/c0",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.889065,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 12000,
+       "chosen": "0"
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 131.0
+     },
+     {
+      "pick": {
+       "item": "A/q0",
+       "kind": "question",
+       "skill": "A",
+       "group": "safe",
+       "reason": "safe item after 2 misses",
+       "p": 0.905839,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 150.0
+     },
+     {
+      "pick": {
+       "item": "A/c1",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.9,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 166.0
+     },
+     {
+      "pick": {
+       "item": "B/c0",
+       "kind": "card",
+       "skill": "B",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.782132,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 182.0
+     },
+     {
+      "pick": {
+       "item": "key:C",
+       "kind": "key_idea",
+       "skill": "C",
+       "group": "learn",
+       "reason": "learn: key idea",
+       "p": null,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 20.0
+      },
+      "result": {},
+      "explain": null,
+      "pulled": null,
+      "elapsed": 202.0
+     },
+     {
+      "pick": {
+       "item": "C/c1",
+       "kind": "card",
+       "skill": "C",
+       "group": "learn",
+       "reason": "learn: new card",
+       "p": 0.415428,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 218.0
+     },
+     {
+      "pick": {
+       "item": "C/c2",
+       "kind": "card",
+       "skill": "C",
+       "group": "learn",
+       "reason": "learn: new card",
+       "p": 0.658907,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 234.0
+     },
+     {
+      "pick": {
+       "item": "C/q1",
+       "kind": "question",
+       "skill": "C",
+       "group": "learn",
+       "reason": "learn: ready skill + hint first",
+       "p": 0.658907,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 253.0
+     },
+     {
+      "pick": {
+       "item": "C/q2",
+       "kind": "question",
+       "skill": "C",
+       "group": "learn",
+       "reason": "learn: ready skill + hint first",
+       "p": 0.428433,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 282.0
+     },
+     {
+      "pick": {
+       "item": "C/q3",
+       "kind": "question",
+       "skill": "C",
+       "group": "learn",
+       "reason": "learn: ready skill + hint first",
+       "p": 0.454402,
+       "bac_weight": 1.25,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 311.0
+     },
+     {
+      "pick": {
+       "item": "B/q1",
+       "kind": "question",
+       "skill": "B",
+       "group": "weak",
+       "reason": "weak skill",
+       "p": 0.766884,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 330.0
+     },
+     {
+      "pick": {
+       "item": "E/q0",
+       "kind": "question",
+       "skill": "E",
+       "group": "ready",
+       "reason": "ready skill",
+       "p": 0.75026,
+       "bac_weight": 0.8,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 349.0
+     },
+     {
+      "pick": {
+       "item": "E/q1",
+       "kind": "question",
+       "skill": "E",
+       "group": "weak",
+       "reason": "weak skill",
+       "p": 0.767659,
+       "bac_weight": 0.8,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 368.0
+     },
+     {
+      "pick": {
+       "item": "E/q2",
+       "kind": "question",
+       "skill": "E",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.569455,
+       "bac_weight": 0.8,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 397.0
+     },
+     {
+      "pick": {
+       "item": "F/q1",
+       "kind": "question",
+       "skill": "F",
+       "group": "ready",
+       "reason": "ready skill + hint first",
+       "p": 0.669865,
+       "bac_weight": 0.5,
+       "hint": true,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 416.0
+     },
+     {
+      "pick": {
+       "item": "F/q2",
+       "kind": "question",
+       "skill": "F",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.441776,
+       "bac_weight": 0.5,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 445.0
+     },
+     {
+      "pick": {
+       "item": "E/q3",
+       "kind": "question",
+       "skill": "E",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.587907,
+       "bac_weight": 0.8,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 474.0
+     },
+     {
+      "pick": {
+       "item": "B/q0",
+       "kind": "question",
+       "skill": "B",
+       "group": "weak",
+       "reason": "weak skill",
+       "p": 0.779461,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 19.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 15000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 493.0
+     },
+     {
+      "pick": {
+       "item": "F/q3",
+       "kind": "question",
+       "skill": "F",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.470394,
+       "bac_weight": 0.5,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 522.0
+     },
+     {
+      "pick": {
+       "item": "E/q4",
+       "kind": "question",
+       "skill": "E",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.359773,
+       "bac_weight": 0.8,
+       "hint": true,
+       "est_s": 44.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 40000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 566.0
+     },
+     {
+      "pick": {
+       "item": "B/q3",
+       "kind": "question",
+       "skill": "B",
+       "group": "weak",
+       "reason": "weak skill + hint first",
+       "p": 0.581242,
+       "bac_weight": 0.65,
+       "hint": true,
+       "est_s": 29.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 25000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 595.0
+     }
+    ],
+    "ended": "plan_done",
+    "resting": [],
+    "states": {
+     "A": [
+      1.288964838,
+      11.0,
+      1100
+     ],
+     "B": [
+      0.3877337,
+      9.0,
+      1100
+     ],
+     "C": [
+      -0.088628907,
+      7.0,
+      1100
+     ],
+     "D": [
+      0.107576569,
+      1.0,
+      1100
+     ],
+     "E": [
+      0.550258285,
+      6.0,
+      1100
+     ],
+     "F": [
+      -0.016689642,
+      4.0,
+      1100
+     ]
+    },
+    "cards": {
+     "A/c0": {
+      "s": 1.077731797,
+      "d": 8.341762369,
+      "due": 1100,
+      "last": 1100,
+      "reps": 4,
+      "lapses": 1
+     },
+     "A/c1": {
+      "s": 6.800065575,
+      "d": 5.989228369,
+      "due": 1107,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 1
+     },
+     "A/c2": {
+      "s": 20.0,
+      "d": 4.0,
+      "due": 1110,
+      "last": 1090,
+      "reps": 4,
+      "lapses": 0
+     },
+     "B/c0": {
+      "s": 8.388326052,
+      "d": 4.990228369,
+      "due": 1108,
+      "last": 1100,
+      "reps": 2,
+      "lapses": 0
+     },
+     "C/c0": {
+      "s": 3.0,
+      "d": 7.0,
+      "due": 1102,
+      "last": 1099,
+      "reps": 2,
+      "lapses": 1
+     },
+     "C/c1": {
+      "s": 2.3065,
+      "d": 2.11810397,
+      "due": 1102,
+      "last": 1100,
+      "reps": 1,
+      "lapses": 0
+     },
+     "C/c2": {
+      "s": 2.3065,
+      "d": 2.11810397,
+      "due": 1102,
+      "last": 1100,
+      "reps": 1,
+      "lapses": 0
+     }
+    },
+    "speed": 1.0
+   }
+  },
+  {
+   "name": "again_gap_2",
+   "params": {
+    "again_gap": 2
+   },
+   "blocks": [
+    {
+     "kind": "review",
+     "budget_s": 300
+    }
+   ],
+   "finish_s": 300,
+   "answers": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "out": {
+    "steps": [
+     {
+      "pick": {
+       "item": "A/c0",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.889065,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": false,
+       "time_ms": 12000,
+       "chosen": "0"
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 16.0
+     },
+     {
+      "pick": {
+       "item": "A/c1",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.9,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 32.0
+     },
+     {
+      "pick": {
+       "item": "B/c0",
+       "kind": "card",
+       "skill": "B",
+       "group": "review",
+       "reason": "due review",
+       "p": 0.782132,
+       "bac_weight": 0.65,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 48.0
+     },
+     {
+      "pick": {
+       "item": "A/c0",
+       "kind": "card",
+       "skill": "A",
+       "group": "review",
+       "reason": "again (same session)",
+       "p": 1.0,
+       "bac_weight": 1.25,
+       "hint": false,
+       "est_s": 16.0
+      },
+      "result": {
+       "correct": true,
+       "time_ms": 12000,
+       "chosen": null
+      },
+      "explain": null,
+      "pulled": null,
+      "elapsed": 64.0
+     }
+    ],
+    "ended": "plan_done",
+    "resting": [],
+    "states": {
+     "A": [
+      1.2,
+      9.0,
+      1097
+     ],
+     "B": [
+      0.45,
+      5.0,
+      1098
+     ],
+     "C": [
+      -0.4,
+      3.0,
+      1099
+     ],
+     "E": [
+      0.1,
+      1.0,
+      1090
+     ]
+    },
+    "cards": {
+     "A/c0": {
+      "s": 1.126830637,
+      "d": 8.328648976,
+      "due": 1101,
+      "last": 1100,
+      "reps": 5,
+      "lapses": 1
+     },
+     "A/c1": {
+      "s": 6.800065575,
+      "d": 5.989228369,
+      "due": 1107,
+      "last": 1100,
+      "reps": 3,
+      "lapses": 1
+     },
+     "A/c2": {
+      "s": 20.0,
+      "d": 4.0,
+      "due": 1110,
+      "last": 1090,
+      "reps": 4,
+      "lapses": 0
+     },
+     "B/c0": {
+      "s": 8.388326052,
+      "d": 4.990228369,
+      "due": 1108,
+      "last": 1100,
+      "reps": 2,
+      "lapses": 0
+     },
+     "C/c0": {
+      "s": 3.0,
+      "d": 7.0,
+      "due": 1102,
+      "last": 1099,
+      "reps": 2,
+      "lapses": 1
+     }
+    },
+    "speed": 1.0
+   }
+  }
+ ]
+}

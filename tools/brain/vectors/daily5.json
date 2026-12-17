@@ -1,0 +1,1103 @@
+{
+ "spec": "BRAIN_V1_SPEC.md sections 12-15",
+ "fixture": {
+  "today": 1100,
+  "bac_day": 1259,
+  "skills": [
+   {
+    "id": "A",
+    "chapter": "chapter_01",
+    "order": 1,
+    "prereqs": [],
+    "bac_priority": null
+   },
+   {
+    "id": "B",
+    "chapter": "chapter_01",
+    "order": 2,
+    "prereqs": [
+     "A"
+    ],
+    "bac_priority": null
+   },
+   {
+    "id": "C",
+    "chapter": "chapter_01",
+    "order": 3,
+    "prereqs": [
+     "A",
+     "PRE-X"
+    ],
+    "bac_priority": "low"
+   },
+   {
+    "id": "D",
+    "chapter": "chapter_02",
+    "order": 1,
+    "prereqs": [
+     "B",
+     "C"
+    ],
+    "bac_priority": null
+   },
+   {
+    "id": "E",
+    "chapter": "chapter_02",
+    "order": 2,
+    "prereqs": [],
+    "bac_priority": "high"
+   },
+   {
+    "id": "F",
+    "chapter": "chapter_02",
+    "order": 3,
+    "prereqs": [
+     "E"
+    ],
+    "bac_priority": null
+   }
+  ],
+  "items": [
+   {
+    "id": "A/q0",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-A-1"
+    }
+   },
+   {
+    "id": "A/q1",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "A/q2",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-A-1"
+    }
+   },
+   {
+    "id": "A/q3",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "A/q4",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-A-1"
+    }
+   },
+   {
+    "id": "A/q5",
+    "kind": "q",
+    "skill": "A",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "A/c0",
+    "kind": "card",
+    "skill": "A",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "A/c1",
+    "kind": "card",
+    "skill": "A",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "A/c2",
+    "kind": "card",
+    "skill": "A",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "B/q0",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-B-1"
+    }
+   },
+   {
+    "id": "B/q1",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "B/q2",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-B-1"
+    }
+   },
+   {
+    "id": "B/q3",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "B/q4",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-B-1"
+    }
+   },
+   {
+    "id": "B/q5",
+    "kind": "q",
+    "skill": "B",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "B/c0",
+    "kind": "card",
+    "skill": "B",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "B/c1",
+    "kind": "card",
+    "skill": "B",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "B/c2",
+    "kind": "card",
+    "skill": "B",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "C/q0",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-C-1"
+    }
+   },
+   {
+    "id": "C/q1",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "C/q2",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-C-1"
+    }
+   },
+   {
+    "id": "C/q3",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "C/q4",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-C-1"
+    }
+   },
+   {
+    "id": "C/q5",
+    "kind": "q",
+    "skill": "C",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "C/c0",
+    "kind": "card",
+    "skill": "C",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "C/c1",
+    "kind": "card",
+    "skill": "C",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "C/c2",
+    "kind": "card",
+    "skill": "C",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "D/q0",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-D-1"
+    }
+   },
+   {
+    "id": "D/q1",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "D/q2",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-D-1"
+    }
+   },
+   {
+    "id": "D/q3",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "D/q4",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-D-1"
+    }
+   },
+   {
+    "id": "D/q5",
+    "kind": "q",
+    "skill": "D",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "D/c0",
+    "kind": "card",
+    "skill": "D",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "D/c1",
+    "kind": "card",
+    "skill": "D",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "D/c2",
+    "kind": "card",
+    "skill": "D",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "E/q0",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-E-1"
+    }
+   },
+   {
+    "id": "E/q1",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "E/q2",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-E-1"
+    }
+   },
+   {
+    "id": "E/q3",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "E/q4",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-E-1"
+    }
+   },
+   {
+    "id": "E/q5",
+    "kind": "q",
+    "skill": "E",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "E/c0",
+    "kind": "card",
+    "skill": "E",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "E/c1",
+    "kind": "card",
+    "skill": "E",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "E/c2",
+    "kind": "card",
+    "skill": "E",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "F/q0",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {
+     "0": "MC-F-1"
+    }
+   },
+   {
+    "id": "F/q1",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 1,
+    "expected_time_s": 15,
+    "mc": {}
+   },
+   {
+    "id": "F/q2",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {
+     "0": "MC-F-1"
+    }
+   },
+   {
+    "id": "F/q3",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 2,
+    "expected_time_s": 25,
+    "mc": {}
+   },
+   {
+    "id": "F/q4",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {
+     "0": "MC-F-1"
+    }
+   },
+   {
+    "id": "F/q5",
+    "kind": "q",
+    "skill": "F",
+    "difficulty": 3,
+    "expected_time_s": 40,
+    "mc": {}
+   },
+   {
+    "id": "F/c0",
+    "kind": "card",
+    "skill": "F",
+    "difficulty": 1,
+    "expected_time_s": 12
+   },
+   {
+    "id": "F/c1",
+    "kind": "card",
+    "skill": "F",
+    "difficulty": 2,
+    "expected_time_s": 12
+   },
+   {
+    "id": "F/c2",
+    "kind": "card",
+    "skill": "F",
+    "difficulty": 1,
+    "expected_time_s": 12
+   }
+  ],
+  "states": {
+   "A": [
+    1.2,
+    9.0,
+    1097
+   ],
+   "B": [
+    0.45,
+    5.0,
+    1098
+   ],
+   "C": [
+    -0.4,
+    3.0,
+    1099
+   ],
+   "E": [
+    0.1,
+    1.0,
+    1090
+   ]
+  },
+  "cards": {
+   "A/c0": {
+    "id": "A/c0",
+    "s": 6.0,
+    "d": 5.0,
+    "due": 1099,
+    "last": 1093,
+    "reps": 3,
+    "lapses": 0
+   },
+   "A/c1": {
+    "id": "A/c1",
+    "s": 2.0,
+    "d": 6.0,
+    "due": 1100,
+    "last": 1098,
+    "reps": 2,
+    "lapses": 1
+   },
+   "A/c2": {
+    "id": "A/c2",
+    "s": 20.0,
+    "d": 4.0,
+    "due": 1110,
+    "last": 1090,
+    "reps": 4,
+    "lapses": 0
+   },
+   "B/c0": {
+    "id": "B/c0",
+    "s": 1.0,
+    "d": 5.0,
+    "due": 1097,
+    "last": 1096,
+    "reps": 1,
+    "lapses": 0
+   },
+   "C/c0": {
+    "id": "C/c0",
+    "s": 3.0,
+    "d": 7.0,
+    "due": 1102,
+    "last": 1099,
+    "reps": 2,
+    "lapses": 1
+   }
+  },
+  "bac_frequency": {
+   "A": {
+    "count": 50,
+    "points": 30.0
+   },
+   "B": {
+    "count": 10,
+    "points": 6.0
+   },
+   "C": {
+    "count": 80,
+    "points": 40.0
+   },
+   "D": {
+    "count": 5,
+    "points": 2.5
+   },
+   "E": {
+    "count": 0,
+    "points": 0.0
+   }
+  }
+ },
+ "fill": [
+  {
+   "id": "A/c0",
+   "kind": "card",
+   "p": 0.8890646365851658
+  },
+  {
+   "id": "A/c1",
+   "kind": "card",
+   "p": 0.9
+  },
+  {
+   "id": "B/c0",
+   "kind": "card",
+   "p": 0.782132114874225
+  },
+  {
+   "id": "C/q0",
+   "kind": "question",
+   "p": 0.6456563062257954
+  },
+  {
+   "id": "C/q1",
+   "kind": "question",
+   "p": 0.6456563062257954
+  }
+ ],
+ "cases": [
+  {
+   "name": "fifteen",
+   "candidates": [
+    "A/q0",
+    "A/q2",
+    "A/q4",
+    "B/q0",
+    "B/q2",
+    "B/q4",
+    "C/q0",
+    "C/q2",
+    "C/q4",
+    "D/q0",
+    "D/q2",
+    "E/q2",
+    "E/q4",
+    "F/q0",
+    "F/q4"
+   ],
+   "extra_items": [],
+   "kw": {},
+   "out": [
+    "A/q0",
+    "B/q0",
+    "D/q0",
+    "F/q0",
+    "A/q2"
+   ]
+  },
+  {
+   "name": "fifteen_with_fill",
+   "candidates": [
+    "A/q0",
+    "A/q2",
+    "A/q4",
+    "B/q0",
+    "B/q2",
+    "B/q4",
+    "C/q0",
+    "C/q2",
+    "C/q4",
+    "D/q0",
+    "D/q2",
+    "E/q2",
+    "E/q4",
+    "F/q0",
+    "F/q4"
+   ],
+   "extra_items": [],
+   "kw": {
+    "fill": [
+     {
+      "id": "A/c0",
+      "kind": "card",
+      "p": 0.8890646365851658
+     },
+     {
+      "id": "A/c1",
+      "kind": "card",
+      "p": 0.9
+     },
+     {
+      "id": "B/c0",
+      "kind": "card",
+      "p": 0.782132114874225
+     },
+     {
+      "id": "C/q0",
+      "kind": "question",
+      "p": 0.6456563062257954
+     },
+     {
+      "id": "C/q1",
+      "kind": "question",
+      "p": 0.6456563062257954
+     }
+    ]
+   },
+   "out": [
+    "A/q0",
+    "B/q0",
+    "D/q0",
+    "F/q0",
+    "A/q2"
+   ]
+  },
+  {
+   "name": "strict_min_p",
+   "candidates": [
+    "A/q0",
+    "A/q2",
+    "A/q4",
+    "B/q0",
+    "B/q2",
+    "B/q4",
+    "C/q0",
+    "C/q2",
+    "C/q4",
+    "D/q0",
+    "D/q2",
+    "E/q2",
+    "E/q4",
+    "F/q0",
+    "F/q4"
+   ],
+   "extra_items": [],
+   "kw": {
+    "fill": [
+     {
+      "id": "A/c0",
+      "kind": "card",
+      "p": 0.8890646365851658
+     },
+     {
+      "id": "A/c1",
+      "kind": "card",
+      "p": 0.9
+     },
+     {
+      "id": "B/c0",
+      "kind": "card",
+      "p": 0.782132114874225
+     },
+     {
+      "id": "C/q0",
+      "kind": "question",
+      "p": 0.6456563062257954
+     },
+     {
+      "id": "C/q1",
+      "kind": "question",
+      "p": 0.6456563062257954
+     }
+    ],
+    "min_p": 0.7
+   },
+   "out": [
+    "A/q0",
+    "B/q0",
+    "D/q0",
+    "F/q0",
+    "A/q2"
+   ]
+  },
+  {
+   "name": "v1_items_no_skill",
+   "candidates": [
+    "A/q0",
+    "A/q2",
+    "A/q4",
+    "v1-1",
+    "v1-2",
+    "v1-3"
+   ],
+   "extra_items": [
+    {
+     "id": "v1-1",
+     "difficulty": 1
+    },
+    {
+     "id": "v1-2",
+     "difficulty": 3
+    },
+    {
+     "id": "v1-3"
+    }
+   ],
+   "kw": {},
+   "out": [
+    "A/q0",
+    "v1-1",
+    "A/q2",
+    "v1-3",
+    "A/q4"
+   ]
+  },
+  {
+   "name": "few_candidates",
+   "candidates": [
+    "A/q0",
+    "A/q2",
+    "A/q4",
+    "B/q0"
+   ],
+   "extra_items": [],
+   "kw": {
+    "fill": [
+     {
+      "id": "A/c0",
+      "kind": "card",
+      "p": 0.8890646365851658
+     },
+     {
+      "id": "A/c1",
+      "kind": "card",
+      "p": 0.9
+     },
+     {
+      "id": "B/c0",
+      "kind": "card",
+      "p": 0.782132114874225
+     },
+     {
+      "id": "C/q0",
+      "kind": "question",
+      "p": 0.6456563062257954
+     },
+     {
+      "id": "C/q1",
+      "kind": "question",
+      "p": 0.6456563062257954
+     }
+    ]
+   },
+   "out": [
+    "A/q0",
+    "A/c0",
+    "B/q0",
+    "A/q2",
+    "A/q4"
+   ]
+  }
+ ],
+ "games": [
+  {
+   "pool": [
+    "A/q0",
+    "A/q2",
+    "A/q4",
+    "B/q0",
+    "B/q2",
+    "B/q4",
+    "C/q0",
+    "C/q2",
+    "C/q4",
+    "D/q0",
+    "D/q2",
+    "E/q2",
+    "E/q4",
+    "F/q0",
+    "F/q4"
+   ],
+   "out": [
+    "B/q0",
+    "D/q0",
+    "F/q0",
+    "A/q0",
+    "A/q2",
+    "C/q0",
+    "B/q2",
+    "D/q2",
+    "A/q4",
+    "E/q2",
+    "C/q2",
+    "B/q4",
+    "F/q4",
+    "E/q4",
+    "C/q4"
+   ]
+  }
+ ],
+ "recap_states": {
+  "A": [
+   1.3,
+   10.0,
+   1100
+  ],
+  "B": [
+   0.2,
+   5.5,
+   1100
+  ],
+  "C": [
+   -0.5,
+   3.5,
+   1100
+  ],
+  "D": [
+   0.0,
+   0.5,
+   1100
+  ]
+ },
+ "recaps": [
+  {
+   "answers": [
+    {
+     "skill": "B",
+     "correct": false
+    },
+    {
+     "skill": "C",
+     "correct": false
+    },
+    {
+     "skill": "C",
+     "correct": false
+    },
+    {
+     "skill": "A",
+     "correct": true
+    }
+   ],
+   "out": {
+    "key": "recap",
+    "right": 1,
+    "total": 4,
+    "skill": "C"
+   }
+  },
+  {
+   "answers": [
+    {
+     "skill": "A",
+     "correct": false
+    },
+    {
+     "skill": "D",
+     "correct": false
+    },
+    {
+     "correct": true
+    }
+   ],
+   "out": {
+    "key": "recap",
+    "right": 1,
+    "total": 3,
+    "skill": null
+   }
+  },
+  {
+   "answers": [
+    {
+     "skill": "B",
+     "correct": true
+    },
+    {
+     "correct": true
+    }
+   ],
+   "out": {
+    "key": "recap",
+    "right": 2,
+    "total": 2,
+    "skill": null
+   }
+  }
+ ],
+ "notes": [
+  {
+   "name": "solid_first",
+   "in": {
+    "notes_log": [],
+    "solid_today": [
+     "B"
+    ],
+    "mc_history": {},
+    "stream": "SE"
+   },
+   "out": {
+    "key": "skill_solid",
+    "param": "B"
+   }
+  },
+  {
+   "name": "one_per_day",
+   "in": {
+    "notes_log": [
+     [
+      1100,
+      "plan_for_stream",
+      "SE"
+     ]
+    ],
+    "solid_today": [
+     "B"
+    ],
+    "stream": "SE"
+   },
+   "out": null
+  },
+  {
+   "name": "struggling",
+   "in": {
+    "notes_log": [],
+    "solid_today": [
+     "B"
+    ],
+    "struggling": true,
+    "stream": "SE"
+   },
+   "out": null
+  },
+  {
+   "name": "mistake_gone",
+   "in": {
+    "notes_log": [
+     [
+      1098,
+      "plan_for_stream",
+      "SE"
+     ]
+    ],
+    "mc_history": {
+     "MC-A-1": {
+      "seen": [
+       1088,
+       1091
+      ],
+      "right_since": 4
+     },
+     "MC-B-1": {
+      "seen": [
+       1097
+      ],
+      "right_since": 5
+     }
+    },
+    "stream": "SE"
+   },
+   "out": {
+    "key": "mistake_gone",
+    "param": "MC-A-1"
+   }
+  },
+  {
+   "name": "stream_weekly",
+   "in": {
+    "notes_log": [
+     [
+      1092,
+      "plan_for_stream",
+      "SE"
+     ]
+    ],
+    "stream": "SE"
+   },
+   "out": {
+    "key": "plan_for_stream",
+    "param": "SE"
+   }
+  },
+  {
+   "name": "nothing",
+   "in": {
+    "notes_log": [
+     [
+      1099,
+      "plan_for_stream",
+      "SE"
+     ],
+     [
+      1070,
+      "skill_solid",
+      "B"
+     ]
+    ],
+    "solid_today": [
+     "B"
+    ],
+    "stream": "SE"
+   },
+   "out": null
+  }
+ ],
+ "note_texts_en": {
+  "skill_solid": "You've got {skill} now.",
+  "mistake_gone": "That mistake about {topic} hasn't come back for a week.",
+  "plan_for_stream": "Your plan is built for {stream}."
+ }
+}
