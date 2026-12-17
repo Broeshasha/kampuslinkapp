@@ -105,7 +105,7 @@ void main() {
 
     for (final s in v['sessions'] as List) {
       test('session ${s['name']}', () {
-        final ctx = ctxOf(fx);
+        final ctx = ctxOf(fx, extraCards: (s['extra_cards'] as Map?)?.cast<String, dynamic>());
         final blocks = [for (final b in s['blocks'] as List) PlanBlock.fromJson(b as Map<String, dynamic>)];
         checkScript(ctx, blocks, dbl(s['finish_s']), [for (final a in s['answers'] as List) a as bool],
             s['out'] as Map<String, dynamic>);
@@ -129,7 +129,10 @@ void main() {
     for (final c in v['plans'] as List) {
       test('plan ${c['name']}', () {
         final inp = c['in'] as Map<String, dynamic>;
-        final ctx = ctxOf(fx, speed: dbl(inp['speed']));
+        final ctx = ctxOf(fx,
+            speed: dbl(inp['speed']),
+            today: (inp['today'] as num?)?.toInt(),
+            extraCards: (inp['extra_cards'] as Map?)?.cast<String, dynamic>());
         final plan = buildPlan(
           ctx,
           chosenMinutes: (inp['chosen_minutes'] as num).toInt(),
@@ -146,6 +149,10 @@ void main() {
         expect(got['short'], want['short']);
         near(got['finish_s'], want['finish_s'], 'finish');
         expect(got['bac'], want['bac']);
+        expect(got['bac_mode'], want['bac_mode']);
+        expect(got.keys.toSet(), want.keys.toSet());
+        // round trip (the plan is cached on the phone)
+        expect(DailyPlan.fromJson(got).toJson(), got);
         final wb = want['blocks'] as List;
         final gb = got['blocks'] as List;
         expect(gb.length, wb.length);
@@ -184,11 +191,30 @@ void main() {
             struggling: d['struggling'] as bool, restedToday: d['rested'] as bool);
         expect({'key': key}, d['out'], reason: '$d');
       }
+      for (final r in v['review_share'] as List) {
+        expect(reviewShare((r['due'] as num).toInt()), r['out'], reason: '$r');
+      }
+      for (final o in v['valve_open'] as List) {
+        final h = [for (final x in o['history'] as List) PlanHistory.fromJson({'done_s': 0, ...(x as Map<String, dynamic>)})];
+        expect(valveOpen(h), o['out'], reason: '$o');
+      }
+      for (final b in v['bac_mode'] as List) {
+        expect(inBacMode((b['today'] as num).toInt(), (b['bac_day'] as num?)?.toInt()), b['out'], reason: '$b');
+      }
       final (blocks, s) = extraBlocks();
       expect(s, 300);
       expect(blocks.single.kind, (v['extra_blocks'] as List).single['kind']);
       near(blocks.single.budgetS, (v['extra_blocks'] as List).single['budget_s'], 'extra budget');
     });
+  });
+
+  test('plan params mirror brain_plan.py PARAMS (simulator trials stay off)', () {
+    final p = loadVector('picker.json')['params'] as Map<String, dynamic>;
+    expect(planParams.d5HintFirstDays, p['d5_hint_first_days']);
+    expect(planParams.d5HintFirstN, p['d5_hint_first_n']);
+    expect(planParams.d5FocusMin, p['d5_focus_min']);
+    expect(planParams.newCardsMin, p['new_cards_min']);
+    expect(planParams.targetP, p['target_p']);
   });
 
   group('placement.json', () {

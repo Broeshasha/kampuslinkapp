@@ -14,6 +14,7 @@ void main() {
     expect(bacCapDays, v['cap_days']);
     expect(bacSpreadDays, v['spread_days']);
     expect(bacSpreadMinDays, v['spread_min_days']);
+    expect(bacLastDueDays, v['last_due_days']);
     expect(cap, bac - bacCapDays);
     for (final h in v['hash31'] as List) {
       expect(bacCapHash31(h['in'] as String), h['out']);
@@ -59,7 +60,9 @@ void main() {
       for (var id = 0; id < 30; id++) {
         final d = bacCapDue(id, cap + 50, today, bac);
         if (today >= cap - bacSpreadDays + 1) {
-          expect(d, cap + 50);
+          // inside the window: normal interval, but never after bac - 3 (advisor 17 Dec, evening)
+          expect(d, lessThanOrEqualTo(bac - bacLastDueDays));
+          expect(d, greaterThanOrEqualTo(today + 1 > bac - bacCapDays + 1 ? today + 1 : bac - bacCapDays + 1));
         } else {
           expect(d, lessThanOrEqualTo(cap));
           expect(d, greaterThanOrEqualTo(cap - bacSpreadDays + 1));
@@ -68,5 +71,22 @@ void main() {
       }
     }
     expect(bacCapDue(7, 5000, 1100, null), 5000);
+  });
+
+  test('never a due day after bac - 3 while today is before it; the last 3 days unchanged', () {
+    for (var today = bac - 40; today < bac + 2; today++) {
+      for (var due = today; due < bac + 60; due += 3) {
+        for (final id in [0, 7, 101]) {
+          final d = bacCapDue(id, due, today, bac);
+          expect(d, lessThanOrEqualTo(due));
+          if (today < bac - bacLastDueDays) {
+            expect(d, lessThanOrEqualTo(bac - bacLastDueDays));
+            expect(d, greaterThan(due == today ? today - 1 : today));
+          } else {
+            expect(d, due);
+          }
+        }
+      }
+    }
   });
 }

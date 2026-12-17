@@ -38,6 +38,9 @@ class PlanParams {
     this.shortPlanFraction = 0.6,
     this.extraMinutes = 5,
     this.extraMaxPerDay = 2,
+    this.d5HintFirstDays = 0,
+    this.d5HintFirstN = 4,
+    this.d5FocusMin = 0,
   });
 
   final double targetP;
@@ -63,6 +66,12 @@ class PlanParams {
   final int extraMinutes;
   final int extraMaxPerDay;
 
+  /// Simulator trials (round 3, advisor 17 Dec evening), mirrored from brain_plan.py PARAMS. DEFAULT OFF and not
+  /// implemented in the app (the simulator rejected them): (b) hint first in the first N days, (c) Daily 5 from focus.
+  final int d5HintFirstDays;
+  final int d5HintFirstN;
+  final int d5FocusMin;
+
   PlanParams copyWith({bool? videos, double? hintBelowP, double? hintB}) => PlanParams(
         targetP: targetP,
         easyP: easyP,
@@ -86,6 +95,9 @@ class PlanParams {
         shortPlanFraction: shortPlanFraction,
         extraMinutes: extraMinutes,
         extraMaxPerDay: extraMaxPerDay,
+        d5HintFirstDays: d5HintFirstDays,
+        d5HintFirstN: d5HintFirstN,
+        d5FocusMin: d5FocusMin,
       );
 }
 
@@ -399,6 +411,22 @@ String? skillPriority(PlanCtx ctx, String group, List<String> skills, Map<String
 }
 
 /// Spec 9.5: the item with P closest to target; ties: never/oldest seen, hash31(id|day), id.
+/// Backlog review order: the largest (1 - P) x bac weight first; ties: id.
+(PlanItem, double)? mostForgotten(PlanCtx ctx, Iterable<PlanItem> items, Set<String> used) {
+  (PlanItem, double)? best;
+  List<Object?>? bestKey;
+  for (final it in items) {
+    if (used.contains(it.id)) continue;
+    final p = cardP(ctx.cards[it.id]!, ctx.today, ctx.fsrs);
+    final key = [-rnd((1.0 - p) * ctx.bacW(it.skill ?? ''), 12), it.id];
+    if (bestKey == null || compareKeys(key, bestKey) < 0) {
+      best = (it, p);
+      bestKey = key;
+    }
+  }
+  return best;
+}
+
 (PlanItem, double)? closest(
     PlanCtx ctx, Iterable<PlanItem> items, double target, Set<String> used, double Function(PlanItem) pOf) {
   (PlanItem, double)? best;
@@ -491,6 +519,8 @@ class PlanBlock {
     this.due,
     this.optional = false,
     this.promise,
+    this.order,
+    this.pastPaper = false,
   });
 
   /// daily5 | review | learn | practice | mixed
@@ -503,6 +533,12 @@ class PlanBlock {
   final bool optional;
   final String? promise;
 
+  /// Review blocks on a backlog day: 'forgotten' (most forgotten x bac weight first, advisor 17 Dec evening).
+  final String? order;
+
+  /// Practice blocks in bac mode: the app offers a past bac paper (advisor 17 Dec evening).
+  final bool pastPaper;
+
   Map<String, Object?> toJson() => {
         'kind': kind,
         'budget_s': budgetS,
@@ -512,6 +548,8 @@ class PlanBlock {
         if (kind == 'learn') 'new_cards': newCards,
         if (kind == 'practice') 'optional': optional,
         if (kind == 'practice') 'promise': promise,
+        if (order != null) 'order': order,
+        if (pastPaper) 'past_paper': true,
       };
 
   factory PlanBlock.fromJson(Map<String, dynamic> j) => PlanBlock(
@@ -523,6 +561,8 @@ class PlanBlock {
         due: (j['due'] as num?)?.toInt(),
         optional: j['optional'] as bool? ?? false,
         promise: j['promise'] as String?,
+        order: j['order'] as String?,
+        pastPaper: j['past_paper'] as bool? ?? false,
       );
 }
 
@@ -692,7 +732,7 @@ class PlanSession {
       case 'daily5':
         return null;
       case 'review':
-        return _groupPick('review');
+        return _groupPick('review', forgotten: b.order == 'forgotten');
       case 'learn':
         final s = b.skill!;
         if (ctx.resting.contains(s)) return null;
@@ -749,11 +789,14 @@ class PlanSession {
     return null;
   }
 
-  Pick? _groupPick(String group) {
+  Pick? _groupPick(String group, {bool forgotten = false}) {
     final t = ctx.params.targetP;
     if (group == 'review') {
       final items = [for (final c in ctx.dueCards()) if (ctx.items[c] != null) ctx.items[c]!];
-      final got = closest(ctx, items, t, used, (it) => cardP(ctx.cards[it.id]!, ctx.today, ctx.fsrs));
+      // backlog: the most forgotten x highest bac weight first (advisor 17 Dec, evening)
+      final got = forgotten
+          ? mostForgotten(ctx, items, used)
+          : closest(ctx, items, t, used, (it) => cardP(ctx.cards[it.id]!, ctx.today, ctx.fsrs));
       if (got == null) return null;
       return _pick(got.$1, 'card', 'review', 'due review', got.$2, ctx);
     }

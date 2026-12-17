@@ -25,7 +25,14 @@ Map<String, SkillRating> statesOf(Map<String, dynamic> j) => {
         ),
     };
 
-PlanCtx ctxOf(Map<String, dynamic> fx, {double speed = 1.0, PlanParams params = planParams, double priorFallback = 0.0}) {
+/// [today]: another day than the fixture's (bac mode cases); [extraCards]: more reviewed cards {id: card}
+/// (make_plan_vectors.py make_ctx).
+PlanCtx ctxOf(Map<String, dynamic> fx,
+    {double speed = 1.0,
+    PlanParams params = planParams,
+    double priorFallback = 0.0,
+    int? today,
+    Map<String, dynamic>? extraCards}) {
   final skills = [
     for (final s in fx['skills'] as List)
       PlanSkill(
@@ -37,7 +44,7 @@ PlanCtx ctxOf(Map<String, dynamic> fx, {double speed = 1.0, PlanParams params = 
       ),
   ];
   final cards = <String, FsrsCard>{
-    for (final e in (fx['cards'] as Map<String, dynamic>).entries)
+    for (final e in {...(fx['cards'] as Map<String, dynamic>), ...?extraCards}.entries)
       e.key: FsrsCard(
         id: 0,
         s: dbl(e.value['s']),
@@ -53,7 +60,7 @@ PlanCtx ctxOf(Map<String, dynamic> fx, {double speed = 1.0, PlanParams params = 
     items: [for (final i in fx['items'] as List) itemOf(i as Map<String, dynamic>)],
     states: statesOf(fx['states'] as Map<String, dynamic>),
     cards: cards,
-    today: (fx['today'] as num).toInt(),
+    today: today ?? (fx['today'] as num).toInt(),
     bacPoints: {
       for (final e in (fx['bac_frequency'] as Map<String, dynamic>).entries) e.key: dbl(e.value['points']),
     },

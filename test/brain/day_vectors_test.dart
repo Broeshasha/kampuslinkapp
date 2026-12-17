@@ -16,9 +16,30 @@ void main() {
   final coefs = [for (final c in v['coefs'] as List) (c[0] as String, dbl(c[1]))];
   final bacSubjects = v['bac_subjects'] as Map<String, dynamic>;
 
-  List<DayModule> mods([double speed = 1.0]) => [
-        for (final (m, c) in coefs) (module: m, ctx: ctxOf(fxs[m] as Map<String, dynamic>, speed: speed), coef: c),
-      ];
+  /// make_plan_vectors.py extra_due: 8 more cards due yesterday (11 due with the fixture's 3).
+  Map<String, dynamic> extraDue(String prefix, int today) => {
+        for (final i in ['D/c0', 'D/c1', 'D/c2', 'E/c0', 'E/c1', 'E/c2', 'F/c0', 'F/c1'])
+          '$prefix$i': {
+            'id': '$prefix$i', 's': 4.0, 'd': 5.0, 'due': today - 1, 'last': today - 5, 'reps': 2, 'lapses': 0,
+          },
+      };
+
+  List<DayModule> mods([double speed = 1.0, int? today, bool extra = false]) {
+    const pre = {'m1': '', 'm2': 'Y'};
+    return [
+      for (final (m, c) in coefs)
+        (
+          module: m,
+          ctx: ctxOf(fxs[m] as Map<String, dynamic>,
+              speed: speed,
+              today: today,
+              extraCards: extra && pre.containsKey(m)
+                  ? extraDue(pre[m]!, ((fxs[m] as Map<String, dynamic>)['today'] as num).toInt())
+                  : null),
+          coef: c
+        ),
+    ];
+  }
 
   Map<String, double> credit(Object? j) =>
       {for (final e in ((j as Map?) ?? const {}).entries) e.key as String: dbl(e.value)};
@@ -35,6 +56,13 @@ void main() {
     (v['placement_official'] as Map).forEach((stream, want) {
       expect(placementAllocate(subjectCoefs(bacSubjects, stream as String)), want, reason: stream);
     });
+  });
+
+  test('day modules: official first, every other stream module with weight 1', () {
+    for (final c in v['day_modules'] as List) {
+      final got = dayModules(bacSubjects, c['stream'] as String, [for (final i in c['ids'] as List) (i as num).toInt()]);
+      expect([for (final m in got) [m.module, m.subject, m.coef]], c['out'], reason: '$c');
+    }
   });
 
   test('module needs', () {
@@ -54,7 +82,8 @@ void main() {
     test('day ${d['name']}', () {
       final inp = d['in'] as Map<String, dynamic>;
       final plan = buildDayPlan(
-        mods(inp['speed'] == null ? 1.0 : dbl(inp['speed'])),
+        mods(inp['speed'] == null ? 1.0 : dbl(inp['speed']), (inp['today'] as num?)?.toInt(),
+            inp['extra_cards'] as bool? ?? false),
         chosenMinutes: (inp['chosen_minutes'] as num).toInt(),
         history: [for (final h in (inp['history'] as List? ?? const [])) PlanHistory.fromJson(h as Map<String, dynamic>)],
         daily5: inp['daily5'] == null ? null : [for (final x in inp['daily5'] as List) (x[0] as String, x[1] as String)],
@@ -65,6 +94,12 @@ void main() {
       expect(got['minutes'], want['minutes']);
       expect(got['short'], want['short']);
       expect(got['focus'], want['focus']);
+      expect(got['focus2'], want['focus2']);
+      expect(got['bac_mode'], want['bac_mode']);
+      expect(got.keys.toSet(), want.keys.toSet());
+      final fc = focusCredit(plan);
+      expect(fc.keys.toSet(), (d['focus_credit'] as Map).keys.toSet());
+      fc.forEach((k, s) => near(s, (d['focus_credit'] as Map)[k], 'focus credit $k'));
       near(got['finish_s'], want['finish_s'], 'finish');
       final ws = want['segments'] as List;
       final gs = got['segments'] as List;

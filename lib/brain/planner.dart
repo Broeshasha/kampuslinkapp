@@ -84,19 +84,61 @@ List<String> orderGamePool(List<PlanItem> pool, Map<String, SkillRating> states,
 // ---------------------------------------------------------------------------
 
 class PlanHistory {
-  const PlanHistory({this.day, required this.doneS, this.quit = false, this.short = false});
+  const PlanHistory({this.day, required this.doneS, this.quit = false, this.short = false, this.newCards});
   final int? day;
   final double doneS;
   final bool quit;
   final bool short;
 
-  Map<String, Object?> toJson() => {'day': day, 'done_s': doneS, 'quit': quit, 'short': short};
+  /// New cards learned that day ("new"; null on old entries: they never open the safety valve).
+  final int? newCards;
+
+  Map<String, Object?> toJson() =>
+      {'day': day, 'done_s': doneS, 'quit': quit, 'short': short, if (newCards != null) 'new': newCards};
   factory PlanHistory.fromJson(Map<String, dynamic> j) => PlanHistory(
         day: (j['day'] as num?)?.toInt(),
         doneS: (j['done_s'] as num).toDouble(),
         quit: j['quit'] as bool? ?? false,
         short: j['short'] as bool? ?? false,
+        newCards: (j['new'] as num?)?.toInt(),
       );
+}
+
+/// Advisor 17 Dec (evening): the last 2 weeks (from bac day - 14) = bac mode.
+const int bacModeDays = 14;
+
+/// Due reviews take at most 0.40 x B ...
+const double reviewShareNormal = 0.40;
+
+/// ... 0.50 x B when more than 10 cards are due.
+const double reviewShareMany = 0.50;
+const int reviewManyDue = 10;
+
+/// Backlog safety valve: 0 new cards on the last 3 study days -> 1 new card per plan.
+const int valveDays = 3;
+
+/// A full-day plan of 30 minutes or more has 2 focus modules.
+const int twoFocusMinutes = 30;
+
+/// A stream module without an official coefficient: weight 1 (never 0).
+const double defaultCoef = 1.0;
+
+/// Bac mode = bac day - 14 <= today <= bac day: reviews + Daily 5 + optional past-paper practice, no new cards.
+bool inBacMode(int today, int? bacDay) => bacDay != null && bacDay - bacModeDays <= today && today <= bacDay;
+
+double reviewShare(int dueCount) => dueCount > reviewManyDue ? reviewShareMany : reviewShareNormal;
+
+/// The student learned 0 new cards on each of the last 3 study days (an entry without "new" does not count).
+bool valveOpen(List<PlanHistory> history) {
+  if (history.length < valveDays) return false;
+  return history.sublist(history.length - valveDays).every((h) => (h.newCards ?? 1) == 0);
+}
+
+/// New cards for a learn block: max(2, minutes ~/ 3) (over 2 focus modules: max(2, minutes ~/ 6)); none while the due
+/// reviews do not fit (backlog first), except 1 when the safety valve is open.
+int newCardCount(int minutes, bool backlog, List<PlanHistory> history, [PlanParams params = planParams, int split = 1]) {
+  if (backlog) return valveOpen(history) ? 1 : 0;
+  return math.max(params.newCardsMin, minutes ~/ (3 * split));
 }
 
 /// Spec 10.3: chosen minutes, or a shorter plan after quits / short plans. Returns (minutes, short).
@@ -113,25 +155,43 @@ class PlanHistory {
 }
 
 class BacLine {
-  const BacLine({required this.weeks, required this.estimate});
+  const BacLine({required this.weeks, required this.estimate, this.bacMode = false});
   final int weeks;
   final bool estimate;
-  Map<String, Object?> toJson() => {'key': 'bac_weeks', 'weeks': weeks, 'estimate': estimate};
+
+  /// Bac mode (the last 2 weeks): a calm line with NO number (key 'bac_mode'); [weeks] is then 0 and unused.
+  final bool bacMode;
+  String get key => bacMode ? 'bac_mode' : 'bac_weeks';
+  Map<String, Object?> toJson() =>
+      bacMode ? {'key': 'bac_mode', 'estimate': estimate} : {'key': 'bac_weeks', 'weeks': weeks, 'estimate': estimate};
+  factory BacLine.fromJson(Map<String, dynamic> j) => BacLine(
+      weeks: (j['weeks'] as num?)?.toInt() ?? 0,
+      estimate: j['estimate'] as bool? ?? true,
+      bacMode: j['key'] == 'bac_mode');
 }
 
-/// Spec 10.6: the plan card's calm bac line, in weeks. Null when hidden or past.
+/// Spec 10.6: the plan card's calm bac line, in weeks. Null when hidden or past. In bac mode: a calm line with no
+/// number (no countdown pressure, advisor 17 Dec evening); still hideable.
 BacLine? bacLine(int today, int? bacDay, {bool isEstimate = true, bool hide = false}) {
   if (hide || bacDay == null || bacDay < today) return null;
+  if (inBacMode(today, bacDay)) return BacLine(weeks: 0, estimate: isEstimate, bacMode: true);
   return BacLine(weeks: roundHalfUp((bacDay - today) / 7.0), estimate: isEstimate);
 }
 
 class DailyPlan {
-  const DailyPlan({required this.minutes, required this.short, required this.finishS, required this.blocks, this.bac});
+  const DailyPlan(
+      {required this.minutes,
+      required this.short,
+      required this.finishS,
+      required this.blocks,
+      this.bac,
+      this.bacMode = false});
   final int minutes;
   final bool short;
   final double finishS;
   final List<PlanBlock> blocks;
   final BacLine? bac;
+  final bool bacMode;
 
   Map<String, Object?> toJson() => {
         'minutes': minutes,
@@ -139,6 +199,7 @@ class DailyPlan {
         'finish_s': finishS,
         'blocks': [for (final b in blocks) b.toJson()],
         'bac': bac?.toJson(),
+        if (bacMode) 'bac_mode': true,
       };
 
   factory DailyPlan.fromJson(Map<String, dynamic> j) => DailyPlan(
@@ -146,11 +207,8 @@ class DailyPlan {
         short: j['short'] as bool? ?? false,
         finishS: (j['finish_s'] as num).toDouble(),
         blocks: [for (final b in (j['blocks'] as List? ?? const [])) PlanBlock.fromJson((b as Map).cast<String, dynamic>())],
-        bac: j['bac'] == null
-            ? null
-            : BacLine(
-                weeks: ((j['bac'] as Map)['weeks'] as num).toInt(),
-                estimate: (j['bac'] as Map)['estimate'] as bool? ?? true),
+        bac: j['bac'] == null ? null : BacLine.fromJson((j['bac'] as Map).cast<String, dynamic>()),
+        bacMode: j['bac_mode'] as bool? ?? false,
       );
 }
 
@@ -182,23 +240,26 @@ DailyPlan buildPlan(
     blocks.add(PlanBlock(kind: 'daily5', budgetS: rnd(est, 3), items: List.of(daily5)));
     usedS += est;
   }
+  final bacMode = inBacMode(ctx.today, ctx.bacDay);
   final due = ctx.dueCards();
   var dueEst = 0.0;
   for (final c in due) {
     final it = ctx.items[c];
     if (it != null) dueEst += estSeconds(it, ctx.speed, prm);
   }
-  final rev = math.min(math.min(dueEst, 0.40 * bb), math.max(0.0, bb - usedS));
+  final rev = math.min(math.min(dueEst, reviewShare(due.length) * bb), math.max(0.0, bb - usedS));
+  final backlog = dueEst > rev + 1e-9;
   if (rev > 0) {
-    blocks.add(PlanBlock(kind: 'review', budgetS: rnd(rev, 3), due: due.length));
+    // backlog: most forgotten x bac weight first (advisor 17 Dec, evening)
+    blocks.add(PlanBlock(kind: 'review', budgetS: rnd(rev, 3), due: due.length, order: backlog ? 'forgotten' : null));
     usedS += rev;
   }
-  final s = ctx.learnSkill();
+  final s = bacMode ? null : ctx.learnSkill();
   if (s != null) {
     final learn = math.min(0.30 * bb, math.max(0.0, bb - usedS));
     if (learn >= 60) {
-      // no new cards while the due reviews do not fit in today's review block (backlog first, advisor 17 Dec)
-      final k = dueEst <= rev + 1e-9 ? math.max(prm.newCardsMin, minutes ~/ 3) : 0;
+      // no new cards while the due reviews do not fit in today's review block (backlog first, safety valve)
+      final k = newCardCount(minutes, backlog, history, prm);
       blocks.add(PlanBlock(
           kind: 'learn', budgetS: rnd(learn, 3), skill: s, newCards: [for (final c in ctx.newCards(s).take(k)) c.id]));
       usedS += learn;
@@ -206,7 +267,7 @@ DailyPlan buildPlan(
   }
   final rest = bb - usedS;
   if (rest >= 60) {
-    blocks.add(PlanBlock(kind: 'practice', budgetS: rnd(rest, 3), optional: true, promise: promise));
+    blocks.add(PlanBlock(kind: 'practice', budgetS: rnd(rest, 3), optional: true, promise: promise, pastPaper: bacMode));
   }
   return DailyPlan(
     minutes: minutes,
@@ -214,6 +275,7 @@ DailyPlan buildPlan(
     finishS: bb,
     blocks: blocks,
     bac: bacLine(ctx.today, ctx.bacDay, isEstimate: bacIsEstimate, hide: hideBac),
+    bacMode: bacMode,
   );
 }
 
@@ -281,6 +343,18 @@ List<StreamModule> streamModules(Map<String, dynamic> bacSubjects, String stream
     for (final id in mods) {
       out.add((module: id, subject: m['key'] as String, coef: coef / mods.length));
     }
+  }
+  return out;
+}
+
+/// The full day's modules (advisor 17 Dec, evening): the official ones ([streamModules]) in stream order, then every
+/// other module of the student's stream with weight [defaultCoef] (1, never 0, so no subject vanishes until its official
+/// coefficient is in). A module without an official subject is its own subject, key "m<id>".
+List<StreamModule> dayModules(Map<String, dynamic> bacSubjects, String stream, [Iterable<int> streamModuleIds = const []]) {
+  final out = streamModules(bacSubjects, stream);
+  final have = {for (final m in out) m.module};
+  for (final m in streamModuleIds) {
+    if (have.add(m)) out.add((module: m, subject: 'm$m', coef: defaultCoef));
   }
   return out;
 }
@@ -358,12 +432,23 @@ class DaySegment {
 }
 
 class DayPlan {
-  const DayPlan({required this.minutes, required this.short, required this.finishS, this.focus, required this.segments});
+  const DayPlan(
+      {required this.minutes,
+      required this.short,
+      required this.finishS,
+      this.focus,
+      this.focus2,
+      required this.segments,
+      this.bacMode = false});
   final int minutes;
   final bool short;
   final double finishS;
   final String? focus;
+
+  /// The second focus module (plans of 30 minutes or more, advisor 17 Dec evening).
+  final String? focus2;
   final List<DaySegment> segments;
+  final bool bacMode;
 
   Map<String, Object?> toJson() => {
         'minutes': minutes,
@@ -371,6 +456,8 @@ class DayPlan {
         'finish_s': finishS,
         'focus': focus,
         'segments': [for (final s in segments) s.toJson()],
+        if (focus2 != null) 'focus2': focus2,
+        if (bacMode) 'bac_mode': true,
       };
 
   factory DayPlan.fromJson(Map<String, dynamic> j) => DayPlan(
@@ -378,16 +465,25 @@ class DayPlan {
         short: j['short'] as bool? ?? false,
         finishS: (j['finish_s'] as num).toDouble(),
         focus: j['focus'] as String?,
+        focus2: j['focus2'] as String?,
         segments: [
           for (final s in (j['segments'] as List? ?? const [])) DaySegment.fromJson((s as Map).cast<String, dynamic>()),
         ],
+        bacMode: j['bac_mode'] as bool? ?? false,
       );
+}
+
+/// The day's focus credit (spec 10.7): the finish line split over the plan's focus modules: {module: seconds}.
+Map<String, double> focusCredit(DayPlan plan) {
+  final fs = [if (plan.focus != null) plan.focus!, if (plan.focus2 != null) plan.focus2!];
+  return {for (final f in fs) f: plan.finishS / fs.length};
 }
 
 /// Spec 10.7: one plan across the stream's modules ([mods] in stream order). [daily5]: (module, item id) of the
 /// personal stream Daily 5, easiest first. Segments run in order, each a [PlanSession] of its module ([daySession]):
-/// Daily 5 items (grouped by module, first appearance), due reviews of EVERY module (0.40 x B together, shared by
-/// due time), then the focus module's learn + practice.
+/// Daily 5 items (grouped by module, first appearance), due reviews of EVERY module (0.40 x B together, 0.50 when more
+/// than 10 are due; shared by due time), then the focus module's learn + practice (2 focus modules when the plan is 30
+/// minutes or more; bac mode: no learn block, past-paper practice).
 DayPlan buildDayPlan(
   List<DayModule> mods, {
   int chosenMinutes = defaultMinutes,
@@ -429,56 +525,94 @@ DayPlan buildDayPlan(
       usedS += est * scale;
     }
   }
+  final first = mods.isEmpty ? null : mods.first.ctx;
+  final bacMode = first != null && inBacMode(first.today, first.bacDay);
   final dueEst = <String, double>{};
+  var dueN = 0;
   for (final m in mods) {
     var e = 0.0;
-    for (final c in m.ctx.dueCards()) {
+    final dc = m.ctx.dueCards();
+    for (final c in dc) {
       e += estOf(m.module, c);
     }
     if (e > 0) dueEst[m.module] = e;
+    dueN += dc.length;
   }
   var tot = 0.0;
   for (final e in dueEst.values) {
     tot += e;
   }
-  final rev = math.min(math.min(tot, 0.40 * bb), math.max(0.0, bb - usedS));
+  final rev = math.min(math.min(tot, reviewShare(dueN) * bb), math.max(0.0, bb - usedS));
+  final backlog = tot > rev + 1e-9;
   if (rev > 0) {
     for (final m in mods) {
       final e = dueEst[m.module];
       if (e == null) continue;
-      // rounded DOWN to 3 decimals so the review blocks together never exceed 0.40 x B
+      // rounded DOWN to 3 decimals so the review blocks together never exceed the review share x B
       segs.add(DaySegment(module: m.module, blocks: [
-        PlanBlock(kind: 'review', budgetS: (rev * e / tot * 1000).floorToDouble() / 1000, due: m.ctx.dueCards().length),
+        PlanBlock(
+            kind: 'review',
+            budgetS: (rev * e / tot * 1000).floorToDouble() / 1000,
+            due: m.ctx.dueCards().length,
+            order: backlog ? 'forgotten' : null),
       ]));
     }
     usedS += rev;
   }
-  final focus = chooseFocus(mods, focusS, bb);
-  if (focus != null) {
-    final ctx = ctxs[focus]!;
+  // 1 focus module; 2 when the plan is 30 minutes or more (advisor 17 Dec, evening). Each of 2 gets half the focus
+  // credit (B / 2), half the learn share (0.15 x B) and half of the rest as optional practice.
+  final nFocus = minutes >= twoFocusMinutes ? 2 : 1;
+  final fs = Map<String, double>.of(focusS);
+  final focuses = <String>[];
+  for (var i = 0; i < nFocus; i++) {
+    final f = chooseFocus(mods, fs, bb / nFocus, exclude: focuses.toSet());
+    if (f == null) break;
+    focuses.add(f);
+    fs[f] = (fs[f] ?? 0.0) + bb / nFocus;
+  }
+  final learned = <(String, List<PlanBlock>)>[];
+  for (var i = 0; i < focuses.length; i++) {
+    final f = focuses[i];
+    final ctx = ctxs[f]!;
     final blocks = <PlanBlock>[];
-    final s = ctx.learnSkill();
+    final s = bacMode ? null : ctx.learnSkill();
     if (s != null) {
-      final learn = math.min(0.30 * bb, math.max(0.0, bb - usedS));
+      final learn = math.min(0.30 * bb / focuses.length, math.max(0.0, bb - usedS));
       if (learn >= 60) {
-        // no new cards while the stream's due reviews do not fit in today's review blocks (backlog first)
-        final k = tot <= rev + 1e-9 ? math.max(params.newCardsMin, minutes ~/ 3) : 0;
+        // no new cards while the stream's due reviews do not fit (backlog first; safety valve: 1 card)
+        var k = newCardCount(minutes, backlog, history, params, focuses.length);
+        if (backlog && i > 0) k = 0; // the valve gives ONE new card per plan, to the first focus module
         blocks.add(PlanBlock(
             kind: 'learn', budgetS: rnd(learn, 3), skill: s, newCards: [for (final c in ctx.newCards(s).take(k)) c.id]));
         usedS += learn;
       }
     }
-    final rest = bb - usedS;
-    if (rest >= 60) {
+    learned.add((f, blocks));
+  }
+  final rest = bb - usedS;
+  for (var i = 0; i < learned.length; i++) {
+    final (f, blocks) = learned[i];
+    final ctx = ctxs[f]!;
+    final n = learned.length;
+    final part = i < n - 1 ? rest / n : rest - rest / n * (n - 1);
+    if (part >= 60) {
       blocks.add(PlanBlock(
           kind: 'practice',
-          budgetS: rnd(rest, 3),
+          budgetS: rnd(part, 3),
           optional: true,
-          promise: promise != null && ctx.skillInfo.containsKey(promise) ? promise : null));
+          promise: promise != null && ctx.skillInfo.containsKey(promise) ? promise : null,
+          pastPaper: bacMode));
     }
-    if (blocks.isNotEmpty) segs.add(DaySegment(module: focus, blocks: blocks, focus: true));
+    if (blocks.isNotEmpty) segs.add(DaySegment(module: f, blocks: blocks, focus: true));
   }
-  return DayPlan(minutes: minutes, short: short, finishS: bb, focus: focus, segments: segs);
+  return DayPlan(
+      minutes: minutes,
+      short: short,
+      finishS: bb,
+      focus: focuses.isEmpty ? null : focuses.first,
+      focus2: focuses.length > 1 ? focuses[1] : null,
+      segments: segs,
+      bacMode: bacMode);
 }
 
 /// A [PlanSession] for one segment of the day plan, with the day's time left as its finish line. The LAST segment's
@@ -501,7 +635,9 @@ PlanSession daySession(PlanCtx ctx, DaySegment segment, double elapsedS, double 
         newCards: b.newCards,
         due: b.due,
         optional: b.optional,
-        promise: b.promise);
+        promise: b.promise,
+        order: b.order,
+        pastPaper: b.pastPaper);
   }
   final k = ctx.params.safeAfterMisses;
   return PlanSession(ctx, blocks, left, carry: carry.length > k ? carry.sublist(carry.length - k) : carry);
