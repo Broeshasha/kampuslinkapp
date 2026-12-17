@@ -52,6 +52,17 @@ class BrainStrings {
   // "About 23 weeks to the bac"
   String bacWeeks(int w) => _t('حوالي $w أسبوعًا قبل البكالوريا', 'Environ $w semaines avant le bac', 'About $w weeks to the bac');
 
+  // Bac mode (the last 2 weeks, advisor 17 Dec evening): "Bac time: reviews and calm practice."
+  // Calm, NO number: never a countdown, a number of days or pressure.
+  String get bacMode => _t(
+    'وقت البكالوريا: مراجعة وتمرّن بهدوء.',
+    'C’est le moment du bac : révisions et entraînement au calme.',
+    'Bac time: reviews and calm practice.',
+  );
+
+  // "Practise a past bac paper" (bac mode, optional: opens the module's past papers)
+  String get pastPaper => _t('تمرّن على موضوع بكالوريا سابق', 'S’entraîner sur un sujet du bac', 'Practise a past bac paper');
+
   // "(estimated date, 2027)"
   String get bacEstimate => _t('(تاريخ تقديري، 2027)', '(date estimée, 2027)', '(estimated date, 2027)');
 

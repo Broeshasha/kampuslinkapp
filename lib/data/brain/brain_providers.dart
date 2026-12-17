@@ -21,8 +21,8 @@ final brainProvider = Provider<Brain>(
     enabled: () => ref.read(brainEnabledProvider),
     online: () => ref.read(isOnlineProvider),
     now: ref.watch(brainClockProvider),
-    // the bac cap (spec 3.2) uses app_config.bac_date; no date = no cap
-    bacDay: () => brainBacDayOf(ref.read(catalogValueProvider)?.config ?? const {}).day,
+    // the bac cap (spec 3.2) uses the brain's bac_date, else app_config.bac_date; no date = no cap
+    bacDay: () => brainBacDayOf(ref.read(catalogValueProvider)?.config ?? const {}, ref.read(brainSwitchProvider)).day,
   ),
 );
 

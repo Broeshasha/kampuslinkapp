@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../brain/plan_core.dart';
-import '../../brain/planner.dart' show DaySegment, daySession, doneLine, extraAllowed, extraBlocks;
+import '../../brain/planner.dart' show DaySegment, daySession, doneLine, extraAllowed, extraBlocks, focusCredit;
 import '../../brain/recap_notes.dart' show pickNote;
 import '../../brain/skill_levels.dart' show SkillLevelName;
 import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_plan_data.dart';
 import '../../data/brain/brain_plan_service.dart';
 import '../../data/brain/brain_providers.dart' show brainProvider;
+import '../../data/assess/assess_providers.dart' show examIndexProvider;
 import '../../data/brain/brain_service.dart' show BrainSource;
 import '../../data/learning/learning_providers.dart' show quizRepositoryProvider;
 import '../../data/learning/quiz_repository.dart' show QuizQuestion;
@@ -19,6 +20,7 @@ import '../../data/lessons/lesson_content.dart' show pickLanguage;
 import '../../data/providers.dart' show appDatabaseProvider, outboxRepositoryProvider, progressRepositoryProvider;
 import '../../ui/celebration_burst.dart';
 import '../../ui/fhemt/tokens.dart';
+import '../assess/exam_pages.dart' show ExamListPage;
 import '../home/flash_card.dart';
 import '../home/quick_question_card.dart';
 import 'brain_strings.dart';
@@ -176,19 +178,27 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
   /// Today's done seconds go to the plan history (spec 10.3) once: [total] =
   /// all seconds of this page so far, only the part not yet recorded is added.
   double _recordedS = 0;
+
+  /// New cards learned in this page (learn-block cards answered) / already
+  /// recorded: the history's "new" (backlog safety valve, advisor 17 Dec evening).
+  int _newLearned = 0, _newRecorded = 0;
   void _record(BrainPlanState st, double total, {required bool quit}) {
     final add = total - _recordedS;
     if (add <= 0) return;
-    st.recordSession(_svc.today, add, quit: quit, short: _short);
+    st.recordSession(_svc.today, add, quit: quit, short: _short, newCards: _newLearned - _newRecorded);
     _recordedS = total;
+    _newRecorded = _newLearned;
   }
 
-  /// The plan's focus credit (spec 10.7): its PLANNED finish line, once a day.
+  /// The plan's focus credit (spec 10.7): its PLANNED finish line, once a day,
+  /// split over its focus modules (2 when the plan is 30 minutes or more).
   void _logFocus(BrainPlanState st) {
-    final p = _plan;
-    final focus = int.tryParse(p?.dayPlan?.focus ?? '');
-    if (_extraMode || p == null || focus == null) return;
-    st.logFocus(_svc.today, focus, p.dayPlan!.finishS);
+    final day = _plan?.dayPlan;
+    if (_extraMode || day == null) return;
+    st.logPlanFocus(_svc.today, {
+      for (final e in focusCredit(day).entries)
+        if (int.tryParse(e.key) case final int m) m: e.value,
+    });
   }
 
   String get _lang => BrainStrings.of(context).lang;
@@ -322,6 +332,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     final ms = _clock.elapsedMilliseconds;
     ses.record(pk, correct: knew, timeMs: ms);
     _answered1(knew);
+    if (pk.group == 'learn') _newLearned++; // a new card of the learn block
     final id = itemNumber(pk.item);
     if (id != null) {
       unawaited(ref.read(progressRepositoryProvider).reviewCard(id, correct: knew, timeMs: ms, source: BrainSource.plan));
@@ -508,7 +519,24 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     final b = BrainStrings.of(context);
     final pk = _pick!;
     final run = _run!;
+    // bac mode (advisor 17 Dec evening): the optional practice offers ONE
+    // button to the module's past bac papers, only when it has some
+    final pastPaper = !_extraMode &&
+        (_ses?.currentBlock?.pastPaper ?? false) &&
+        (ref.watch(examIndexProvider(_module)).value?.isNotEmpty ?? false);
     final top = <Widget>[
+      if (pastPaper)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(KSpace.lg, 0, KSpace.lg, KSpace.sm),
+          child: OutlinedButton.icon(
+            key: const ValueKey('brain-past-paper'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+            icon: const Icon(Icons.assignment_outlined, size: 18),
+            label: Text(b.pastPaper),
+            onPressed: () => Navigator.of(context, rootNavigator: true)
+                .push<void>(MaterialPageRoute(builder: (_) => ExamListPage(moduleId: _module))),
+          ),
+        ),
       if (_restNote != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(KSpace.lg, 0, KSpace.lg, KSpace.sm),

@@ -17,13 +17,29 @@ import '../providers.dart' show kampusApiProvider;
 /// While off the app behaves exactly as before (Leitner boxes, no brain
 /// writes, no brain calls other than this daily check).
 
-/// The bac day for the brain (spec 3.2, 10.6): app_config.bac_date (the same
-/// founder setting as the "about N weeks" line) as a brain day; [estimate] =
-/// app_config.bac_date_confirmed is not true. day null = no date (no bac cap,
-/// no bac line).
-({int? day, bool estimate}) brainBacDayOf(Map<String, dynamic> config) {
-  final at = DateTime.tryParse('${config['bac_date'] ?? ''}');
-  return (day: at == null ? null : brainDayOf(at), estimate: config['bac_date_confirmed'] != true);
+/// The bac day for the brain (spec 3.2, 10.6): the brain's own bac_date
+/// (brain_config(), SQL 164) when set, else app_config.bac_date (the same
+/// founder setting as the "about N weeks" line), as a brain day; [estimate] =
+/// its bac_date_confirmed is not true. day null = no date (no bac cap, no bac
+/// line).
+({int? day, bool estimate}) brainBacDayOf(Map<String, dynamic> config, [BrainConfig? brain]) {
+  final c = brainBacConfig(config, brain);
+  final at = DateTime.tryParse('${c['bac_date'] ?? ''}');
+  return (day: at == null ? null : brainDayOf(at), estimate: c['bac_date_confirmed'] != true);
+}
+
+/// app_config with the brain's own bac settings on top (spec 18.0, SQL 164):
+/// brain_config's bac_subjects (official coefficients) when set, else
+/// app_config's; brain_config's bac_date (with its bac_date_confirmed) when
+/// set, else app_config's. app_config itself is never written for the brain.
+Map<String, dynamic> brainBacConfig(Map<String, dynamic> config, BrainConfig? brain) {
+  if (brain == null || (brain.bacSubjects == null && brain.bacDate == null)) return config;
+  return {
+    ...config,
+    if (brain.bacSubjects != null) 'bac_subjects': brain.bacSubjects,
+    if (brain.bacDate != null) 'bac_date': brain.bacDate,
+    if (brain.bacDate != null) 'bac_date_confirmed': brain.bacDateConfirmed == true,
+  };
 }
 
 /// One answer of brain_config() (+ when it was asked, for which account).
@@ -34,9 +50,18 @@ class BrainConfig {
     this.userId,
     this.at,
     this.error,
+    this.bacSubjects,
+    this.bacDate,
+    this.bacDateConfirmed,
   });
 
   static const off = BrainConfig();
+
+  /// The brain's own bac settings (brain_settings via brain_config(), SQL 164).
+  /// null = not set there (the app then uses app_config).
+  final Map<String, dynamic>? bacSubjects;
+  final String? bacDate;
+  final bool? bacDateConfirmed;
 
   final bool enabled;
   final String mode;
@@ -51,8 +76,12 @@ class BrainConfig {
     'mode': mode,
     'uid': userId,
     'at': at?.toUtc().toIso8601String(),
+    if (bacSubjects != null) 'bac_subjects': bacSubjects,
+    if (bacDate != null) 'bac_date': bacDate,
+    if (bacDateConfirmed != null) 'bac_date_confirmed': bacDateConfirmed,
   };
 
+  /// A cached copy (older copies without the bac keys still load: null).
   static BrainConfig? fromJson(Object? v) {
     if (v is! Map) return null;
     return BrainConfig(
@@ -60,16 +89,42 @@ class BrainConfig {
       mode: '${v['mode'] ?? 'off'}',
       userId: v['uid'] as String?,
       at: DateTime.tryParse('${v['at'] ?? ''}'),
+      bacSubjects: _subjectsOf(v['bac_subjects']),
+      bacDate: _dateOf(v['bac_date']),
+      bacDateConfirmed: v['bac_date_confirmed'] is bool ? v['bac_date_confirmed'] as bool : null,
     );
   }
 
-  /// The server's answer {ok, enabled, mode} -> a config (anything else = off).
+  /// The server's answer {ok, enabled, mode, bac_subjects?, bac_date?,
+  /// bac_date_confirmed?} -> a config (anything else = off; missing bac keys = null).
   static BrainConfig fromAnswer(Map<String, dynamic> r, String userId, DateTime now) => BrainConfig(
     enabled: r['ok'] == true && r['enabled'] == true,
     mode: '${r['mode'] ?? 'off'}',
     userId: userId,
     at: now,
+    bacSubjects: _subjectsOf(r['bac_subjects']),
+    bacDate: _dateOf(r['bac_date']),
+    bacDateConfirmed: r['bac_date_confirmed'] is bool ? r['bac_date_confirmed'] as bool : null,
   );
+
+  BrainConfig withError(String error) => BrainConfig(
+    enabled: enabled,
+    mode: mode,
+    userId: userId,
+    at: at,
+    error: error,
+    bacSubjects: bacSubjects,
+    bacDate: bacDate,
+    bacDateConfirmed: bacDateConfirmed,
+  );
+
+  static Map<String, dynamic>? _subjectsOf(Object? v) => v is Map && v.isNotEmpty ? Map<String, dynamic>.from(v) : null;
+
+  /// A date the app can read, else null.
+  static String? _dateOf(Object? v) {
+    final s = v is String ? v.trim() : '';
+    return s.isNotEmpty && DateTime.tryParse(s) != null ? s : null;
+  }
 }
 
 const brainConfigKey = 'brain_config_v1';
@@ -135,7 +190,7 @@ class BrainSwitch extends Notifier<BrainConfig> {
       appLog.info('brain_config offline: $error');
       _failedAt = _now();
       if (ref.mounted && state.userId == uid) {
-        state = BrainConfig(enabled: state.enabled, mode: state.mode, userId: uid, at: state.at, error: '$error');
+        state = state.withError('$error');
       }
       return state;
     } finally {

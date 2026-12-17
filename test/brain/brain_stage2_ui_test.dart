@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kampuslink/brain/box_migration.dart' show brainDayOf;
 import 'package:kampuslink/brain/placement.dart';
 import 'package:kampuslink/brain/plan_core.dart';
 import 'package:kampuslink/brain/planner.dart';
@@ -31,7 +32,8 @@ Widget host(Widget child, {bool brainOn = false}) => ProviderScope(
       ),
     );
 
-PlanCardState cardState({bool done = false, int extras = 0}) => PlanCardState(
+PlanCardState cardState({bool done = false, int extras = 0, BacLine bac = const BacLine(weeks: 24, estimate: true)}) =>
+    PlanCardState(
       plan: TodayPlan(
         day: 100,
         moduleId: 3013,
@@ -40,7 +42,7 @@ PlanCardState cardState({bool done = false, int extras = 0}) => PlanCardState(
           short: false,
           finishS: 900,
           blocks: [PlanBlock(kind: 'review', budgetS: 300), PlanBlock(kind: 'practice', budgetS: 600)],
-          bac: const BacLine(weeks: 24, estimate: true),
+          bac: bac,
         ),
         computedAtMs: 0,
       ),
@@ -288,5 +290,118 @@ void main() {
     final all = t.widgetList<Text>(find.byType(Text)).map((x) => x.data ?? '').join(' ');
     expect(RegExp(r'\d').hasMatch(all), isFalse, reason: all);
     expect(find.byIcon(Icons.arrow_forward_rounded), findsNWidgets(2)); // legend + the ready skill
+  });
+
+  group('advisor 17 Dec evening', () {
+    test('bac settings: the brain value wins, null falls back to app_config', () {
+      final app = <String, dynamic>{
+        'bac_date': '2027-06-13',
+        'bac_date_confirmed': false,
+        'bac_subjects': {
+          'se': [
+            {'key': 'svt', 'modules': [3011], 'coef': 6},
+          ],
+        },
+      };
+      // nothing set in brain_settings: app_config as before
+      final none = BrainConfig.fromAnswer({'ok': true, 'enabled': true, 'mode': 'all'}, 'u1', DateTime(2026, 12, 17));
+      expect(none.bacSubjects, isNull);
+      expect(none.bacDate, isNull);
+      expect(brainBacConfig(app, none), same(app));
+      expect(brainBacDayOf(app, none), (day: brainDayOf(DateTime.parse('2027-06-13')), estimate: true));
+      expect(brainBacDayOf(app), brainBacDayOf(app, none));
+      // set there: the brain's own values
+      final set = BrainConfig.fromAnswer({
+        'ok': true,
+        'enabled': true,
+        'mode': 'all',
+        'bac_date': '2027-06-06',
+        'bac_date_confirmed': true,
+        'bac_subjects': {
+          'se': [
+            {'key': 'math', 'modules': [3014], 'coef': 5},
+          ],
+        },
+      }, 'u1', DateTime(2026, 12, 17));
+      expect(brainBacDayOf(app, set), (day: brainDayOf(DateTime.parse('2027-06-06')), estimate: false));
+      final merged = brainBacConfig(app, set);
+      expect(streamModules(merged['bac_subjects'] as Map<String, dynamic>, 'se').single.module, 3014);
+      expect(app['bac_date'], '2027-06-13'); // app_config itself is never changed
+      // cached on the phone; an old cached copy without the keys still loads
+      final back = BrainConfig.fromJson(jsonDecode(jsonEncode(set.toJson())))!;
+      expect((back.bacDate, back.bacDateConfirmed), (set.bacDate, true));
+      expect(jsonEncode(back.bacSubjects), jsonEncode(set.bacSubjects));
+      final old = BrainConfig.fromJson({'enabled': true, 'mode': 'all', 'uid': 'u1', 'at': '2026-12-16T10:00:00Z'})!;
+      expect((old.enabled, old.bacDate, old.bacSubjects, old.bacDateConfirmed), (true, null, null, null));
+      // a brain date without confirmation is an estimate
+      final est = BrainConfig.fromAnswer({'ok': true, 'enabled': true, 'bac_date': '2027-06-06'}, 'u1', DateTime(2026));
+      expect(brainBacDayOf(app, est).estimate, isTrue);
+    });
+
+    test('day modules: official first, every other stream module with default weight 1', () {
+      final subjects = <String, dynamic>{
+        'se': [
+          {'key': 'svt', 'modules': [3011], 'coef': 6},
+          {'key': 'phys', 'modules': [3012, 3013], 'coef': 5},
+        ],
+      };
+      final got = dayModules(subjects, 'se', [3014, 3012, 3011, 3006]);
+      expect([for (final m in got) (m.module, m.subject, m.coef)], [
+        (3011, 'svt', 6.0),
+        (3012, 'phys', 2.5),
+        (3013, 'phys', 2.5),
+        (3014, 'm3014', 1.0),
+        (3006, 'm3006', 1.0),
+      ]);
+      // no official data (TM): every module, weight 1, never 0
+      expect([for (final m in dayModules(subjects, 'tm', [3020, 3021])) m.coef], [1.0, 1.0]);
+    });
+
+    test('plan history keeps "new" = new cards learned that day (safety valve)', () {
+      final st = BrainPlanState.empty();
+      st.recordSession(10, 300, quit: false, short: false, newCards: 2);
+      st.recordSession(10, 120, quit: false, short: false, newCards: 1);
+      expect(st.history.single.newCards, 3);
+      expect(st.history.single.toJson()['new'], 3);
+      for (final d in [11, 12, 13]) {
+        st.recordSession(d, 300, quit: false, short: false);
+      }
+      expect([for (final h in st.history) h.newCards], [3, 0, 0, 0]);
+      expect(valveOpen(st.history), isTrue);
+      // an old entry without "new" never opens the valve
+      final old = BrainPlanState({
+        'history': [
+          {'day': 1, 'done_s': 300},
+          {'day': 2, 'done_s': 300, 'new': 0},
+          {'day': 3, 'done_s': 300, 'new': 0},
+        ],
+      });
+      expect(valveOpen(old.history), isFalse);
+    });
+
+    test('focus credit of a 2-focus day: one plan entry per focus module', () {
+      final st = BrainPlanState.empty();
+      st.logPlanFocus(5, {3014: 900, 3011: 900});
+      st.logPlanFocus(5, {3014: 900, 3012: 900}); // rebuilt today: replaces both
+      expect(st.focusCredit(6), {'3014': 900.0, '3012': 900.0});
+    });
+
+    testWidgets('bac mode: a calm bac line with no number, still hideable', (t) async {
+      var hidden = false;
+      await t.pumpWidget(host(BrainPlanCardView(
+        state: cardState(bac: const BacLine(weeks: 0, estimate: true, bacMode: true)),
+        moduleName: 'Chemistry',
+        onStart: () {},
+        onMinutes: (_) {},
+        onHideBac: () => hidden = true,
+      )));
+      final line = t.widget<Text>(find.byKey(const ValueKey('brain-bac-line'))).data!;
+      expect(line, 'Bac time: reviews and calm practice.');
+      expect(RegExp(r'[0-9\u0660-\u0669]').hasMatch(line), isFalse);
+      await t.tap(find.byKey(const ValueKey('brain-bac-hide')));
+      expect(hidden, isTrue);
+      expect(bacLine(100, 110, hide: true), isNull);
+      expect(bacLine(100, 110)!.toJson(), {'key': 'bac_mode', 'estimate': true});
+    });
   });
 }

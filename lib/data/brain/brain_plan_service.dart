@@ -8,13 +8,14 @@ import '../../brain/box_migration.dart' show brainDayOf;
 import '../../brain/elo.dart';
 import '../../brain/plan_core.dart';
 import '../../brain/planner.dart';
+import '../../brain/planner.dart' as planner show dayModules;
 import '../../core/device/device_class.dart' show deviceLowEndProvider;
 import '../../core/logging/logger.dart';
 import '../catalog/catalog.dart' show catalogValueProvider;
 import '../db/app_database.dart';
 import '../providers.dart' show appDatabaseProvider;
 import '../../brain/skill_levels.dart' show SkillLevelName;
-import 'brain_config.dart' show brainBacDayOf, brainClockProvider, brainEnabledProvider;
+import 'brain_config.dart' show brainBacConfig, brainBacDayOf, brainClockProvider, brainEnabledProvider, brainSwitchProvider;
 import 'brain_plan_data.dart';
 import 'brain_providers.dart' show brainProvider;
 import 'brain_service.dart';
@@ -143,7 +144,7 @@ Map<String, Object?> dayPlanInIsolate(Map<String, Object?> input) {
   // "a bit more" (10.7): the next focus with today's credit added
   final extras = <String>[];
   final after = Map.of(credit);
-  if (day.focus != null) after[day.focus!] = (after[day.focus!] ?? 0.0) + day.finishS;
+  focusCredit(day).forEach((m, s) => after[m] = (after[m] ?? 0.0) + s);
   final (_, extraS) = extraBlocks();
   for (var i = 0; i < planParams.extraMaxPerDay; i++) {
     final f = chooseFocus(mods, after, extraS);
@@ -182,6 +183,7 @@ DailyPlan dayPlanSummary(DayPlan d, BacLine? bac) {
     finishS: d.finishS,
     blocks: [if (review > 0) PlanBlock(kind: 'review', budgetS: rnd(review, 3), due: due), ...rest],
     bac: bac,
+    bacMode: d.bacMode,
   );
 }
 
@@ -224,12 +226,13 @@ class BrainPlanService {
   final DateTime Function() now;
   final bool Function() lite;
 
-  /// app_config (bac_date, bac_date_confirmed) and me (bac_stream).
+  /// app_config with the brain's own bac settings on top (bac_date,
+  /// bac_date_confirmed, bac_subjects: brainBacConfig) and me (bac_stream).
   final ({Map<String, dynamic> config, Map<String, dynamic> me}) Function() config;
 
   int get today => brainDayOf(now());
 
-  /// The bac day from app_config (an estimate until confirmed), or null.
+  /// The bac day (brain_config, else app_config; an estimate until confirmed), or null.
   ({int? day, bool estimate}) bacDay() => brainBacDayOf(config().config);
 
   String? get stream {
@@ -248,21 +251,19 @@ class BrainPlanService {
   }
 
   /// The day's modules in stream order with their coefficient share (spec
-  /// 10.7): the OFFICIAL app_config.bac_subjects of the student's stream,
-  /// stored on this phone. A stream without official coefficients (TM) or
-  /// none of its modules here: every stored module, weight 1.
+  /// 10.7, 18.4): the OFFICIAL bac_subjects of the student's stream (brain_config,
+  /// else app_config) stored on this phone, then every other stored module
+  /// with weight 1 (never 0: no subject vanishes before its official number).
   Future<List<({int module, double coef})>> dayModules() async {
     final stored = await storedModules();
     final c = config();
     final s = '${c.me['bac_stream'] ?? ''}'.trim().toLowerCase();
     final all = c.config['bac_subjects'];
-    final official = all is Map && s.isNotEmpty ? streamModules(all.cast<String, dynamic>(), s) : const <StreamModule>[];
-    final out = [
-      for (final m in official)
+    final subjects = all is Map ? all.cast<String, dynamic>() : const <String, dynamic>{};
+    return [
+      for (final m in planner.dayModules(subjects, s, stored))
         if (stored.contains(m.module)) (module: m.module, coef: m.coef),
     ];
-    if (out.isNotEmpty) return out;
-    return [for (final m in stored) (module: m, coef: 1.0)];
   }
 
   Future<Map<String, Object?>> _misconceptionOptions(int moduleId) async {
@@ -434,7 +435,11 @@ final brainPlanServiceProvider = Provider<BrainPlanService>((ref) {
     lite: () => ref.read(deviceLowEndProvider),
     config: () {
       final c = ref.read(catalogValueProvider);
-      return (config: c?.config ?? const <String, dynamic>{}, me: c?.me ?? const <String, dynamic>{});
+      // the brain's own bac settings (SQL 164) win over app_config's
+      return (
+        config: brainBacConfig(c?.config ?? const <String, dynamic>{}, ref.read(brainSwitchProvider)),
+        me: c?.me ?? const <String, dynamic>{},
+      );
     },
   );
 });

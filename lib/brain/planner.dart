@@ -349,7 +349,7 @@ List<StreamModule> streamModules(Map<String, dynamic> bacSubjects, String stream
 
 /// The full day's modules (advisor 17 Dec, evening): the official ones ([streamModules]) in stream order, then every
 /// other module of the student's stream with weight [defaultCoef] (1, never 0, so no subject vanishes until its official
-/// coefficient is in). A module without an official subject is its own subject, key "m<id>".
+/// coefficient is in). A module without an official subject is its own subject, key `m<id>`.
 List<StreamModule> dayModules(Map<String, dynamic> bacSubjects, String stream, [Iterable<int> streamModuleIds = const []]) {
   final out = streamModules(bacSubjects, stream);
   final have = {for (final m in out) m.module};

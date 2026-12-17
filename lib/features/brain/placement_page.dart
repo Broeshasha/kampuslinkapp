@@ -20,7 +20,8 @@ class PlacementSubject {
   final List<PlacementQuestion> bank;
 }
 
-/// The stream's subjects (app_config bac_subjects) with their placement banks (CDN
+/// The stream's subjects (bac_subjects: brain_config's when set, else app_config's;
+/// BrainPlanService.config merges them) with their placement banks (CDN
 /// `v2/brain/<subject>/placement.json`). No bank anywhere = no placement at all.
 Future<List<PlacementSubject>> loadPlacementSubjects(BrainPlanService svc) async {
   final cfg = svc.config();
@@ -37,7 +38,7 @@ Future<List<PlacementSubject>> loadPlacementSubjects(BrainPlanService svc) async
         ]),
   ];
   // advisor 17 Dec: only the stream's MAIN subjects (official coefficient
-  // >= 3, app_config bac_subjects); no official data (TM) = no placement,
+  // >= 3, brain_config / app_config bac_subjects); no official data (TM) = no placement,
   // every subject then starts from the prior and learns quickly
   for (final (key, coef, modules) in groups) {
     if (coef < placementMainCoef || !modules.any(stored.contains)) continue;

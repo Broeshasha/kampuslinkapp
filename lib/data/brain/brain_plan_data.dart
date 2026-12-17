@@ -398,11 +398,15 @@ class BrainPlanState {
   ];
 
   /// Today's session result (replaces today's entry; keeps the last 10 days).
-  void recordSession(int day, double doneS, {required bool quit, required bool short}) {
+  /// [newCards]: new cards learned in this session; the day's entry keeps the
+  /// sum as "new" (backlog safety valve, advisor 17 Dec evening).
+  void recordSession(int day, double doneS, {required bool quit, required bool short, int newCards = 0}) {
     final list = [for (final h in history) if (h.day != day) h];
     final old = history.where((h) => h.day == day).toList();
     final total = doneS + (old.isEmpty ? 0.0 : old.first.doneS);
-    list.add(PlanHistory(day: day, doneS: total, quit: quit && (old.isEmpty || old.first.quit), short: short));
+    final learned = newCards + (old.isEmpty ? 0 : old.first.newCards ?? 0);
+    list.add(PlanHistory(
+        day: day, doneS: total, quit: quit && (old.isEmpty || old.first.quit), short: short, newCards: learned));
     _j['history'] = [for (final h in list.skip(list.length > 10 ? list.length - 10 : 0)) h.toJson()];
   }
 
@@ -444,11 +448,19 @@ class BrainPlanState {
         ((e[0] as num).toInt(), (e[1] as num).toInt(), (e[2] as num).toDouble(), '${e[3]}'),
   ];
 
-  void logFocus(int day, int module, double seconds, {bool extra = false}) {
+  void logFocus(int day, int module, double seconds, {bool extra = false}) =>
+      extra ? _logFocus(day, [(module, seconds, 'x')], replacePlan: false) : logPlanFocus(day, {module: seconds});
+
+  /// The plan's focus credit of [day] (planner.focusCredit: the finish line
+  /// split over its 1 or 2 focus modules); replaces that day's plan entries.
+  void logPlanFocus(int day, Map<int, double> credit) =>
+      _logFocus(day, [for (final e in credit.entries) (e.key, e.value, 'p')], replacePlan: true);
+
+  void _logFocus(int day, List<(int, double, String)> add, {required bool replacePlan}) {
     final list = [
       for (final e in focusLog)
-        if (extra || !(e.$1 == day && e.$4 == 'p')) e, // one plan entry per day
-      (day, module, seconds, extra ? 'x' : 'p'),
+        if (!replacePlan || !(e.$1 == day && e.$4 == 'p')) e, // one plan entry per day and focus module
+      for (final a in add) (day, a.$1, a.$2, a.$3),
     ];
     final days = {for (final e in list) e.$1}.toList()..sort();
     final keep = days.length > 40 ? days.sublist(days.length - 40).toSet() : days.toSet();

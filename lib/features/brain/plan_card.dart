@@ -138,7 +138,10 @@ class BrainPlanCardView extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${b.bacWeeks(bac.weeks)}${bac.estimate || state.bacEstimate ? ' ${b.bacEstimate}' : ''}',
+                    // bac mode: a calm line with no number (no countdown, no date)
+                    bac.bacMode
+                        ? b.bacMode
+                        : '${b.bacWeeks(bac.weeks)}${bac.estimate || state.bacEstimate ? ' ${b.bacEstimate}' : ''}',
                     key: const ValueKey('brain-bac-line'),
                     style: FType.label.copyWith(color: fc.textSoft),
                   ),
