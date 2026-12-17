@@ -108,10 +108,12 @@ def question_p(item, states, prior=0.0) -> float:
     return bc.p_success(th, item_b(item))
 
 
-def student_prior(states, skill_ids):
-    """Spec 9.1: mean theta of the module's skills with n >= 2, when there are at least 3 of them; else 0."""
+def student_prior(states, skill_ids, fallback=0.0):
+    """Spec 9.1: mean theta of the module's skills with n >= 2, when there are at least 3 of them; else the
+    fallback: 0, or in a day across subjects the student's stream prior (spec 10.7: the same mean over the rated
+    skills of ALL the stream's modules)."""
     th = [states[s][0] for s in skill_ids if s in states and states[s][1] >= 2]
-    return sum(th) / len(th) if len(th) >= 3 else 0.0
+    return sum(th) / len(th) if len(th) >= 3 else fallback
 
 
 def est_seconds(item, speed, params=PARAMS) -> float:
@@ -155,7 +157,7 @@ class Ctx:
     """The phone's brain view of ONE module for today. Mutated by Session.record (Elo + FSRS)."""
 
     def __init__(self, *, skills, items, states, cards, today, bac_frequency=None, bac_day=None,
-                 item_last_seen=None, resting=None, speed=1.0, fsrs=None, params=None):
+                 item_last_seen=None, resting=None, speed=1.0, fsrs=None, params=None, prior_fallback=0.0):
         self.skills = list(skills)                     # [{id, chapter, order, prereqs, bac_priority}] curriculum order
         self.skill_ids = [s["id"] for s in self.skills]
         self.skill_info = {s["id"]: s for s in self.skills}
@@ -177,7 +179,7 @@ class Ctx:
         self.speed = speed
         self.fsrs = fsrs or bc.Fsrs()
         self.params = params or PARAMS
-        self.prior = student_prior(states, self.skill_ids)   # fixed for the day
+        self.prior = student_prior(states, self.skill_ids, prior_fallback)   # fixed for the day
 
     def qp(self, item):
         return question_p(item, self.states, self.prior)
@@ -312,8 +314,9 @@ class Session:
     blocks: [{"kind": daily5|review|learn|practice|mixed, "budget_s": n, "items": [...]?, "skill": s?}]
     """
 
-    def __init__(self, ctx: Ctx, blocks, finish_s, mode="plan"):
+    def __init__(self, ctx: Ctx, blocks, finish_s, mode="plan", carry=()):
         self.ctx = ctx
+        self.carry = [bool(x) for x in carry]   # last answers of the day's previous segment (spec 10.7): safe item
         self.blocks = [dict(b) for b in blocks]
         self.finish_s = finish_s
         self.mode = mode
@@ -545,8 +548,8 @@ class Session:
         """Spec 9.7: after 2 misses in a row (any skills), the next item is the safest available."""
         ctx, prm = self.ctx, self.ctx.params
         k = prm["safe_after_misses"]
-        answered = [e for e in self.log if e.get("correct") is not None]
-        if len(answered) < k or any(e["correct"] for e in answered[-k:]):
+        answered = self.carry + [e["correct"] for e in self.log if e.get("correct") is not None]
+        if len(answered) < k or any(answered[-k:]):
             return None
 
         best = None
@@ -844,6 +847,13 @@ DAY_DUE_FULL = 10
 DAY_WINDOW = 7           # focus time is balanced over the last 7 days
 
 
+def stream_prior(module_states):
+    """Spec 10.7: the student's prior for a module without 3 rated skills = the mean theta of the rated skills
+    (n >= 2) of all the stream's modules (at least 3 of them), else 0. module_states: [states dict per module]."""
+    th = [v[0] for st in module_states for v in st.values() if v[1] >= 2]
+    return sum(th) / len(th) if len(th) >= 3 else 0.0
+
+
 def stream_modules(bac_subjects, stream):
     """app_config.bac_subjects (the OFFICIAL stream data, e.g. {"m": [{"key", "modules", "coef"}]}) -> the stream's
     modules in stream order: [(module_id, subject_key, coef share)]. A subject with k modules gives each module
@@ -862,17 +872,21 @@ def subject_coefs(bac_subjects, stream):
 
 
 def module_need(ctx, coef):
-    """How much today's plan wants this module: coef x (1 + 0.5 x min(1, weak / 5) + 0.25 x min(1, due / 10)).
+    """How much today's plan wants this module: coef x (1 + 0.5 x min(1, (weak + ready) / 5) + 0.25 x min(1, due / 10)).
+    Weak skills AND skills ready to learn both count as work: counting weak skills alone made the studied modules
+    grow their own need (practice makes skills 'weak' before 'solid') and starved a module never started (sim, round 2).
     0 when the module has no work (no learn skill, no weak or ready skill, nothing due)."""
     weak, ready, due = len(ctx.weak_skills()), len(ctx.ready_skills()), len(ctx.due_cards())
     if not weak and not ready and not due and ctx.learn_skill() is None:
         return 0.0
-    return coef * (1.0 + DAY_WEAK_BONUS * min(1.0, weak / DAY_WEAK_FULL) + DAY_DUE_BONUS * min(1.0, due / DAY_DUE_FULL))
+    return coef * (1.0 + DAY_WEAK_BONUS * min(1.0, (weak + ready) / DAY_WEAK_FULL)
+                   + DAY_DUE_BONUS * min(1.0, due / DAY_DUE_FULL))
 
 
 def choose_focus(mods, focus_s, finish_s, exclude=()):
     """The day's focus module (learn + practice blocks). mods: [(module, ctx, coef)] in stream order; focus_s:
-    {module: focus seconds in the last 7 days (today included)}. Each module's target share = need / sum(need);
+    {module: focus credit of the last 7 days (today included)}; credit = the plan's finish line (seconds) on each day
+    the module was the focus + 300 s per 'bit more' on it: PLANNED time, so a student who stops early still rotates. Each module's target share = need / sum(need);
     the focus = the largest deficit share x (sum focus_s + finish_s) - focus_s[m]; ties: stream order.
     Returns the module id or None (no module has work)."""
     needs = [(m, module_need(ctx, c)) for m, ctx, c in mods if m not in exclude]
@@ -949,15 +963,16 @@ def build_day_plan(mods, *, chosen_minutes=DEFAULT_MINUTES, history=(), daily5=N
     return {"minutes": minutes, "short": short, "finish_s": B, "focus": focus, "segments": segs}
 
 
-def day_session(ctx, segment, elapsed_s, finish_s, last=False):
+def day_session(ctx, segment, elapsed_s, finish_s, last=False, carry=()):
     """A Session for one segment of the day plan, with the day's time left as its finish line. The LAST segment's
-    last block gets all the time left (unused time of earlier segments flows to it)."""
+    last block gets all the time left (unused time of earlier segments flows to it). carry = the day's last answers
+    so far (right / wrong): 2 misses at the end of one segment still give a safe item first in the next (9.7)."""
     left = max(0.0, finish_s - elapsed_s)
     blocks = [dict(b) for b in segment["blocks"]]
     if last and blocks:
         other = sum(b["budget_s"] for b in blocks[:-1])
         blocks[-1]["budget_s"] = rnd(max(blocks[-1]["budget_s"], left - other), 3)
-    return Session(ctx, blocks, left)
+    return Session(ctx, blocks, left, carry=list(carry)[-PARAMS["safe_after_misses"]:])
 
 
 # ---------------------------------------------------------------------------

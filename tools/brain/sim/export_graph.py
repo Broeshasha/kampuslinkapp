@@ -1,7 +1,7 @@
 """Exports ONE real module's skill graph + item metadata from the content repo (READ ONLY) for the simulator.
 
 Run: python tools/brain/sim/export_graph.py [--content C:/kampuslink-content] [--module 3013]
-Writes tools/brain/sim/data/module_<id>.json: ids and numbers only (no lesson text), so the simulator runs without
+Writes tools/brain/sim/data/module_<id>.json: ids and numbers only (no lesson text; "tf" marks true/false questions), so the simulator runs without
 the content repo. Sources (content repo, never written):
   v2/skills/<module>/chapter_NN.json          skills, prerequisites, order
   v2/out/<module>/chapter_NN/extras.json      questions + flash cards (skill_id, difficulty)
@@ -53,7 +53,8 @@ def export(content, module):
             m = meta.get(f"{module}/{q['id']}", {})
             items.append({"id": f"{ch['chapter']}/{q['id']}", "kind": "q", "skill": q["skill_id"],
                           "difficulty": q.get("difficulty") or 2, "expected_time_s": m.get("expected_time_s") or 30,
-                          "mc": {k: v for k, v in (omc.get(q["id"]) or {}).items() if v}})
+                          "mc": {k: v for k, v in (omc.get(q["id"]) or {}).items() if v},
+                          **({"tf": True} if (q.get("qtype") or q.get("type")) == "true_false" else {})})
         for c in ex.get("cards", []):
             if c.get("skill_id") not in known:
                 continue
