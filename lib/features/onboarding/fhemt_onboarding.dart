@@ -10,6 +10,7 @@ import '../../core/errors/app_failure.dart';
 import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../data/catalog/catalog.dart';
+import '../../data/brain/brain_service.dart' show BrainSource;
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/profile/offers.dart';
 import '../../data/profile/study_level.dart';
@@ -231,7 +232,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
       _you = you;
       _botScore = botScore;
     });
-    await repo.recordAnswers(_questions, answers);
+    await repo.recordAnswers(_questions, answers, source: BrainSource.game);
     if (!_recorded) {
       _recorded = true; // one first match per student (the server keeps one)
       await repo.recordFirstMatch(

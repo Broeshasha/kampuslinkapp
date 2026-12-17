@@ -45,4 +45,32 @@ void main() {
     expect(await db.select(db.feedSeenEntries).get(), isEmpty);
     await db.close();
   });
+
+  test('v2 -> v3 (Brain V1): two new empty tables, every old row kept', () async {
+    final schema = await verifier.schemaAt(2);
+    schema.rawDatabase.execute(
+      "INSERT INTO card_progress (card_id, box, due_at, liked, saved) "
+      "VALUES (7, 3, 1765000000, 0, 1)",
+    );
+    schema.rawDatabase.execute(
+      "INSERT INTO key_values (name, value) VALUES ('keep_me', 'yes')",
+    );
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 3);
+    final card = await db.select(db.cardProgress).getSingle();
+    expect(card.cardId, 7);
+    expect(card.box, 3);
+    expect(card.saved, isTrue);
+    expect((await db.select(db.keyValues).get()).map((r) => r.name), ['keep_me']);
+    expect(await db.select(db.brainEvents).get(), isEmpty);
+    expect(await db.select(db.brainCards).get(), isEmpty);
+    await db.close();
+  });
+
+  test('v1 -> v3 in one go', () async {
+    final schema = await verifier.schemaAt(1);
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 3);
+    await db.close();
+  });
 }

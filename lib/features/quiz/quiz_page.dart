@@ -45,6 +45,9 @@ class _QuizPageState extends ConsumerState<QuizPage> {
   int? _chosen;
   bool _saved = false;
 
+  /// From showing the question to the answer (Brain V1 time_ms only).
+  final _shown = Stopwatch();
+
   @override
   void initState() {
     super.initState();
@@ -65,6 +68,9 @@ class _QuizPageState extends ConsumerState<QuizPage> {
       _answers = answers;
       _index = index;
     });
+    _shown
+      ..reset()
+      ..start();
     if (questions.isNotEmpty && index >= questions.length) _saveResult();
   }
 
@@ -97,7 +103,10 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     } else {
       Haptics.heavy();
     }
-    await guard(() => _quiz.answer(widget.lessonId, q, choice));
+    final ms = _shown.elapsedMilliseconds;
+    await guard(
+      () => _quiz.answer(widget.lessonId, q, choice, timeMs: ms),
+    );
   }
 
   void _next() {
@@ -106,6 +115,9 @@ class _QuizPageState extends ConsumerState<QuizPage> {
       _index++;
       _chosen = null;
     });
+    _shown
+      ..reset()
+      ..start();
     if (_index >= total) _saveResult();
   }
 

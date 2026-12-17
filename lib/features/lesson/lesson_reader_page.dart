@@ -9,6 +9,7 @@ import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../ui/fhemt/tokens.dart' show FhemtColors, FhemtThemeX;
+import '../../data/brain/brain_providers.dart' show brainProvider;
 import '../../data/content/content_v2_study.dart';
 import '../../data/db/app_database.dart';
 import '../../data/learning/learning_providers.dart';
@@ -136,6 +137,12 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
     });
     if (row != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _recordResume(row));
+      // Brain V1: a lesson view (nothing at all while the brain is off)
+      unawaited(
+        ref
+            .read(brainProvider)
+            .view(lessonId: widget.lessonId, moduleId: row.moduleId),
+      );
     }
   }
 

@@ -189,7 +189,8 @@ class BundleImporter {
   }
 
   /// File 13 fields the feed uses (cards: concept, difficulty, card_kind,
-  /// figure; questions: concept, difficulty, figure, option_figures), kept
+  /// figure; questions: concept, difficulty, figure, option_figures; Brain V1:
+  /// skill_id, ref, expected_time_s of V2 rows), kept
   /// in key_values `meta:<lesson>`
   /// so no schema change is needed. Null fields are simply left out.
   Future<void> _saveMeta(
@@ -210,6 +211,9 @@ class BundleImporter {
           'figure',
           'source',
           'based_on',
+          // Brain V1: V2 rows carry their skill and ref (V1 rows have none)
+          'skill_id',
+          'ref',
         ]),
     }..removeWhere((_, v) => (v as Map).isEmpty);
     final questions = <String, dynamic>{
@@ -221,6 +225,10 @@ class BundleImporter {
           'option_figures',
           'source',
           'based_on',
+          // Brain V1: V2 rows carry skill, ref and expected time
+          'skill_id',
+          'ref',
+          'expected_time_s',
         ]),
     }..removeWhere((_, v) => (v as Map).isEmpty);
     if (merge) {

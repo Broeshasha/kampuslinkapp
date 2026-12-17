@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../brain/brain_service.dart';
 import '../db/app_database.dart';
 import '../lessons/figures.dart';
 import '../lessons/lesson_content.dart';
@@ -53,12 +54,17 @@ class QuizRepository {
     this._outbox,
     this._progress, {
     DateTime Function()? now,
+    this.brain,
   }) : _now = now ?? DateTime.now;
 
   final AppDatabase _db;
   final OutboxRepository _outbox;
   final ProgressRepository _progress;
   final DateTime Function() _now;
+
+  /// Brain V1 (off = not used at all): the answer event + Elo, and the
+  /// missed-skill rule instead of the whole-lesson reset.
+  final Brain? brain;
 
   Future<int> questionCount(int lessonId) async {
     final rows = await (_db.select(
@@ -170,8 +176,17 @@ class QuizRepository {
   }
 
   /// Saves the answer locally + queues it. Returns true when correct.
-  Future<bool> answer(int lessonId, QuizQuestion question, int choice) =>
-      _db.transaction(() async {
+  /// [timeMs] / [source]: for the brain only (ignored while it is off).
+  Future<bool> answer(
+    int lessonId,
+    QuizQuestion question,
+    int choice, {
+    int? timeMs,
+    String source = BrainSource.free,
+  }) async {
+    final b = brain;
+    final brainOn = b != null && b.on;
+    final correct = await _db.transaction(() async {
         final answers = await savedAnswers(lessonId);
         answers[question.id] = choice;
         await _db
@@ -205,7 +220,9 @@ class QuizRepository {
               ),
             );
         final correct = choice == question.correctIndex;
-        if (!correct) {
+        // Brain on: only the missed skill's cards come back (spec 4.3, in
+        // brain.answer below), not the whole lesson.
+        if (!correct && !brainOn) {
           final now = _now();
           final cards = await (_db.select(
             _db.cards,
@@ -224,6 +241,20 @@ class QuizRepository {
         }
         return correct;
       });
+    if (b != null && brainOn) {
+      // after the answer is saved: never delays or breaks the quiz
+      await b.answer(
+        BrainAnswer(
+          questionId: question.id,
+          correct: correct,
+          timeMs: timeMs,
+          source: source,
+        ),
+        quiz: true,
+      );
+    }
+    return correct;
+  }
 
   /// Quiz finished: lesson done with its score (0-100), progress cleared.
   Future<void> finish(int lessonId, int score) async {

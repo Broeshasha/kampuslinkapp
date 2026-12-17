@@ -179,3 +179,58 @@ class FeedSeenEntries extends Table {
   @override
   Set<Column<Object>> get primaryKey => {postKey};
 }
+
+/// Brain V1 (schema v3, docs/claude/BRAIN_V1_DESIGN.md 3.1): one small row per
+/// answer / review / lesson view, written only while the brain switch is on.
+/// Uploaded in batches to kl-brain, then deleted 30 days later.
+@DataClassName('BrainEventRow')
+class BrainEvents extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// answer / review / view / hint
+  TextColumn get kind => text()();
+
+  /// Question or card id (lesson id for a view); null when the item has none.
+  IntColumn get itemId => integer().nullable()();
+
+  /// V2 ref of the item, or another stable id (pool id, nb:game:index).
+  TextColumn get ref => text().nullable()();
+  IntColumn get moduleId => integer().nullable()();
+  TextColumn get skillId => text().nullable()();
+  IntColumn get difficulty => integer().nullable()();
+
+  /// From showing the item to the answer, capped at 10 minutes.
+  IntColumn get timeMs => integer().nullable()();
+  BoolColumn get correct => boolean().nullable()();
+  BoolColumn get hintUsed => boolean().withDefault(const Constant(false))();
+  BoolColumn get offline => boolean().withDefault(const Constant(false))();
+
+  /// plan / daily5 / reels / game / night_battle / challenge / free
+  TextColumn get source => text()();
+
+  /// Phone time (ms since epoch, UTC) + the phone's timezone offset (minutes).
+  IntColumn get atMs => integer()();
+  IntColumn get tzMin => integer().withDefault(const Constant(0))();
+  BoolColumn get uploaded => boolean().withDefault(const Constant(false))();
+}
+
+/// Brain V1 (schema v3): the FSRS memory of one card (docs/claude/BRAIN_V1_SPEC.md
+/// section 3). Days are brain days. card_progress keeps its box + due_at (the
+/// box is written back from the FSRS interval for old app versions).
+@DataClassName('BrainCardRow')
+class BrainCards extends Table {
+  IntColumn get cardId => integer()();
+
+  /// The real module id (V2 rows are stored under -moduleId; here it is +).
+  IntColumn get moduleId => integer()();
+  TextColumn get skillId => text().nullable()();
+  RealColumn get stability => real()();
+  RealColumn get difficulty => real()();
+  IntColumn get due => integer()();
+  IntColumn get last => integer()();
+  IntColumn get reps => integer().withDefault(const Constant(0))();
+  IntColumn get lapses => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {cardId};
+}

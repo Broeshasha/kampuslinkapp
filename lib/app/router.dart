@@ -27,6 +27,7 @@ import '../features/reminders/review_session_page.dart';
 import '../features/profile/download_doctor_page.dart';
 import '../features/profile/founder_diag_page.dart';
 import '../features/notif_v2/founder_notifs_page.dart';
+import '../features/brain/founder_brain_page.dart';
 import '../features/profile/renderer_preview_page.dart';
 import '../features/profile/downloads_page.dart';
 import '../features/profile/math_audit_page.dart';
@@ -114,6 +115,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/founder/notifs',
         builder: (_, _) => const FounderNotifsPage(),
+      ),
+      // Brain V1 inspector: this phone's brain only (the page checks access)
+      GoRoute(
+        path: '/founder/brain',
+        builder: (_, _) => const FounderBrainPage(),
       ),
       GoRoute(path: '/review', builder: (_, _) => const ReviewSessionPage()),
       GoRoute(path: '/shop', builder: (_, _) => const ShopPage()),

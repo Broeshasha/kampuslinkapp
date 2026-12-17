@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../ui/fhemt/core/core_loop.dart';
+import '../brain/brain_providers.dart' show brainProvider;
+import '../brain/brain_service.dart';
 import '../content/content_source.dart' show cdnBaseUrl;
 import '../providers.dart';
 import '../sync/outbox_repository.dart';
@@ -66,12 +68,16 @@ class CoreLoopRepository {
     required this.fetch,
     required this.outbox,
     this.cache,
+    this.brain,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
   final CdnFetch fetch;
   final OutboxRepository outbox;
   final CoreLoopCache? cache;
+
+  /// Brain V1 (no-op while its switch is off).
+  final Brain? brain;
   final DateTime Function() _now;
 
   static const timeout = Duration(seconds: 12);
@@ -168,10 +174,12 @@ class CoreLoopRepository {
   /// One normal "answer" op per quiz question the student answered (the
   /// source's option index: options were shuffled in the file). Cards and
   /// sets have no server question: nothing to send for them.
+  /// [source]: for the brain only (daily5 / challenge (half weight) / game).
   Future<void> recordAnswers(
     List<GameQuestion> questions,
-    List<int> answers,
-  ) async {
+    List<int> answers, {
+    String source = BrainSource.daily5,
+  }) async {
     final at = _now().toUtc().toIso8601String();
     for (var i = 0; i < questions.length && i < answers.length; i++) {
       final q = questions[i];
@@ -185,6 +193,18 @@ class CoreLoopRepository {
         'choice': order[a],
         'at': at,
       });
+    }
+    final b = brain;
+    if (b != null && b.on) {
+      await b.answers([
+        for (var i = 0; i < questions.length && i < answers.length; i++)
+          BrainAnswer(
+            questionId: questions[i].questionId,
+            ref: questions[i].questionId == null ? questions[i].poolId : null,
+            correct: answers[i] == questions[i].correct,
+            source: source,
+          ),
+      ]);
     }
   }
 
@@ -216,5 +236,6 @@ final coreLoopRepositoryProvider = Provider<CoreLoopRepository>((ref) {
     fetch: (url) => _get(client, url),
     outbox: ref.watch(outboxRepositoryProvider),
     cache: PrefsCoreLoopCache(ref.watch(sharedPrefsProvider)),
+    brain: ref.watch(brainProvider),
   );
 });

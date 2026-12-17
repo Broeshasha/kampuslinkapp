@@ -25,6 +25,11 @@ int v2LocalModuleId(int moduleId) => -moduleId;
 bool isV2LocalModule(int storedModuleId) => storedModuleId < 0;
 
 const _listKey = 'cv2:modules';
+
+/// What a stored chapter's meta holds: 2 = with skill_id / ref /
+/// expected_time_s (Brain V1). An older stored chapter is fetched again once
+/// (offline: the older copy stays in use).
+const chapterMetaVersion = 2;
 String _chapterKey(int module, String ref) => 'cv2:ch:$module:$ref';
 String _v1Key(int module) => 'cv2:v1:$module';
 
@@ -137,7 +142,8 @@ class ContentV2Study {
     final v1 = _decodeIntMap(await _get(_v1Key(m.id)));
     for (final c in m.chapters) {
       final stored = asMap(_tryDecode(await _get(_chapterKey(m.id, c.ref))));
-      if (stored['rev'] == m.rev) continue;
+      // mv 2 (Brain V1): rows stored before kept no skill_id: fetched once more
+      if (stored['rev'] == m.rev && stored['mv'] == chapterMetaVersion) continue;
       List<Map<String, dynamic>>? lessons;
       try {
         lessons = usableLessons(await _call(m.id, c.ref));
@@ -164,7 +170,7 @@ class ContentV2Study {
       await _put(_v1Key(m.id), jsonEncode({for (final e in v1.entries) '${e.key}': e.value}));
       await _put(
         _chapterKey(m.id, c.ref),
-        jsonEncode({'rev': m.rev, 'lessons': ids}),
+        jsonEncode({'rev': m.rev, 'mv': chapterMetaVersion, 'lessons': ids}),
       );
     }
     return V2StudyModule(module: m, v1Lessons: v1);

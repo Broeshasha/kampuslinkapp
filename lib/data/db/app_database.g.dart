@@ -5415,6 +5415,1395 @@ class FeedSeenEntriesCompanion extends UpdateCompanion<FeedSeenRow> {
   }
 }
 
+class $BrainEventsTable extends BrainEvents
+    with TableInfo<$BrainEventsTable, BrainEventRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BrainEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<int> itemId = GeneratedColumn<int>(
+    'item_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _refMeta = const VerificationMeta('ref');
+  @override
+  late final GeneratedColumn<String> ref = GeneratedColumn<String>(
+    'ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _moduleIdMeta = const VerificationMeta(
+    'moduleId',
+  );
+  @override
+  late final GeneratedColumn<int> moduleId = GeneratedColumn<int>(
+    'module_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _skillIdMeta = const VerificationMeta(
+    'skillId',
+  );
+  @override
+  late final GeneratedColumn<String> skillId = GeneratedColumn<String>(
+    'skill_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _difficultyMeta = const VerificationMeta(
+    'difficulty',
+  );
+  @override
+  late final GeneratedColumn<int> difficulty = GeneratedColumn<int>(
+    'difficulty',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _timeMsMeta = const VerificationMeta('timeMs');
+  @override
+  late final GeneratedColumn<int> timeMs = GeneratedColumn<int>(
+    'time_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _correctMeta = const VerificationMeta(
+    'correct',
+  );
+  @override
+  late final GeneratedColumn<bool> correct = GeneratedColumn<bool>(
+    'correct',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("correct" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _hintUsedMeta = const VerificationMeta(
+    'hintUsed',
+  );
+  @override
+  late final GeneratedColumn<bool> hintUsed = GeneratedColumn<bool>(
+    'hint_used',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("hint_used" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _offlineMeta = const VerificationMeta(
+    'offline',
+  );
+  @override
+  late final GeneratedColumn<bool> offline = GeneratedColumn<bool>(
+    'offline',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("offline" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _atMsMeta = const VerificationMeta('atMs');
+  @override
+  late final GeneratedColumn<int> atMs = GeneratedColumn<int>(
+    'at_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _tzMinMeta = const VerificationMeta('tzMin');
+  @override
+  late final GeneratedColumn<int> tzMin = GeneratedColumn<int>(
+    'tz_min',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _uploadedMeta = const VerificationMeta(
+    'uploaded',
+  );
+  @override
+  late final GeneratedColumn<bool> uploaded = GeneratedColumn<bool>(
+    'uploaded',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("uploaded" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    kind,
+    itemId,
+    ref,
+    moduleId,
+    skillId,
+    difficulty,
+    timeMs,
+    correct,
+    hintUsed,
+    offline,
+    source,
+    atMs,
+    tzMin,
+    uploaded,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'brain_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BrainEventRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    }
+    if (data.containsKey('ref')) {
+      context.handle(
+        _refMeta,
+        ref.isAcceptableOrUnknown(data['ref']!, _refMeta),
+      );
+    }
+    if (data.containsKey('module_id')) {
+      context.handle(
+        _moduleIdMeta,
+        moduleId.isAcceptableOrUnknown(data['module_id']!, _moduleIdMeta),
+      );
+    }
+    if (data.containsKey('skill_id')) {
+      context.handle(
+        _skillIdMeta,
+        skillId.isAcceptableOrUnknown(data['skill_id']!, _skillIdMeta),
+      );
+    }
+    if (data.containsKey('difficulty')) {
+      context.handle(
+        _difficultyMeta,
+        difficulty.isAcceptableOrUnknown(data['difficulty']!, _difficultyMeta),
+      );
+    }
+    if (data.containsKey('time_ms')) {
+      context.handle(
+        _timeMsMeta,
+        timeMs.isAcceptableOrUnknown(data['time_ms']!, _timeMsMeta),
+      );
+    }
+    if (data.containsKey('correct')) {
+      context.handle(
+        _correctMeta,
+        correct.isAcceptableOrUnknown(data['correct']!, _correctMeta),
+      );
+    }
+    if (data.containsKey('hint_used')) {
+      context.handle(
+        _hintUsedMeta,
+        hintUsed.isAcceptableOrUnknown(data['hint_used']!, _hintUsedMeta),
+      );
+    }
+    if (data.containsKey('offline')) {
+      context.handle(
+        _offlineMeta,
+        offline.isAcceptableOrUnknown(data['offline']!, _offlineMeta),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('at_ms')) {
+      context.handle(
+        _atMsMeta,
+        atMs.isAcceptableOrUnknown(data['at_ms']!, _atMsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_atMsMeta);
+    }
+    if (data.containsKey('tz_min')) {
+      context.handle(
+        _tzMinMeta,
+        tzMin.isAcceptableOrUnknown(data['tz_min']!, _tzMinMeta),
+      );
+    }
+    if (data.containsKey('uploaded')) {
+      context.handle(
+        _uploadedMeta,
+        uploaded.isAcceptableOrUnknown(data['uploaded']!, _uploadedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BrainEventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BrainEventRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}item_id'],
+      ),
+      ref: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ref'],
+      ),
+      moduleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}module_id'],
+      ),
+      skillId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}skill_id'],
+      ),
+      difficulty: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}difficulty'],
+      ),
+      timeMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time_ms'],
+      ),
+      correct: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}correct'],
+      ),
+      hintUsed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}hint_used'],
+      )!,
+      offline: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}offline'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      atMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}at_ms'],
+      )!,
+      tzMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tz_min'],
+      )!,
+      uploaded: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}uploaded'],
+      )!,
+    );
+  }
+
+  @override
+  $BrainEventsTable createAlias(String alias) {
+    return $BrainEventsTable(attachedDatabase, alias);
+  }
+}
+
+class BrainEventRow extends DataClass implements Insertable<BrainEventRow> {
+  final int id;
+
+  /// answer / review / view / hint
+  final String kind;
+
+  /// Question or card id (lesson id for a view); null when the item has none.
+  final int? itemId;
+
+  /// V2 ref of the item, or another stable id (pool id, nb:<game>:<i>).
+  final String? ref;
+  final int? moduleId;
+  final String? skillId;
+  final int? difficulty;
+
+  /// From showing the item to the answer, capped at 10 minutes.
+  final int? timeMs;
+  final bool? correct;
+  final bool hintUsed;
+  final bool offline;
+
+  /// plan / daily5 / reels / game / night_battle / challenge / free
+  final String source;
+
+  /// Phone time (ms since epoch, UTC) + the phone's timezone offset (minutes).
+  final int atMs;
+  final int tzMin;
+  final bool uploaded;
+  const BrainEventRow({
+    required this.id,
+    required this.kind,
+    this.itemId,
+    this.ref,
+    this.moduleId,
+    this.skillId,
+    this.difficulty,
+    this.timeMs,
+    this.correct,
+    required this.hintUsed,
+    required this.offline,
+    required this.source,
+    required this.atMs,
+    required this.tzMin,
+    required this.uploaded,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || itemId != null) {
+      map['item_id'] = Variable<int>(itemId);
+    }
+    if (!nullToAbsent || ref != null) {
+      map['ref'] = Variable<String>(ref);
+    }
+    if (!nullToAbsent || moduleId != null) {
+      map['module_id'] = Variable<int>(moduleId);
+    }
+    if (!nullToAbsent || skillId != null) {
+      map['skill_id'] = Variable<String>(skillId);
+    }
+    if (!nullToAbsent || difficulty != null) {
+      map['difficulty'] = Variable<int>(difficulty);
+    }
+    if (!nullToAbsent || timeMs != null) {
+      map['time_ms'] = Variable<int>(timeMs);
+    }
+    if (!nullToAbsent || correct != null) {
+      map['correct'] = Variable<bool>(correct);
+    }
+    map['hint_used'] = Variable<bool>(hintUsed);
+    map['offline'] = Variable<bool>(offline);
+    map['source'] = Variable<String>(source);
+    map['at_ms'] = Variable<int>(atMs);
+    map['tz_min'] = Variable<int>(tzMin);
+    map['uploaded'] = Variable<bool>(uploaded);
+    return map;
+  }
+
+  BrainEventsCompanion toCompanion(bool nullToAbsent) {
+    return BrainEventsCompanion(
+      id: Value(id),
+      kind: Value(kind),
+      itemId: itemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(itemId),
+      ref: ref == null && nullToAbsent ? const Value.absent() : Value(ref),
+      moduleId: moduleId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(moduleId),
+      skillId: skillId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(skillId),
+      difficulty: difficulty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(difficulty),
+      timeMs: timeMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeMs),
+      correct: correct == null && nullToAbsent
+          ? const Value.absent()
+          : Value(correct),
+      hintUsed: Value(hintUsed),
+      offline: Value(offline),
+      source: Value(source),
+      atMs: Value(atMs),
+      tzMin: Value(tzMin),
+      uploaded: Value(uploaded),
+    );
+  }
+
+  factory BrainEventRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BrainEventRow(
+      id: serializer.fromJson<int>(json['id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      itemId: serializer.fromJson<int?>(json['itemId']),
+      ref: serializer.fromJson<String?>(json['ref']),
+      moduleId: serializer.fromJson<int?>(json['moduleId']),
+      skillId: serializer.fromJson<String?>(json['skillId']),
+      difficulty: serializer.fromJson<int?>(json['difficulty']),
+      timeMs: serializer.fromJson<int?>(json['timeMs']),
+      correct: serializer.fromJson<bool?>(json['correct']),
+      hintUsed: serializer.fromJson<bool>(json['hintUsed']),
+      offline: serializer.fromJson<bool>(json['offline']),
+      source: serializer.fromJson<String>(json['source']),
+      atMs: serializer.fromJson<int>(json['atMs']),
+      tzMin: serializer.fromJson<int>(json['tzMin']),
+      uploaded: serializer.fromJson<bool>(json['uploaded']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'kind': serializer.toJson<String>(kind),
+      'itemId': serializer.toJson<int?>(itemId),
+      'ref': serializer.toJson<String?>(ref),
+      'moduleId': serializer.toJson<int?>(moduleId),
+      'skillId': serializer.toJson<String?>(skillId),
+      'difficulty': serializer.toJson<int?>(difficulty),
+      'timeMs': serializer.toJson<int?>(timeMs),
+      'correct': serializer.toJson<bool?>(correct),
+      'hintUsed': serializer.toJson<bool>(hintUsed),
+      'offline': serializer.toJson<bool>(offline),
+      'source': serializer.toJson<String>(source),
+      'atMs': serializer.toJson<int>(atMs),
+      'tzMin': serializer.toJson<int>(tzMin),
+      'uploaded': serializer.toJson<bool>(uploaded),
+    };
+  }
+
+  BrainEventRow copyWith({
+    int? id,
+    String? kind,
+    Value<int?> itemId = const Value.absent(),
+    Value<String?> ref = const Value.absent(),
+    Value<int?> moduleId = const Value.absent(),
+    Value<String?> skillId = const Value.absent(),
+    Value<int?> difficulty = const Value.absent(),
+    Value<int?> timeMs = const Value.absent(),
+    Value<bool?> correct = const Value.absent(),
+    bool? hintUsed,
+    bool? offline,
+    String? source,
+    int? atMs,
+    int? tzMin,
+    bool? uploaded,
+  }) => BrainEventRow(
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    itemId: itemId.present ? itemId.value : this.itemId,
+    ref: ref.present ? ref.value : this.ref,
+    moduleId: moduleId.present ? moduleId.value : this.moduleId,
+    skillId: skillId.present ? skillId.value : this.skillId,
+    difficulty: difficulty.present ? difficulty.value : this.difficulty,
+    timeMs: timeMs.present ? timeMs.value : this.timeMs,
+    correct: correct.present ? correct.value : this.correct,
+    hintUsed: hintUsed ?? this.hintUsed,
+    offline: offline ?? this.offline,
+    source: source ?? this.source,
+    atMs: atMs ?? this.atMs,
+    tzMin: tzMin ?? this.tzMin,
+    uploaded: uploaded ?? this.uploaded,
+  );
+  BrainEventRow copyWithCompanion(BrainEventsCompanion data) {
+    return BrainEventRow(
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      ref: data.ref.present ? data.ref.value : this.ref,
+      moduleId: data.moduleId.present ? data.moduleId.value : this.moduleId,
+      skillId: data.skillId.present ? data.skillId.value : this.skillId,
+      difficulty: data.difficulty.present
+          ? data.difficulty.value
+          : this.difficulty,
+      timeMs: data.timeMs.present ? data.timeMs.value : this.timeMs,
+      correct: data.correct.present ? data.correct.value : this.correct,
+      hintUsed: data.hintUsed.present ? data.hintUsed.value : this.hintUsed,
+      offline: data.offline.present ? data.offline.value : this.offline,
+      source: data.source.present ? data.source.value : this.source,
+      atMs: data.atMs.present ? data.atMs.value : this.atMs,
+      tzMin: data.tzMin.present ? data.tzMin.value : this.tzMin,
+      uploaded: data.uploaded.present ? data.uploaded.value : this.uploaded,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BrainEventRow(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('itemId: $itemId, ')
+          ..write('ref: $ref, ')
+          ..write('moduleId: $moduleId, ')
+          ..write('skillId: $skillId, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('timeMs: $timeMs, ')
+          ..write('correct: $correct, ')
+          ..write('hintUsed: $hintUsed, ')
+          ..write('offline: $offline, ')
+          ..write('source: $source, ')
+          ..write('atMs: $atMs, ')
+          ..write('tzMin: $tzMin, ')
+          ..write('uploaded: $uploaded')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    kind,
+    itemId,
+    ref,
+    moduleId,
+    skillId,
+    difficulty,
+    timeMs,
+    correct,
+    hintUsed,
+    offline,
+    source,
+    atMs,
+    tzMin,
+    uploaded,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BrainEventRow &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.itemId == this.itemId &&
+          other.ref == this.ref &&
+          other.moduleId == this.moduleId &&
+          other.skillId == this.skillId &&
+          other.difficulty == this.difficulty &&
+          other.timeMs == this.timeMs &&
+          other.correct == this.correct &&
+          other.hintUsed == this.hintUsed &&
+          other.offline == this.offline &&
+          other.source == this.source &&
+          other.atMs == this.atMs &&
+          other.tzMin == this.tzMin &&
+          other.uploaded == this.uploaded);
+}
+
+class BrainEventsCompanion extends UpdateCompanion<BrainEventRow> {
+  final Value<int> id;
+  final Value<String> kind;
+  final Value<int?> itemId;
+  final Value<String?> ref;
+  final Value<int?> moduleId;
+  final Value<String?> skillId;
+  final Value<int?> difficulty;
+  final Value<int?> timeMs;
+  final Value<bool?> correct;
+  final Value<bool> hintUsed;
+  final Value<bool> offline;
+  final Value<String> source;
+  final Value<int> atMs;
+  final Value<int> tzMin;
+  final Value<bool> uploaded;
+  const BrainEventsCompanion({
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.ref = const Value.absent(),
+    this.moduleId = const Value.absent(),
+    this.skillId = const Value.absent(),
+    this.difficulty = const Value.absent(),
+    this.timeMs = const Value.absent(),
+    this.correct = const Value.absent(),
+    this.hintUsed = const Value.absent(),
+    this.offline = const Value.absent(),
+    this.source = const Value.absent(),
+    this.atMs = const Value.absent(),
+    this.tzMin = const Value.absent(),
+    this.uploaded = const Value.absent(),
+  });
+  BrainEventsCompanion.insert({
+    this.id = const Value.absent(),
+    required String kind,
+    this.itemId = const Value.absent(),
+    this.ref = const Value.absent(),
+    this.moduleId = const Value.absent(),
+    this.skillId = const Value.absent(),
+    this.difficulty = const Value.absent(),
+    this.timeMs = const Value.absent(),
+    this.correct = const Value.absent(),
+    this.hintUsed = const Value.absent(),
+    this.offline = const Value.absent(),
+    required String source,
+    required int atMs,
+    this.tzMin = const Value.absent(),
+    this.uploaded = const Value.absent(),
+  }) : kind = Value(kind),
+       source = Value(source),
+       atMs = Value(atMs);
+  static Insertable<BrainEventRow> custom({
+    Expression<int>? id,
+    Expression<String>? kind,
+    Expression<int>? itemId,
+    Expression<String>? ref,
+    Expression<int>? moduleId,
+    Expression<String>? skillId,
+    Expression<int>? difficulty,
+    Expression<int>? timeMs,
+    Expression<bool>? correct,
+    Expression<bool>? hintUsed,
+    Expression<bool>? offline,
+    Expression<String>? source,
+    Expression<int>? atMs,
+    Expression<int>? tzMin,
+    Expression<bool>? uploaded,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (itemId != null) 'item_id': itemId,
+      if (ref != null) 'ref': ref,
+      if (moduleId != null) 'module_id': moduleId,
+      if (skillId != null) 'skill_id': skillId,
+      if (difficulty != null) 'difficulty': difficulty,
+      if (timeMs != null) 'time_ms': timeMs,
+      if (correct != null) 'correct': correct,
+      if (hintUsed != null) 'hint_used': hintUsed,
+      if (offline != null) 'offline': offline,
+      if (source != null) 'source': source,
+      if (atMs != null) 'at_ms': atMs,
+      if (tzMin != null) 'tz_min': tzMin,
+      if (uploaded != null) 'uploaded': uploaded,
+    });
+  }
+
+  BrainEventsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? kind,
+    Value<int?>? itemId,
+    Value<String?>? ref,
+    Value<int?>? moduleId,
+    Value<String?>? skillId,
+    Value<int?>? difficulty,
+    Value<int?>? timeMs,
+    Value<bool?>? correct,
+    Value<bool>? hintUsed,
+    Value<bool>? offline,
+    Value<String>? source,
+    Value<int>? atMs,
+    Value<int>? tzMin,
+    Value<bool>? uploaded,
+  }) {
+    return BrainEventsCompanion(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      itemId: itemId ?? this.itemId,
+      ref: ref ?? this.ref,
+      moduleId: moduleId ?? this.moduleId,
+      skillId: skillId ?? this.skillId,
+      difficulty: difficulty ?? this.difficulty,
+      timeMs: timeMs ?? this.timeMs,
+      correct: correct ?? this.correct,
+      hintUsed: hintUsed ?? this.hintUsed,
+      offline: offline ?? this.offline,
+      source: source ?? this.source,
+      atMs: atMs ?? this.atMs,
+      tzMin: tzMin ?? this.tzMin,
+      uploaded: uploaded ?? this.uploaded,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<int>(itemId.value);
+    }
+    if (ref.present) {
+      map['ref'] = Variable<String>(ref.value);
+    }
+    if (moduleId.present) {
+      map['module_id'] = Variable<int>(moduleId.value);
+    }
+    if (skillId.present) {
+      map['skill_id'] = Variable<String>(skillId.value);
+    }
+    if (difficulty.present) {
+      map['difficulty'] = Variable<int>(difficulty.value);
+    }
+    if (timeMs.present) {
+      map['time_ms'] = Variable<int>(timeMs.value);
+    }
+    if (correct.present) {
+      map['correct'] = Variable<bool>(correct.value);
+    }
+    if (hintUsed.present) {
+      map['hint_used'] = Variable<bool>(hintUsed.value);
+    }
+    if (offline.present) {
+      map['offline'] = Variable<bool>(offline.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (atMs.present) {
+      map['at_ms'] = Variable<int>(atMs.value);
+    }
+    if (tzMin.present) {
+      map['tz_min'] = Variable<int>(tzMin.value);
+    }
+    if (uploaded.present) {
+      map['uploaded'] = Variable<bool>(uploaded.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BrainEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('itemId: $itemId, ')
+          ..write('ref: $ref, ')
+          ..write('moduleId: $moduleId, ')
+          ..write('skillId: $skillId, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('timeMs: $timeMs, ')
+          ..write('correct: $correct, ')
+          ..write('hintUsed: $hintUsed, ')
+          ..write('offline: $offline, ')
+          ..write('source: $source, ')
+          ..write('atMs: $atMs, ')
+          ..write('tzMin: $tzMin, ')
+          ..write('uploaded: $uploaded')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BrainCardsTable extends BrainCards
+    with TableInfo<$BrainCardsTable, BrainCardRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BrainCardsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _cardIdMeta = const VerificationMeta('cardId');
+  @override
+  late final GeneratedColumn<int> cardId = GeneratedColumn<int>(
+    'card_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _moduleIdMeta = const VerificationMeta(
+    'moduleId',
+  );
+  @override
+  late final GeneratedColumn<int> moduleId = GeneratedColumn<int>(
+    'module_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _skillIdMeta = const VerificationMeta(
+    'skillId',
+  );
+  @override
+  late final GeneratedColumn<String> skillId = GeneratedColumn<String>(
+    'skill_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stabilityMeta = const VerificationMeta(
+    'stability',
+  );
+  @override
+  late final GeneratedColumn<double> stability = GeneratedColumn<double>(
+    'stability',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _difficultyMeta = const VerificationMeta(
+    'difficulty',
+  );
+  @override
+  late final GeneratedColumn<double> difficulty = GeneratedColumn<double>(
+    'difficulty',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dueMeta = const VerificationMeta('due');
+  @override
+  late final GeneratedColumn<int> due = GeneratedColumn<int>(
+    'due',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastMeta = const VerificationMeta('last');
+  @override
+  late final GeneratedColumn<int> last = GeneratedColumn<int>(
+    'last',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _repsMeta = const VerificationMeta('reps');
+  @override
+  late final GeneratedColumn<int> reps = GeneratedColumn<int>(
+    'reps',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lapsesMeta = const VerificationMeta('lapses');
+  @override
+  late final GeneratedColumn<int> lapses = GeneratedColumn<int>(
+    'lapses',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    cardId,
+    moduleId,
+    skillId,
+    stability,
+    difficulty,
+    due,
+    last,
+    reps,
+    lapses,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'brain_cards';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BrainCardRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('card_id')) {
+      context.handle(
+        _cardIdMeta,
+        cardId.isAcceptableOrUnknown(data['card_id']!, _cardIdMeta),
+      );
+    }
+    if (data.containsKey('module_id')) {
+      context.handle(
+        _moduleIdMeta,
+        moduleId.isAcceptableOrUnknown(data['module_id']!, _moduleIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_moduleIdMeta);
+    }
+    if (data.containsKey('skill_id')) {
+      context.handle(
+        _skillIdMeta,
+        skillId.isAcceptableOrUnknown(data['skill_id']!, _skillIdMeta),
+      );
+    }
+    if (data.containsKey('stability')) {
+      context.handle(
+        _stabilityMeta,
+        stability.isAcceptableOrUnknown(data['stability']!, _stabilityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stabilityMeta);
+    }
+    if (data.containsKey('difficulty')) {
+      context.handle(
+        _difficultyMeta,
+        difficulty.isAcceptableOrUnknown(data['difficulty']!, _difficultyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_difficultyMeta);
+    }
+    if (data.containsKey('due')) {
+      context.handle(
+        _dueMeta,
+        due.isAcceptableOrUnknown(data['due']!, _dueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dueMeta);
+    }
+    if (data.containsKey('last')) {
+      context.handle(
+        _lastMeta,
+        last.isAcceptableOrUnknown(data['last']!, _lastMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lastMeta);
+    }
+    if (data.containsKey('reps')) {
+      context.handle(
+        _repsMeta,
+        reps.isAcceptableOrUnknown(data['reps']!, _repsMeta),
+      );
+    }
+    if (data.containsKey('lapses')) {
+      context.handle(
+        _lapsesMeta,
+        lapses.isAcceptableOrUnknown(data['lapses']!, _lapsesMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {cardId};
+  @override
+  BrainCardRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BrainCardRow(
+      cardId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}card_id'],
+      )!,
+      moduleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}module_id'],
+      )!,
+      skillId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}skill_id'],
+      ),
+      stability: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}stability'],
+      )!,
+      difficulty: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}difficulty'],
+      )!,
+      due: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}due'],
+      )!,
+      last: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last'],
+      )!,
+      reps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reps'],
+      )!,
+      lapses: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}lapses'],
+      )!,
+    );
+  }
+
+  @override
+  $BrainCardsTable createAlias(String alias) {
+    return $BrainCardsTable(attachedDatabase, alias);
+  }
+}
+
+class BrainCardRow extends DataClass implements Insertable<BrainCardRow> {
+  final int cardId;
+
+  /// The real module id (V2 rows are stored under -moduleId; here it is +).
+  final int moduleId;
+  final String? skillId;
+  final double stability;
+  final double difficulty;
+  final int due;
+  final int last;
+  final int reps;
+  final int lapses;
+  const BrainCardRow({
+    required this.cardId,
+    required this.moduleId,
+    this.skillId,
+    required this.stability,
+    required this.difficulty,
+    required this.due,
+    required this.last,
+    required this.reps,
+    required this.lapses,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['card_id'] = Variable<int>(cardId);
+    map['module_id'] = Variable<int>(moduleId);
+    if (!nullToAbsent || skillId != null) {
+      map['skill_id'] = Variable<String>(skillId);
+    }
+    map['stability'] = Variable<double>(stability);
+    map['difficulty'] = Variable<double>(difficulty);
+    map['due'] = Variable<int>(due);
+    map['last'] = Variable<int>(last);
+    map['reps'] = Variable<int>(reps);
+    map['lapses'] = Variable<int>(lapses);
+    return map;
+  }
+
+  BrainCardsCompanion toCompanion(bool nullToAbsent) {
+    return BrainCardsCompanion(
+      cardId: Value(cardId),
+      moduleId: Value(moduleId),
+      skillId: skillId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(skillId),
+      stability: Value(stability),
+      difficulty: Value(difficulty),
+      due: Value(due),
+      last: Value(last),
+      reps: Value(reps),
+      lapses: Value(lapses),
+    );
+  }
+
+  factory BrainCardRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BrainCardRow(
+      cardId: serializer.fromJson<int>(json['cardId']),
+      moduleId: serializer.fromJson<int>(json['moduleId']),
+      skillId: serializer.fromJson<String?>(json['skillId']),
+      stability: serializer.fromJson<double>(json['stability']),
+      difficulty: serializer.fromJson<double>(json['difficulty']),
+      due: serializer.fromJson<int>(json['due']),
+      last: serializer.fromJson<int>(json['last']),
+      reps: serializer.fromJson<int>(json['reps']),
+      lapses: serializer.fromJson<int>(json['lapses']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'cardId': serializer.toJson<int>(cardId),
+      'moduleId': serializer.toJson<int>(moduleId),
+      'skillId': serializer.toJson<String?>(skillId),
+      'stability': serializer.toJson<double>(stability),
+      'difficulty': serializer.toJson<double>(difficulty),
+      'due': serializer.toJson<int>(due),
+      'last': serializer.toJson<int>(last),
+      'reps': serializer.toJson<int>(reps),
+      'lapses': serializer.toJson<int>(lapses),
+    };
+  }
+
+  BrainCardRow copyWith({
+    int? cardId,
+    int? moduleId,
+    Value<String?> skillId = const Value.absent(),
+    double? stability,
+    double? difficulty,
+    int? due,
+    int? last,
+    int? reps,
+    int? lapses,
+  }) => BrainCardRow(
+    cardId: cardId ?? this.cardId,
+    moduleId: moduleId ?? this.moduleId,
+    skillId: skillId.present ? skillId.value : this.skillId,
+    stability: stability ?? this.stability,
+    difficulty: difficulty ?? this.difficulty,
+    due: due ?? this.due,
+    last: last ?? this.last,
+    reps: reps ?? this.reps,
+    lapses: lapses ?? this.lapses,
+  );
+  BrainCardRow copyWithCompanion(BrainCardsCompanion data) {
+    return BrainCardRow(
+      cardId: data.cardId.present ? data.cardId.value : this.cardId,
+      moduleId: data.moduleId.present ? data.moduleId.value : this.moduleId,
+      skillId: data.skillId.present ? data.skillId.value : this.skillId,
+      stability: data.stability.present ? data.stability.value : this.stability,
+      difficulty: data.difficulty.present
+          ? data.difficulty.value
+          : this.difficulty,
+      due: data.due.present ? data.due.value : this.due,
+      last: data.last.present ? data.last.value : this.last,
+      reps: data.reps.present ? data.reps.value : this.reps,
+      lapses: data.lapses.present ? data.lapses.value : this.lapses,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BrainCardRow(')
+          ..write('cardId: $cardId, ')
+          ..write('moduleId: $moduleId, ')
+          ..write('skillId: $skillId, ')
+          ..write('stability: $stability, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('due: $due, ')
+          ..write('last: $last, ')
+          ..write('reps: $reps, ')
+          ..write('lapses: $lapses')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    cardId,
+    moduleId,
+    skillId,
+    stability,
+    difficulty,
+    due,
+    last,
+    reps,
+    lapses,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BrainCardRow &&
+          other.cardId == this.cardId &&
+          other.moduleId == this.moduleId &&
+          other.skillId == this.skillId &&
+          other.stability == this.stability &&
+          other.difficulty == this.difficulty &&
+          other.due == this.due &&
+          other.last == this.last &&
+          other.reps == this.reps &&
+          other.lapses == this.lapses);
+}
+
+class BrainCardsCompanion extends UpdateCompanion<BrainCardRow> {
+  final Value<int> cardId;
+  final Value<int> moduleId;
+  final Value<String?> skillId;
+  final Value<double> stability;
+  final Value<double> difficulty;
+  final Value<int> due;
+  final Value<int> last;
+  final Value<int> reps;
+  final Value<int> lapses;
+  const BrainCardsCompanion({
+    this.cardId = const Value.absent(),
+    this.moduleId = const Value.absent(),
+    this.skillId = const Value.absent(),
+    this.stability = const Value.absent(),
+    this.difficulty = const Value.absent(),
+    this.due = const Value.absent(),
+    this.last = const Value.absent(),
+    this.reps = const Value.absent(),
+    this.lapses = const Value.absent(),
+  });
+  BrainCardsCompanion.insert({
+    this.cardId = const Value.absent(),
+    required int moduleId,
+    this.skillId = const Value.absent(),
+    required double stability,
+    required double difficulty,
+    required int due,
+    required int last,
+    this.reps = const Value.absent(),
+    this.lapses = const Value.absent(),
+  }) : moduleId = Value(moduleId),
+       stability = Value(stability),
+       difficulty = Value(difficulty),
+       due = Value(due),
+       last = Value(last);
+  static Insertable<BrainCardRow> custom({
+    Expression<int>? cardId,
+    Expression<int>? moduleId,
+    Expression<String>? skillId,
+    Expression<double>? stability,
+    Expression<double>? difficulty,
+    Expression<int>? due,
+    Expression<int>? last,
+    Expression<int>? reps,
+    Expression<int>? lapses,
+  }) {
+    return RawValuesInsertable({
+      if (cardId != null) 'card_id': cardId,
+      if (moduleId != null) 'module_id': moduleId,
+      if (skillId != null) 'skill_id': skillId,
+      if (stability != null) 'stability': stability,
+      if (difficulty != null) 'difficulty': difficulty,
+      if (due != null) 'due': due,
+      if (last != null) 'last': last,
+      if (reps != null) 'reps': reps,
+      if (lapses != null) 'lapses': lapses,
+    });
+  }
+
+  BrainCardsCompanion copyWith({
+    Value<int>? cardId,
+    Value<int>? moduleId,
+    Value<String?>? skillId,
+    Value<double>? stability,
+    Value<double>? difficulty,
+    Value<int>? due,
+    Value<int>? last,
+    Value<int>? reps,
+    Value<int>? lapses,
+  }) {
+    return BrainCardsCompanion(
+      cardId: cardId ?? this.cardId,
+      moduleId: moduleId ?? this.moduleId,
+      skillId: skillId ?? this.skillId,
+      stability: stability ?? this.stability,
+      difficulty: difficulty ?? this.difficulty,
+      due: due ?? this.due,
+      last: last ?? this.last,
+      reps: reps ?? this.reps,
+      lapses: lapses ?? this.lapses,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (cardId.present) {
+      map['card_id'] = Variable<int>(cardId.value);
+    }
+    if (moduleId.present) {
+      map['module_id'] = Variable<int>(moduleId.value);
+    }
+    if (skillId.present) {
+      map['skill_id'] = Variable<String>(skillId.value);
+    }
+    if (stability.present) {
+      map['stability'] = Variable<double>(stability.value);
+    }
+    if (difficulty.present) {
+      map['difficulty'] = Variable<double>(difficulty.value);
+    }
+    if (due.present) {
+      map['due'] = Variable<int>(due.value);
+    }
+    if (last.present) {
+      map['last'] = Variable<int>(last.value);
+    }
+    if (reps.present) {
+      map['reps'] = Variable<int>(reps.value);
+    }
+    if (lapses.present) {
+      map['lapses'] = Variable<int>(lapses.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BrainCardsCompanion(')
+          ..write('cardId: $cardId, ')
+          ..write('moduleId: $moduleId, ')
+          ..write('skillId: $skillId, ')
+          ..write('stability: $stability, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('due: $due, ')
+          ..write('last: $last, ')
+          ..write('reps: $reps, ')
+          ..write('lapses: $lapses')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5437,6 +6826,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $FeedSeenEntriesTable feedSeenEntries = $FeedSeenEntriesTable(
     this,
   );
+  late final $BrainEventsTable brainEvents = $BrainEventsTable(this);
+  late final $BrainCardsTable brainCards = $BrainCardsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5455,6 +6846,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     outbox,
     keyValues,
     feedSeenEntries,
+    brainEvents,
+    brainCards,
   ];
 }
 
@@ -8436,6 +9829,680 @@ typedef $$FeedSeenEntriesTableProcessedTableManager =
       FeedSeenRow,
       PrefetchHooks Function()
     >;
+typedef $$BrainEventsTableCreateCompanionBuilder =
+    BrainEventsCompanion Function({
+      Value<int> id,
+      required String kind,
+      Value<int?> itemId,
+      Value<String?> ref,
+      Value<int?> moduleId,
+      Value<String?> skillId,
+      Value<int?> difficulty,
+      Value<int?> timeMs,
+      Value<bool?> correct,
+      Value<bool> hintUsed,
+      Value<bool> offline,
+      required String source,
+      required int atMs,
+      Value<int> tzMin,
+      Value<bool> uploaded,
+    });
+typedef $$BrainEventsTableUpdateCompanionBuilder =
+    BrainEventsCompanion Function({
+      Value<int> id,
+      Value<String> kind,
+      Value<int?> itemId,
+      Value<String?> ref,
+      Value<int?> moduleId,
+      Value<String?> skillId,
+      Value<int?> difficulty,
+      Value<int?> timeMs,
+      Value<bool?> correct,
+      Value<bool> hintUsed,
+      Value<bool> offline,
+      Value<String> source,
+      Value<int> atMs,
+      Value<int> tzMin,
+      Value<bool> uploaded,
+    });
+
+class $$BrainEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $BrainEventsTable> {
+  $$BrainEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ref => $composableBuilder(
+    column: $table.ref,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get moduleId => $composableBuilder(
+    column: $table.moduleId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get skillId => $composableBuilder(
+    column: $table.skillId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timeMs => $composableBuilder(
+    column: $table.timeMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get correct => $composableBuilder(
+    column: $table.correct,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hintUsed => $composableBuilder(
+    column: $table.hintUsed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get offline => $composableBuilder(
+    column: $table.offline,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get atMs => $composableBuilder(
+    column: $table.atMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get tzMin => $composableBuilder(
+    column: $table.tzMin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get uploaded => $composableBuilder(
+    column: $table.uploaded,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BrainEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BrainEventsTable> {
+  $$BrainEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ref => $composableBuilder(
+    column: $table.ref,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get moduleId => $composableBuilder(
+    column: $table.moduleId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get skillId => $composableBuilder(
+    column: $table.skillId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get timeMs => $composableBuilder(
+    column: $table.timeMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get correct => $composableBuilder(
+    column: $table.correct,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get hintUsed => $composableBuilder(
+    column: $table.hintUsed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get offline => $composableBuilder(
+    column: $table.offline,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get atMs => $composableBuilder(
+    column: $table.atMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get tzMin => $composableBuilder(
+    column: $table.tzMin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get uploaded => $composableBuilder(
+    column: $table.uploaded,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BrainEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BrainEventsTable> {
+  $$BrainEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get itemId =>
+      $composableBuilder(column: $table.itemId, builder: (column) => column);
+
+  GeneratedColumn<String> get ref =>
+      $composableBuilder(column: $table.ref, builder: (column) => column);
+
+  GeneratedColumn<int> get moduleId =>
+      $composableBuilder(column: $table.moduleId, builder: (column) => column);
+
+  GeneratedColumn<String> get skillId =>
+      $composableBuilder(column: $table.skillId, builder: (column) => column);
+
+  GeneratedColumn<int> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get timeMs =>
+      $composableBuilder(column: $table.timeMs, builder: (column) => column);
+
+  GeneratedColumn<bool> get correct =>
+      $composableBuilder(column: $table.correct, builder: (column) => column);
+
+  GeneratedColumn<bool> get hintUsed =>
+      $composableBuilder(column: $table.hintUsed, builder: (column) => column);
+
+  GeneratedColumn<bool> get offline =>
+      $composableBuilder(column: $table.offline, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<int> get atMs =>
+      $composableBuilder(column: $table.atMs, builder: (column) => column);
+
+  GeneratedColumn<int> get tzMin =>
+      $composableBuilder(column: $table.tzMin, builder: (column) => column);
+
+  GeneratedColumn<bool> get uploaded =>
+      $composableBuilder(column: $table.uploaded, builder: (column) => column);
+}
+
+class $$BrainEventsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BrainEventsTable,
+          BrainEventRow,
+          $$BrainEventsTableFilterComposer,
+          $$BrainEventsTableOrderingComposer,
+          $$BrainEventsTableAnnotationComposer,
+          $$BrainEventsTableCreateCompanionBuilder,
+          $$BrainEventsTableUpdateCompanionBuilder,
+          (
+            BrainEventRow,
+            BaseReferences<_$AppDatabase, $BrainEventsTable, BrainEventRow>,
+          ),
+          BrainEventRow,
+          PrefetchHooks Function()
+        > {
+  $$BrainEventsTableTableManager(_$AppDatabase db, $BrainEventsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BrainEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BrainEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BrainEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int?> itemId = const Value.absent(),
+                Value<String?> ref = const Value.absent(),
+                Value<int?> moduleId = const Value.absent(),
+                Value<String?> skillId = const Value.absent(),
+                Value<int?> difficulty = const Value.absent(),
+                Value<int?> timeMs = const Value.absent(),
+                Value<bool?> correct = const Value.absent(),
+                Value<bool> hintUsed = const Value.absent(),
+                Value<bool> offline = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<int> atMs = const Value.absent(),
+                Value<int> tzMin = const Value.absent(),
+                Value<bool> uploaded = const Value.absent(),
+              }) => BrainEventsCompanion(
+                id: id,
+                kind: kind,
+                itemId: itemId,
+                ref: ref,
+                moduleId: moduleId,
+                skillId: skillId,
+                difficulty: difficulty,
+                timeMs: timeMs,
+                correct: correct,
+                hintUsed: hintUsed,
+                offline: offline,
+                source: source,
+                atMs: atMs,
+                tzMin: tzMin,
+                uploaded: uploaded,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String kind,
+                Value<int?> itemId = const Value.absent(),
+                Value<String?> ref = const Value.absent(),
+                Value<int?> moduleId = const Value.absent(),
+                Value<String?> skillId = const Value.absent(),
+                Value<int?> difficulty = const Value.absent(),
+                Value<int?> timeMs = const Value.absent(),
+                Value<bool?> correct = const Value.absent(),
+                Value<bool> hintUsed = const Value.absent(),
+                Value<bool> offline = const Value.absent(),
+                required String source,
+                required int atMs,
+                Value<int> tzMin = const Value.absent(),
+                Value<bool> uploaded = const Value.absent(),
+              }) => BrainEventsCompanion.insert(
+                id: id,
+                kind: kind,
+                itemId: itemId,
+                ref: ref,
+                moduleId: moduleId,
+                skillId: skillId,
+                difficulty: difficulty,
+                timeMs: timeMs,
+                correct: correct,
+                hintUsed: hintUsed,
+                offline: offline,
+                source: source,
+                atMs: atMs,
+                tzMin: tzMin,
+                uploaded: uploaded,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BrainEventsTable, BrainEventRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $BrainEventsTable,
+                    BrainEventRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BrainEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BrainEventsTable,
+      BrainEventRow,
+      $$BrainEventsTableFilterComposer,
+      $$BrainEventsTableOrderingComposer,
+      $$BrainEventsTableAnnotationComposer,
+      $$BrainEventsTableCreateCompanionBuilder,
+      $$BrainEventsTableUpdateCompanionBuilder,
+      (
+        BrainEventRow,
+        BaseReferences<_$AppDatabase, $BrainEventsTable, BrainEventRow>,
+      ),
+      BrainEventRow,
+      PrefetchHooks Function()
+    >;
+typedef $$BrainCardsTableCreateCompanionBuilder = BrainCardsCompanion Function({
+  Value<int> cardId,
+  required int moduleId,
+  Value<String?> skillId,
+  required double stability,
+  required double difficulty,
+  required int due,
+  required int last,
+  Value<int> reps,
+  Value<int> lapses,
+});
+typedef $$BrainCardsTableUpdateCompanionBuilder = BrainCardsCompanion Function({
+  Value<int> cardId,
+  Value<int> moduleId,
+  Value<String?> skillId,
+  Value<double> stability,
+  Value<double> difficulty,
+  Value<int> due,
+  Value<int> last,
+  Value<int> reps,
+  Value<int> lapses,
+});
+
+class $$BrainCardsTableFilterComposer
+    extends Composer<_$AppDatabase, $BrainCardsTable> {
+  $$BrainCardsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get cardId => $composableBuilder(
+    column: $table.cardId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get moduleId => $composableBuilder(
+    column: $table.moduleId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get skillId => $composableBuilder(
+    column: $table.skillId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get stability => $composableBuilder(
+    column: $table.stability,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get due => $composableBuilder(
+    column: $table.due,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get last => $composableBuilder(
+    column: $table.last,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reps => $composableBuilder(
+    column: $table.reps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lapses => $composableBuilder(
+    column: $table.lapses,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BrainCardsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BrainCardsTable> {
+  $$BrainCardsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get cardId => $composableBuilder(
+    column: $table.cardId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get moduleId => $composableBuilder(
+    column: $table.moduleId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get skillId => $composableBuilder(
+    column: $table.skillId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get stability => $composableBuilder(
+    column: $table.stability,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get due => $composableBuilder(
+    column: $table.due,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get last => $composableBuilder(
+    column: $table.last,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reps => $composableBuilder(
+    column: $table.reps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lapses => $composableBuilder(
+    column: $table.lapses,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BrainCardsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BrainCardsTable> {
+  $$BrainCardsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get cardId =>
+      $composableBuilder(column: $table.cardId, builder: (column) => column);
+
+  GeneratedColumn<int> get moduleId =>
+      $composableBuilder(column: $table.moduleId, builder: (column) => column);
+
+  GeneratedColumn<String> get skillId =>
+      $composableBuilder(column: $table.skillId, builder: (column) => column);
+
+  GeneratedColumn<double> get stability =>
+      $composableBuilder(column: $table.stability, builder: (column) => column);
+
+  GeneratedColumn<double> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get due =>
+      $composableBuilder(column: $table.due, builder: (column) => column);
+
+  GeneratedColumn<int> get last =>
+      $composableBuilder(column: $table.last, builder: (column) => column);
+
+  GeneratedColumn<int> get reps =>
+      $composableBuilder(column: $table.reps, builder: (column) => column);
+
+  GeneratedColumn<int> get lapses =>
+      $composableBuilder(column: $table.lapses, builder: (column) => column);
+}
+
+class $$BrainCardsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BrainCardsTable,
+          BrainCardRow,
+          $$BrainCardsTableFilterComposer,
+          $$BrainCardsTableOrderingComposer,
+          $$BrainCardsTableAnnotationComposer,
+          $$BrainCardsTableCreateCompanionBuilder,
+          $$BrainCardsTableUpdateCompanionBuilder,
+          (
+            BrainCardRow,
+            BaseReferences<_$AppDatabase, $BrainCardsTable, BrainCardRow>,
+          ),
+          BrainCardRow,
+          PrefetchHooks Function()
+        > {
+  $$BrainCardsTableTableManager(_$AppDatabase db, $BrainCardsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BrainCardsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BrainCardsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BrainCardsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> cardId = const Value.absent(),
+                Value<int> moduleId = const Value.absent(),
+                Value<String?> skillId = const Value.absent(),
+                Value<double> stability = const Value.absent(),
+                Value<double> difficulty = const Value.absent(),
+                Value<int> due = const Value.absent(),
+                Value<int> last = const Value.absent(),
+                Value<int> reps = const Value.absent(),
+                Value<int> lapses = const Value.absent(),
+              }) => BrainCardsCompanion(
+                cardId: cardId,
+                moduleId: moduleId,
+                skillId: skillId,
+                stability: stability,
+                difficulty: difficulty,
+                due: due,
+                last: last,
+                reps: reps,
+                lapses: lapses,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> cardId = const Value.absent(),
+                required int moduleId,
+                Value<String?> skillId = const Value.absent(),
+                required double stability,
+                required double difficulty,
+                required int due,
+                required int last,
+                Value<int> reps = const Value.absent(),
+                Value<int> lapses = const Value.absent(),
+              }) => BrainCardsCompanion.insert(
+                cardId: cardId,
+                moduleId: moduleId,
+                skillId: skillId,
+                stability: stability,
+                difficulty: difficulty,
+                due: due,
+                last: last,
+                reps: reps,
+                lapses: lapses,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BrainCardsTable, BrainCardRow>(table),
+                  BaseReferences<_$AppDatabase, $BrainCardsTable, BrainCardRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BrainCardsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BrainCardsTable,
+      BrainCardRow,
+      $$BrainCardsTableFilterComposer,
+      $$BrainCardsTableOrderingComposer,
+      $$BrainCardsTableAnnotationComposer,
+      $$BrainCardsTableCreateCompanionBuilder,
+      $$BrainCardsTableUpdateCompanionBuilder,
+      (
+        BrainCardRow,
+        BaseReferences<_$AppDatabase, $BrainCardsTable, BrainCardRow>,
+      ),
+      BrainCardRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8466,4 +10533,8 @@ class $AppDatabaseManager {
       $$KeyValuesTableTableManager(_db, _db.keyValues);
   $$FeedSeenEntriesTableTableManager get feedSeenEntries =>
       $$FeedSeenEntriesTableTableManager(_db, _db.feedSeenEntries);
+  $$BrainEventsTableTableManager get brainEvents =>
+      $$BrainEventsTableTableManager(_db, _db.brainEvents);
+  $$BrainCardsTableTableManager get brainCards =>
+      $$BrainCardsTableTableManager(_db, _db.brainCards);
 }
