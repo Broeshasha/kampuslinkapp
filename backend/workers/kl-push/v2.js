@@ -12,6 +12,7 @@ import { alertText, summaryText, dailyProblems, isPaused } from './protect.js';
 import { alertOnce, sendFounder } from './autopilot.js';
 import { sbSelect } from './sb.js';
 import { reportArgs } from './outbox.js';
+import { planDay as brainPlanDay, plannerMode, hintMap, planDiff, addDiff, brainSummaryLine } from './brain_planner.js';
 
 export const MODES = ['off', 'shadow', 'on'];
 export const OUTBOX_NAME = 'outbox-v1';
@@ -185,13 +186,50 @@ async function countError(box, day, what) {
 
 /** The plan step: notif_day_windows + notif_plan_inputs -> planner -> notif_plan_commit. */
 export const PLAN_PAGES_PER_RUN = 6; // 500 students a page (SQL plan_page): 3,000 per run, the rest next runs
+export const HINT_PAGE = 1000;
 
-export async function planStep(env, rpc, box, conf, day, sinceIso, after = null) {
+/** brain_settings notif_planner through brain_worker_config() (SQL 169, service role). Error / missing = rules_v1. */
+export async function readPlannerMode(env, rpc) {
+  try { return plannerMode(await rpc(env, 'brain_worker_config', {})); } catch { return 'rules_v1'; }
+}
+
+/**
+ * Brain hints for the students of the plan pages (SQL 169 brain_notif_hints_page, brain-on students only), read in
+ * user-id order alongside the notif_plan_inputs pages: before a page is planned, hints are read up to its last
+ * student. A read error = no hints for the rest of the run (= rules_v1 exactly) + counted.
+ */
+export function hintReader(env, rpc, after = null) {
+  const st = { cursor: after, done: false, error: false, hints: {} };
+  return {
+    state: st,
+    async upTo(maxU) {
+      while (!st.done && !st.error && (st.cursor == null || st.cursor < maxU)) {
+        try {
+          const r = await rpc(env, 'brain_notif_hints_page', { p_after: st.cursor, p_limit: HINT_PAGE });
+          Object.assign(st.hints, hintMap(r?.rows));
+          const next = typeof r?.next_after === 'string' ? r.next_after : null;
+          if (!next || (st.cursor != null && next <= st.cursor)) st.done = true;
+          st.cursor = next;
+        } catch (e) {
+          console.error('kl-push brain hints', String(e).slice(0, 120));
+          st.error = true;
+          st.hints = {};
+        }
+      }
+      return st.error ? {} : st.hints;
+    },
+  };
+}
+
+export async function planStep(env, rpc, box, conf, day, sinceIso, after = null, brainMode = 'rules_v1') {
   let windows = null;
   const planned = {};
   let rows = 0;
   let skips = 0;
   let cursor = after;
+  const reader = brainMode === 'rules_v1' ? null : hintReader(env, rpc, after);
+  let diff = null;
+  let hinted = 0;
   for (let page = 0; page < PLAN_PAGES_PER_RUN; page++) {
     const inputs = await rpc(env, 'notif_plan_inputs', { p_day: day, p_since: sinceIso, p_after: cursor });
     windows = windows || inputs?.windows || (await rpc(env, 'notif_day_windows', { p_day: day }));
@@ -200,9 +238,21 @@ export async function planStep(env, rpc, box, conf, day, sinceIso, after = null)
       day, day_type: windows?.day_type, ramadan: !!windows?.ramadan, windows: windows || {},
       nb_games: await nbGames(env, day), cfg: { ...conf.cfg, ...(inputs?.cfg || {}) }, students,
     };
-    const out = planDay(input);
+    let out = planDay(input);
+    if (reader && students.length) {
+      const maxU = students.reduce((m, x) => (x && typeof x.u === 'string' && x.u > m ? x.u : m), '');
+      const hints = await reader.upTo(maxU);
+      if (Object.keys(hints).length) {
+        const b = brainPlanDay(input, hints);
+        const d = planDiff(out, b, hints);
+        hinted += d.hinted;
+        diff = addDiff(diff, d);
+        // shadow: rules_v1 is committed (and sends); brain_v1 only when the switch says so and the hints were read
+        if (brainMode === 'brain_v1' && !reader.state.error) out = b;
+      }
+    }
     if (out.rows.length || out.skips.length) {
-      await rpc(env, 'notif_plan_commit', { p_day: day, p_planner: PLANNER_ID, p_rows: { rows: out.rows, skips: out.skips } });
+      await rpc(env, 'notif_plan_commit', { p_day: day, p_planner: out.planner || PLANNER_ID, p_rows: { rows: out.rows, skips: out.skips } });
     }
     if (out.alerts.includes('nb_quiet')) await alertOnce(env, rpc, `notif_nb_quiet:${day}`, alertText('nb_quiet'));
     for (const r of out.rows) planned[r.kind] = (planned[r.kind] || 0) + 1;
@@ -210,6 +260,13 @@ export async function planStep(env, rpc, box, conf, day, sinceIso, after = null)
     skips += out.skips.length;
     cursor = inputs?.next_after || null;
     if (!cursor) break;
+  }
+  if (reader) {
+    const st = (box && (await box.get(`brain_plan:${day}`))) || {};
+    const next = { mode: brainMode, diff: addDiff(st.diff, diff || {}), errors: (st.errors || 0) + (reader.state.error ? 1 : 0) };
+    if (box) await box.set(`brain_plan:${day}`, next);
+    console.log('kl-push brain plan', JSON.stringify({ mode: brainMode, hinted, diff: diff || {}, error: reader.state.error }));
+    return { planned, rows, skips, next_after: cursor, brain: { mode: brainMode, hinted, diff: diff || {}, error: reader.state.error } };
   }
   return { planned, rows, skips, next_after: cursor };
 }
@@ -251,7 +308,7 @@ export async function v2Tick(env, conf, deps) {
     if (!pending && last && !(minute % 60 >= 30 && minute % 60 < 35)) return 'done';
     if (!pending && last && Date.parse(last) > nowMs - 30 * 60_000) return 'recent';
     const since = pending ? ((await box.get(`plan_since:${day}`)) ?? null) : (last || null);
-    const r = await planStep(env, rpc, box, conf, day, since, pending || null);
+    const r = await planStep(env, rpc, box, conf, day, since, pending || null, await readPlannerMode(env, rpc));
     await box.set(`plan_after:${day}`, r.next_after || null);
     await box.set(`plan_since:${day}`, since);
     if (!r.next_after) await box.set(`plan:${day}`, new Date(nowMs).toISOString());
@@ -296,7 +353,9 @@ export async function v2Tick(env, conf, deps) {
       const y = addDays(day, -1);
       const s = await rpc(env, 'notif_watch', { p_day: y });
       const prev = await rpc(env, 'notif_watch', { p_day: addDays(day, -2) }).catch(() => null);
-      const text = summaryText(s);
+      // stage 3b: one brain line when the brain planner ran yesterday (shadow / brain_v1); none = today's text exactly
+      const brainLine = box ? brainSummaryLine(await box.get(`brain_plan:${y}`)) : null;
+      const text = brainLine ? `${summaryText(s)}\n${brainLine}` : summaryText(s);
       if ((await rpc(env, 'autopilot_alert_once', { p_key: `notif_summary:${day}`, p_text: text, p_fixed: false }).catch(() => false)) === true) {
         await sendFounder(env, text);
       }

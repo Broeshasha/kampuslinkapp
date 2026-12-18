@@ -2,6 +2,7 @@
 // Never {name}; only real numbers and usernames as params. A text with a missing param is never sent.
 import CATALOG from './variants.json' with { type: 'json' };
 import { chooseVariant, fillText, hash32, ALLOWED_PARAMS } from './planner.js';
+import { chooseVariantBrain } from './brain_planner.js';
 
 export { CATALOG };
 export const LANGS = ['ar', 'fr', 'en'];
@@ -140,10 +141,12 @@ export function pickTexts(send, langs, catalog = CATALOG.variants) {
   }
   // the params check uses the first language (subjects exist in every language when in one)
   const params0 = textParams(send, langs[0] || 'ar');
-  const pick = (f) => chooseVariant({
-    kind: realKind, form: f, params: params0, recent: send.recent_variants || [],
-    seed: `${send.u || send.sid}|${send.day || ''}`,
-  }, catalog);
+  // brain_v1 rows carry the student's variant weights (params.vw, stage 3b): only among the variants rules_v1 allows
+  const vw = send.params?.vw && typeof send.params.vw === 'object' ? send.params.vw : null;
+  const pick = (f) => {
+    const ctx = { kind: realKind, form: f, params: params0, recent: send.recent_variants || [], seed: `${send.u || send.sid}|${send.day || ''}` };
+    return vw ? chooseVariantBrain(ctx, catalog, vw) : chooseVariant(ctx, catalog);
+  };
   // comeback_q without a real number (n_wrong absent, INTERFACE): the comeback text without a number
   const v = pick(form) || (realKind === 'study' && form === 'comeback_q' ? pick('comeback') : null);
   if (!v) return null;
