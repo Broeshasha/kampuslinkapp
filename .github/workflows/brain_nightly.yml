@@ -1,0 +1,74 @@
+name: Brain nightly (stage 4)
+
+# Brain V1 stage 4 (docs/claude/BRAIN_STAGE34_DESIGN.md, notes docs/claude/BRAIN_STAGE4_NOTES.md).
+# 02:10 UTC (03:10 Algiers): reads the last 60 days of anonymous brain events (R2 kl-brain-private, read-only key)
+# + brain-on students' saved brain rows (Supabase, service key), runs the 4 models (all SHADOW until the advisor
+# sets brain_settings.stage4_models), writes notification hints + one run row (Supabase, 500 per call), and
+# publishes v2/brain/settings.json (+ v2/brain/calib/<module>.json when calibration is live) to the files bucket.
+# Safe: a missing secret, SQL 171 not run, or brain mode = off -> one clear line, nothing read or written.
+# By hand: Actions > Brain nightly > Run workflow (dry run is ON by default: reads + computes, writes nothing).
+on:
+  schedule:
+    - cron: '10 2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only read and compute, write nothing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: brain-nightly
+  cancel-in-progress: false
+
+jobs:
+  night:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Brain tests
+        run: python -m unittest discover -s tools/brain -p "test_*.py"
+
+      - name: Run the night
+        id: night
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BRAIN_R2_ACCESS_KEY_ID: ${{ secrets.BRAIN_R2_ACCESS_KEY_ID }}
+          BRAIN_R2_SECRET: ${{ secrets.BRAIN_R2_SECRET }}
+          BRAIN_ID_KEY: ${{ secrets.BRAIN_ID_KEY }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          set -o pipefail
+          python tools/brain/nightly/run.py $DRY --out _brain_out | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the public brain files (R2, short cache)
+        if: hashFiles('_brain_out/v2/brain/settings.json') != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in _brain_out/v2/brain/settings.json _brain_out/v2/brain/calib/*.json; do
+            key="${f#_brain_out/}"
+            npx --yes wrangler@4 r2 object put "kampuslink-uploads/$key" --remote \
+              --file "$f" --content-type "application/json; charset=utf-8" --cache-control "public, max-age=300"
+          done
+
+      - name: Tell the founder the night broke
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+        run: python tools/autopilot/alert.py "The brain nightly job failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Students are not affected (every model falls back to today's rules). Nothing to do; Claude looks at it."
