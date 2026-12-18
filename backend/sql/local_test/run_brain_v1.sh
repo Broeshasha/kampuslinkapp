@@ -72,6 +72,24 @@ echo "-- 163 after 164 rollback"; db -f 163_TEST_BRAIN_V1_FUNCTIONS.sql | passed
 echo "-- 164 after rollback"; db -v ON_ERROR_STOP=1 -f 164_BRAIN_BAC_SETTINGS.sql | last 3 | head -1
 echo "-- 165";        db -f 165_TEST_BRAIN_BAC_SETTINGS.sql | passed
 same "164 final"
+echo '== 167 (official coefficients, advisor 18 Dec)'
+# test fixture only (throw-away db): the shim has 6 modules; production has all 15 of the list
+db -q -c "insert into study_modules (id, domain_id, speciality_id, academic_year, name) values (3001,12,74,'3AS','SVT'),(3002,12,74,'3AS','PHY'),(3003,12,74,'3AS','CHEM'),(3005,12,74,'3AS','HG'),(3007,12,74,'3AS','ENG'),(3011,12,75,'3AS','SVT'),(3013,12,75,'3AS','CHEM') on conflict (id) do nothing"
+FP0=$(fp); M0=$(md5s); AC0=$(AC)   # new baseline after the fixture rows
+echo "-- 168 before 167 (must FAIL)"; db -f 168_TEST_BRAIN_BAC_COEFFICIENTS.sql | failed
+echo "-- 167";        db -v ON_ERROR_STOP=1 -f 167_BRAIN_BAC_COEFFICIENTS.sql | last 3 | head -1
+echo "-- 167 again";  db -v ON_ERROR_STOP=1 -f 167_BRAIN_BAC_COEFFICIENTS.sql | last 3 | head -1
+echo "-- 168";        db -f 168_TEST_BRAIN_BAC_COEFFICIENTS.sql | passed
+echo "-- 165 still";  db -f 165_TEST_BRAIN_BAC_SETTINGS.sql | passed
+same 167
+if [ "$(AC)" = "$AC0" ]; then echo "  app_config after 167: IDENTICAL"; else echo "  app_config after 167: CHANGED (FAIL)"; fi
+echo '-- 167 rollback x2'; db -v ON_ERROR_STOP=1 -f 167_ROLLBACK_BRAIN_BAC_COEFFICIENTS.sql | last 3 | head -1
+                       db -v ON_ERROR_STOP=1 -f 167_ROLLBACK_BRAIN_BAC_COEFFICIENTS.sql | last 3 | head -1
+echo "-- 168 after rollback (must FAIL)"; db -f 168_TEST_BRAIN_BAC_COEFFICIENTS.sql | failed
+echo "-- 167 after rollback"; db -v ON_ERROR_STOP=1 -f 167_BRAIN_BAC_COEFFICIENTS.sql | last 3 | head -1
+echo "-- 168";        db -f 168_TEST_BRAIN_BAC_COEFFICIENTS.sql | passed
+same "167 final"
+# STAGE34_HOOK
 echo '-- 162 again at the end'; db -f 162_TEST_BRAIN_V1_SCHEMA.sql | passed
 echo '== switch still off at the end:'; db -At -c "select value from brain_settings where key = 'mode'"
 echo '== tables empty at the end (tests rolled back):'; db -At -c "select (select count(*) from brain_skill_state) + (select count(*) from brain_card_memory)"
