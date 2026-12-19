@@ -12,7 +12,7 @@ import { alertText, summaryText, dailyProblems, isPaused } from './protect.js';
 import { alertOnce, sendFounder } from './autopilot.js';
 import { sbSelect } from './sb.js';
 import { reportArgs } from './outbox.js';
-import { planDay as brainPlanDay, plannerMode, hintMap, planDiff, addDiff, brainSummaryLine } from './brain_planner.js';
+import { planDay as brainPlanDay, plannerMode, hintMap, planDiff, addDiff, brainSummaryLine, brainNightLine } from './brain_planner.js';
 
 export const MODES = ['off', 'shadow', 'on'];
 export const OUTBOX_NAME = 'outbox-v1';
@@ -355,7 +355,9 @@ export async function v2Tick(env, conf, deps) {
       const prev = await rpc(env, 'notif_watch', { p_day: addDays(day, -2) }).catch(() => null);
       // stage 3b: one brain line when the brain planner ran yesterday (shadow / brain_v1); none = today's text exactly
       const brainLine = box ? brainSummaryLine(await box.get(`brain_plan:${y}`)) : null;
-      const text = brainLine ? `${summaryText(s)}\n${brainLine}` : summaryText(s);
+      // stage 4: one line about last night's brain job (SQL 171); missing function / no fresh run = no line
+      const night = brainNightLine(await rpc(env, 'brain_nightly_summary', { p_last: 1 }).catch(() => null), [day, y]);
+      const text = [summaryText(s), brainLine, night].filter(Boolean).join('\n');
       if ((await rpc(env, 'autopilot_alert_once', { p_key: `notif_summary:${day}`, p_text: text, p_fixed: false }).catch(() => false)) === true) {
         await sendFounder(env, text);
       }

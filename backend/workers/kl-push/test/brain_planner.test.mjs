@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planDay as rulesPlanDay, chooseVariant, usableVariants, fromSql, isAllowed, hash32, fillText } from '../planner.js';
 import {
-  planDay, chooseVariantBrain, cleanHint, hintMap, hintedStudent, plannerMode, variantShares, planDiff, brainSummaryLine,
+  planDay, chooseVariantBrain, cleanHint, hintMap, hintedStudent, plannerMode, variantShares, planDiff, brainSummaryLine, brainNightLine,
   MOVE_MAX_MIN, VARIANT_FLOOR,
 } from '../brain_planner.js';
 import { planStep, v2Tick } from '../v2.js';
@@ -330,4 +330,14 @@ test('summary line: none for rules_v1; plain counts, no ids', () => {
   const line = brainSummaryLine({ mode: 'brain_v1', diff: d, errors: 0 });
   assert.match(line, /^Brain pushes \(brain_v1\): 1 students with a hint; 1 planned, 0 same as rules_v1, 1 time moved, 1 kinder form/);
   assert.ok(!line.includes('a;'));
+});
+
+test('nightly line (stage 4): only a fresh run of the brain job, counts only', () => {
+  const ok = { ok: true, night: '2027-01-10', line: 'Brain night: 4 models shadow, 0 live, 0 undo, 120 students', fields: { undo: 0 } };
+  assert.equal(brainNightLine(null, ['2027-01-10']), null);
+  assert.equal(brainNightLine({ ok: true, line: 'Brain night: no run yet', runs: [] }, ['2027-01-10']), null);
+  assert.equal(brainNightLine(ok, ['2027-01-12', '2027-01-11']), null);
+  assert.equal(brainNightLine(ok, ['2027-01-11', '2027-01-10']), ok.line);
+  assert.match(brainNightLine({ ...ok, fields: { undo: 1 } }, ['2027-01-10']), /automatic undo ran/);
+  assert.equal(brainNightLine({ ok: false }, ['2027-01-10']), null);
 });

@@ -177,5 +177,19 @@ export function brainSummaryLine(st) {
     + `${n('added')} added, ${n('removed')} removed${st.errors ? `; ${st.errors} hint read errors (rules_v1 used)` : ''}`;
 }
 
+/**
+ * Stage 4: one line about last night's brain job (brain_nightly_summary, SQL 171) for the 08:00 summary.
+ * Only a run of `night` (YYYY-MM-DD, today's Algiers date or the day before) gives a line; no run / old run / bad
+ * answer = null (= today's summary text exactly). Counts only, no ids.
+ */
+export function brainNightLine(res, nights) {
+  if (!res || typeof res !== 'object' || res.ok !== true || typeof res.line !== 'string') return null;
+  const ok = Array.isArray(nights) ? nights : [nights];
+  if (!res.night || !ok.includes(String(res.night))) return null;
+  const f = res.fields && typeof res.fields === 'object' ? res.fields : {};
+  const undo = Number(f.undo || 0) > 0 ? ' (automatic undo ran: check /founder/brain)' : '';
+  return `${res.line.slice(0, 160)}${undo}`;
+}
+
 export const brain_v1 = { id: BRAIN_PLANNER_ID, planDay, chooseVariant: chooseVariantBrain };
 export default brain_v1;
