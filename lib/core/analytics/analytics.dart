@@ -147,7 +147,6 @@ class Analytics {
     if (p.startsWith('/reels')) return 'reels';
     if (p == '/play') return 'play';
     if (p.startsWith('/review')) return 'review_session';
-    if (p.startsWith('/shop')) return 'shop';
     if (p.startsWith('/case/')) return 'case_set';
     if (p.startsWith('/preview')) return 'preview';
     if (p.startsWith('/doctor')) return 'admin';

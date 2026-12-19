@@ -23,6 +23,7 @@ import '../../ui/fhemt/tokens.dart';
 import '../assess/exam_pages.dart' show ExamListPage;
 import '../home/flash_card.dart';
 import '../home/quick_question_card.dart';
+import '../video/video_pages.dart' show WatchWhyButton;
 import 'brain_strings.dart';
 
 /// What one brain session shows now.
@@ -576,6 +577,12 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
                 title: b.mixUp,
                 body: [?pickLang(mc.text, b.lang), if (pickLang(mc.fix, b.lang) case final f?) '${b.remember}: $f'].join('\n'),
                 accent: accent,
+              ),
+            // Videos (phase D): "Watch why (30s)" when a mistake video exists
+            if (mc != null && _explain?.misconception != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+                child: WatchWhyButton(misconception: _explain!.misconception!, moduleId: run.moduleId),
               ),
             if (_correct != null)
               Padding(

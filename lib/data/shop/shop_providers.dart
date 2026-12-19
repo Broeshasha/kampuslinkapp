@@ -4,10 +4,8 @@ import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../core/analytics/analytics.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/connectivity/connectivity.dart';
-import '../../core/errors/app_failure.dart';
 import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../providers.dart';
@@ -50,35 +48,8 @@ class WalletController extends Notifier<Wallet?> {
         .setString('wallet:$uid', jsonEncode(value));
   }
 
-  /// null = done, else an error code: insufficient_xp, freeze_limit,
-  /// already_owned, not_for_sale, item_not_found, item_inactive, offline, unknown.
-  Future<String?> buy(String itemId) async {
-    final r = await _call((api) => api.buyItem(itemId));
-    if (r == null) Analytics.log('shop_buy');
-    return r;
-  }
-
-  Future<String?> equip(String itemId, {bool on = true}) =>
-      _call((api) => api.equipItem(itemId, on: on));
-
-  Future<String?> _call(
-    Future<Map<String, dynamic>> Function(KampusApi api) run,
-  ) async {
-    final api = ref.read(kampusApiProvider);
-    if (api == null || !ref.read(isOnlineProvider)) return 'offline';
-    final r = await guard(() => run(api));
-    switch (r) {
-      case Ok():
-        await refresh();
-        return null;
-      case Err(:final failure):
-        return switch (failure) {
-          ValidationFailure(:final code) => code,
-          OfflineFailure() => 'offline',
-          _ => 'unknown',
-        };
-    }
-  }
+  // The shop screen (buy / equip) was removed with the store (19 Dec): the
+  // wallet stays for the streak, freezes and themes already in use.
 }
 
 final walletControllerProvider = NotifierProvider<WalletController, Wallet?>(

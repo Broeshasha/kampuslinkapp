@@ -1,3 +1,4 @@
+import '../video/video_settings.dart' show ClearVideoCacheTile;
 import '../../data/notif_v2/notif_admin.dart' show isNotifAdminProvider;
 import '../brain/founder_brain_page.dart' show brainInspectorAllowedProvider;
 import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
@@ -1043,6 +1044,8 @@ class MeSettingsPage extends ConsumerWidget {
           ),
         ),
       _Section(title: m.app, child: const _AppSettings()),
+      // Videos (phase D): empty unless videos exist or something is cached
+      const ClearVideoCacheTile(),
       _Section(title: m.help, child: const _AboutGroup()),
       if (founder || kDebugMode || notifAdmin)
         _Section(title: m.founderTools, child: const _FounderTools()),
@@ -1224,6 +1227,14 @@ class _FounderTools extends ConsumerWidget {
             icon: Icons.psychology_outlined,
             title: 'Brain (founder)',
             onTap: () => context.push('/founder/brain'),
+          ),
+        // Videos (phase D): this phone's video counts
+        if (ref.watch(brainInspectorAllowedProvider))
+          _Row(
+            key: const ValueKey('me-founder-videos'),
+            icon: Icons.smart_display_outlined,
+            title: 'Videos (founder)',
+            onTap: () => context.push('/founder/videos'),
           ),
         // Content V2 preview: debug builds, or the founder in the test build (the server shows V2 to testers only)
         if (kDebugMode ||

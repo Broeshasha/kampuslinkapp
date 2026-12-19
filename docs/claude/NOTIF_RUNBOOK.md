@@ -199,6 +199,12 @@ To switch it back on: the same steps with `true`.
 Run the whole file `backend/sql/166_ROLLBACK_BRAIN_MODE_TESTERS.sql`. Expected: `mode = off`. The phones go back to
 the old boxes at their next daily check. Nothing is deleted. The kl-push planner stays on `rules_v1` unless Claude changed it.
 
+## A7b - Videos: emergency brake (turn ALL videos off)
+
+1. PowerShell: `cd C:\kampuslink\backend\workers\kl-brain; Set-Content -Encoding ascii $env:TEMP\video_config.json '{"videos":"off"}'`
+2. Then: `npx wrangler r2 object put "kampuslink-uploads/v2/video/config.json" --file $env:TEMP\video_config.json --content-type application/json --cache-control "max-age=300" --remote`
+3. Wait: every phone hides all video screens within 6 hours (nothing is deleted). To turn videos back on: the same 2 lines with `"on"`.
+
 ## A8 - Keys and when they end
 
 Never paste a key in a chat. Type it only into the prompt that asks for it.

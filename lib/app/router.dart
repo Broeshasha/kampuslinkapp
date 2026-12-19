@@ -21,7 +21,6 @@ import '../features/preview/preview_page.dart';
 import '../features/onboarding/onboarding_status.dart';
 import '../features/profile/profile_page.dart';
 import '../features/quiz/quiz_page.dart';
-import '../features/shop/shop_page.dart';
 import '../features/reminders/reminders_page.dart';
 import '../features/reminders/review_session_page.dart';
 import '../features/profile/download_doctor_page.dart';
@@ -36,6 +35,8 @@ import '../features/profile/states_demo_page.dart';
 import '../features/home/study_activity.dart';
 import '../features/reels/reels_page.dart';
 import '../features/play/play_page.dart';
+import '../features/video/video_pages.dart';
+import '../features/video/video_settings.dart' show FounderVideosPage;
 import '../data/reels/reels_source.dart' show ReelScope;
 import '../ui/fhemt/gallery/design_gallery_page.dart';
 import '../core/config/phase2_flags.dart';
@@ -121,8 +122,35 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/founder/brain',
         builder: (_, _) => const FounderBrainPage(),
       ),
+      // Videos (phase D): counts of this phone (founder only, the page checks)
+      GoRoute(
+        path: '/founder/videos',
+        builder: (_, _) => const FounderVideosPage(),
+      ),
+      // Videos: "Practice this" (?m=module&s=skill or &ch=chapter&v=video)
+      GoRoute(
+        path: '/video/practice',
+        builder: (_, state) {
+          final q = state.uri.queryParameters;
+          return VideoPracticePage(
+            moduleId: int.tryParse(q['m'] ?? '') ?? 0,
+            skill: q['s'],
+            chapter: int.tryParse(q['ch'] ?? ''),
+            videoId: q['v'],
+          );
+        },
+      ),
+      // Videos: one video full screen (chapter, Home card, "Watch why")
+      GoRoute(
+        path: '/video/:id',
+        builder: (_, state) => VideoSinglePage(
+          key: ValueKey('video-page-${state.pathParameters['id']}'),
+          videoId: state.pathParameters['id'] ?? '',
+        ),
+      ),
       GoRoute(path: '/review', builder: (_, _) => const ReviewSessionPage()),
-      GoRoute(path: '/shop', builder: (_, _) => const ShopPage()),
+      // the XP shop screen was removed (store removed 19 Dec): old links go Home
+      GoRoute(path: '/shop', redirect: (_, _) => '/home'),
       // Phase 2 design gallery: reachable only from a debug-build button.
       if (kDebugMode)
         GoRoute(
@@ -358,7 +386,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/reels-tab',
-                builder: (_, _) => const ReelsPage(asTab: true),
+                // Videos (phase D): the student's videos when the switch is
+                // on and their stream has a catalog; else the cards as before
+                builder: (_, _) => const ReelsTabPage(),
               ),
             ],
           ),

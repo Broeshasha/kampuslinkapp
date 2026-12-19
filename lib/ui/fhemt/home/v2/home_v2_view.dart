@@ -54,11 +54,16 @@ class HomeV2View extends StatelessWidget {
     this.celebrate = false,
     this.onScroll,
     this.planCard,
+    this.videoCard,
   });
 
   /// Brain V1 stage 2 (brain on only): today's plan card drawn first, in
   /// the hero's place (the server hero then stays out). null = as before.
   final Widget? planCard;
+
+  /// Videos (phase D): one recommended video under the plan / hero card
+  /// (the widget itself is empty until the catalog has videos).
+  final Widget? videoCard;
 
   /// Ranked shelves, top to bottom.
   final List<HomeShelfV2> shelves;
@@ -170,6 +175,7 @@ class HomeV2View extends StatelessWidget {
           )
         else
           const SizedBox(height: KSpace.lg),
+        ?videoCard,
       ],
     );
     final top = HomeTint(

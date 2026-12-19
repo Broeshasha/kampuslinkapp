@@ -30,6 +30,7 @@ import '../../data/profile/study_level.dart' show visibleModulesProvider;
 import '../../data/brain/brain_config.dart' show brainEnabledProvider;
 import '../../data/brain/brain_plan_service.dart' show brainPlanProvider;
 import '../brain/plan_card.dart' show BrainPlanCard;
+import '../video/video_pages.dart' show HomeVideoCard;
 import '../../data/reminders/ramadan.dart' show shownReminderTime;
 import '../../data/reminders/reminder_controller.dart';
 import '../../data/resume/resume_store.dart';
@@ -706,6 +707,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                 planCard: ref.watch(brainEnabledProvider) && ref.watch(brainPlanProvider).value != null
                     ? const BrainPlanCard()
                     : null,
+                videoCard: const HomeVideoCard(),
                 embeds: {
                   'nb': ?_nbCard(),
                   'league': const DivisionCard(),

@@ -37,6 +37,7 @@ import '../../ui/module_look.dart';
 import '../../ui/fhemt/games_strings.dart';
 import '../../ui/fhemt/home/v2/app_art_scope.dart';
 import '../../ui/fhemt/home/v2/chapter_art.dart';
+import '../video/video_pages.dart' show ChapterVideoCard;
 import '../../ui/states.dart';
 import '../../render/math_text.dart';
 import '../assess/assess_entries.dart';
@@ -573,6 +574,11 @@ class _LessonList extends StatelessWidget {
               ),
             ),
           );
+        }
+        // Videos (phase D): the chapter's video at its top (nothing when
+        // the switch is off or the catalog has none)
+        if (n != null) {
+          children.add(ChapterVideoCard(moduleId: module.id, chapter: n));
         }
       }
       number++;

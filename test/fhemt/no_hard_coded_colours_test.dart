@@ -16,7 +16,6 @@ const allowList = {
   // Kampus Store (CLAUDE.md rule 2: never touched): a shop theme's hex
   // colour from the server, and its swatch label
   'lib/data/shop/shop_models.dart',
-  'lib/features/shop/shop_page.dart',
 };
 
 final _literal = RegExp(

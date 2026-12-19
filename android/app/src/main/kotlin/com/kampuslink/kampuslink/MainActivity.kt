@@ -3,9 +3,11 @@ package com.kampuslink.kampuslink
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.os.StatFs
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -21,6 +23,25 @@ class MainActivity : FlutterActivity() {
         // "low RAM device" flag. Read only, nothing personal, no permission.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fhemt/device")
             .setMethodCallHandler { call, result ->
+                // Videos (phase D): Wi-Fi or metered, data saver, free storage
+                // (preload policy + cache size). Read only, no permission.
+                if (call.method == "network") {
+                    try {
+                        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                        val saver = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                            cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+                        result.success(
+                            mapOf(
+                                "metered" to cm.isActiveNetworkMetered,
+                                "dataSaver" to saver,
+                                "freeBytes" to StatFs(filesDir.path).availableBytes,
+                            )
+                        )
+                    } catch (e: Exception) {
+                        result.error("device", e.message, null)
+                    }
+                    return@setMethodCallHandler
+                }
                 if (call.method != "memory") {
                     result.notImplemented()
                     return@setMethodCallHandler
