@@ -92,7 +92,7 @@ def run_night(inp, rules: Rules = DEFAULT_RULES):
 
     events = []
     for raw in inp.get("events") or []:
-        e = md.normalise(raw)
+        e = raw if isinstance(raw, dict) and raw.get("_n") == 1 else md.normalise(raw)  # digest = normalised
         if e is not None and last - WINDOW_DAYS + 1 <= e["day"] <= last:
             events.append(e)
     students = inp.get("students") or []

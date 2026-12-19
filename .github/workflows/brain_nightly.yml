@@ -1,7 +1,8 @@
 name: Brain nightly (stage 4)
 
 # Brain V1 stage 4 (docs/claude/BRAIN_STAGE34_DESIGN.md, notes docs/claude/BRAIN_STAGE4_NOTES.md).
-# 02:10 UTC (03:10 Algiers): reads the last 60 days of anonymous brain events (R2 kl-brain-private, read-only key)
+# 02:10 UTC (03:10 Algiers): reads 60 days of anonymous brain events (R2 kl-brain-private: one small digest per day,
+# raw files only for a day without a digest, then writes that day's digest; key = Object Read & Write, this bucket only)
 # + brain-on students' saved brain rows (Supabase, service key), runs the 4 models (all SHADOW until the advisor
 # sets brain_settings.stage4_models), writes notification hints + one run row (Supabase, 500 per call), and
 # publishes v2/brain/settings.json (+ v2/brain/calib/<module>.json when calibration is live) to the files bucket.

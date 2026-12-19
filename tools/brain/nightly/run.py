@@ -118,6 +118,7 @@ def main(argv=None, env=None, io_factory=LiveIO):
         if not cfg.get("hints_table"):
             print("BRAIN NIGHTLY: SQL 169 (stage 3) has not run, nothing done.")
             return 0
+        io.dry = a.dry_run   # a dry run writes nothing, not even the daily digests
         inp = io.load(night, a.window_days, cfg)
         out = run_night(inp, DEFAULT_RULES)
         if a.dry_run:

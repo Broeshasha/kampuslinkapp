@@ -1,6 +1,7 @@
 """Brain V1 stage 4: the nightly job's I/O (R2 over the S3 API, Supabase RPCs, the public CDN).
 
-Standard library only: R2 requests are signed with a small AWS SigV4 implementation (GET only: list + read).
+Standard library only: R2 requests are signed with a small AWS SigV4 implementation (list + read; one PUT per day
+for the daily digest, see digest.py).
 Rules (minors, CLAUDE.md):
 - Secrets come from the environment only. They are never printed, logged or written; errors print a status code
   and the call name only (never a URL with a key, never a response body).
@@ -21,6 +22,9 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 
+from . import digest as dg
+from . import models as md
+
 EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
 ANON_RE = re.compile(r"^[0-9a-f]{32}$")
 EVENTS_PREFIX = "brain/events/"
@@ -39,7 +43,7 @@ def anon_id(key: str, uid: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# AWS SigV4 (S3 / R2), GET only
+# AWS SigV4 (S3 / R2): GET (list + read) and PUT (daily digest only)
 # ---------------------------------------------------------------------------
 
 def _q(s: str, safe="-_.~") -> str:
@@ -107,21 +111,40 @@ class R2Reader:
     def get(self, key):
         return self._get(f"/{self.bucket}/{key}", {}, "get")
 
+    def get_opt(self, key):
+        """The object, or None when it does not exist (404)."""
+        try:
+            return self.get(key)
+        except IoError as e:
+            if "HTTP 404" in str(e):
+                return None
+            raise
 
-def read_events(r2, night: str, window_days: int, threads=8):
-    """Every event file uploaded on the `window_days` UTC days before `night`. Returns (events, counts).
-    Each event gets 'anon' from its key: brain/events/<day>/<anon>/<file>.ndjson (bad keys / lines skipped)."""
-    end = date.fromisoformat(night)
-    keys = []
-    for k in range(1, window_days + 1):
-        keys += r2.list(f"{EVENTS_PREFIX}{(end - timedelta(days=k)).isoformat()}/")
-    counts = {"files": 0, "lines": 0, "skipped": 0}
+    def put(self, key, data: bytes, content_type="application/gzip"):
+        path = f"/{self.bucket}/{key}"
+        hdr = sigv4_headers("PUT", self.host, path, {}, self.access_key, self.secret, datetime.now(timezone.utc),
+                            payload_hash=hashlib.sha256(data).hexdigest(), extra={"content-type": content_type})
+        req = urllib.request.Request(f"https://{self.host}{_q(path, safe='/-_.~')}", data=data, headers=hdr,
+                                     method="PUT")
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                r.read(1024)
+        except urllib.error.HTTPError as e:
+            raise IoError(f"R2 put: HTTP {e.code}") from None
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            raise IoError(f"R2 put: {type(e).__name__}") from None
+
+
+def _read_raw_day(r2, day_iso, threads):
+    """Every raw upload file of one UTC day -> (raw events with 'anon', files, lines, skipped)."""
+    keys = r2.list(f"{EVENTS_PREFIX}{day_iso}/")
+    files = lines = skipped = 0
     events = []
 
     def one(key):
         parts = key.split("/")
         if len(parts) != 5 or not ANON_RE.match(parts[3]):
-            return None, 0
+            return None, 0          # the digest (4 parts) and anything odd are not raw files
         data = r2.get(key)
         if len(data) > MAX_OBJECT_BYTES:
             return None, 1
@@ -144,12 +167,49 @@ def read_events(r2, night: str, window_days: int, threads=8):
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=threads) as ex:
         for got, bad in ex.map(one, keys):
-            counts["skipped"] += bad
+            skipped += bad
             if got is None:
                 continue
-            counts["files"] += 1
-            counts["lines"] += len(got)
+            files += 1
+            lines += len(got)
             events.extend(got)
+    return events, files, lines, skipped
+
+
+def read_events(r2, night: str, window_days: int, threads=8, write_digests=False):
+    """The events of the `window_days` UTC upload days before `night`. Returns (events, counts).
+    A day with a digest (brain/events/<day>/digest.json.gz) costs ONE read; a day without one is read from its raw
+    files, normalised, and (real runs only) its digest is written for the next nights. Raw keys:
+    brain/events/<day>/<anon>/<file>.ndjson (bad keys / lines skipped). Digest events come back normalised ("_n")."""
+    end = date.fromisoformat(night)
+    counts = {"files": 0, "lines": 0, "skipped": 0, "digests_read": 0, "digests_built": 0, "digest_write_errors": 0}
+    events = []
+    for k in range(1, window_days + 1):
+        day_iso = (end - timedelta(days=k)).isoformat()
+        key = f"{EVENTS_PREFIX}{day_iso}/{dg.DIGEST_NAME}"
+        got = r2.get_opt(key)
+        dec = dg.decode(got, day_iso) if got is not None else None
+        if dec is not None:
+            evs, nfiles = dec
+            counts["digests_read"] += 1
+            counts["files"] += nfiles
+            counts["lines"] += len(evs)
+            events.extend(evs)
+            continue
+        raw, nfiles, nlines, bad = _read_raw_day(r2, day_iso, threads)
+        counts["files"] += nfiles
+        counts["lines"] += nlines
+        counts["skipped"] += bad
+        norm = [e for e in (md.normalise(x) for x in raw) if e is not None]
+        for e in norm:
+            e["_n"] = 1
+        events.extend(norm)
+        if write_digests and nfiles:
+            try:
+                r2.put(key, dg.encode(day_iso, norm, nfiles))
+                counts["digests_built"] += 1
+            except IoError:
+                counts["digest_write_errors"] += 1   # read-only key: the job still works, it just reads raw files
     return events, counts
 
 
@@ -197,6 +257,7 @@ class LiveIO:
         self.cdn = env.get("BRAIN_CDN_BASE") or CDN_BASE
         self._uid = {}
         self.counts = {}
+        self.dry = False
 
     def config(self):
         cfg = self.sb.rpc("brain_nightly_config", {})
@@ -216,7 +277,8 @@ class LiveIO:
             after = (page or {}).get("next_after")
             if not after or not rows:
                 break
-        events, ev_counts = read_events(self.r2, night, window_days)
+        events, ev_counts = read_events(self.r2, night, window_days,
+                                        write_digests=not getattr(self, "dry", False))
         prev = cfg.get("last_run")
         calib_prev = {}
         if isinstance(prev, dict) and ((prev.get("models") or {}).get("calibration") or {}).get("state") == "live":

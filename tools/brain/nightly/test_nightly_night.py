@@ -20,7 +20,8 @@ import brain_core as bc  # noqa: E402
 from nightly import fake as fk  # noqa: E402
 from nightly import models as md  # noqa: E402
 from nightly import run as runner  # noqa: E402
-from nightly.io_live import LiveIO, anon_id  # noqa: E402
+from nightly import digest as dg  # noqa: E402
+from nightly.io_live import IoError, LiveIO, anon_id, read_events  # noqa: E402
 from nightly.night import MODELS, NightLoop, run_night  # noqa: E402
 
 AUTO = {m: "auto" for m in MODELS}
@@ -224,14 +225,26 @@ class FakeSupa:
 
 
 class FakeR2:
-    def __init__(self, files):
-        self.files = files
+    def __init__(self, files, put_fails=False):
+        self.files, self.put_fails = files, put_fails
+        self.gets, self.puts = [], []
 
     def list(self, prefix):
         return sorted(k for k in self.files if k.startswith(prefix))
 
     def get(self, key):
+        self.gets.append(key)
         return self.files[key]
+
+    def get_opt(self, key):
+        self.gets.append(key)
+        return self.files.get(key)
+
+    def put(self, key, data):
+        if self.put_fails:
+            raise IoError("R2 put: HTTP 403")
+        self.puts.append(key)
+        self.files[key] = data
 
 
 def fake_io(n_students=1200, key="k-test"):
@@ -303,6 +316,64 @@ class Runner(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(os.listdir(tmp), [])
         self.assertIn("Brain night", text)
+
+    def test_dry_run_writes_no_digest(self):
+        obj, uids, night = fake_io(100)
+        self.run_main(["--dry-run", "--night", night, "--window-days", "12"], ENV, obj)
+        self.assertEqual(obj.r2.puts, [])
+
+
+class Digest(unittest.TestCase):
+    """Advisor 19 Dec: read only the new day + small daily files, never 60 days of raw uploads every night."""
+
+    def test_round_trip_keeps_what_the_models_read(self):
+        obj, _, night = fake_io(50)
+        raw = [json.loads(l) | {"anon": k.split("/")[3]} for k, v in obj.r2.files.items() for l in v.decode().splitlines()]
+        norm = [md.normalise(x) for x in raw]
+        norm = [e for e in norm if e is not None]
+        data = dg.encode("2027-01-10", norm, 7)
+        back, files = dg.decode(data, "2027-01-10")
+        self.assertEqual(files, 7)
+        strip = lambda e: {k: v for k, v in e.items() if k not in ("_n", "source")}  # noqa: E731
+        self.assertEqual([strip(e) for e in back], [strip(e) for e in norm])
+        self.assertIsNone(dg.decode(data, "2027-01-11"))   # another day
+        self.assertIsNone(dg.decode(b"broken", "2027-01-10"))
+        self.assertLess(len(data), sum(len(v) for v in obj.r2.files.values()) / 3)
+        self.assertIsNone(UUID_RE.search(json.dumps(back)))
+
+    def test_second_night_reads_digests_only_and_gives_the_same_result(self):
+        obj, _, night = fake_io(50)
+        ev1, c1 = read_events(obj.r2, night, 12, write_digests=True)
+        self.assertEqual(c1["digests_read"], 0)
+        self.assertEqual(c1["digests_built"], 10)            # 10 days with uploads, 2 empty days
+        raw_gets = len(obj.r2.gets)
+        obj.r2.gets.clear()
+        ev2, c2 = read_events(obj.r2, night, 12, write_digests=True)
+        self.assertEqual(c2["digests_read"], 10)
+        self.assertEqual(c2["digests_built"], 0)
+        self.assertEqual(len(obj.r2.gets), 12)               # one read per day, no raw file read
+        self.assertLess(len(obj.r2.gets), raw_gets)
+        self.assertEqual((c2["files"], c2["lines"]), (c1["files"], c1["lines"]))
+        base = {"night": night, "students": [], "notif": [], "switches": AUTO, "prev": None, "calib_prev": {}}
+        o1 = run_night(dict(base, events=ev1), FAST)
+        o2 = run_night(dict(base, events=ev2), FAST)
+        self.assertEqual(o1["summary"], o2["summary"])
+
+    def test_raw_events_and_digest_events_give_the_same_night(self):
+        obj, _, night = fake_io(50)
+        raw = [json.loads(l) | {"anon": k.split("/")[3]} for k, v in obj.r2.files.items() for l in v.decode().splitlines()]
+        ev, _ = read_events(obj.r2, night, 12, write_digests=False)
+        base = {"night": night, "students": [], "notif": [], "switches": AUTO, "prev": None, "calib_prev": {}}
+        self.assertEqual(run_night(dict(base, events=raw), FAST)["summary"],
+                         run_night(dict(base, events=ev), FAST)["summary"])
+
+    def test_read_only_key_still_works(self):
+        obj, _, night = fake_io(50)
+        obj.r2.put_fails = True
+        ev, c = read_events(obj.r2, night, 12, write_digests=True)
+        self.assertEqual(c["digests_built"], 0)
+        self.assertEqual(c["digest_write_errors"], 10)
+        self.assertGreater(len(ev), 0)
 
 
 if __name__ == "__main__":
