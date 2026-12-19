@@ -193,3 +193,65 @@ test('comeback_q without a real number falls back to the comeback text; -1 study
   const { studyMinute } = await import('../planner.js');
   assert.equal(studyMinute({ u: U1, study_minute: -1 }, '2026-12-13', { allowed: [[0, 1439]], night_from: 1320, day_type: 'school' }, null).source, 'default');
 });
+
+// health check 19 Dec (advisor OK): the 08:00 summary in every mode, retried when Telegram fails
+function withSummary(w, { telegram = 200 } = {}) {
+  const base = globalThis.fetch;
+  const tg = [];
+  const rel = [];
+  const once = new Set();
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.endsWith('/rpc/autopilot_alert_once')) {
+      const k = JSON.parse(init.body).p_key;
+      if (once.has(k)) return new Response('false');
+      once.add(k); return new Response('true');
+    }
+    if (u.endsWith('/rpc/autopilot_alert_release')) { const k = JSON.parse(init.body).p_key; rel.push(k); once.delete(k); return new Response('null'); }
+    if (u.endsWith('/rpc/notif_watch')) return new Response(JSON.stringify({ mode: 'off', by_kind: {}, tokens: { new_app: 3, old_app: 9 }, held: {} }));
+    if (u.endsWith('/rpc/autopilot_watch_state')) return new Response(JSON.stringify({ pushes_7d_avg: 41.3, pushes_today: 2 }));
+    if (u.startsWith('https://api.telegram.org')) { tg.push(JSON.parse(init.body).text); return new Response('{}', { status: telegram }); }
+    return base(url, init);
+  };
+  w.env.TELEGRAM_BOT_TOKEN = 'b';
+  w.env.FOUNDER_CHAT_ID = '42';
+  return { tg, rel, set: (code) => { telegram = code; } };
+}
+
+test('08:00 summary in mode off: sent once, says V2 is OFF + old reminder numbers', async () => {
+  const w = setup('off');
+  const s = withSummary(w);
+  await worker.scheduled(at('2026-12-14T07:00:00Z'), w.env, {}); // 08:00 Algiers
+  await settle();
+  const sum = s.tg.filter((t) => /Notifications - Yesterday/.test(t));
+  assert.equal(sum.length, 1);
+  assert.match(sum[0], /Notifications V2 is OFF; the old system sends\. old reminder pushes: about 41\.3 a day/);
+  await worker.scheduled(at('2026-12-14T07:05:00Z'), w.env, {});
+  await settle();
+  assert.equal(s.tg.filter((t) => /Notifications - Yesterday/.test(t)).length, 1); // not twice
+  assert.ok(!w.calls.slice(-30).some((c) => c.endsWith('rpc/notif_watch'))); // day remembered: no RPCs again
+});
+
+test('08:00 summary: Telegram fails -> mark released, sent at the next run', async () => {
+  const w = setup('shadow');
+  const s = withSummary(w, { telegram: 502 });
+  await worker.scheduled(at('2026-12-14T07:00:00Z'), w.env, {});
+  await settle();
+  assert.ok(s.rel.includes('notif_summary:2026-12-14'));
+  s.set(200);
+  await worker.scheduled(at('2026-12-14T07:05:00Z'), w.env, {});
+  await settle();
+  const ok = s.tg.filter((t) => /Notifications - Yesterday/.test(t));
+  assert.equal(ok.length, 2); // the failed try + the retry
+  assert.match(ok[1], /SHADOW mode/);
+});
+
+test('08:00 summary in mode on: no mode line (text as before)', async () => {
+  const w = setup('on');
+  const s = withSummary(w);
+  await worker.scheduled(at('2026-12-14T07:00:00Z'), w.env, {});
+  await settle();
+  const sum = s.tg.filter((t) => /Notifications - Yesterday/.test(t));
+  assert.equal(sum.length, 1);
+  assert.doesNotMatch(sum[0], /V2 is|old reminder/);
+});

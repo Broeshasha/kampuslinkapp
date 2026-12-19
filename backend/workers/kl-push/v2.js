@@ -8,8 +8,8 @@
 import { planDay, algiersOf, addDays, PLANNER_ID } from './planner.js';
 import { pickTexts, LANGS, CATALOG } from './variants.js';
 import { fcmV3Message, fcmLegacyMessage, realKindForm } from './fcm.js';
-import { alertText, summaryText, dailyProblems, isPaused } from './protect.js';
-import { alertOnce, sendFounder } from './autopilot.js';
+import { alertText, summaryText, modeLine, dailyProblems, isPaused } from './protect.js';
+import { alertOnce, sendFounder, releaseAlert } from './autopilot.js';
 import { sbSelect } from './sb.js';
 import { reportArgs } from './outbox.js';
 import { planDay as brainPlanDay, plannerMode, hintMap, planDiff, addDiff, brainSummaryLine, brainNightLine } from './brain_planner.js';
@@ -347,24 +347,36 @@ export async function v2Tick(env, conf, deps) {
     return { due: list.length, handed: hand.length, reported: results.length };
   });
 
-  // 08:00 Algiers: the plain-English summary of yesterday + the daily checks (alerts only when wrong)
-  if (!off && minute >= 480 && minute < 485) {
+  // 08:00 Algiers: the plain-English summary of yesterday + the daily checks (alerts only when wrong).
+  // Every mode (health check 19 Dec, advisor OK): in off / shadow the summary says so and adds the old reminder
+  // system's numbers. Window 08:00-08:59: a failed Telegram send is retried at the next run (SQL 181); the Outbox
+  // remembers a finished day so the RPCs run once.
+  if (minute >= 480 && minute < 540 && !(box && await box.get(`summary_done:${day}`).catch(() => null))) {
     await step('summary', async () => {
       const y = addDays(day, -1);
       const s = await rpc(env, 'notif_watch', { p_day: y });
       const prev = await rpc(env, 'notif_watch', { p_day: addDays(day, -2) }).catch(() => null);
+      const legacy = conf.mode === 'on' ? null : await rpc(env, 'autopilot_watch_state', {}).catch(() => null);
       // stage 3b: one brain line when the brain planner ran yesterday (shadow / brain_v1); none = today's text exactly
       const brainLine = box ? brainSummaryLine(await box.get(`brain_plan:${y}`)) : null;
       // stage 4: one line about last night's brain job (SQL 171); missing function / no fresh run = no line
       const night = brainNightLine(await rpc(env, 'brain_nightly_summary', { p_last: 1 }).catch(() => null), [day, y]);
-      const text = [summaryText(s), brainLine, night].filter(Boolean).join('\n');
-      if ((await rpc(env, 'autopilot_alert_once', { p_key: `notif_summary:${day}`, p_text: text, p_fixed: false }).catch(() => false)) === true) {
-        await sendFounder(env, text);
+      const text = [summaryText(s), modeLine(conf.mode, legacy), brainLine, night].filter(Boolean).join('\n');
+      const key = `notif_summary:${day}`;
+      let result = 'already sent';
+      if ((await rpc(env, 'autopilot_alert_once', { p_key: key, p_text: text, p_fixed: false }).catch(() => false)) === true) {
+        const ok = await sendFounder(env, text);
+        if (ok === false) {
+          await releaseAlert(env, rpc, key);
+          return 'telegram failed, retried next run'; // the daily checks below run on the retry
+        }
+        result = 'sent';
       }
       for (const p of dailyProblems(s, day, prev)) await alertOnce(env, rpc, p.key, p.text);
       const errs = box ? await box.get(`errors:${y}`) : null;
       if (errs && errs.n >= 3) await alertOnce(env, rpc, 'notif_worker_errors', alertText('worker_errors', { n: errs.n, what: errs.what.join(', ') }));
-      return 'sent';
+      if (box) await box.set(`summary_done:${day}`, true);
+      return result;
     });
   }
   return log;

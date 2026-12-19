@@ -93,6 +93,17 @@ export function summaryText(w) {
     + `paused kinds: ${kinds.length ? kinds.join(', ') : 'none'}`;
 }
 
+/** One line under the summary when V2 is not ON (health check 19 Dec): which system sends, and the old system's
+ * reminder numbers (SQL 113 autopilot_watch_state: 7-day average + today so far). mode on -> no line. */
+export function modeLine(mode, legacy) {
+  if (mode === 'on') return null;
+  const what = mode === 'shadow' ? 'Notifications V2 is in SHADOW mode (plans only)' : 'Notifications V2 is OFF';
+  const avg = legacy && legacy.pushes_7d_avg != null ? Number(legacy.pushes_7d_avg) : null;
+  const old = avg == null ? 'old reminder numbers not available'
+    : `old reminder pushes: about ${avg} a day (last 7 days), ${Number(legacy.pushes_today || 0)} so far today`;
+  return `${what}; the old system sends. ${old}.`;
+}
+
 export const DEAD_SPIKE_MIN = 50;
 
 /** Daily checks on notif_watch(yesterday) -> [{key, text}]. prev = notif_watch of the day before (dead-token base). */

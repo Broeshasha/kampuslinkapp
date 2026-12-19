@@ -173,3 +173,59 @@ test('autopilotTick: spike alert once per Algiers hour, also at night; no SQL 13
     globalThis.fetch = realFetch;
   }
 });
+
+// ------------------------------------------------------------------ health check 19 Dec (advisor OK): fixes 4, 5, 6
+test('alertOnce: Telegram refused -> the mark is given back (retry next run); no secrets -> no release', async () => {
+  const { releaseAlert } = await import('../autopilot.js');
+  const calls = [];
+  const rpc = async (_e, fn, a) => { calls.push([fn, a.p_key]); return fn === 'autopilot_alert_once' ? true : null; };
+  const env = { TELEGRAM_BOT_TOKEN: 'b', FOUNDER_CHAT_ID: '42' };
+  globalThis.fetch = async () => new Response('{}', { status: 502 });
+  assert.equal(await alertOnce(env, rpc, 'k', 'x'), false);
+  assert.deepEqual(calls, [['autopilot_alert_once', 'k'], ['autopilot_alert_release', 'k']]);
+  calls.length = 0;
+  globalThis.fetch = async () => { throw new Error('network'); };
+  assert.equal(await alertOnce(env, rpc, 'k', 'x'), false);
+  assert.deepEqual(calls.map(([f]) => f), ['autopilot_alert_once', 'autopilot_alert_release']);
+  calls.length = 0;
+  assert.equal(await alertOnce({}, rpc, 'k', 'x'), false); // no secrets: nothing to retry
+  assert.deepEqual(calls.map(([f]) => f), ['autopilot_alert_once']);
+  // SQL 181 not run: the release fails quietly (old behaviour)
+  await releaseAlert(env, async () => { throw new Error('404'); }, 'k');
+});
+
+test('dispatchProblem: github 4xx = alert (401 says token), network / 5xx / no token = quiet', async () => {
+  const { dispatchProblem } = await import('../autopilot.js');
+  assert.equal(dispatchProblem([{ workflow: 'a.yml', started: true }]), null);
+  assert.equal(dispatchProblem([{ workflow: 'a.yml', started: false, why: 'network' }, { workflow: 'b.yml', started: false, why: 'github 502' }]), null);
+  assert.equal(dispatchProblem([{ workflow: 'a.yml', started: false, why: 'no token' }]), null);
+  const p = dispatchProblem([{ workflow: 'telegram_daily.yml', started: false, why: 'github 401' }]);
+  assert.equal(p.key, 'dispatch_failed');
+  assert.match(p.text, /telegram_daily\.yml.*401.*GH_DISPATCH_TOKEN has probably expired/);
+  assert.match(dispatchProblem([{ workflow: 'x.yml', started: false, why: 'github 422' }]).text, /job file may be missing/);
+});
+
+test('autopilotTick: expired token -> one dispatch alert; heartbeat once an hour, never throws', async () => {
+  const keys = [];
+  const rpc = async (_e, fn, a) => { if (fn === 'autopilot_alert_once') { keys.push(a.p_key); return false; } return null; };
+  const puts = [];
+  const env = { GH_DISPATCH_TOKEN: 't', FILES: { put: async (k, v, o) => { puts.push([k, JSON.parse(v), o]); } } };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u) => new Response('{}', { status: String(u).includes('api.github.com') ? 401 : 404 });
+  try {
+    const log = await autopilotTick(env, rpc, at(MON, '11:00')); // 12:00 Algiers
+    assert.ok(log.dispatched.some((d) => d.why === 'github 401'));
+    assert.ok(keys.includes('dispatch_failed'));
+    assert.equal(log.heartbeat, true);
+    assert.equal(puts[0][0], 'v1/autopilot/heartbeat.json');
+    assert.deepEqual(Object.keys(puts[0][1]).sort(), ['at', 'worker']);
+    assert.equal(puts[0][2].httpMetadata.cacheControl, 'public, max-age=60');
+    const later = await autopilotTick(env, rpc, at(MON, '11:15'));
+    assert.equal(later.heartbeat, undefined); // not on every tick
+    const broken = await autopilotTick({ FILES: { put: async () => { throw new Error('r2'); } } }, rpc, at(MON, '02:00'));
+    assert.equal(broken.heartbeat, false);
+    assert.equal(broken.error, undefined);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

@@ -7,6 +7,9 @@
 //   4) Sunday 09:00 summary.
 // Alerts = private Telegram message from the Fhemt bot to the founder only, at most once a day per problem
 // (SQL 113 autopilot_alert_once). Never throws: the push job must never fail because of the autopilot.
+// Health check 19 Dec (advisor OK): a failed Telegram send gives the "sent today" mark back (SQL 181
+// autopilot_alert_release) so the next run tries again; a failed job start (github 4xx = token dead / workflow
+// missing) is an alert; once an hour a heartbeat file goes to the CDN (the daily GitHub check watches it).
 // Secrets (optional; without them that part does nothing): GH_DISPATCH_TOKEN, TELEGRAM_BOT_TOKEN, FOUNDER_CHAT_ID.
 
 export const REPO = 'Broeshasha/kampuslinkapp';
@@ -186,10 +189,11 @@ export function circuitBreak(batch, caps, paused) {
 }
 
 // ------------------------------------------------------------------ 4) alerts
+/** true = delivered, false = Telegram refused / network, null = no secrets (nothing to retry). */
 export async function sendFounder(env, text) {
   const token = String(env?.TELEGRAM_BOT_TOKEN || '').trim();
   const chat = String(env?.FOUNDER_CHAT_ID || '').trim();
-  if (!token || !chat) return false;
+  if (!token || !chat) return null;
   try {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
@@ -206,7 +210,43 @@ export async function alertOnce(env, rpc, key, text, fixed = false) {
   let first = false;
   try { first = await rpc(env, 'autopilot_alert_once', { p_key: key, p_text: text, p_fixed: fixed }); } catch { return false; }
   if (first !== true) return false;
-  return sendFounder(env, (fixed ? '✅ Fixed itself: ' : '⚠ ') + text);
+  const ok = await sendFounder(env, (fixed ? '✅ Fixed itself: ' : '⚠ ') + text);
+  if (ok === false) await releaseAlert(env, rpc, key);
+  return ok === true;
+}
+
+/** Telegram failed: give today's mark back so the next run sends it again (SQL 181; missing = as before). */
+export async function releaseAlert(env, rpc, key) {
+  try { await rpc(env, 'autopilot_alert_release', { p_key: key }); } catch { /* before SQL 181: no retry */ }
+}
+
+// ------------------------------------------------------------------ 6) job start failures + heartbeat
+/** A job start that GitHub refused (4xx: token expired / no rights / workflow missing) -> one alert a day. */
+export function dispatchProblem(results) {
+  const bad = (results || []).filter((d) => d && d.started === false && /^github 4\d\d$/.test(String(d.why || '')));
+  if (!bad.length) return null;
+  const codes = [...new Set(bad.map((d) => d.why.slice(7)))].join(', ');
+  const dead = bad.some((d) => d.why === 'github 401' || d.why === 'github 403');
+  return {
+    key: 'dispatch_failed',
+    text: `kl-push could not start GitHub jobs (${bad.map((d) => d.workflow).join(', ')}; GitHub answered ${codes}). `
+      + (dead
+        ? 'The GitHub key GH_DISPATCH_TOKEN has probably expired. Jobs now only run on GitHub\'s own late timer. '
+          + 'Renew it (runbook "Keys": GitHub > Settings > Developer settings > Fine-grained tokens > Regenerate, then '
+          + '`wrangler secret put GH_DISPATCH_TOKEN --config wrangler.toml` in backend/workers/kl-push) and tell Claude.'
+        : 'A job file may be missing on main. Tell Claude.'),
+  };
+}
+
+export const HEARTBEAT_KEY = 'v1/autopilot/heartbeat.json';
+/** Once an hour: a tiny public file with the time only (no data). Never throws. */
+export async function writeHeartbeat(env, now) {
+  if (!env?.FILES?.put) return false;
+  try {
+    await env.FILES.put(HEARTBEAT_KEY, JSON.stringify({ at: now.toISOString(), worker: 'kl-push' }),
+      { httpMetadata: { contentType: 'application/json', cacheControl: 'public, max-age=60' } });
+    return true;
+  } catch { return false; }
 }
 
 export function summaryText(s) {
@@ -238,9 +278,12 @@ export async function autopilotTick(env, rpc, now = new Date()) {
     const { day, dow, minute } = algiers(now);
     const status = await readStatus(day).catch(() => null);
     for (const job of dueDispatches(now, status)) log.dispatched.push(await dispatch(env, job));
+    const dp = dispatchProblem(log.dispatched);
+    if (dp) { log.problems.push(dp); await alertOnce(env, rpc, dp.key, dp.text); }
+    if (firstTickOfHour(minute)) log.heartbeat = await writeHeartbeat(env, now);
     if (minute >= hm(6) && minute < hm(23) && firstTickOfHour(minute)) {
       const facts = await gatherFacts(env, now, rpc);
-      log.problems = findProblems(now, facts);
+      log.problems.push(...findProblems(now, facts));
       for (const p of log.problems) await alertOnce(env, rpc, p.key, p.text);
     }
     const su = await rpc(env, 'autopilot_signup_state', {}).catch(() => null);
