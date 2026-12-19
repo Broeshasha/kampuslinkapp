@@ -22,6 +22,11 @@ create table public.domains (id int primary key, code text unique);
 create table public.specialities (id int primary key, domain_id int, year_system text default 'bac', learn_enabled boolean default true);
 create table public.profiles (id uuid primary key, track text, bac_stream text, academic_year text, current_semester int,
   speciality_id int, university_id int, is_admin boolean default false, study_goal_minutes int default 30);
+-- is_admin() exactly as production (03_V1_FUNCTIONS.sql), used by 173
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select p.is_admin from public.profiles p where p.id = auth.uid()), false)
+$$;
 create table public.study_modules (id bigserial primary key, domain_id int, speciality_id int, university_id int,
   academic_year text, semester smallint, ue_category text, name text, created_at timestamptz default now());
 create table public.kl_bac_streams (code text primary key, speciality_id int, position int);

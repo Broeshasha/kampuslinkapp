@@ -89,6 +89,60 @@ echo "-- 168 after rollback (must FAIL)"; db -f 168_TEST_BRAIN_BAC_COEFFICIENTS.
 echo "-- 167 after rollback"; db -v ON_ERROR_STOP=1 -f 167_BRAIN_BAC_COEFFICIENTS.sql | last 3 | head -1
 echo "-- 168";        db -f 168_TEST_BRAIN_BAC_COEFFICIENTS.sql | passed
 same "167 final"
+echo '== 169 (brain stage 3: hint table, worker config, home config, switches off; advisor 18 Dec)'
+AC0=$(AC)
+echo "-- 170 before 169 (must FAIL)"; db -f 170_TEST_BRAIN_STAGE3.sql | failed
+echo "-- 169";        db -v ON_ERROR_STOP=1 -f 169_BRAIN_STAGE3.sql | last 3 | head -1
+echo "-- 169 again";  db -v ON_ERROR_STOP=1 -f 169_BRAIN_STAGE3.sql | last 3 | head -1
+echo "-- 170";        db -f 170_TEST_BRAIN_STAGE3.sql | passed
+echo "-- 170 again";  db -f 170_TEST_BRAIN_STAGE3.sql | passed
+echo "-- 165 still";  db -f 165_TEST_BRAIN_BAC_SETTINGS.sql | passed
+echo "-- 168 still";  db -f 168_TEST_BRAIN_BAC_COEFFICIENTS.sql | passed
+same 169
+if [ "$(AC)" = "$AC0" ]; then echo "  app_config after 169: IDENTICAL"; else echo "  app_config after 169: CHANGED (FAIL)"; fi
+echo '-- 169 rollback x2'; db -v ON_ERROR_STOP=1 -f 169_ROLLBACK_BRAIN_STAGE3.sql | last 3 | head -1
+                       db -v ON_ERROR_STOP=1 -f 169_ROLLBACK_BRAIN_STAGE3.sql | last 3 | head -1
+echo "-- 170 after rollback (must FAIL)"; db -f 170_TEST_BRAIN_STAGE3.sql | failed
+same "169 rollback"
+echo "-- 169 after rollback"; db -v ON_ERROR_STOP=1 -f 169_BRAIN_STAGE3.sql | last 3 | head -1
+echo "-- 170";        db -f 170_TEST_BRAIN_STAGE3.sql | passed
+same "169 final"
+echo '== stage 3 switches at the end:'; db -At -c "select key || '=' || (value #>> '{}') from brain_settings where key in ('home_ranker', 'notif_planner') order by key"
+echo '== hint rows at the end (tests rolled back):'; db -At -c "select count(*) from brain_notif_hints"
+echo '== 171 (brain stage 4: params + nightly runs tables, job functions, models shadow; advisor 18 Dec)'
+AC0=$(AC)
+echo "-- 172 before 171 (must FAIL)"; db -f 172_TEST_BRAIN_STAGE4.sql | failed
+echo "-- 171";        db -v ON_ERROR_STOP=1 -f 171_BRAIN_STAGE4.sql | last 3 | head -1
+echo "-- 171 again";  db -v ON_ERROR_STOP=1 -f 171_BRAIN_STAGE4.sql | last 3 | head -1
+echo "-- 172";        db -f 172_TEST_BRAIN_STAGE4.sql | passed
+echo "-- 172 again";  db -f 172_TEST_BRAIN_STAGE4.sql | passed
+echo "-- 170 still";  db -f 170_TEST_BRAIN_STAGE3.sql | passed
+echo "-- 168 still";  db -f 168_TEST_BRAIN_BAC_COEFFICIENTS.sql | passed
+echo "-- 165 still";  db -f 165_TEST_BRAIN_BAC_SETTINGS.sql | passed
+same 171
+if [ "$(AC)" = "$AC0" ]; then echo "  app_config after 171: IDENTICAL"; else echo "  app_config after 171: CHANGED (FAIL)"; fi
+echo '-- 171 rollback x2'; db -v ON_ERROR_STOP=1 -f 171_ROLLBACK_BRAIN_STAGE4.sql | last 3 | head -1
+                       db -v ON_ERROR_STOP=1 -f 171_ROLLBACK_BRAIN_STAGE4.sql | last 3 | head -1
+echo "-- 172 after rollback (must FAIL)"; db -f 172_TEST_BRAIN_STAGE4.sql | failed
+same "171 rollback"
+echo "-- 171 after rollback"; db -v ON_ERROR_STOP=1 -f 171_BRAIN_STAGE4.sql | last 3 | head -1
+echo "-- 172";        db -f 172_TEST_BRAIN_STAGE4.sql | passed
+same "171 final"
+echo '== stage 4 models at the end:'; db -At -c "select value::text from brain_settings where key = 'stage4_models'"
+echo '== stage 4 rows at the end (tests rolled back):'; db -At -c "select (select count(*) from brain_student_params) + (select count(*) from brain_nightly_runs)"
+echo '== 173 (founder read of the nightly runs, admin only)'
+echo "-- 174 before 173 (must FAIL)"; db -f 174_TEST_BRAIN_FOUNDER_NIGHTLY.sql | failed
+echo "-- 173";        db -v ON_ERROR_STOP=1 -f 173_BRAIN_FOUNDER_NIGHTLY.sql | last 3 | head -1
+echo "-- 173 again";  db -v ON_ERROR_STOP=1 -f 173_BRAIN_FOUNDER_NIGHTLY.sql | last 3 | head -1
+echo "-- 174";        db -f 174_TEST_BRAIN_FOUNDER_NIGHTLY.sql | passed
+echo "-- 172 still";  db -f 172_TEST_BRAIN_STAGE4.sql | passed
+same 173
+echo '-- 173 rollback x2'; db -v ON_ERROR_STOP=1 -f 173_ROLLBACK_BRAIN_FOUNDER_NIGHTLY.sql | last 3 | head -1
+                       db -v ON_ERROR_STOP=1 -f 173_ROLLBACK_BRAIN_FOUNDER_NIGHTLY.sql | last 3 | head -1
+echo "-- 174 after rollback (must FAIL)"; db -f 174_TEST_BRAIN_FOUNDER_NIGHTLY.sql | failed
+echo "-- 173 after rollback"; db -v ON_ERROR_STOP=1 -f 173_BRAIN_FOUNDER_NIGHTLY.sql | last 3 | head -1
+echo "-- 174";        db -f 174_TEST_BRAIN_FOUNDER_NIGHTLY.sql | passed
+same "173 final"
 # STAGE34_HOOK
 echo '-- 162 again at the end'; db -f 162_TEST_BRAIN_V1_SCHEMA.sql | passed
 echo '== switch still off at the end:'; db -At -c "select value from brain_settings where key = 'mode'"
