@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../brain/placement.dart' show recheckAllowed;
 import '../../brain/skill_levels.dart';
+import '../../core/theme/palette.dart' show FPalette;
 import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_config.dart' show brainEnabledProvider;
 import '../../data/brain/brain_plan_data.dart';
@@ -15,10 +16,10 @@ import 'placement_page.dart';
 /// The 4 calm colours of the skill map (no red, ever): grey, soft blue,
 /// teal, green. Same in light and dark (they sit on the surface).
 const skillMapColors = <SkillLevel, Color>{
-  SkillLevel.newSkill: Color(0xFFB8BEC6),
-  SkillLevel.learning: Color(0xFF8DB8E0),
-  SkillLevel.gettingThere: Color(0xFF5AAE9F),
-  SkillLevel.solid: Color(0xFF3F9A6B),
+  SkillLevel.newSkill: FPalette.skillNew,
+  SkillLevel.learning: FPalette.skillLearning,
+  SkillLevel.gettingThere: FPalette.skillGettingThere,
+  SkillLevel.solid: FPalette.skillSolid,
 };
 
 class SkillDot {

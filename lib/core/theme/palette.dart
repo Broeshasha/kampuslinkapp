@@ -182,6 +182,14 @@ abstract final class FPalette {
   static const generalL = Color(0xFF3D5CB8), generalD = Color(0xFF829CE2);
 
   // ---------------------------------------------- old app (KampusColors)
+  // --------------------------------------------------------- skill map
+  /// The 4 calm colours of the brain skill map (no red, ever): grey, soft
+  /// blue, teal, green. Same in light and dark (they sit on the surface).
+  static const skillNew = Color(0xFFB8BEC6);
+  static const skillLearning = Color(0xFF8DB8E0);
+  static const skillGettingThere = Color(0xFF5AAE9F);
+  static const skillSolid = Color(0xFF3F9A6B);
+
   static const lAccentAlt = Color(0xFF5B5BD6);
   static const dAccentAlt = Color(0xFF8E97F0);
   static const lCommunity = Color(0xFF875900);

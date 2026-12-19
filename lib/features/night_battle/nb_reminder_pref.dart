@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
+import 'nb_repository.dart' show nbNowProvider;
 
 /// The student's Night Battle reminder choice. SHARED with the Night
 /// Battle screens (they write it: «ذكّرني الليلة» / «كل ليلة») and the
@@ -66,7 +67,8 @@ class NbReminderPrefsNotifier extends Notifier<NbReminderPrefs> {
   Future<void> setTonight(String day, bool on) async {
     final days = {...state.tonightDays};
     on ? days.add(day) : days.remove(day);
-    final cut = DateTime.now().subtract(const Duration(days: 3));
+    // the Night Battle clock (tests set it), not DateTime.now()
+    final cut = ref.read(nbNowProvider)().subtract(const Duration(days: 3));
     days.removeWhere((d) {
       final t = DateTime.tryParse(d);
       return t == null || t.isBefore(cut);

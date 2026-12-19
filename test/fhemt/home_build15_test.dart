@@ -16,6 +16,8 @@ import 'package:kampuslink/features/night_battle/nb_remind.dart';
 import 'package:kampuslink/features/night_battle/nb_reminder_pref.dart';
 import 'package:kampuslink/features/night_battle/nb_repository.dart';
 import 'package:kampuslink/features/reminders/exact_ask.dart';
+import 'package:kampuslink/features/reminders/notif_permission.dart';
+import 'package:kampuslink/data/notif_v2/notif_channels.dart' show notifV2Provider;
 import 'package:kampuslink/features/reminders/reminder_slot_prompt.dart';
 import 'package:kampuslink/ui/fhemt/core/core_loop.dart';
 import 'package:kampuslink/ui/fhemt/games/episode_widgets.dart';
@@ -93,6 +95,16 @@ SpotSlide _nbSlide(DateTime startsAt) => SpotSlide(
 
 /// 13 Dec 2026, 18:00 Algiers; tonight's game at 20:30 Algiers.
 final _nbNow = DateTime.utc(2026, 12, 13, 17);
+
+/// Notifications already allowed on this phone (no Android dialog in tests).
+class _Allowed implements NotifPermission {
+  @override
+  Future<bool?> allowed() async => true;
+  @override
+  Future<bool> request() async => true;
+  @override
+  Future<void> openSettings() async {}
+}
 final _nbStart = DateTime.utc(2026, 12, 13, 19, 30);
 NbGame _game({DateTime? at}) => NbGame(
   id: 'nb-2026-12-13-se',
@@ -261,6 +273,9 @@ void main() {
               const Phase2Flags(nightBattle: true),
             ),
             nbNowProvider.overrideWithValue(() => _nbNow),
+            notifPermissionProvider.overrideWithValue(_Allowed()),
+            // the 1.4.x permission path (V2 sheet: test/features/notif_v2_ui_test.dart)
+            notifV2Provider.overrideWithValue(false),
             nbTonightProvider.overrideWith(
               (ref) async => NbTonight(
                 status: NbStatus.game,
@@ -274,8 +289,10 @@ void main() {
       );
       await t.pump();
       await t.tap(find.text('Remind me'));
-      await t.pump();
-      await t.pump();
+      // the permission check (16 Dec) adds a few awaits before the save
+      for (var i = 0; i < 6; i++) {
+        await t.pump();
+      }
       expect(prefs.getStringList(nbRemindTonightKey), ['2026-12-13']);
       // compact card (9 Dec): the pill shows the time + ✓
       expect(find.text('20:20 ✓'), findsOneWidget);
