@@ -79,6 +79,13 @@ jobs:
         run: |
           python tools/autopilot/alert.py --fixed "Tomorrow had a problem, backup content is in place: ${{ steps.check.outputs.backups }}. Nothing to do; Claude looks at the cause."
 
+      - name: Is kl-push alive? (heartbeat; quiet until kl-push writes it)
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+        run: python tools/autopilot/heartbeat.py | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Tell the founder the check itself broke
         if: failure()
         env:
