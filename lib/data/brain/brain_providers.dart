@@ -11,6 +11,7 @@ import '../catalog/catalog.dart' show catalogValueProvider;
 import '../providers.dart' show appDatabaseProvider;
 import 'brain_backup.dart';
 import 'brain_config.dart';
+import 'brain_home.dart' show brainHomeSwitchProvider;
 import 'brain_service.dart';
 import 'brain_uploader.dart';
 
@@ -75,6 +76,8 @@ class BrainRunner {
       await _ref.read(brainSwitchProvider.notifier).refresh();
       final brain = _ref.read(brainProvider);
       if (!brain.on) return;
+      // stage 3a: the Home order switch (once a day, brain on only)
+      await _ref.read(brainHomeSwitchProvider.notifier).refresh();
       final backup = _ref.read(brainBackupProvider);
       // fresh install: what the server kept comes back BEFORE the boxes move
       final restored = await backup.restoreOnce();

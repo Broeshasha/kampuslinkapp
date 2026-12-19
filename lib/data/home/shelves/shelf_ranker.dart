@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../ui/fhemt/tokens.dart' show FSubject;
+import '../../brain/brain_home.dart' show brainShelfRankerProvider;
 import 'shelf_model.dart';
 
 /// What the ranker knows about the student right now. Everything comes from
@@ -218,8 +219,9 @@ class SimpleRulesRanker implements ShelfRanker {
   }
 }
 
-/// The ranker Home uses. A future brain overrides this provider; the screen
-/// does not change.
+/// The ranker Home uses: the brain Home order (BrainShelfRanker) only when
+/// the brain is on for this account AND brain_settings home_ranker = "on"
+/// (SQL 169); otherwise SimpleRulesRanker exactly. The screen does not change.
 final shelfRankerProvider = Provider<ShelfRanker>(
-  (ref) => const SimpleRulesRanker(),
+  (ref) => ref.watch(brainShelfRankerProvider) ?? const SimpleRulesRanker(),
 );

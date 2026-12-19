@@ -9,6 +9,8 @@ import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_backup.dart';
 import '../../data/brain/brain_config.dart';
+import '../../data/brain/brain_home.dart' show brainHomeSwitchProvider, brainShelfRankerProvider;
+import '../../data/brain/brain_nightly_view.dart';
 import '../../data/brain/brain_plan_service.dart' show brainPlanServiceProvider;
 import '../../data/brain/brain_providers.dart';
 import '../../data/brain/brain_uploader.dart';
@@ -55,6 +57,7 @@ String _eventLine(BrainEventRow e) {
 Future<String> brainReport(WidgetRef ref) async {
   final brain = ref.read(brainProvider);
   final config = ref.read(brainSwitchProvider);
+  final home = ref.read(brainHomeSwitchProvider);
   final prefs = ref.read(sharedPrefsProvider);
   final events = await brain.lastEvents(limit: 200);
   final counts = await brain.eventCounts();
@@ -68,6 +71,9 @@ Future<String> brainReport(WidgetRef ref) async {
         ' checked ${config.at?.toLocal().toIso8601String() ?? 'never'}'
         '${config.error == null ? '' : ', last check failed'})'
         '${ref.read(brainDevForceProvider) ? ' [DEV FORCED ON]' : ''}')
+    ..writeln('home order: ${ref.read(brainShelfRankerProvider) != null ? 'brain (home_ranker on)' : 'simple rules'}'
+        ' (server home_ranker ${home.homeRanker},'
+        ' checked ${home.at?.toLocal().toIso8601String() ?? 'never'})')
     ..writeln('upload address: ${url.isEmpty ? 'none (KL_BRAIN_URL empty: events wait)' : 'set'}')
     ..writeln('last upload: ${prefs.getString(brainUploadAtKey) ?? 'never'} -> '
         '${prefs.getString(brainUploadResultKey) ?? '-'}')
@@ -82,6 +88,22 @@ Future<String> brainReport(WidgetRef ref) async {
   for (final s in skills) {
     b.writeln('m${s.moduleId} ${s.skillId}: theta ${s.rating.theta.toStringAsFixed(3)}, '
         'n ${s.rating.n}, ${_level(s.level)}, last day ${s.rating.lastDay}');
+  }
+  // stage 4: the nightly brain job (SQL 173, admin accounts only; counts, no ids)
+  Map<String, dynamic>? nightly;
+  final rpc = ref.read(brainRpcProvider);
+  if (rpc != null) {
+    try {
+      nightly = await rpc('brain_founder_nightly', {'p_last': 7}).timeout(const Duration(seconds: 12));
+    } catch (_) {
+      nightly = null; // SQL 173 not run yet / offline
+    }
+  }
+  b
+    ..writeln()
+    ..writeln('== Nightly brain job (stage 4) ==');
+  for (final l in nightlyReportLines(nightly)) {
+    b.writeln(l);
   }
   // stage 2: today's plan and the last session's picks with their reasons
   final svc = ref.read(brainPlanServiceProvider);

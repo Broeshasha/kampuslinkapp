@@ -43,6 +43,7 @@ class TodayPlan {
     this.learnSkill,
     this.learnTitle,
     required this.computedAtMs,
+    this.weak = const {},
   });
 
   final int day;
@@ -60,6 +61,10 @@ class TodayPlan {
   final Object? learnTitle;
   final int computedAtMs;
 
+  /// Module -> (weak + ready skills) x coefficient, for the brain Home order
+  /// (stage 3a). Empty = a plan cached by an older build.
+  final Map<int, double> weak;
+
   Map<String, Object?> toJson() => {
     'day': day,
     'module': moduleId,
@@ -69,6 +74,7 @@ class TodayPlan {
     'learn_skill': learnSkill,
     'learn_title': learnTitle,
     'at': computedAtMs,
+    if (weak.isNotEmpty) 'weak': {for (final e in weak.entries) '${e.key}': e.value},
   };
 
   static TodayPlan? fromJson(Object? v) {
@@ -83,6 +89,11 @@ class TodayPlan {
         learnSkill: v['learn_skill'] as String?,
         learnTitle: v['learn_title'],
         computedAtMs: (v['at'] as num?)?.toInt() ?? 0,
+        weak: {
+          if (v['weak'] is Map)
+            for (final e in (v['weak'] as Map).entries)
+              if (int.tryParse('${e.key}') case final int m when e.value is num) m: (e.value as num).toDouble(),
+        },
       );
     } catch (_) {
       return null;
@@ -158,7 +169,13 @@ Map<String, Object?> dayPlanInIsolate(Map<String, Object?> input) {
       if (b.kind == 'learn') learn = b.skill;
     }
   }
-  return {'day': day.toJson(), 'learn': learn, 'extras': extras};
+  // the brain Home order (stage 3a): weak + ready skills x coefficient per module
+  final weak = {
+    for (final m in mods)
+      if (m.ctx.weakSkills().length + m.ctx.readySkills().length > 0)
+        m.module: m.coef * (m.ctx.weakSkills().length + m.ctx.readySkills().length),
+  };
+  return {'day': day.toJson(), 'learn': learn, 'extras': extras, 'weak': weak};
 }
 
 /// The card's short view of a day plan: one review step (all subjects), then
@@ -390,6 +407,10 @@ class BrainPlanService {
       learnSkill: learn,
       learnTitle: title,
       computedAtMs: now().millisecondsSinceEpoch,
+      weak: {
+        for (final e in ((out['weak'] as Map?) ?? const {}).entries)
+          if (int.tryParse('${e.key}') case final int m) m: (e.value as num).toDouble(),
+      },
     );
     await putJson(db, brainPlanKey, plan.toJson());
     return plan;
