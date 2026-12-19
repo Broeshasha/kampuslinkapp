@@ -8,6 +8,10 @@ name: Brain nightly (stage 4)
 # publishes v2/brain/settings.json (+ v2/brain/calib/<module>.json when calibration is live) to the files bucket.
 # Safe: a missing secret, SQL 171 not run, or brain mode = off -> one clear line, nothing read or written.
 # By hand: Actions > Brain nightly > Run workflow (dry run is ON by default: reads + computes, writes nothing).
+# ON MAIN BEFORE THE CODE (advisor 19 Dec night): GitHub runs schedules only from main, but the nightly code is still
+# on the brain branch. So this file checks out the code from repo variable BRAIN_CODE_REF (default
+# feat/phase2-design; set it to main once the branch is merged). The 02:10 run is ALSO a dry run until repo variable
+# BRAIN_NIGHTLY_LIVE = true (only after the advisor's go). Missing secrets / SQL 171 not run -> one line, no-op.
 on:
   schedule:
     - cron: '10 2 * * *'
@@ -31,6 +35,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.BRAIN_CODE_REF || 'feat/phase2-design' }}
 
       - uses: actions/setup-python@v5
         with:
@@ -48,7 +54,8 @@ jobs:
           BRAIN_R2_ACCESS_KEY_ID: ${{ secrets.BRAIN_R2_ACCESS_KEY_ID }}
           BRAIN_R2_SECRET: ${{ secrets.BRAIN_R2_SECRET }}
           BRAIN_ID_KEY: ${{ secrets.BRAIN_ID_KEY }}
-          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}
+          # by hand: the dry_run box; 02:10: dry until the repo variable BRAIN_NIGHTLY_LIVE is 'true'
+          DRY: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run || github.event_name == 'schedule' && vars.BRAIN_NIGHTLY_LIVE != 'true') && '--dry-run' || '' }}
         run: |
           set -o pipefail
           python tools/brain/nightly/run.py $DRY --out _brain_out | tee -a "$GITHUB_STEP_SUMMARY"

@@ -16,6 +16,8 @@
 - SQL 168 → "ALL 5 PASSED" ✅
 - SQL 166 → `mode testers | testers 2 | ready true` ✅ (run early; the advisor accepted it on 19 Dec.
   From now on: never a step out of order.)
+- BRAIN_ID_KEY secret on kl-brain ✅ and the 60-day delete rule `brain-events-60d` ✅ (you checked, 19 Dec)
+- STEP 3: brain help files for all 9 subjects on the CDN ✅
 
 ---
 
@@ -185,7 +187,7 @@ Tell Claude what you see.
 
 ---
 
-## STEP 9: Stage 3 SQL: 169, then the test 170 (ONLY after the advisor reviewed the bundle)
+## STEP 9: Stage 3 SQL: 169, then the test 170 (advisor APPROVED 19 Dec night: do 9, 10, 11 in this order)
 1. Supabase → SQL Editor → New query.
 2. Paste all of `C:\kampuslink\backend\sql\169_BRAIN_STAGE3.sql` → Run.
 
@@ -250,6 +252,8 @@ You should see 3 new names in the list: `BRAIN_R2_ACCESS_KEY_ID`, `BRAIN_R2_SECR
 ---
 
 ## STEP 14: First nightly run, as a dry run (reads and computes, writes nothing)
+0. First, Claude's small PR #3 must be merged (it puts only the nightly job file on main; GitHub shows the
+   "Run workflow" button only for files on main). Wait until Claude tells you it is merged.
 1. GitHub → **Actions** → **Brain nightly (stage 4)** → **Run workflow**. Leave **dry run** ticked → **Run workflow**.
 2. Wait about 2 minutes, then open the run → the job → the step **Run the night**.
 
@@ -257,7 +261,8 @@ You should see a short report: "DRY RUN", then numbers only (students, events, 4
 If you see "Missing GitHub secrets: ...", go back to step 13 for those names.
 If you see "BRAIN NIGHTLY FAILED", send Claude that one line.
 
-From now on it also runs by itself every night at 03:10 Algiers time. Every model only watches ("shadow").
+From now on it also runs by itself every night at 03:10 Algiers time, but ONLY as a dry run until the advisor says
+"live" (then Claude tells you one setting to add on GitHub). Every model only watches ("shadow").
 
 ---
 
