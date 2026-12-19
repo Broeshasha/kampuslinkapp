@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  actions: read  # alert.py --once-per-day reads this job's runs
 
 concurrency:
   group: night-battle
@@ -96,4 +97,5 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
-        run: python tools/autopilot/alert.py "The Night Battle job failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). It runs again at 14:00. Nothing to do unless you get this again."
+          GH_TOKEN: ${{ github.token }}  # once-per-day check (reads this job's runs)
+        run: python tools/autopilot/alert.py --once-per-day "The Night Battle job failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). It runs again at 14:00. Nothing to do unless you get this again."

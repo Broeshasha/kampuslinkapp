@@ -100,4 +100,5 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
-        run: python tools/autopilot/alert.py "The weekly preparation job (Daily 5 + channels, 60 days ahead) failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Weeks of content are already prepared and it is restarted every hour; tell Claude if this comes again tomorrow."
+          GH_TOKEN: ${{ github.token }}  # once-per-day check (reads this job's runs)
+        run: python tools/autopilot/alert.py --once-per-day "The weekly preparation job (Daily 5 + channels, 60 days ahead) failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Weeks of content are already prepared and it is restarted every hour; tell Claude if this comes again tomorrow."
