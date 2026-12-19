@@ -81,3 +81,9 @@ grant execute on function public.autopilot_alert_release(text) to service_role;
 
 Rollback: redeploy the previous kl-push version (16 Dec, 98c6a2a4) and run 181_ROLLBACK if wanted. Both are
 independent: the Worker works with or without 181.
+
+## Added 19 Dec night (lead): brain hint minute moves EARLIER when blocked (advisor decision 2(3))
+- `brain_planner.hintedStudent` marks `study_minute_brain: true` when the brain hint set the minute.
+- `planner.studyMinute`: for that case only, the latest allowed minute in the hour BEFORE the hint first; else the
+  old forward snap. Students without a brain hint (all of rules_v1, the default mode) are unchanged.
+- Test: `brain hint in a blocked time` (kl-push node tests 98 pass); `tools/autopilot/notif_day_sim.mjs` all checks pass.

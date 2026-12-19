@@ -193,7 +193,10 @@ export function studyMinute(s, day, w, nb, cfg = DEFAULTS) {
     m0 = base + variedIndex(s.u, day, 'study', 10);
     source = 'default';
   }
-  let m = nextAllowed(allowed, m0, latest);
+  // brain_v1 hint (m = usual first study minute - 20): if blocked, the latest allowed minute in the hour BEFORE it
+  // first, so the push still comes before the student starts. rules_v1 (no flag) is unchanged.
+  let m = source === 'ema' && s.study_minute_brain === true ? prevAllowed(allowed, Math.min(m0, latest), m0 - 60) : null;
+  if (m == null) m = nextAllowed(allowed, m0, latest);
   if (m == null && source !== 'default') {
     // the chosen time is after the last allowed minute: the latest allowed minute before it (same evening)
     m = prevAllowed(allowed, Math.min(m0, latest), Math.max(0, m0 - 180));

@@ -68,6 +68,8 @@ export function hintedStudent(s, h) {
   if (h.m != null && !chosen) {
     const cur = Number.isInteger(s.study_minute_ema) && s.study_minute_ema >= 0 ? s.study_minute_ema : null;
     out.study_minute_ema = cur == null ? h.m : cur + Math.max(-MOVE_MAX_MIN, Math.min(MOVE_MAX_MIN, h.m - cur));
+    // advisor 19 Dec night: a brain minute that falls in a blocked time moves EARLIER first (planner.studyMinute)
+    out.study_minute_brain = true;
   }
   if (h.due != null && !(Number.isInteger(s.due) && s.due >= 0)) out.due = h.due;
   return out;

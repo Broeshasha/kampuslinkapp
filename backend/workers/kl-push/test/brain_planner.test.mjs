@@ -3,7 +3,7 @@
 // exactly what rules_v1 sends.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planDay as rulesPlanDay, chooseVariant, usableVariants, fromSql, isAllowed, hash32, fillText } from '../planner.js';
+import { planDay as rulesPlanDay, studyMinute, chooseVariant, usableVariants, fromSql, isAllowed, hash32, fillText } from '../planner.js';
 import {
   planDay, chooseVariantBrain, cleanHint, hintMap, hintedStudent, plannerMode, variantShares, planDiff, brainSummaryLine, brainNightLine,
   MOVE_MAX_MIN, VARIANT_FLOOR,
@@ -340,4 +340,16 @@ test('nightly line (stage 4): only a fresh run of the brain job, counts only', (
   assert.equal(brainNightLine(ok, ['2027-01-11', '2027-01-10']), ok.line);
   assert.match(brainNightLine({ ...ok, fields: { undo: 1 } }, ['2027-01-10']), /automatic undo ran/);
   assert.equal(brainNightLine({ ok: false }, ['2027-01-10']), null);
+});
+
+// advisor 19 Dec night: a brain minute in a blocked time moves EARLIER (within 1 h), rules_v1 still snaps forward
+test('brain hint in a blocked time: the latest allowed minute before it; rules_v1 unchanged', () => {
+  const w = { allowed: [[900, 1080], [1110, 1300]], night_from: 1320 }; // 15:00-18:00, 18:30-21:40 (Maghrib gap)
+  const base = { u: 'a', study_minute: -1, study_minute_ema: 1095 };
+  assert.equal(studyMinute(base, '2027-01-04', w, null).minute, 1110);              // rules_v1: forward, after the gap
+  const hinted = hintedStudent({ ...base, study_minute_ema: -1 }, { m: 1095 });
+  assert.equal(hinted.study_minute_brain, true);
+  assert.equal(studyMinute(hinted, '2027-01-04', w, null).minute, 1080);            // brain: 18:00, before the student starts
+  const far = hintedStudent({ ...base, study_minute_ema: -1 }, { m: 860 }); // nothing allowed in the hour before
+  assert.equal(studyMinute(far, '2027-01-04', w, null).minute, 900);                // falls back to forward
 });
