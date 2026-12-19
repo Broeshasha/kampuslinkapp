@@ -1,6 +1,6 @@
 # Your steps from now (founder) — 19 Dec 2026
 
-Already done: everything up to SQL 174. Start at **A**. Do them in order.
+Already done: everything up to SQL 174, and A + B (secrets checked by Claude 19 Dec 22:20). Next: **C**.
 Never paste a key into the chat. You type keys only on Cloudflare's, GitHub's or Supabase's own pages.
 
 ---
