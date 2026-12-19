@@ -18,6 +18,9 @@
   From now on: never a step out of order.)
 - BRAIN_ID_KEY secret on kl-brain ✅ and the 60-day delete rule `brain-events-60d` ✅ (you checked, 19 Dec)
 - STEP 3: brain help files for all 9 subjects on the CDN ✅
+- STEP 9: SQL 169 → `home_ranker off | notif_planner rules_v1 | ... | ready true` ✅, 170 → "ALL 9 PASSED" ✅ (19 Dec)
+- STEP 10: SQL 171 → all 4 models shadow, `ready true` ✅, 172 → "ALL 9 PASSED" ✅ (19 Dec)
+- STEP 11: SQL 173 → `true | false | true` ✅, 174 → "ALL 4 PASSED" ✅ (19 Dec)
 
 ---
 
