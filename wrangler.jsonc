@@ -4,6 +4,9 @@
   "name": "kampuslinkapp",
   "compatibility_date": "2026-10-01",
   "main": "web_router.js",
+  // Advisor 19 Dec: never ship a .env file. Runs before every upload (deploy and preview); fails the upload if one
+  // is still under build/web. The web build itself is tools/web/build_web.sh (values from --dart-define only).
+  "build": { "command": "node tools/web/strip_env.mjs build/web" },
   "assets": {
     "directory": "./build/web",
     "binding": "ASSETS",

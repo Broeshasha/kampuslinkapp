@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -47,7 +48,10 @@ Future<SupabaseClient?> initSupabase() async {
     var url = _urlDefine;
     var key = _keyDefine;
     var source = 'dart-define';
-    if (url.isEmpty || key.isEmpty) {
+    // The website never reads a .env file (advisor 19 Dec): web builds get the
+    // values only from --dart-define (tools/web/build_web.sh), and the build
+    // deletes build/web/assets/.env. Phones keep the .env asset.
+    if ((url.isEmpty || key.isEmpty) && !kIsWeb) {
       source = '.env';
       try {
         await dotenv.load(fileName: '.env');
