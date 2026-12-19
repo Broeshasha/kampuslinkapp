@@ -11,7 +11,11 @@ Design: `BRAIN_STAGE34_DESIGN.md` "Stage 4". Nothing is deployed or run on produ
 - `tools/brain/nightly/night.py`: `run_night(inp)` = one night on in-memory data, plus `NightLoop`.
   - It holds the switch rules, shadow -> live, the limits, the automatic undo and the outputs.
 - `tools/brain/nightly/io_live.py`: the real I/O.
-  - R2 read-only, through a small S3 SigV4 signer (checked against the 2 AWS documented signatures).
+  - R2 through a small S3 SigV4 signer (checked against the 2 AWS documented signatures): list + read, and ONE
+    PUT per day: the daily digest `brain/events/<day>/digest.json.gz` (`digest.py`, advisor 19 Dec). A night reads
+    one digest per day + the raw files of a day that has no digest yet (normally only yesterday). The digest sits
+    in the day's folder, so the existing 60-day lifecycle rule `brain-events-60d` deletes it too. If the key cannot
+    write, the job still works (it reads raw files, counts `digest_write_errors`).
   - Supabase RPCs, the public CDN, and the anon id (same value as the kl-brain Worker, checked).
 - `tools/brain/nightly/run.py`: the CLI. `--dry-run` reads and computes but writes nothing. `--fake` uses
   generated data and makes no network call.
@@ -22,8 +26,9 @@ Design: `BRAIN_STAGE34_DESIGN.md` "Stage 4". Nothing is deployed or run on produ
 
 ## Secrets (GitHub > Settings > Secrets and variables > Actions; the founder types each one)
 New:
-- `BRAIN_R2_ACCESS_KEY_ID` / `BRAIN_R2_SECRET`: an R2 API token, **Object Read only**, for bucket `kl-brain-private`
-  only. The public files are uploaded with the existing `CLOUDFLARE_API_TOKEN`, so this key never needs write.
+- `BRAIN_R2_ACCESS_KEY_ID` / `BRAIN_R2_SECRET`: an R2 API token, **Object Read & Write**, for bucket
+  `kl-brain-private` ONLY (write = the daily digest only; advisor 19 Dec). The public files are uploaded with the
+  existing `CLOUDFLARE_API_TOKEN`.
 - `SUPABASE_SECRET_KEY`: the Supabase secret key (`sb_secret_...`). It is the same NAME the Workers use; no
   workflow had a service key before.
 - `BRAIN_ID_KEY`: the same value as the kl-brain Worker. `DEPLOY_KL_BRAIN.md` step 3 already saves it with

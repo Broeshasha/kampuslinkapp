@@ -23,18 +23,18 @@ npx wrangler r2 bucket create kl-brain-private
 ```
 (No public domain on it, ever.) Then:
 ```
-npx wrangler deploy
+npx wrangler deploy --config wrangler.toml
 ```
 It prints the address: `https://kl-brain.chidafarai06.workers.dev`.
 
 ## 3. The anonymous-id key (BRAIN_ID_KEY) - made on your PC, never shown
 Recommended (also saves it as a GitHub secret for the stage 4 nightly job; needs `gh auth login` once):
 ```
-$b=[byte[]]::new(32); [Security.Cryptography.RNGCryptoServiceProvider]::new().GetBytes($b); $k=($b|%{$_.ToString('x2')}) -join ''; $k | npx wrangler secret put BRAIN_ID_KEY; $k | gh secret set BRAIN_ID_KEY; Remove-Variable b,k
+$b=[byte[]]::new(32); [Security.Cryptography.RNGCryptoServiceProvider]::new().GetBytes($b); $k=($b|%{$_.ToString('x2')}) -join ''; $k | npx wrangler secret put BRAIN_ID_KEY --config wrangler.toml; $k | gh secret set BRAIN_ID_KEY; Remove-Variable b,k
 ```
 If you do not have `gh` (GitHub CLI), Worker only:
 ```
-$b=[byte[]]::new(32); [Security.Cryptography.RNGCryptoServiceProvider]::new().GetBytes($b); (($b|%{$_.ToString('x2')}) -join '') | npx wrangler secret put BRAIN_ID_KEY; Remove-Variable b
+$b=[byte[]]::new(32); [Security.Cryptography.RNGCryptoServiceProvider]::new().GetBytes($b); (($b|%{$_.ToString('x2')}) -join '') | npx wrangler secret put BRAIN_ID_KEY --config wrangler.toml; Remove-Variable b
 ```
 Set it ONCE. A new key = new anonymous ids (old files no longer match the same student). With the second line the
 nightly job cannot get the same key later; then it must be set again (both places) before stage 4, and only the
