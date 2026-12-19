@@ -265,6 +265,19 @@ class LiveIO:
             raise IoError("Supabase brain_nightly_config: not ok")
         return cfg
 
+    def notif(self, cfg):
+        """Push totals for the bandit: (rows, source). SQL 175 brain_nightly_notif() reads the live send log
+        (kl_notif_sends, last 60 days, per day x kind x form x variant, counts only). Before 175 runs (or on any
+        error) the old brain_nightly_config 'notif' (kl_notif_daily_stats: only rows older than 90 days, so empty
+        in practice) is used."""
+        try:
+            r = self.sb.rpc("brain_nightly_notif", {"p_days": 60})
+            if isinstance(r, dict) and r.get("ok") and isinstance(r.get("rows"), list):
+                return [x for x in r["rows"] if isinstance(x, dict)], "brain_nightly_notif"
+        except IoError:
+            pass
+        return list(cfg.get("notif") or []), "brain_nightly_config"
+
     def load(self, night, window_days, cfg):
         students, after = [], None
         while True:
@@ -286,8 +299,10 @@ class LiveIO:
                 f = cdn_json(f"v2/brain/calib/{int(m)}.json", self.cdn)
                 if isinstance(f, dict):
                     calib_prev[int(m)] = f
-        self.counts = dict(ev_counts, students=len(students), calib_files_read=len(calib_prev))
-        return {"night": night, "events": events, "students": students, "notif": cfg.get("notif") or [],
+        notif, src = self.notif(cfg)
+        self.counts = dict(ev_counts, students=len(students), calib_files_read=len(calib_prev), notif_rows=len(notif),
+                           notif_source=src)
+        return {"night": night, "events": events, "students": students, "notif": notif,
                 "switches": cfg.get("stage4_models"), "prev": prev, "calib_prev": calib_prev}
 
     def write(self, out):

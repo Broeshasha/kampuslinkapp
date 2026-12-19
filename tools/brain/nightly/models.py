@@ -44,6 +44,7 @@ class Rules:
     # automatic undo
     undo_drop: float = 0.03            # 3 points
     undo_min_events: int = 50          # per window, else no verdict (too little data)
+    undo_min_students: int = 30        # students with data in BOTH windows (advisor 19 Dec), else no verdict
     undo_recent_nights: int = 7        # models that went live in the last 7 nights are undone
     # cost caps (GitHub runner time)
     fsrs_max_reviews: int = 3000       # most recent reviews used per student
@@ -132,18 +133,20 @@ def normalise(raw):
 
 
 def first_answers(events):
-    """{(module, item): [(anon, y, b0, ts)]}: each student's FIRST answer to each item (answer events only)."""
+    """{(module, item): [(anon, y, b0, ts)]}: each student's FIRST answer to each item (answer events only).
+    First answers given with a hint are dropped (they made often-hinted items look harder: simulator section 11)."""
     first = {}
     for e in events:
         if e["kind"] != "answer" or e["correct"] is None:
             continue
         key = (e["module"], e["item"], e["anon"])
-        y = 1 if (e["correct"] and not e["hint"]) else 0
         old = first.get(key)
         if old is None or e["ts"] < old[2]:
-            first[key] = (y, e["b0"], e["ts"])
+            first[key] = (1 if e["correct"] else 0, e["b0"], e["ts"], bool(e["hint"]))
     out = {}
-    for (m, it, anon), (y, b0, ts) in sorted(first.items()):
+    for (m, it, anon), (y, b0, ts, hint) in sorted(first.items()):
+        if hint:   # advisor 19 Dec: a first answer WITH a hint is dropped (not counted wrong), fit + held-out score
+            continue
         out.setdefault((m, it), []).append((anon, y, b0, ts))
     return out
 
@@ -316,8 +319,20 @@ def personal_fsrs(log, w_now, rules: Rules = DEFAULT_RULES):
 # ---------------------------------------------------------------------------
 
 
+def bandit_group(kind, form, variant):
+    """One bandit group per kind + form (advisor 19 Dec), e.g. 'study.streak': a rare form no longer blocks the
+    others. The form comes from the row, else from a catalog variant id kind.form.NN; anything else keeps its kind."""
+    if form:
+        return f"{kind}.{form}"
+    parts = str(variant).split(".")
+    if len(parts) == 3 and parts[0] == kind and parts[2].isdigit():
+        return f"{parts[0]}.{parts[1]}"
+    return kind
+
+
 def bandit(stats, w_now, night_day: int, rules: Rules = DEFAULT_RULES):
-    """stats: [{day (brain day), kind, variant, sent, opened}] (anonymous daily totals, sent pushes only).
+    """stats: [{day (brain day), kind, form?, variant, sent, opened}] (anonymous daily totals, sent pushes only),
+    grouped per kind + form (bandit_group; the group is called 'kind' below).
     w_now: {kind: {variant: weight}} live weights (missing kind = uniform = rules_v1).
     The last 7 days are held out for the shadow score (opens per send). A kind is eligible when EVERY variant
     seen for it has >= 200 sends in the training days. Returns {kinds: {kind: {apply, target, score}}, eligible}."""
@@ -330,6 +345,7 @@ def bandit(stats, w_now, night_day: int, rules: Rules = DEFAULT_RULES):
             continue
         if not var or sent <= 0:
             continue
+        kind = bandit_group(kind, r.get("form"), var)
         box = test if day >= night_day - 7 else train
         a = box.setdefault(kind, {}).setdefault(var, [0, 0])
         a[0] += sent
@@ -483,39 +499,97 @@ def gentle_next(prev, want: bool, day: int, rules: Rules = DEFAULT_RULES):
 # ---------------------------------------------------------------------------
 
 
+def _weekday(day: int) -> int:
+    return day % 7
+
+
+def _paired(events, kind, last_day):
+    """Paired comparison (advisor 19 Dec): every student is compared with THEMSELF on the SAME weekdays.
+    recent = the last 3 days; level = the 14 days before them, only on the weekdays on which that student was active
+    in the recent window. Only students with data in both windows count. The level rate is weighted by each
+    student's recent count, so a change in WHO studied (weekday mix, 2-a-week students) does not look like a drop."""
+    rec, lev = {}, {}
+    for e in events:
+        if e["kind"] != kind or e["correct"] is None:
+            continue
+        d = e["day"]
+        if last_day - 2 <= d <= last_day:
+            box = rec
+        elif last_day - 16 <= d <= last_day - 3:
+            box = lev
+        else:
+            continue
+        v = box.setdefault(e["anon"], {}).setdefault(_weekday(d), [0, 0])
+        v[0] += 1
+        v[1] += 1 if (e["correct"] and (kind == "review" or not e["hint"])) else 0
+    nr = kr = nl = 0
+    lvl = 0.0
+    pairs = []
+    for a in sorted(rec):
+        wds = [w for w in sorted(rec[a]) if w in lev.get(a, {})]
+        if not wds:
+            continue
+        r_n = sum(rec[a][w][0] for w in wds)
+        r_k = sum(rec[a][w][1] for w in wds)
+        l_n = sum(lev[a][w][0] for w in wds)
+        l_k = sum(lev[a][w][1] for w in wds)
+        nr, kr, nl = nr + r_n, kr + r_k, nl + l_n
+        lvl += r_n * (l_k / l_n)
+        pairs.append((r_n, l_n))
+    if not pairs:
+        return {"recent": None, "level": None, "n_recent": 0, "n_level": 0, "students": 0, "se": None}
+    recent, level = kr / nr, lvl / nr
+    p = (recent + level) / 2.0
+    se = (sum(r_n * r_n * p * (1 - p) * (1.0 / r_n + 1.0 / l_n) for r_n, l_n in pairs)) ** 0.5 / nr
+    return {"recent": recent, "level": level, "n_recent": nr, "n_level": nl, "students": len(pairs), "se": se}
+
+
 def safety_metrics(events, last_day: int):
-    """First-try success (answers) and card retention (reviews): last 3 days vs the 14 days before them."""
-    def rate(kind, lo, hi):
-        n = k = 0
-        for e in events:
-            if e["kind"] == kind and e["correct"] is not None and lo <= e["day"] <= hi:
-                n += 1
-                k += 1 if (e["correct"] and (kind == "review" or not e["hint"])) else 0
-        return (k / n if n else None), n
-    s3, ns3 = rate("answer", last_day - 2, last_day)
-    s14, ns14 = rate("answer", last_day - 16, last_day - 3)
-    r3, nr3 = rate("review", last_day - 2, last_day)
-    r14, nr14 = rate("review", last_day - 16, last_day - 3)
+    """First-try success (answers) and card retention (reviews): last 3 days vs the 14 days before them, paired per
+    student on the same weekdays (advisor 19 Dec). Keys kept from the first version; 'students' = students with data
+    in both windows, 'se' = standard error of the paired difference (success, retention)."""
+    s = _paired(events, "answer", last_day)
+    r = _paired(events, "review", last_day)
     rnd = lambda v: None if v is None else round(v, 4)  # noqa: E731
-    return {"success_3d": rnd(s3), "success_14d": rnd(s14), "retention_3d": rnd(r3), "retention_14d": rnd(r14),
-            "n": [ns3, ns14, nr3, nr14]}
+    return {"success_3d": rnd(s["recent"]), "success_14d": rnd(s["level"]), "retention_3d": rnd(r["recent"]),
+            "retention_14d": rnd(r["level"]), "n": [s["n_recent"], s["n_level"], r["n_recent"], r["n_level"]],
+            "students": [s["students"], r["students"]], "se": [rnd(s["se"]), rnd(r["se"])], "paired": 1}
 
 
-def _real_drop(recent, level, n_recent, n_level, rules):
-    """More than 3 points down AND more than 2 standard errors (so day-to-day noise of a small group does not
-    undo a good model); needs >= undo_min_events in both windows."""
+def _real_drop(recent, level, n_recent, n_level, rules, students=None, se=None):
+    """More than 3 points down AND more than 2 standard errors AND >= undo_min_events in both windows AND (paired
+    metrics) >= undo_min_students students in both windows."""
     if recent is None or level is None or min(n_recent, n_level) < rules.undo_min_events:
         return False
+    if students is not None and students < rules.undo_min_students:
+        return False
     drop = level - recent
-    p = (recent * n_recent + level * n_level) / (n_recent + n_level)
-    se = (p * (1 - p) * (1 / n_recent + 1 / n_level)) ** 0.5
+    if se is None:
+        p = (recent * n_recent + level * n_level) / (n_recent + n_level)
+        se = (p * (1 - p) * (1 / n_recent + 1 / n_level)) ** 0.5
     return drop > rules.undo_drop and drop > 2 * se
+
+
+def undo_check(m, rules: Rules = DEFAULT_RULES):
+    """Why there is (or is not) an undo decision tonight: 'ok' | 'too_few_students' | 'too_few_events'.
+    Logged in the run row (summary.undo.check)."""
+    ns3, ns14, nr3, nr14 = m["n"]
+    st = m.get("students") or [None, None]
+    ok_ev = [min(ns3, ns14) >= rules.undo_min_events, min(nr3, nr14) >= rules.undo_min_events]
+    ok_st = [x is None or x >= rules.undo_min_students for x in st]
+    if any(e and s for e, s in zip(ok_ev, ok_st)):
+        return "ok"
+    if any(ok_ev):
+        return "too_few_students"
+    return "too_few_events"
 
 
 def undo_reason(m, rules: Rules = DEFAULT_RULES):
     ns3, ns14, nr3, nr14 = m["n"]
-    if _real_drop(m["success_3d"], m["success_14d"], ns3, ns14, rules):
+    st = m.get("students") or [None, None]
+    se = m.get("se") or [None, None]
+    if _real_drop(m["success_3d"], m["success_14d"], ns3, ns14, rules, st[0], se[0]):
         return "success"
-    if _real_drop(m["retention_3d"], m["retention_14d"], nr3, nr14, rules):
+    if _real_drop(m["retention_3d"], m["retention_14d"], nr3, nr14, rules, st[1], se[1]):
         return "retention"
     return None

@@ -4,9 +4,10 @@ Design: `BRAIN_STAGE34_DESIGN.md` "Stage 4". Nothing is deployed or run on produ
 
 ## Files
 - `tools/brain/nightly/models.py`: the 4 models + safety metrics. Pure, deterministic, stdlib only.
-  - Calibration: Rasch fit with priors on the first answers.
+  - Calibration: Rasch fit with priors on the first answers WITHOUT a hint (a hinted first answer is dropped,
+    advisor 19 Dec night; it must not go live before a re-sim shows it converges).
   - Personal FSRS: bounded coordinate descent on the 21 weights.
-  - Bandit: Beta/Thompson with a fixed seed.
+  - Bandit: Beta/Thompson with a fixed seed, one group per kind + form (`study.streak`, `study.daily5`, ...).
   - Dropout: logistic regression on 5 features.
 - `tools/brain/nightly/night.py`: `run_night(inp)` = one night on in-memory data, plus `NightLoop`.
   - It holds the switch rules, shadow -> live, the limits, the automatic undo and the outputs.
@@ -51,18 +52,22 @@ without doing anything if SQL 171 has not run, if 171 was rolled back, if 169 ha
 
 Limits per night:
 - b: at most 0.15 per night, and at most 1.0 from the content value.
-- FSRS: each weight at most 10 % of |w| per night (floor 0.001), inside the FSRS-6 bounds.
+- FSRS: each weight at most 10 % of |w| per night (floor 0.01, as in `models.personal_fsrs`), inside the FSRS-6 bounds.
 - Bandit: at most 10 points per night (one convex step, so the weights still add up to 1); every variant keeps
   at least 10 %.
 - Gentle flag: never on more than 7 days in a row, then it rests 7 days.
 
-Undo: success over the last 3 days vs the 14 days before, or card retention, drops more than 3 points. Every
-model that went live in the last 7 nights goes back to the defaults and becomes `undone`.
+Undo (paired, advisor 19 Dec night): each student is compared with themself on the same weekdays - success (or
+card retention) over the last 3 days vs the 14 days before, only weekdays present in both windows. It drops more
+than 3 points AND more than 2 standard errors AND >= 50 events per window AND >= 30 students are in both windows.
+Fewer than 30 students = no undo decision that night (`summary.undo.check = too_few_students`). Every model that
+went live in the last 7 nights goes back to the defaults and becomes `undone`.
 
 Shadow = no params written, no calibration file, and hints with no `gentle` / `w`. A test checks that these are
 identical to the hints with every model OFF.
 
-Hints are written every night for brain-on students: `{m, due, idle}`, plus `gentle` / `w` only when the model
+Hints are written every night for brain-on students: `{m, due, idle}` (m = median over the last 14 days of each
+day's FIRST event minute, minus 20 min, clamped to 07:00-21:44; the per-day windows stay in kl-push), plus `gentle` / `w` only when the model
 is live. That is the `brain_notif_hints` format from SQL 170. rules_v1 ignores the hints until stage 3
 `notif_planner` is switched on.
 
@@ -71,7 +76,7 @@ is live. That is the `brain_notif_hints` format from SQL 170. rules_v1 ignores t
 from nightly import run_night, NightLoop          # sys.path must include tools/brain
 out = run_night(inp, rules=models.DEFAULT_RULES)  # one night, in memory
 # inp = {night 'YYYY-MM-DD', events [raw event + 'anon'], students [{anon, params, cards [{m, mem}]}],
-#        notif [{day, kind, variant, sent, opened}], switches {model: shadow|auto|off} | None,
+#        notif [{day, kind, form, variant, sent, opened}] (live: SQL 175 brain_nightly_notif; fallback 171 config), switches {model: shadow|auto|off} | None,
 #        prev (last out['summary']) | None, calib_prev {module: file}}
 # out = {summary, params {anon: dict} (changed only), hints {anon: dict}, calib {module: file}, settings}
 loop = NightLoop(rules, switches)                  # keeps prev / calib / params / the 60-day window
@@ -81,7 +86,7 @@ out = loop.night('2027-01-10', new_events, cards={anon: [...]}, notif=[...])
 `models.Rules(...)` lowers the data rules for small simulations; it never changes the limits.
 
 ## Tests
-`python -m unittest discover -s tools/brain -p "test_*.py"`: **67 pass** (44 old + 23 new):
+`python -m unittest discover -s tools/brain -p "test_*.py"`: **85 pass** (19 Dec night, incl. test_nightly_fixes.py):
 - models: determinism, the 30 / 1000 / 200 / 500 data rules, limits, the undo trigger, SigV4, anon id;
 - night: shadow changes nothing; live needs `auto` + 7 nights; 60 nights with every limit checked every night
   (calibration, FSRS and bandit really go live); undo on an injected bad night restores the values; no ids in
@@ -91,8 +96,8 @@ out = loop.night('2027-01-10', new_events, cards={anon: [...]}, notif=[...])
 ## Open points (for the lead / advisor)
 1. Each night reads all 60 days of events again (one R2 GET per uploaded batch). That is fine for testers. At
    about 1,000+ students, switch to a daily private roll-up file (this needs R2 write on `kl-brain-private`).
-2. Undo also needs the drop to be larger than 2 standard errors (and at least 50 events per window). Without
-   this, a small group's day-to-day noise would undo good models. The advisor should confirm.
+2. Undo also needs the drop to be larger than 2 standard errors (and at least 50 events per window), paired per
+   student on the same weekdays, with >= 30 students (advisor 19 Dec night; simulator section 11).
 3. Bandit weights are global per push kind, copied into every hint (the design's hint shape). The hint drops
    `w` if it would go over 1 KB.
 4. Card memory is read per student (page 100) only to count `due`. At scale, count `due` on the phone and save
@@ -104,3 +109,7 @@ out = loop.night('2027-01-10', new_events, cards={anon: [...]}, notif=[...])
    - the phone reading `brain_get_my_params()` and `v2/brain/calib/<m>.json`.
 7. When the R2 upload fails after the Supabase writes, the run row says live but the files are old. That is
    safe (phones keep the old b), and the next night rewrites them.
+8. `notif` for the bandit: SQL 171 reads only kl_notif_daily_stats (send-log rows older than 90 days), so it was
+   always empty. SQL 175 `brain_nightly_notif(p_days)` totals kl_notif_sends (counts only, service role only).
+   io_live calls it and falls back to the 171 config when 175 has not run. NOT run on production yet.
+9. NightLoop also accepts digest-decoded events (`"_n": 1`).

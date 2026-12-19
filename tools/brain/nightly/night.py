@@ -37,6 +37,9 @@ WINDOW_DAYS = 60
 HINT_MAX_BYTES = 1000      # table allows 1024
 PARAMS_MAX_BYTES = 2000    # table allows 2048
 SUMMARY_MAX_BYTES = 16000  # table allows 16384
+HINT_LEAD_MIN = 20         # hint m = usual study START minus 20 min (advisor 19 Dec: the push comes before it)
+HINT_MIN_MINUTE = 7 * 60   # night quiet rule: nothing before 07:00 ...
+HINT_MAX_MINUTE = 1304     # ... and no study push after 21:44 (night quiet 22:00 - study_latest_before_night 15 - 1)
 
 
 def _day(x):
@@ -116,6 +119,7 @@ def run_night(inp, rules: Rules = DEFAULT_RULES):
             reverted.add(m)
 
     metrics = md.safety_metrics(events, last)
+    undo_check = md.undo_check(metrics, rules)   # 'ok' or why there is no undo decision tonight (logged)
     why = md.undo_reason(metrics, rules)
     undone = []
     if why:
@@ -249,10 +253,15 @@ def run_night(inp, rules: Rules = DEFAULT_RULES):
     # -- per-student outputs -------------------------------------------------------------------------------------
     params_out, hints_out = {}, {}
     gentle_on = 0
-    minutes = {}
+    first_min = {}   # (anon, day) -> first answer / review minute of that day (the study START)
     for e in events:
         if e["day"] >= last - 13 and e["kind"] in ("answer", "review"):
-            minutes.setdefault(e["anon"], []).append(e["minute"])
+            k = (e["anon"], e["day"])
+            if k not in first_min or e["minute"] < first_min[k]:
+                first_min[k] = e["minute"]
+    minutes = {}
+    for (a, _d), mnt in sorted(first_min.items()):
+        minutes.setdefault(a, []).append(mnt)
     for s in students:
         a = s["anon"]
         p_old = params_prev[a]
@@ -295,8 +304,8 @@ def run_night(inp, rules: Rules = DEFAULT_RULES):
         # notification hint (usual study minute, due cards today, idle days; gentle + weights only when live)
         mins = sorted(minutes.get(a, ()))
         h = {}
-        if mins:
-            h["m"] = mins[len(mins) // 2]
+        if mins:   # median over days of the day's first minute, minus 20 min, inside the all-day quiet rules
+            h["m"] = md.clamp(mins[len(mins) // 2] - HINT_LEAD_MIN, HINT_MIN_MINUTE, HINT_MAX_MINUTE)
         h["due"] = due_count(s.get("cards"), D)
         if a in act:
             h["idle"] = max(0, last - act[a]["last"])
@@ -322,7 +331,8 @@ def run_night(inp, rules: Rules = DEFAULT_RULES):
     summary = {
         "v": 1, "night": night, "students": len(students), "events": len(events),
         "active": len(act), "models": models_sum, "metrics": metrics,
-        "undo": {"fired": bool(undone), "why": why if undone else None, "drop_seen": why, "models": undone},
+        "undo": {"fired": bool(undone), "why": why if undone else None, "drop_seen": why, "models": undone,
+                 "check": undo_check},
         "reverted": sorted(reverted), "calib_modules": calib_modules,
         "writes": {"params": len(params_out), "hints": len(hints_out), "calib_files": len(calib_out)},
         "line": {"shadow": counts["shadow"], "live": counts["live"], "undone": counts["undone"],
@@ -359,7 +369,7 @@ class NightLoop:
         lo = D - WINDOW_DAYS
         keep = []
         for e in self.events:
-            n = md.normalise(e)
+            n = e if (isinstance(e, dict) and e.get("_n") == 1) else md.normalise(e)   # digest events are normalised
             if n is not None and n["day"] >= lo:
                 keep.append(e)
         self.events = keep

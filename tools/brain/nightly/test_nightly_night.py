@@ -123,7 +123,7 @@ class SixtyNights(unittest.TestCase):
 
 class AutomaticUndo(unittest.TestCase):
     def setUp(self):
-        self.world = fk.FakeWorld(seed=6, students=30, quitters=0.0)
+        self.world = fk.FakeWorld(seed=6, students=45, quitters=0.0)  # paired undo: >= 30 students in both windows
         self.night_day = self.world.start_day + 30
         self.events = []
         for d in range(self.world.start_day, self.night_day):
@@ -221,6 +221,8 @@ class FakeSupa:
             return {"ok": True, "written": len(body["p_items"]), "skipped": 0}
         if fn == "brain_nightly_log":
             return {"ok": True, "id": 1}
+        if fn == "brain_nightly_notif":   # SQL 175 not run in these tests: the job falls back to the config's notif
+            raise IoError("Supabase brain_nightly_notif: HTTP 404")
         raise AssertionError(fn)
 
 

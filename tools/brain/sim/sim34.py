@@ -45,8 +45,11 @@ START = sm.START_DAY           # Sunday 3 Jan 2027
 ITEM_SD = 0.5                  # hidden true b = content b + N(0, 0.5) per question (what calibration should find)
 REVIEW_SHELF_S = 180           # "review before you forget" opened: a 3-minute review of due cards, most forgotten first
 OPEN_TOP, OPEN_DECAY = 0.5, 0.8   # P(open the review shelf at slot k) = 0.5 x 0.8^(k-1) (hero = slot 0)
-BAD_DAY = 49                   # day index (0 = 3 Jan) whose answers are made worse in the all-auto run -> night 51
-                               # (2 nights after the last go-live: the undo only touches models live < 7 nights)
+# Bad day (all-auto run only): the undo only touches models that went live in the last 7 nights, so the bad day is
+# put right after the first go-live from night 40 on: the first day b of the next 5 on which >= 30 students are in
+# both paired windows (computed from the study days), else the day after; no go-live by night 52 -> day 53.
+BAD_FROM_NIGHT = 40
+BAD_FALLBACK = 52
 BAD_FLIP = 0.5                 # half of that day's right answers become wrong (a broken content release)
 DIGEST_FROM = 40               # nights 41..60 of the all-auto run are also run from digests and compared
 MOD_SUBJ = {3011: "svt", 3014: "math", 3012: "phys", 3013: "phys"}
@@ -404,6 +407,24 @@ def bad_events(events, salt):
     return out
 
 
+def paired_present(runs, last):
+    """Students who studied in the 3 days up to `last` AND on one of those weekdays in the 14 days before
+    (what models.safety_metrics pairs), from the study days of the simulation."""
+    n = 0
+    for r in runs:
+        rec = {i % 7 for i in range(max(0, last - 2), last + 1) if i < len(r["days"]) and r["days"][i]["studied"]}
+        lev = {i % 7 for i in range(max(0, last - 16), max(0, last - 2)) if r["days"][i]["studied"]}
+        n += bool(rec & lev)
+    return n
+
+
+def choose_bad_day(runs, d, need):
+    for b in range(d, d + 5):
+        if b < DAYS and paired_present(runs, b) >= need:
+            return b
+    return d + 1
+
+
 def canon(x):
     return json.dumps(x, sort_keys=True, separators=(",", ":"), default=str)
 
@@ -513,11 +534,14 @@ def main():
     ap.add_argument("--skip-reg", action="store_true")
     ap.add_argument("--from-json", action="store_true", help="only rewrite section 11 from --out (no new run)")
     ap.add_argument("--out", default=os.path.join(HERE, "results34.json"))
+    ap.add_argument("--undo-only", action="store_true", help="only the all-auto nights (the undo row), no report")
+    ap.add_argument("--undo-json", default=os.path.join(HERE, "results34_undo40.json"))
     a = ap.parse_args()
     DAYS = a.days
     if a.from_json:
-        write_report(report(json.load(open(a.out, encoding="utf-8"))), a.no_report)
+        write_report(report(load_with_undo(a.out, a.undo_json)), a.no_report)
         return
+    undo_only = a.undo_only
     t0 = time.time()
     params = dict(bp.PARAMS)
     smods = sm.load_stream("m")
@@ -532,7 +556,9 @@ def main():
     for kind in sm.KINDS:
         for s in range(a.seeds):
             runs["brain"].append(run_student34(kind, smods, s, params, "brain", keep_events=True, seeds=a.seeds))
-            runs["simple"].append(run_student34(kind, smods, s, params, "simple", keep_events=False, seeds=a.seeds))
+            if not undo_only:
+                runs["simple"].append(run_student34(kind, smods, s, params, "simple", keep_events=False,
+                                                    seeds=a.seeds))
     t_study = time.time() - t0
     print(f"study: {len(runs['brain'])} students x 2 arms x {DAYS} days, {t_study:.0f}s", flush=True)
 
@@ -542,6 +568,10 @@ def main():
     loops = {"off": nn.NightLoop(RULES, {m: "off" for m in nn.MODELS}),
              "shadow": nn.NightLoop(RULES, {m: "shadow" for m in nn.MODELS}),
              "auto": nn.NightLoop(RULES, {m: "auto" for m in nn.MODELS})}
+    if undo_only:
+        loops = {"auto": loops["auto"]}
+    bad_day = None
+    bad_note = None
     node = Node()
     notif_rows = {k: [] for k in loops}
     push_days = []
@@ -556,13 +586,13 @@ def main():
         outs = {}
         for name, loop in loops.items():
             ev = [] if d == 0 else [e for r in brain_runs for e in r["events"][d - 1]]
-            if name == "auto" and d - 1 == BAD_DAY:
+            if name == "auto" and bad_day is not None and d - 1 == bad_day:
                 ev = bad_events(ev, d)
             cards = {} if d == 0 else {r["anon"]: r["packs"][d - 1] for r in brain_runs}
             prev_calib = copy.deepcopy(loop.calib)
             prev_params = copy.deepcopy(loop.params)
             prev_bandit = (loop.prev or {}).get("bandit")
-            DIGEST["on"] = name == "auto" and d >= DIGEST_FROM
+            DIGEST["on"] = name == "auto" and d >= DIGEST_FROM and not undo_only
             out = loop.night(night, ev, cards=cards, notif=notif_rows[name][d - 1] if d else [], anons=anons)
             DIGEST["on"] = False
             outs[name] = out
@@ -576,6 +606,28 @@ def main():
                     lim[name]["gentle_max_run"] = max(lim[name]["gentle_max_run"], gentle_run[key])
                     if gentle_run[key] > RULES.gentle_max_days:
                         lim[name]["gentle_over"] += 1
+        if bad_day is None and d + 1 >= BAD_FROM_NIGHT:
+            went = [m for m, x in outs["auto"]["summary"]["models"].items() if x["live_since"] == night]
+            if went:
+                bad_day = choose_bad_day(brain_runs, d, RULES.undo_min_students)
+                bad_note = {"after_live": went, "live_night": d + 1, "bad_day": bad_day,
+                            "paired_expected": paired_present(brain_runs, bad_day)}
+            elif d + 1 == BAD_FALLBACK:
+                bad_day = d + 1
+                bad_note = {"after_live": [], "live_night": None, "bad_day": bad_day,
+                            "paired_expected": paired_present(brain_runs, bad_day)}
+        if undo_only:
+            night_log.append({"auto": {"summary": outs["auto"]["summary"],
+                                       "w_students": sum(1 for p in loops["auto"].params.values() if p.get("w")),
+                                       "gentle": sum(1 for p in loops["auto"].params.values() if p.get("gentle")),
+                                       "hint_keys": sorted({kk for h in outs["auto"]["hints"].values() for kk in h}),
+                                       "calib_items": sum(len(f.get("items") or {}) for f in loops["auto"].calib.values())}})
+            resp = node.day({"day": night, "students": planner_facts(brain_runs, d),
+                             "hints_a": outs["auto"]["hints"], "hints_b": outs["auto"]["hints"]})
+            notif_rows["auto"].append([dict(v, day=night) for v in resp["modes"]["brain_b"]["variants"]])
+            if d % 10 == 9:
+                print(f"night {d + 1}/{DAYS} {time.time() - t0:.0f}s", flush=True)
+            continue
         shadow_same["nights"] += 1
         if all(canon(outs["off"][k]) == canon(outs["shadow"][k]) for k in ("params", "hints", "calib")):
             shadow_same["same"] += 1
@@ -630,6 +682,13 @@ def main():
         if d % 10 == 9:
             print(f"night {d + 1}/{DAYS} {time.time() - t0:.0f}s", flush=True)
     node.close()
+    if undo_only:
+        res = {"seeds": a.seeds, "students": len(brain_runs), "bad": bad_note,
+               "nights": undo_summary(night_log, bad_day), "seconds": round(time.time() - t0)}
+        with open(a.undo_json, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(res, f, indent=1, default=str)
+        print(json.dumps(res, indent=1, default=str)[:3000])
+        return
     lag = []   # hint m (median minute of the last 14 days' answers / reviews) - median study START minute
     for r in brain_runs:
         h = outs["shadow"]["hints"].get(r["anon"]) or {}
@@ -640,13 +699,63 @@ def main():
     reg = stage2_regression() if not a.skip_reg else {"success": {k: 0 for k in sm.KINDS}, "weak_week": 0, "weak_windows": 0, "rows": 0, "passed": 0}
     secs = time.time() - t0
     print(f"nights + pushes {t_nights:.0f}s; total {secs:.0f}s", flush=True)
-    res = analyse(runs, push_days, night_log, lim, shadow_same, calib_err, reg)
+    res = analyse(runs, push_days, night_log, lim, shadow_same, calib_err, reg, bad_day)
+    res["bad"] = bad_note
     res["m_lag"] = sorted(lag)
     res["calib_target"] = calib_target
     res["seconds"] = round(secs)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(res, f, indent=1, default=str)
-    write_report(report(json.loads(json.dumps(res, default=str))), a.no_report)
+    write_report(report(load_with_undo(a.out, a.undo_json)), a.no_report)
+
+
+def load_with_undo(path, undo_path):
+    R = json.load(open(path, encoding="utf-8"))
+    if os.path.isfile(undo_path):
+        R["undo40"] = json.load(open(undo_path, encoding="utf-8"))
+    return R
+
+
+def undo_summary(night_log, bad_day, name="auto"):
+    """The undo facts of one run: go-live / undo events, the undo check per night, what the bad-night undo restored."""
+    trans, prev = [], {m: "shadow" for m in nn.MODELS}
+    checks = {}
+    for i, x in enumerate(night_log):
+        sm_ = x[name]["summary"]
+        c = sm_["undo"].get("check")
+        checks[c] = checks.get(c, 0) + 1
+        for m in nn.MODELS:
+            ms = sm_["models"][m]
+            if ms["state"] != prev[m]:
+                trans.append({"night": i + 1, "model": m, "from": prev[m], "to": ms["state"], "streak": ms["streak"],
+                              "switch": ms["switch"]})
+            prev[m] = ms["state"]
+    undo = [{"night": i + 1, "why": x[name]["summary"]["undo"]["why"], "models": x[name]["summary"]["undo"]["models"],
+             "metrics": x[name]["summary"]["metrics"]} for i, x in enumerate(night_log)
+            if x[name]["summary"]["undo"]["fired"]]
+    drops = [i + 1 for i, x in enumerate(night_log) if x[name]["summary"]["undo"]["drop_seen"]]
+    rest = None
+    bad = [x for x in undo if bad_day is not None and bad_day + 2 <= x["night"] <= bad_day + 4]
+    if bad:
+        ux = bad[0]
+        u = ux["night"]
+        before, at = night_log[u - 2][name], night_log[u - 1][name]
+        rest = {"night": u, "models": ux["models"], "why": ux["why"],
+                "still_live": [m for m in nn.MODELS if at["summary"]["models"][m]["state"] == "live"],
+                "live_since": {m: at["summary"]["models"][m]["live_since"] for m in nn.MODELS},
+                "before": {"w_students": before["w_students"], "gentle": before["gentle"],
+                           "calib_items": before["calib_items"], "hint_keys": before["hint_keys"],
+                           "bandit": "bandit" in before["summary"]},
+                "after": {"w_students": at["w_students"], "gentle": at["gentle"], "calib_items": at["calib_items"],
+                          "hint_keys": at["hint_keys"], "bandit": "bandit" in at["summary"]},
+                "metrics": ux["metrics"]}
+    bad_metrics = None
+    if bad_day is not None and bad_day + 2 <= len(night_log):
+        bad_metrics = night_log[bad_day + 1][name]["summary"]["metrics"]
+        bad_metrics = dict(bad_metrics, check=night_log[bad_day + 1][name]["summary"]["undo"].get("check"))
+    other = [x for x in undo if not (bad_day is not None and bad_day + 2 <= x["night"] <= bad_day + 4)]
+    return {"trans": trans, "undo": undo, "drops": drops, "checks": checks, "restore": rest, "other": other,
+            "bad_metrics": bad_metrics}
 
 
 def write_report(text, no_report):
@@ -667,8 +776,8 @@ def write_report(text, no_report):
 # ---------------------------------------------------------------------------------------------------------------
 
 
-def analyse(runs, push_days, night_log, lim, shadow_same, calib_err, reg):
-    R = {"reg": reg, "lim": lim, "shadow_same": shadow_same, "calib_err": calib_err}
+def analyse(runs, push_days, night_log, lim, shadow_same, calib_err, reg, bad_day=None):
+    R = {"reg": reg, "lim": lim, "shadow_same": shadow_same, "calib_err": calib_err, "bad_day": bad_day}
     # --- Home
     h = {"days": 0, "hero_first": 0, "max_move": 0, "evening_days": 0, "nb_pinned": 0, "nb_evening": 0,
          "which": {}, "lift_days": 0, "review_pos": {"simple": [], "brain": []}}
@@ -787,22 +896,9 @@ def analyse(runs, push_days, night_log, lim, shadow_same, calib_err, reg):
                    "calib_items": [x[name]["calib_items"] for x in night_log],
                    "hint_keys": sorted({k for x in night_log for k in x[name]["hint_keys"]}),
                    "events_last": night_log[-1][name]["summary"]["events"]}
-    # what the undo restored (auto run): the night after it vs the night before it
-    rest = None
-    bad = [x for x in N["auto"]["undo"] if BAD_DAY + 2 <= x["night"] <= BAD_DAY + 4]
-    if bad:
-        ux = bad[0]
-        u = ux["night"]
-        before, at = night_log[u - 2]["auto"], night_log[u - 1]["auto"]
-        rest = {"night": u, "models": ux["models"], "why": ux["why"],
-                "still_live": [m for m in nn.MODELS if at["summary"]["models"][m]["state"] == "live"],
-                "live_since": {m: at["summary"]["models"][m]["live_since"] for m in nn.MODELS},
-                "before": {"w_students": before["w_students"], "gentle": before["gentle"],
-                           "calib_items": before["calib_items"], "hint_keys": before["hint_keys"],
-                           "bandit": "bandit" in before["summary"]},
-                "after": {"w_students": at["w_students"], "gentle": at["gentle"], "calib_items": at["calib_items"],
-                          "hint_keys": at["hint_keys"], "bandit": "bandit" in at["summary"]},
-                "metrics": ux["metrics"]}
+    U = {name: undo_summary(night_log, bad_day if name == "auto" else None, name) for name in ("shadow", "auto")}
+    rest = U["auto"]["restore"]
+    N["undo_facts"] = U
     N["restore"] = rest
     N["digest"] = {k: DIGEST[k] for k in ("nights", "same", "diff", "bytes", "raw_bytes")}
     R["nights"] = N
@@ -813,16 +909,90 @@ def pf(ok):
     return "PASS" if ok else "FAIL"
 
 
+OLD_PF = {   # first run (commit cf9cdd5, tools/brain/sim/results34_v1.json), before the advisor's 19 Dec fixes
+    "notif": ("PASS", "0 rules broken"), "move": ("PASS", "1816 moves, 0 over 30"), "home": ("PASS", "820 opens"),
+    "shadow": ("PASS", "60 / 60 nights"), "limits": ("PASS", "0 over"),
+    "live": ("PASS", "3 go-lives, all streak >= 7 + auto"),
+    "undo20": ("PASS", "night 51: dropout undone (unpaired test, any group size)"),
+    "undo40": ("-", "not run"),
+    "calib": ("FAIL", "night 60: content 0.406 -> fit 0.546"),
+    "digest": ("PASS", "20 / 20 nights"), "reg": ("PASS", "92.4 / 88.2 / 81.5 / 81.3, 17/19"),
+    "false_undo": ("FAIL (finding)", "undo on night 39 without a bad day; 8 drop nights in the shadow run"),
+    "m_before": ("FAIL (finding)", "hint m - start minute -14 .. 14 (median 5)"),
+    "bandit": ("FAIL (finding)", "io_live gave no notif rows (SQL 171 reads only rows > 90 days old)"),
+}
+
+
+def undo40_row(U):
+    if not U:
+        return "-", "not run"
+    n = U["nights"]
+    rest, bm, b = n.get("restore"), n.get("bad_metrics") or {}, U.get("bad") or {}
+    if not b or b.get("bad_day") is None:
+        return "FAIL", "no go-live, no bad day"
+    bd = b["bad_day"]
+    ok = bool(rest) and rest["night"] == bd + 2 and bool(rest["models"])
+    if rest:
+        for m in rest["models"]:
+            ok &= {"fsrs": rest["after"]["w_students"] == 0, "calibration": rest["after"]["calib_items"] == 0,
+                   "bandit": not rest["after"]["bandit"], "dropout": rest["after"]["gentle"] == 0}[m]
+    txt = (f"{U['students']} students (all-auto nights): " + (
+        f"night {rest['night']} undone {', '.join(rest['models'])} (why {rest['why']}; paired students "
+        f"{rest['metrics']['students'][0]}, success 3 days {100 * rest['metrics']['success_3d']:.1f} % vs paired 14 days "
+        f"{100 * rest['metrics']['success_14d']:.1f} %, events {rest['metrics']['n'][0]} / {rest['metrics']['n'][1]}); "
+        f"before -> after: personal w {rest['before']['w_students']} -> {rest['after']['w_students']}, calibrated items "
+        f"{rest['before']['calib_items']} -> {rest['after']['calib_items']}, gentle {rest['before']['gentle']} -> "
+        f"{rest['after']['gentle']}, bandit {'yes' if rest['before']['bandit'] else 'no'} -> "
+        f"{'yes' if rest['after']['bandit'] else 'no'}" if rest else
+        f"bad night {bd + 2}: no undo (check {bm.get('check')}, paired students "
+        f"{(bm.get('students') or ['?'])[0]})")
+        + f"; bad day after the go-live of {', '.join(b.get('after_live') or []) or '-'} on night {b.get('live_night')}"
+        + f"; other undo nights {len(n['other'])}; drop seen before the bad day on nights "
+        + (", ".join(str(x) for x in n["drops"] if x < bd + 2) or "none")
+        + " (no model live < 7 nights then, so nothing undone); nights by check: "
+        + ", ".join(f"{k} {v}" for k, v in sorted(n["checks"].items())))
+    return ("PASS" if ok else "FAIL"), txt
+
+
 def report(R):
     H, P, N, L = R["home"], R["push"], R["nights"], R["lim"]
     A = H["arms"]
     o = []
     w = o.append
+    bad_day = R.get("bad_day")
+    bnote = R.get("bad") or {}
+    U40 = R.get("undo40")
     w("## 11. Stages 3 + 4 (advisor 18 Dec): 60 days with Home order, notifications and nightly tuning")
     w("")
     w("Generated by `python tools/brain/sim/sim34.py` (every number below comes from that run; fixed seeds, the same "
       "numbers on every run). Code: tools/brain/sim/sim34.py, home_order.py, notif_driver.mjs. Not generated by "
       "report.py (a re-run of report.py rewrites this file without sections 10 and 11).")
+    w("")
+    w("### 11.0 Changes since the first run (advisor decisions 19 Dec night)")
+    w("")
+    w("Code changes in tools/brain/nightly (the live job) - then the same 20 students, 60 days and seeds were re-run:")
+    w("")
+    w("1. Calibration (models.first_answers): only first answers WITHOUT a hint count; a hinted first answer is "
+      "dropped (it was counted wrong before). Same rows feed the fit and the held-out score.")
+    w(f"2. Undo (models.safety_metrics / undo_check): each student is compared with themself on the same weekdays "
+      f"(3-day window vs the 14 days before, weekdays that appear in both), and the test only counts with >= "
+      f"{RULES.undo_min_students} students in both windows; otherwise no undo decision that night (logged as "
+      "summary.undo.check = too_few_students). The > 3 points AND > 2 SE AND >= 50 events rules stay on top.")
+    w("3. Hint m (night.py): median over the last 14 days of each day's FIRST event minute, minus 20 min, clamped "
+      "to 07:00-21:44 (the latest study minute in kl-push). The per-day window clamp (school, Maghrib, Ramadan) "
+      "stays in kl-push (see 11.6).")
+    w("4. Bandit: one group per kind + form (models.bandit_group: 'study.streak', 'study.daily5', ...); io_live "
+      "fills `notif` from the new SQL 175 brain_nightly_notif (live send log kl_notif_sends; NOT run on "
+      "production), with the old brain_nightly_config notif as fallback.")
+    w("5. NightLoop accepts digest-decoded events ('_n': 1); BRAIN_STAGE4_NOTES: FSRS step floor 0.01 (as the code).")
+    w(f"6. Simulator: the bad day is no longer fixed at day 50; it is put right after the first go-live from night "
+      f"{BAD_FROM_NIGHT} (the undo only touches models live < 7 nights), on a day with >= {RULES.undo_min_students} "
+      "paired students when one comes in the next 5 days. 40-student variant (10 per kind, all-auto nights only) for "
+      "the undo row.")
+    w("")
+    w("| Rule | First run | | This run | |")
+    w("|---|---|---|---|---|")
+    PF_SLOT = len(o)
     w("")
     w("### 11.1 What was simulated")
     w("")
@@ -861,8 +1031,11 @@ def report(R):
       "3 runs: every model off, every model shadow, every model auto. Data rules lowered for "
       f"{4 * SEEDS} students (models.Rules: first answers {RULES.calib_min_first}, reviews {RULES.fsrs_min_reviews}, "
       f"sends per variant {RULES.bandit_min_sends}, students {RULES.dropout_min_students}); the LIMITS are the "
-      f"defaults. Bad day: in the all-auto run only, day {BAD_DAY + 1} ({iso_day(START + BAD_DAY)}) has "
-      f"{int(BAD_FLIP * 100)} % of its right answers turned wrong (night {BAD_DAY + 2} sees it). Bandit input = the "
+      f"defaults; undo needs {RULES.undo_min_students} paired students. Bad day: in the all-auto run only, "
+      + (f"day {bad_day + 1} ({iso_day(START + bad_day)}) has {int(BAD_FLIP * 100)} % of its right answers turned "
+         f"wrong (night {bad_day + 2} sees it; chosen after the go-live of {', '.join(bnote.get('after_live') or []) or '-'} "
+         f"on night {bnote.get('live_night')}; {bnote.get('paired_expected')} students in both paired windows)"
+         if bad_day is not None else "none (no go-live)") + ". Bandit input = the "
       "day's sends / opens per study variant (rules_v1 sends for off / shadow, brain_v1 sends for auto).")
     w("")
 
@@ -880,7 +1053,10 @@ def report(R):
     live_ok = N["auto"]["live_bad"] == 0 and N["shadow"]["live_ok"] + N["shadow"]["live_bad"] == 0 and \
         N["auto"]["live_ok"] > 0
     rest = N["restore"]
-    undo_ok = bool(rest) and rest["night"] == BAD_DAY + 2
+    UF = N["undo_facts"]["auto"]
+    bm = UF.get("bad_metrics") or {}
+    undo_no_decision = bm.get("check") == "too_few_students" and not rest
+    undo_ok = bool(rest) and bad_day is not None and rest["night"] == bad_day + 2
     if rest:
         for m in rest["models"]:
             if m == "fsrs":
@@ -894,7 +1070,11 @@ def report(R):
         undo_ok &= bool(rest["models"])
     ce = R["calib_err"]
     ct = R.get("calib_target") or []
-    calib_ok = bool(ct) and ct[-1][3] < ct[-1][2]
+    # converges = the fit on the last night is closer to the hidden true b than the content b, AND the live b of the
+    # all-auto run (what phones would get) is not further from the truth than the content b
+    calib_fit_ok = bool(ct) and ct[-1][3] < ct[-1][2]
+    calib_live_ok = (not ce) or ce[-1][3] <= ce[-1][2]
+    calib_ok = calib_fit_ok and calib_live_ok
     reg = R["reg"]
     reg_ok = reg["success"] == {"strong": 92.4, "average": 88.2, "weak": 81.5, "lazy": 81.3} and \
         reg["weak_week"] == 71.6 and reg["weak_windows"] == 7 and reg["passed"] == 17
@@ -942,13 +1122,37 @@ def report(R):
           f"{'yes' if rest['before']['bandit'] else 'no'} -> {'yes' if rest['after']['bandit'] else 'no'}, gentle on "
           f"{rest['before']['gentle']} -> {rest['after']['gentle']}; still live (went live more than 7 nights before, so not "
           f"undone by design): {still} |")
+    elif undo_no_decision:
+        w(f"| Undo on the injected bad night ({4 * SEEDS} students) | NO DECISION (by rule) | night "
+          f"{bad_day + 2}: only {bm['students'][0]} students in both paired windows (< {RULES.undo_min_students}), "
+          f"so no undo decision (logged: check = too_few_students); success 3 days {100 * bm['success_3d']:.1f} % vs "
+          f"paired 14 days {100 * bm['success_14d']:.1f} %. Nights by check: "
+          + ", ".join(f"{k} {v}" for k, v in sorted(UF["checks"].items())) + " |")
     else:
         w(f"| Undo fires on the injected bad night | FAIL | no undo fired (drop seen on nights "
-          f"{N['auto']['drops']}) |")
+          f"{N['auto']['drops']}; bad-night check {bm.get('check')}) |")
+    u40_ok, u40_txt = undo40_row(U40)
+    w(f"| Undo on the injected bad night, 40-student variant | {u40_ok} | {u40_txt} |")
+    false_undo = UF["other"]
+    sh_drops = N["shadow"]["drops"]
+    w(f"| No undo without a bad day (paired test) | {pf(not false_undo and not sh_drops)} | auto run: "
+      f"{len(false_undo)} other undo nights; shadow run (no bad day): drop seen on {len(sh_drops)} / 60 nights; "
+      "shadow run nights by check: " + ", ".join(f"{k} {v}" for k, v in sorted(N["undo_facts"]["shadow"]["checks"].items()))
+      + " |")
+    lagv = R.get("m_lag") or []
+    lag_med = lagv[len(lagv) // 2] if lagv else None
+    w(f"| Hint m comes before the usual start | {pf(bool(lagv) and lag_med < 0)} | " + (
+        f"hint m - median start minute over {len(lagv)} students: {lagv[0]} .. {lagv[-1]} min (median {lag_med}); "
+        f"study pushes not sent because the student had started: rules_v1 {P['rules']['late_skip']}, brain_v1 "
+        f"{P['brain_a']['late_skip']} / {P['brain_b']['late_skip']}" if lagv else "no hint") + " |")
+    bel = N["shadow"]["eligible_max"]["bandit"]
+    w(f"| Bandit gets data per kind + form | {pf(bel > 0)} | largest eligible group count {bel}; nights scored "
+      f"{N['shadow']['scored']['bandit']} |")
     live_txt = (f"live b in the auto run: {ce[-1][1]} items on night {ce[-1][0]}, error {ce[-1][2]:.3f} -> "
                 f"{ce[-1][3]:.3f} (live on {len(ce)} nights)") if ce else "never live in the auto run"
     if ct:
-        w(f"| Calibration converges (fit error vs the hidden true b below the content b's error) | {pf(calib_ok)} | "
+        w(f"| Calibration converges (fit error AND live-b error vs the hidden true b below the content b's error) | "
+          f"{pf(calib_ok)} | "
           + "; ".join(f"night {c[0]}: {c[1]} items, content {c[2]:.3f} -> fit {c[3]:.3f}" for c in ct)
           + f"; {live_txt} |")
     else:
@@ -960,6 +1164,42 @@ def report(R):
       f"%, weak worst 7 days {reg['weak_week']} % ({reg['weak_windows']}/240), {reg['passed']}/{reg['rows']} rows pass "
       "(section 10.2: 92.4 / 88.2 / 81.5 / 81.3, 71.6 % (7/240), 17/19) |")
     w("")
+    c_last = ct[-1] if ct else None
+    NEW = {"notif": (pf(notif_ok), "rules broken: 0" if notif_ok else "see 11.2"),
+           "move": (pf(ba['ema_move_over'] + bb['ema_move_over'] == 0),
+                    f"{ba['ema_moves'] + bb['ema_moves']} moves, {ba['ema_move_over'] + bb['ema_move_over']} over 30"),
+           "home": (pf(home_ok), f"{H['days']} opens"), "shadow": (pf(shadow_ok), f"{ss['same']} / {ss['nights']} nights"),
+           "limits": (pf(lim_ok), "0 over" if lim_ok else "see 11.2"),
+           "live": (pf(live_ok), f"{N['auto']['live_ok']} go-lives, {N['auto']['live_bad']} bad"),
+           "undo20": (("PASS" if undo_ok else "NO DECISION (by rule)" if undo_no_decision else "FAIL"),
+                      (f"night {rest['night']}: {', '.join(rest['models'])} undone" if rest else
+                       f"night {bad_day + 2}: {bm['students'][0]} paired students < {RULES.undo_min_students}"
+                       if undo_no_decision else "no undo")),
+           "undo40": (u40_ok, (f"night {U40['nights']['restore']['night']}: "
+                               f"{', '.join(U40['nights']['restore']['models'])} undone, "
+                               f"{U40['nights']['restore']['metrics']['students'][0]} paired students; drop seen "
+                               f"without a bad day on {sum(1 for x in U40['nights']['drops'] if x < U40['bad']['bad_day'] + 2)} nights")
+                      if U40 and U40["nights"].get("restore") else u40_txt.split(";")[0]),
+           "calib": (pf(calib_ok), (f"night {c_last[0]}: content {c_last[2]:.3f} -> fit {c_last[3]:.3f}" if c_last
+                                    else "no eligible item") + (f"; live b {ce[-1][2]:.3f} -> {ce[-1][3]:.3f}" if ce else "")),
+           "digest": (pf(dig_ok), f"{dig['same']} / {dig['nights']} nights"),
+           "reg": (pf(reg_ok), f"{reg['success']['strong']} / {reg['success']['average']} / {reg['success']['weak']} / "
+                               f"{reg['success']['lazy']}, {reg['passed']}/{reg['rows']}"),
+           "false_undo": (pf(not false_undo and not sh_drops),
+                          f"{len(false_undo)} undo without a bad day; {len(sh_drops)} drop nights in the shadow run"),
+           "m_before": (pf(bool(lagv) and lag_med < 0),
+                        f"hint m - start minute {lagv[0]} .. {lagv[-1]} (median {lag_med})" if lagv else "no hint"),
+           "bandit": (pf(bel > 0), f"eligible up to {bel} groups (rows per kind + form)")}
+    labels = {"notif": "Notification rules never broken", "move": "Learned minute moved <= 30 min a day",
+              "home": "Home order rules", "shadow": "Shadow changes nothing", "limits": "Limits never exceeded",
+              "live": "Live only after 7 winning nights + auto",
+              "undo20": f"Undo on the injected bad night ({4 * SEEDS} students)",
+              "undo40": "Undo on the injected bad night (40 students)", "calib": "Calibration converges",
+              "digest": "Digest = raw events", "reg": "Old stage-2 rows unchanged",
+              "false_undo": "No undo without a bad day", "m_before": "Hint m before the usual start",
+              "bandit": "Bandit gets data per kind + form"}
+    o[PF_SLOT:PF_SLOT] = [f"| {labels[k]} | {OLD_PF[k][0]} | {OLD_PF[k][1]} | {NEW[k][0]} | {NEW[k][1]} |"
+                          for k in OLD_PF]
 
     # ---------------- Home
     w("### 11.3 Home order: simple vs brain")
@@ -1053,52 +1293,57 @@ def report(R):
 
     # ---------------- per day
     # ---------------- findings
-    w("### 11.6 Findings (no brain / nightly / kl-push file was changed; failing examples from this run)")
+    w("### 11.6 Findings after the fixes")
     w("")
-    other = [x for x in N["auto"]["undo"] if not (BAD_DAY + 2 <= x["night"] <= BAD_DAY + 4)]
-    for x in other:
+    for x in false_undo:
         mt = x["metrics"]
-        w(f"- **Undo without a bad day** (all-auto run, night {x['night']}): why = {x['why']}, success 3 days "
-          f"{100 * mt['success_3d']:.1f} % ({mt['n'][0]} answers) vs 14 days {100 * mt['success_14d']:.1f} % "
-          f"({mt['n'][1]}), undone: {', '.join(x['models']) or '-'}. The shadow run (no bad day at all) sees a "
-          f"'real drop' on {len(N['shadow']['drops'])} of 60 nights ({N['shadow']['drops']}). Cause in the "
-          "simulation: the mix of students changes from day to day (5-a-week students skip Friday + Saturday, "
-          "lazy students study 2 days a week, a student's items get harder), so a 3-day window of a small group "
-          "differs from its 14-day window by more than 2 SE without any change in quality. Question for the "
-          "advisor: compare each student with themselves (paired), or the same weekdays, or need more students "
-          "(the 2-SE test assumes one stable group).")
-    lagv = R.get("m_lag") or []
+        w(f"- **Undo without a bad day** (all-auto run, night {x['night']}): why = {x['why']}, paired students "
+          f"{mt.get('students')}, success 3 days {100 * mt['success_3d']:.1f} % vs 14 days {100 * mt['success_14d']:.1f} %.")
+    if not false_undo and not sh_drops:
+        w("- The paired test no longer sees a 'real drop' when only the mix of students changes (first run: an undo "
+          "on night 39 and 8 drop nights in the shadow run).")
+    if undo_no_decision:
+        w(f"- **20 students can never reach the >= {RULES.undo_min_students}-student undo rule** (largest paired "
+          "group on any night is below 30), so with 20 students the automatic undo never decides; the 40-student "
+          "variant shows the undo itself works. Live: the job logs check = too_few_students on those nights.")
     if lagv:
-        w(f"- **Hint m points AT the usual study time, not before it**: night.py takes the median minute of every "
-          f"answer / review of the last 14 days. For the {len(lagv)} students with a hint on night 60, hint m minus "
-          f"their median START minute = {lagv[0]} .. {lagv[-1]} min (median {lagv[len(lagv) // 2]}). brain_v1 moves "
-          "the study push to that minute (and sets it outright when SQL has no learned minute yet), so more "
-          "pushes arrive after the student has already started "
-          f"(SQL notif_due then does not send them: rules_v1 {P['rules']['late_skip']} vs brain_v1 "
-          f"{P['brain_a']['late_skip']} not sent) and fewer reminders go out ({P['rules']['study']} -> "
-          f"{P['brain_a']['study']} study pushes). Suggestion: m = the median of each day's FIRST event minute "
-          "minus 15-30 minutes, so the push comes before the usual time.")
+        w(f"- Hint m: median of each day's first event minute minus 20 min; hint m minus the median START minute = "
+          f"{lagv[0]} .. {lagv[-1]} min (median {lag_med}); first run -14 .. 14 (median 5). Study pushes not sent "
+          f"because the student had already started: rules_v1 {P['rules']['late_skip']}, brain_v1 "
+          f"{P['brain_a']['late_skip']} (first run 472 -> 519).")
+    if U40 and U40["nights"]["drops"]:
+        early = [x for x in U40["nights"]["drops"] if x < U40["bad"]["bad_day"] + 2]
+        if early:
+            w(f"- **40 students: the paired test still sees drops without a bad day** on nights "
+              f"{', '.join(map(str, early))} (>= 30 paired students, > 3 points, > 2 SE). Nothing was undone only because "
+              "no model had gone live in the 7 nights before. In the simulation the stream's questions get harder over "
+              "the weeks, so a student's success really falls (content, not a model) - the paired test removes the "
+              "change of WHO studies but not a change of WHAT is studied. Live, a model that goes live just before such "
+              "a week would be undone. Option for the advisor: compare against the success the brain PREDICTED for "
+              "those answers (observed - expected), or pair on the same module.")
+    w("- **kl-push change needed (not made; another session owns kl-push)**: studyMinute() snaps a minute that is "
+      "not allowed FORWARD (nextAllowed), so a hint m 20 min before a quiet time (e.g. Maghrib, end of school) "
+      "is pushed past it, after the usual start. For a minute that comes from the brain hint (or the learned EMA), "
+      "try prevAllowed(allowed, m0, m0 - 60) first and only then nextAllowed(allowed, m0, latest). The nightly "
+      "job can only clamp to the day-independent range 07:00-21:44; the per-day windows (school, Maghrib, Ramadan) "
+      "exist only in SQL notif_day_windows / kl-push.")
     for c in (R.get("calib_target") or [])[-1:]:
-        w(f"- **Calibration drifts away from the true b** (night {c[0]}, {c[1]} items): the fit's mean signed error "
-          f"is {c[5]:+.3f} (items with <= 20 % hinted first answers: {c[6]} items, {c[7] if c[7] is None else round(c[7], 3)}; "
-          f">= 50 % hinted: {c[8]} items, {c[9] if c[9] is None else round(c[9], 3)}). models.first_answers counts a "
-          f"first answer given WITH a hint as wrong (y = 0); the brain shows the hint first whenever P < 0.75, and "
-          f"{100 * c[10]:.0f} % of first answers here were hinted AND right. So often-hinted items look harder than "
-          "they are (+), and the same zeros pull the students' theta down, so seldom-hinted items look easier (-). The "
-          "held-out score cannot see it (it uses the same y). The live calibration still beats the "
-          "rules on log-loss (11.5) while its b moves away from the truth. Suggestion before calibration goes live: "
-          "use only first answers without a hint (or model the hint as b - hint_b).")
-    w("- **Bandit grouping**: with every study variant in ONE group (kind 'study'), a rare form (fresh_start, "
-      "comeback_q) never reaches the sends-per-variant rule, so the whole study bandit is never eligible (first run "
-      "of this simulator: eligible 0 on all 60 nights). This run groups the rows per form ('study.streak', "
-      "'study.daily5', ...). io_live.py does not fill `notif` yet, so the row format is still open: recommend one "
-      "group per kind + form.")
-    w("- **NightLoop drops digest events**: NightLoop.night() keeps an event only when models.normalise() accepts it, "
-      "and normalise() needs the raw fields ('at', 'module_id'), so a digest-decoded event (with '_n') given to "
-      "NightLoop is dropped. run_night() itself accepts them (that is what run.py uses; 11.2 digest row). Test / sim "
-      "helper only; no live effect.")
-    w("- Doc: BRAIN_STAGE4_NOTES.md says the FSRS per-night limit has a floor of 0.001; models.personal_fsrs uses "
-      "max(|w|, 0.01). The check above uses the code's 0.01.")
+        w(f"- Calibration (night {c[0]}, {c[1]} eligible items, unhinted first answers only): mean error vs the "
+          f"hidden true b: content {c[2]:.3f} -> fit {c[3]:.3f}; mean signed error {c[5]:+.3f} (items <= 20 % "
+          f"hinted: {c[6]}, {c[7] if c[7] is None else round(c[7], 3)}; >= 50 % hinted: {c[8]}, "
+          f"{c[9] if c[9] is None else round(c[9], 3)})." + ("" if calib_ok else (
+              f" The fit is only {c[2] - c[3]:+.3f} better than the content b, and the LIVE b of the all-auto run "
+              f"moves away from the truth ({ce[-1][2]:.3f} -> {ce[-1][3]:.3f} on night {ce[-1][0]}): the 0.15 nightly "
+              f"steps follow early targets fitted on few answers (night {ct[0][0]} fit {ct[0][3]:.3f} vs content "
+              f"{ct[0][2]:.3f}) and the total "
+              "1.0 cap lets them build up. Calibration does NOT converge yet: it must stay shadow (advisor rule). "
+              "Next idea (not done): a minimum number of unhinted first answers per item before it moves (e.g. 30), "
+              "and shrink the step with the item's standard error." if ce and not calib_live_ok else
+              " It does NOT converge: calibration must stay shadow (advisor rule).")))
+    w("- Bandit rows: SQL 171 brain_nightly_config fills `notif` from kl_notif_daily_stats, which notif_retention "
+      "fills only with send-log rows older than 90 days, so the live job never had bandit data. SQL 175 "
+      "brain_nightly_notif (new, NOT run on production; tested on a local Postgres) totals kl_notif_sends per day x "
+      "kind x form x variant (sent, opened), counts only, service role only.")
     w("")
 
     w(f"### 11.7 Key numbers per day (all {4 * SEEDS} simulated students; every 5th day + day 1)")
