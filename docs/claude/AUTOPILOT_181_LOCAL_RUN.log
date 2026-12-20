@@ -1,0 +1,56 @@
+# bash backend/sql/local_test/run_181.sh 5577 (from backend/sql) - throw-away local PostgreSQL 18, 20 Dec 2026. Never Supabase.
+== shim: 5 tables
+-- 113 (expected: alerts_table | functions = 4 | caps | ready)
+ t            |         4 | t    | t
+-- 113 again
+ t            |         4 | t    | t
+-- 114
+TEST_AUTOPILOT.sql:41: ERROR:  AUTOPILOT TEST: ALL 5 PASSED (rolled back on purpose)
+-- 180 (read only) before 181
+   section   |          item           |          detail           
+-------------+-------------------------+---------------------------
+ 1 cron      | pg_cron                 | missing (not installed)
+ 2 alerts    | 08:00 summaries ever    | 0
+ 3 config    | push_paused_kinds (old) | []
+ 3 config    | notif_v2_held           | missing
+ 3 config    | notif_v2 mode           | missing
+ 4 pushes v2 | kl_notif_sends          | missing
+ 5 brain     | brain_nightly_runs      | missing (SQL 171 not run)
+(7 rows)
+
+-- 182 before 181 (must FAIL)
+ERROR:  function public.autopilot_alert_release(unknown) does not exist
+-- 181 (expected: release_fn | students_blocked | ready = t | t | t)
+ t          | t                | t
+-- 181 again
+ t          | t                | t
+-- 182
+TEST_AUTOPILOT_ALERT_RELEASE.sql:33: ERROR:  ALERT RELEASE TEST: ALL 4 PASSED (rolled back on purpose)
+-- 182 again
+TEST_AUTOPILOT_ALERT_RELEASE.sql:33: ERROR:  ALERT RELEASE TEST: ALL 4 PASSED (rolled back on purpose)
+== alert rows left (tests rolled back): 0
+-- 181 rollback x2 (expected: f)
+ f
+ f
+-- 182 after rollback (must FAIL)
+ERROR:  function public.autopilot_alert_release(unknown) does not exist
+-- 113 functions still there after the rollback: 4
+-- 181 after rollback
+ t          | t                | t
+-- 182
+TEST_AUTOPILOT_ALERT_RELEASE.sql:33: ERROR:  ALERT RELEASE TEST: ALL 4 PASSED (rolled back on purpose)
+-- 114 again (113 unchanged by 181)
+TEST_AUTOPILOT.sql:41: ERROR:  AUTOPILOT TEST: ALL 5 PASSED (rolled back on purpose)
+-- 180 (read only) at the end
+   section   |          item           |          detail           
+-------------+-------------------------+---------------------------
+ 1 cron      | pg_cron                 | missing (not installed)
+ 2 alerts    | 08:00 summaries ever    | 0
+ 3 config    | push_paused_kinds (old) | []
+ 3 config    | notif_v2_held           | missing
+ 3 config    | notif_v2 mode           | missing
+ 4 pushes v2 | kl_notif_sends          | missing
+ 5 brain     | brain_nightly_runs      | missing (SQL 171 not run)
+(7 rows)
+
+== alert rows left at the end: 0
