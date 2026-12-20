@@ -20,7 +20,25 @@ Built by `python tools/make_bundle_20dec.py` from the real files.
 1. **Video fixes 1-5:** the videos session is doing them.
    - The full flutter suite runs after the brain re-sim, so that only one heavy job runs at a time.
    - Video factory on hold: the schema doc stays in this repo for now; it is not copied to the factory.
-2. **Brain Q1 + Q2:** coded and re-simulated. See part g.
+2. **Brain Q1 + Q2:** coded (commit 86127e4) and re-simulated; Python suite 96 pass. Table in part g.
+   - **Q1 calibration:**
+     - an item moves only with **≥ 30 unhinted first answers**. This is a fixed constant, outside `Rules`, so tests
+       and the sim cannot lower it;
+     - **step** = sign(D) × max(0, |D| − SE), capped at 0.15. D = fit b − live b; SE = 1/√(1 + Σp(1−p));
+     - **hard block:** a night counts as a win only if the converge test passes. The test needs ≥ 100 held-out
+       unhinted answers, tonight's b beating the CONTENT b by ≥ 0.002 log-loss per answer, and a live b not worse
+       than the content b. A live calibration that fails goes back to shadow the same night.
+     - Result: it never drifts, but in the sim (20 and 40 students) it **stays blocked** (no item reaches 30
+       unhinted answers in 60 days). It converges only in the 45-student unit-test world (mean error 0.381 →
+       0.275). An 80-student sim was not run (laptop time).
+   - **Q2 undo:**
+     - the residual (observed − predicted success for the same answers) is paired per student on the same weekdays,
+       with ≥ 30 students, and the 3 old conditions apply to it;
+     - predictions: Rasch p with each student's own theta (separate for hinted and unhinted answers) and FSRS
+       recall for reviews.
+     - Result: 0 false "drop" nights with 20 and 40 students. Undo on the bad night with 40 students (residual drop
+       0.179, SE 0.011).
+     - 20 students always give "no decision" (< 30), by your rule.
    - Q3: SQL 175/176 is in part a.
    - Q4: heartbeat reader kept (PR #4, part e).
 3. **Our Workers after the founder deleted the store / DropDZ Workers (20 Dec):**
