@@ -40,6 +40,16 @@ Updated: 19 Dec 2026. Branch: feat/phase2-design @ 5d4a16c (pushed). Older detai
   store/DropDZ Workers; our 7 answer (checked by HTTP; wrangler login expired); crons 2/5 used. ONE advisor bundle
   ADVISOR_BUNDLE_20DEC.md (a-h, builder tools/make_bundle_20dec.py). Videos fixes 1-4 8f23722, full suite running
   (videos session). Next SQL number: 183. Nothing on production until the advisor reviews.
+- 20 Dec (later): MERGED to main (founder yes): kampus-site PR #2 (privacy page clean: no chat/translation/store),
+  app PR #4 (autopilot fixes) and PR #3 (brain nightly yml). Brain nightly dry run on main: green, "DRY RUN: nothing
+  written", 4 shadow / 0 live, upload SKIPPED (run 50648308188). Founder deployed kl-push: version b7a9b5bd (prev 98c6a2a4).
+- 20 Dec: VIDEOS OFF FOR LAUNCH (founder: Arabic pronunciation off). Video code stays; NO catalog published (CDN
+  v2/video/<module>.json = 404 checked); founder uploads config.json "off" with NOTIF_RUNBOOK A7b (2 lines). ecfde0b:
+  catalogs now wait for the first switch read (off = only config.json is read); test/video/video_off_test.dart (4).
+  Build WITHOUT --dart-define=FHEMT_VIDEO_PATH. TEST1 never to production paths.
+- 20 Dec: full suite 1432 pass, 1 skip, 1 old local-only fail (onboarding sign-in Back): FULL_SUITE_20DEC.log.
+  Privacy "Learning activity" text: PRIVACY_LEARNING_ACTIVITY_DRAFT.md -> advisor (no PR yet).
+  NEXT: ONE test build (brain + Content V2 + new nav + XP Shop removed, videos off) ONLY when the founder says "build".
 - 20 Dec: founder RAN 175/176 (ready; TEST ALL 4 PASSED) and 181/182 (ready; TEST ALL 4 PASSED) on production.
   Left: PR merges (founder answer pending: 2 old red checks), brain dry run, kl-push deploy (founder, wrangler login).
 - 19 Dec late: founder RAN 169/170, 171/172, 173/174 on production: all expected results (switches off/shadow/rules_v1).
