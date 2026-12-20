@@ -1,0 +1,297 @@
+# STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
+Updated: 19 Dec 2026. Branch: feat/phase2-design @ 5d4a16c (pushed). Older detail: ENGINEER_STATE.md (history only).
+
+## Production now
+- 20 Dec: VIDEOS PHASE D built (side session, NOT released, nothing uploaded, no SQL): lib/data/video + lib/features/video,
+  Reels tab = videos when a catalog exists (else cards), chapter tile in Study, Home tile, "Watch why" after a mix-up,
+  "Practice this", break after 10, rest line after 23:00, LRU cache 200/100 MB via 127.0.0.1 proxy, max 2 players.
+  Brake = CDN v2/video/config.json (runbook A7b). XP Shop screen /shop removed (wallet kept). Test catalog tool
+  tools/video/make_test_catalog.py (TEST1, needs 9 mp4). Report + founder phone list: ADVISOR_VIDEOS_PHASE_D.md.
+- 19 Dec (evening): AUTOPILOT HEALTH check (diagnosis only, nothing changed): docs/claude/AUTOPILOT_HEALTH.md -> advisor.
+  RED: autopilot_check.yml fails every run since 4 Dec (upload of missing home/config.json) = ~7 false alerts/day;
+  08:00 summary never sent while notif_v2 mode = off. Founder read-only SQL: backend/sql/180_CHECK_AUTOPILOT_HEALTH.sql.
+  Advisor OK -> fixes 1+2 (+ heartbeat reader) = PR https://github.com/Broeshasha/kampuslinkapp/pull/4 (to main, NOT merged;
+  worktree C:\kampuslink-autopilot). Fixes 3-6 in kl-push 9611e00 (NOT deployed; SQL 181/182 NOT run; node 97/97;
+  ADVISOR_KLPUSH_DEPLOY.md). NOTIF_RUNBOOK part 2 (whole autopilot) b7b59ec. Not pushed.
+- MAIN MERGED 9 Dec: c41044f (was 46731ff) = feat/phase2-design @ b7fb9d8. Website kampus-link.com = new Fhemt web app (Workers Builds).
+  Deployed with it: kl-challenge + kl-home (1.4.0 never calls them: no kl-home/kl-challenge in origin/main lib). kl-push = by hand
+  only now (79b0d84, no push trigger). Website texts: Fhemt, /en/ /ar/ old university pages -> redirect to /, sitemap / only
+  (b71ec28); app texts KampusLink -> Fhemt/فهمت (b7fb9d8, ar+fr NEEDS NATIVE CHECK). Full suite 1156 pass, web build OK.
+  Rollback website: Cloudflare > Workers > kampuslinkapp > Deployments > previous version > Rollback (or git revert -m 1 c41044f).
+  Flag: legal pages live on site.kampus-link.com (privacy/terms/delete-account, all 200) but still say KampusLink: not in this repo.
+- SQL 137 run by founder 9 Dec: all 6 checks = 0 (no cron/pg_net/vault/function/webhook uses a key). No rewrite needed.
+- MAIN 39ef901 (10 Dec, founder yes): responsive pass + Back-never-to-onboarding LIVE on kampus-link.com (Workers
+  Builds success; no Worker deploys triggered). Checked live at 1366x768: rail + Home OK; /#/onboarding -> /#/home.
+  Rollback: Cloudflare kampuslinkapp Deployments -> previous, or git revert -m 1 39ef901.
+- RESPONSIVE PASS merged into feat/phase2-design 97d736c: lib/ui/responsive.dart (SizeClass, MaxWidthBox,
+  ResponsivePage(+alignment), SliverMaxWidth, PhoneFrame, showFSheet, gridColumns), rail on wide screens, all main screens;
+  phones unchanged. Full suite 1166 pass; 16 responsive goldens (test_screens/goldens/responsive). Pictures:
+  docs/claude/responsive/{before,after}_*. Notes: RESPONSIVE_PASS.md. v16_screens_test goldens are the OLD 6 Dec dark/gold
+  design (outdated before this pass; not in the suite). Website gets it only after the founder's yes (merge to main).
+- SQL 138 RUN by founder 9 Dec: baseline in docs/claude/BASELINE_138.md (3015 FREE; lesson status check has no v2 value;
+  question kind only mcq/true_false). Advisor approved Q1-Q6 (see BASELINE_138.md). Next: 139 to the advisor.
+- 16 Dec: CONTENT V2 built (NOT run / uploaded / committed by the builder): SQL 139-146 (+ROLLBACK+TEST; local run
+  `bash backend/sql/local_test/run_content_v2.sh <port>`: all tests pass, 1.4.0 fingerprint + V1 progress probe identical
+  after every step/rollback), content repo tools/import_v2.py (+9 tests) and tools/art_v2.py (510 WebP in _cdn_out/v2/art),
+  app debug-only preview (/content-v2, V2 WebP art; test/data/content_v2_test.dart). Advisor: ADVISOR_BUNDLE_CONTENT_V2.md.
+  Details, run order, open questions: CONTENT_V2_BUILD.md.
+- 20 Dec: advisor Q1-Q4 answered; Q1+Q2 coded 86127e4 (Py 96): calibration never drifts, stays BLOCKED in sim
+  (needs >= 30 unhinted answers/item + converge test), undo = residual vs predicted, 0 false drops. Founder deleted
+  store/DropDZ Workers; our 7 answer (checked by HTTP; wrangler login expired); crons 2/5 used. ONE advisor bundle
+  ADVISOR_BUNDLE_20DEC.md (a-h, builder tools/make_bundle_20dec.py). Videos fixes 1-4 8f23722, full suite running
+  (videos session). Next SQL number: 183. Nothing on production until the advisor reviews.
+- 20 Dec: founder RAN 175/176 (ready; TEST ALL 4 PASSED) and 181/182 (ready; TEST ALL 4 PASSED) on production.
+  Left: PR merges (founder answer pending: 2 old red checks), brain dry run, kl-push deploy (founder, wrangler login).
+- 19 Dec late: founder RAN 169/170, 171/172, 173/174 on production: all expected results (switches off/shadow/rules_v1).
+- 19 Dec late: all advisor-night items built, nothing on production: PR #3 (nightly yml on main), PR #4 (autopilot
+  fix 1+2 + heartbeat reader), kl-push 9611e00 + 5d4a16c (fix 3B/4/5/6, brain minute earlier; SQL 181/182 NOT run;
+  NOT deployed; ADVISOR_KLPUSH_DEPLOY.md), runbook b7b59ec, kampus-site PR #2 (legal). Brain fixes 03c3354 (Py 85):
+  re-sim: calibration still FAILS (stays shadow), undo needs >=30 students (40-student run PASS), new SQL 175/176
+  (notif counts for the bandit, NOT run). Advisor reply file: ADVISOR_19DEC_NIGHT_RESULTS.md (Q1-Q4).
+- 19 Dec night ADVISOR: SQL 169-174 APPROVED (founder runs 9/10/11; switches stay off/shadow/rules_v1). PR #3 =
+  brain_nightly.yml only on main (code from BRAIN_CODE_REF, 02:10 dry until BRAIN_NIGHTLY_LIVE) -> step 14 after merge.
+  In progress: sim agent = 4 nightly fixes (no-hint calibration, paired same-weekday undo >=30 students, m = first
+  minute -20, bandit per kind+form + io_live notif) + re-sim; autopilot session = PR to main (fix 1+2), kl-push
+  bundle (fix 3B/4/5/6 + SQL 113 change, NOT deployed), runbook; website session = kampus-site legal PR. PR #2 waits.
+- 19 Dec evening: advisor approved .env fix -> PR #2 (fix/web-no-env from main, NOT merged; needs founder's Workers
+  Builds build command + build variables SUPABASE_URL / sb_publishable_ key first). Sim stages 3+4 done (cf9cdd5):
+  9/10 pass, calibration FAILS (hinted first answers count as wrong) + 3 more design problems -> advisor. Follow-ups
+  5670deb: skill-map colours in palette, NB remind clock + test permission (468 tests pass). ONE bundle
+  ADVISOR_BUNDLE_BRAIN_STAGE34.md committed 6e6e8e2 -> advisor. Autopilot health (side session): AUTOPILOT_HEALTH.md,
+  SQL 180 read-only; reds: autopilot_check.yml fails every run since 4 Dec, 08:00 summary never runs (V2 off).
+  home_daily5 goldens: remake AFTER founder's phone check. Nothing on production until the advisor reviews.
+- 19 Dec: WEBSITE FIXED by Claude (founder asked): kampuslinkapp was serving 433f7cd0 = feature-branch PREVIEW build 1.4.1+18
+  (dashboard "Rollback to previous version" picked it after the wrong 18 Dec deploy eb9e7aff). `wrangler rollback` to
+  f1bcdbee (main d1360fa, 16 Dec): live = build 16, bindings ASSETS only (no R2). Never use "previous version": branch
+  previews are in the list. Wrangler reaches the Cloudflare API only outside the sandbox. Open (advisor OK needed): every
+  web build ships assets/.env (pubspec asset; public values) -> fix proposed in the bundle.
+- 19 Dec: founder RAN 167 (4|26|0|true), 168 ALL 5 PASSED, 166 (testers|2|true, early, advisor accepted). kl-brain live
+  (brain.kampus-link.com/health 200). Brain stages 3+4 built + pushed: SQL 169/170, 171/172, 173/174 (local all pass,
+  NOT run), kl-push brain planner + 08:00 night line (node 91/91, NOT deployed), nightly job + daily digest (Py 72),
+  app 3a Home order + founder nightly view (brain tests 132). Older failing tests (not 3a): home_build15 NB reminder
+  (fixed date 13 Dec), no_hard_coded_colours (skill_map_page 4 colours), stale 6 Dec home_daily5 goldens.
+  Founder steps: FOUNDER_BRAIN_STEPS.md (0 done, 9-16 after advisor). Bundle: tools/brain/make_advisor_bundle.py ->
+  ADVISOR_BUNDLE_BRAIN_STAGE34.md (head BUNDLE_HEAD_BRAIN_STAGE34.md). Cost: BRAIN_R2_COST.md. Sim stages 3+4: agent running.
+- 18 Dec (later): founder RAN 164 (ready true) + 165 ALL 4 PASSED on production. SQL 167/168 coefficients (advisor values, decision 186/2006) committed 7b2ad04, local OK, waiting advisor final OK. FOUNDER_BRAIN_STEPS.md = his ordered steps (kl-brain deploy, CDN upload loop, 167/168, native check, build, 166, phone test). Stage 3 + stage 4 agents running (design BRAIN_STAGE34_DESIGN.md).
+- 18 Dec: ADVISOR_BRAIN_REPORT_18DEC.md written (status, evening answers, sim round 3, asks for advisor, founder 9 steps, content team, ALL brain SQL 160-166 full text). SQL 166 brain mode=testers (+rollback) written, tested locally, committed 4255c2d, NOT run. Stage 3 SQL now 167+. Waiting: advisor OK 164/165/166 + official coefficients + K floor decision.
+- 17 Dec (evening 2): ADVISOR evening answers built. SQL 164 (+165 test) brain_config returns brain_settings bac_subjects/bac_date (never app_config); local runner: 165 4/4, 1.4.0 fingerprint IDENTICAL with rows set, negative control OK; NOT run (advisor first: ADVISOR_BRAIN_164.md). Python 337690f (bac-3 cap, bac mode last 14 d, 2 focus >= 30 min, default weight 1, review 0.50 > 10 due, backlog valve + forgotten order); sim round 3: weak (b)/(c) and K floor NOT adopted (report section 10). Dart 997e7e8 + e8084f4 (brain config override, dayModules, history new, bac mode line + past paper button). Tests: brain 123, Py 44, screens 53. Spec section 18. bac_date already in app_config (SQL 61): no founder step for it. Stage 3 SQL moves to 166+.
+- 17 Dec (night): lead report written: docs/claude/BRAIN_REPORT_FOR_LEAD_17DEC.md (done, tests, founder 8 steps, content team 4 asks, advisor 8 questions, gaps, stages 3-4). Copy in the shared notes folder.
+- 17 Dec (night): BRAIN stages 1+2 COMPLETE on feat/phase2-design (pushed, 7da938a + NB test fix): Dart synced to advisor rules (full-day planner across subjects, bac cap -14 d + spread via app_config bac_date, backlog-first, longer offer weekly, calm done line). Tests: test/brain + migration 104 pass, Python 42 pass, screen tests (home/games/NB/challenge/module) pass. Switch brain_settings mode = off. Founder TODO before testers: deploy kl-brain (DEPLOY_KL_BRAIN.md), publish CDN brain files (tools/brain/make_brain_cdn.py + upload v2/brain), set app_config bac_date, native check brain_strings, then test build + mode testers. Advisor: report section 8 (8 questions). Next stages 3-4.
+- 17 Dec (late): BRAIN stage 2 APP merged (284e6b0: plan card on Home, BrainSessionPage + struggle ladder, placement, skill map icon on subject page, personal Daily 5, game order, NB/challenge recap, inspector picks; strings in lib/features/brain/brain_strings.dart NEEDS NATIVE CHECK ar+fr). Advisor 17 Dec answers merged 2710118 (bac cap -14 d + spread, Again next session, longer offer weekly, backlog-first, full-day planner; sims maths 3014 + philo 3006 + full M day; CONTENT_REQUESTS_BRAIN.md). Dart sync agent running (2 planner vectors fail until then; merge NOT pushed). CDN brain files not published: tools/brain/make_brain_cdn.py + upload (founder yes).
+- 17 Dec: BRAIN stage 2 maths + simulator merged c322b62: tools/brain/brain_plan.py + vectors, 32 Py tests; sim on real chem 3013. Spec BRAIN_V1_SPEC.md (8-17), report BRAIN_SIM_REPORT.md (+ brain_sim/ charts) for the advisor. FAILs: strong 92 % (content ceiling, few level-3 items), weak <75 % on single short days (63/300). Stage 2 app agent running.
+- 17 Dec: BRAIN stage 1 app wiring merged 2934c11 (pushed): lib/data/brain (switch brain_config cached daily, collector brain_events, Elo per answer, FSRS replaces Leitner only when on, missed-skill rule, uploader to KL_BRAIN_URL, backup brain_save + restore), drift schema v3 (2 new tables), /founder/brain inspector. Off = Leitner unchanged. test/brain 36 + migration 4 pass. Open: NB answers have no item/module so kl-brain skips them; card reviews feed FSRS only. Stage 2 spec + simulator agent running.
+- 17 Dec: kl-brain Worker merged (ec2c609 + 8dcde1c), 19 tests pass, NOT deployed. Private bucket kl-brain-private (founder creates). Founder steps: DEPLOY_KL_BRAIN.md (deploy only after founder yes). App stage 1 wiring agent running.
+- 17 Dec: SQL 160 + 161 RUN on production (founder), 162 ALL 6 PASSED, 163 ALL 10 PASSED. (Founder also ran both rollbacks by mistake; 161 re-run fixed it; 160 rollback had no effect.) Brain mode = off. sync_progress untouched.
+- 17 Dec: BRAIN stage 1 engines merged (8da1a3b): lib/brain (Elo, levels, FSRS-6, box move, packed card memory, skill state), tools/brain Python twin + vectors; Py 15 + Dart 14 pass. Spec BRAIN_V1_SPEC.md. Not wired to screens. Next: collector (drift brain_events), kl-brain Worker, inspector, wiring behind brain switch.
+- 17 Dec: BRAIN stage 1 SQL 160-163 written + tested locally (all pass, sync_progress + 1.4.0 fingerprint identical), committed, NOT run. Bundle: ADVISOR_BRAIN_160_163.md (2 changes from design: own RPCs not sync_progress ops; switch in brain_settings not app_config). Next: advisor OK -> founder runs 160+162, 161+163; meanwhile app stage 1 (Elo, FSRS, collector, inspector) + kl-brain Worker.
+- 17 Dec (midday): 3013 WRITTEN (1159 rows) + set_state(3013) -> ALL 15 modules V2 for testers (rollout 0%). Build +18 UPLOADED by founder to Internal testing. Next: founder phone test of +18; then brain stages 1-2 (SQL 160+ bundle to the advisor).
+- 17 Dec (morning): set_state('v2') run for the 13 modules, DB 156 MB. 3013 second dry run: 0 unmapped, 47 by position (sim 0.74-0.99, formatting only). Waiting advisor OK -> write 3013 -> set_state(3013). Report: CONTENT_V2_IMPORT_REPORT.md.
+- 17 Dec (02:25): TEST BUILD 1.4.1+18 built (signed AF:0A:47...59:86, 82 MB): build/releases/kampuslink-1.4.1+18.aab, with
+  FHEMT_CONTENT_V2_RELEASE=true. = fbf5751: V2 inside Study for testers (e2475b5) + subject pictures everywhere (b9f9822) + Nav V2 +
+  notif V2 + founder page. Supersedes +17 (do not upload +17). Next: founder uploads +18 to Internal testing + morning steps
+  in CONTENT_V2_IMPORT_REPORT.md (set_state 13 modules, 3013 second dry run). Open: home_build15 NB-reminder test fails also on base (pre-existing).
+- 17 Dec (night): 13 modules WRITTEN (39,967 V2 rows total incl. 3003; 0 errors, 0 unmapped). set_state for the 13 NOT run yet. 3013: 27 edited items in chapter_02 map by position (sim 0.74-0.99, formatting only), 20 in chapter_04 still unmapped -> second dry run. Report + founder morning steps: CONTENT_V2_IMPORT_REPORT.md. Pictures everywhere merged (2ccfc57). V2-in-Study agent running.
+- 16 Dec (night): SQL 147 RUN + 148 ALL 3 PASSED (TM English). BRAIN_V1_DESIGN.md APPROVED (answers in its section 10). Order: V2 in Study + pictures + build +18, then brain stages 1-2 (SQL 160+ bundle), 3-4; simulator before students. 14-module import + 3013 by-position dry run: lines given, waiting.
+- 16 Dec (evening): Home pictures fix (manifest names chapter_ref too, live). Lead update: LEAD_UPDATE_CONTENT_16DEC.md. Subject pictures (Study/Play/Home, rotating, Daily 5 too) in a worktree agent; build +18 only on go.
+- 16 Dec (17:17): TEST BUILD 1.4.1+17 built (signed AF:0A:47...59:86): build/releases/kampuslink-1.4.1+17.aab, built with
+  --dart-define=FHEMT_CONTENT_V2_RELEASE=true (V2 for testers). Contains Nav V2 c438e2f, notif V2, founder page, Content V2 9e71b71.
+  Content V2 on production: SQL 139-146 RUN OK; 3003 pilot WRITTEN (771 rows, 239 mapped); art 511 files live (v2/art + manifest);
+  content_v2_set_state(3003,'v2') asked (founder to confirm). DB 106 MB. 147/148 (TM English) written+tested, NOT run (advisor).
+  Next: founder uploads +17 to Internal testing, checks 3003 + pictures; advisor OK -> remaining 14 modules; shadow day; phone proof.
+- 16 Dec: website kampus-link.com now carries the PUBLISHABLE key (checked kind only; Supabase auth answers 200).
+  Legacy keys still ON (founder deactivates at the very end, after the advisor). Legal pages live. SQL 139 RUN OK.
+- 16 Dec (evening): see LEAD_UPDATE_16DEC.md (all open items). main d1360fa = Home+CORS+landing; legal PR fixed, not merged;
+  Content V2 bundle approved by advisor (founder runs 139-146, 143_PRECHECK first).
+- 16 Dec (late): SQL 150 RUN by founder -> BASELINE_150.md (all 7 guard md5 match; calendar PK day, kind holiday ok;
+  pg_cron present; 51 tokens / 238 profiles). Advisor approved the notif bundle in principle; founder told "run 151".
+  2232394 founder id 83c13571-... in 155 (+155_PRECHECK) and app fingerprint. Content V2 081da47 (SQL 139-146 + debug
+  preview; local tests pass, 1.4.0 identical) + kampuslink-content 210261d (import_v2.py, art_v2.py; NOT pushed);
+  bundle ADVISOR_BUNDLE_CONTENT_V2.md (141 has the founder id). 788da47 founder page /founder/notifs (server-gated; 23 tests pass). Founder ran 151+152 OK; told to run 153-156 (not 157/158).
+  16 Dec 12:35 UTC: 153-156 run OK (founder admin abx2billion); kl-push DEPLOYED from feat/phase2-design (run 49797810912,
+  79 tests, version 98c6a2a4, mode off). Laptop cannot reach the Cloudflare API (wrangler tail timeout) -> founder checks Logs.
+  Was: after 155 -> deploy kl-push (mode off, founder yes) -> test build -> shadow day -> phone proof -> 157 ON.
+- 16 Dec: NOTIF V2 complete on branch (not deployed, nothing run): SQL 150-158 ba12c0f; kl-push v2 7c43131+a409fa2;
+  app 988b765 (sound C final = res/raw/fhemt_chime; 45 tests). e155284 repaired shelf_views.dart (zeroed by the 10 Dec
+  crash inside 3eb9015). Advisor: ADVISOR_BUNDLE_NOTIF.md + ADVISOR_REPORT_16DEC.md. Founder: FOUNDER_STEPS.md.
+  TM factory STOPPED (founder 16 Dec). Next: Content V2 (139-146, import_v2.py, art WebP, 3015/3020) running as the
+  one heavy job; then founder page /founder/notifs (needed before the shadow/proof day).
+- 15 Dec: 7c43131 NOTIF V2 server side (kl-push planner/outbox/variants/protect/events, kl-challenge result event,
+  kl-home broadcast card, week sim; NOT deployed). MERGE RULE: Home+CORS yes -> merge main only up to adc7fda
+  (kl-challenge after 7c43131 needs kl-push PushEvents deployed first: deploy order SQL 151/153/155 -> kl-push ->
+  kl-challenge -> kl-home). Season time set 10 May-15 Aug 21:15 (check caught 14 May) - founder to confirm.
+  Calendar: CALENDAR_2026_2027.md (summer_break 9 Jul-31 Aug confirmed; June start date needs founder).
+- 10 Dec: 3eb9015 Home on laptops (wide plan card art beside text, HeroPlanCard.wideFrom 720; streak+bell at the end;
+  phones unchanged; goldens without tonight's NB). adc7fda CORS cors.js in kl-home/kl-channels/kl-challenge (only
+  kampus-link.com, www, localhost; fixes web "Couldn't refresh"; tests 17/10/13). NOT on main: waits founder yes
+  (merge deploys the 3 Workers via path filters). Git note: a crash zeroed .git/refs/heads/feat/phase2-design and the
+  index; restored to 97d736c (= origin + reflog) with update + read-tree; fsck clean.
+- 10 Dec: NOTIFICATION_MAP.md (16 notifications, read-only). NOTIF_V2 redesign: NOTIF_V2_DESIGN.md DONE (SQL 150-164 planned;
+  1.4.0 = comeback only via push_tokens.notif_v; 15 advisor questions) + ADVISOR_NOTIF_V2.md -> advisor first, then SQL one at a time, kl-push, app, dashboard. Chime candidates docs/claude/sounds/ (A/B/C, synthesized).
+  Founder checklist: FOUNDER_CHECKLIST_10DEC.md (merge Home+CORS, publishable key, legal PR 3a/3b/3c, landing draft
+  docs/claude/landing/, phone notification setting, sound pick). Flag: module chat still in app incl. 1.4.0 vs CLAUDE.md rule 6.
+- 9 Dec night: 78e518d Back never returns to onboarding (router redirect when finished on this device; test).
+  63ae4da SQL 138 READ ONLY (Content V2 facts) -> ADVISOR_138.md + ADVISOR_CONTENT_V2_QUESTIONS.md (NOT run).
+  kampuslink-content 0f1f411: import_content.py REFUSES v2/, tm/, --v2 (factory's uncommitted --v2 work left as is).
+  kampus-site PR https://github.com/Broeshasha/kampus-site/pull/1 legal pages -> Fhemt (NOT merged; founder checks chat lines + hello@ mailbox).
+  Founder key steps for the website build variable: docs/claude/KEY_STEP_WEBSITE.md.
+  Queued (heavy, after the responsive agent): light landing at / + Flutter at /app; art SVG -> WebP pre-render.
+- Content V2 readiness report: docs/claude/CONTENT_V2_READINESS.md (read-only; do NOT run import_content.py on v2/tm).
+- Play: production 1.4.0 (13); build 1.4.1+16 uploaded to Internal testing (signed AAB build/releases/kampuslink-1.4.1+16.aab).
+- Founder phone (Villaon V30, Android 13, 2 GB, flaky USB) runs a DEBUG build (uid 10261). Back to Play: see MORNING_TODO.md.
+- SQL run on prod: 119-125, 127 (step cap), 129 (NB server reminder, 8 Dec), 131 (channel reads, 8 Dec, test 132 ALL 7 PASSED), 133 (signup watch, 9 Dec, test 134 ALL 4 PASSED); tests 120/122/124/126*/128/130 passed
+  (*126 failed -> found 127 bug). Founder rule: EVERY SQL file goes to the advisor BEFORE he runs it (127/128 skipped that).
+- kl-push deployed 9 Dec @ 7f3acce (version 3e237ed6, + sign-up spike alert); before: 8 Dec @ 87d8a86 (kind 'nb', version ea055247; `wrangler deploy --config ./wrangler.toml`,
+  the root wrangler.jsonc confuses wrangler otherwise). kl-live redeploy still waiting for founder yes (branch feat/live-backend).
+- Next build = 1.4.1+17. Build ONLY on founder "GO" after "READY FOR FULL TEST".
+
+## Done since build 16 (merged in feat/phase2-design, not yet on a phone except the debug build)
+- Icon/splash/label Fhemt (vector adaptive icon, animated splash "Bac 2027": tools/brand/build_brand.py, SPLASH_BAC_YEAR.md).
+- Crash fix (ref after await) + ANR fix (notification ledger: only changed notifications touched, after first frame).
+- University frozen (bac-only onboarding; 1.4.0 university accounts read-only + note).
+- UI polish list (button style, Home compact, subject tabs, game result, NB lobby button, onboarding legal, channels look).
+- Debug red error banner + NET call log (debug only); warnings/errors to logcat in release.
+- Sync crash loop fixed (353a8db); 10 analytics events registered.
+- Founder bugs (fix/founder-c-bugs, 975 tests pass): offline check (own domains only), Home (cached first, no stuck
+  workers.dev, 401 refresh), Reels whole-card tap, per-module Download with progress/error, Turnstile pre-warm + 25 s +
+  retry + Google fallback, "Remind me" asks notification permission (NB channel night_battle_v2 HIGH).
+- Notes of the live debug sessions: docs/claude/debug/SESSION_6DEC_NOTES.md.
+
+## Done 8 Dec (after build 16)
+- Founder diagnostics page /diag (Me > settings > "Diagnostics (founder)", founder account or debug only): app version, online
+  + each own host status, push token saved (yes/no, never the token), notification/exact alarm/battery/last pushes
+  (remindDiagnostics), last 50 warnings/errors, last 60 network calls, refresh + "Copy report". Tests test/features/founder_diag_test.dart.
+
+- Home v2 part 1 merged (5dcbcff): nav Home/Study/Play/Me (Play amber pill), tab list app_config nav_tabs (default
+  home,study,play,me; 'reels' = rollback), Play tab hub (NB card, labelled bot match, worlds, challenge, real division),
+  Reels = full-screen /reels (Study 'Swipe cards', 'Lock it in' after game/lesson, resume bar), resume bar on tab roots.
+  Screens docs/claude/screens_home_v2/ (play_tab, resume_bar; ar+fr; 1.0+1.3). Strings NEED NATIVE CHECK.
+
+- Home v2 part 2 merged (89164a5): shelf Home (FhemtHomePage). lib/data/home/shelves/* : ShelfRanker interface +
+  SimpleRulesRanker (brain = override shelfRankerProvider), ShelfContext, server+local merge, ChannelUnreadSource
+  (LocalChannelUnreadSource now; channels job overrides channelUnreadSourceProvider), item ... sheet, HomeTint (lite =
+  flat), chapter art (v1/art/manifest.json, fallback tile), skeleton. Contract docs/claude/ART_MANIFEST.md.
+  kl-home shelves_v 2 (today_plan, bac_papers, v2Shelf cleaning) NOT deployed: founder yes first.
+  Leftovers: mistakes/ready/review/bac papers/seasonal shelves are server-only; unread re-read on every Home build
+  (check on V30); responsive_test home screens not re-run.
+- Home v2 part 3 merged: motion kit lib/ui/fhemt/motion.dart (Pressable 0.96, springs, stagger, map expand route,
+  stretch overscroll), Haptics helper + Me > Vibration switch (p2_haptics; game sounds choice now read at start: bug
+  fix), ف pull-to-refresh, empty/error state widget, plan-done confetti once a day, streak flame pop, Study skeleton.
+  Frame bench test/perf/home_scroll_bench_test.dart (PC debug: avg 5.2 ms, 5/150 frames >16.7 ms when a shelf is
+  first built); phone numbers in /diag (last 5 Home scrolls). Not done: hero transition into lesson/Reels.
+- Channels like WhatsApp merged (09543c3): lib/data/channels/channel_reads.dart ChannelReadStore (phone mark forward
+  only + outbox, batches <=50, debounce 3 s, flush on close/pause/network/sign-in, back-off; pull get_channel_reads at
+  start; before SQL 131: local only, one info line, retry 30 min). Feeds channelUnreadSourceProvider (Home, bell,
+  list, badges). Feed opens at first unread + "New messages" line (reversed anchored list), >=50% visible = read,
+  ↓N button, unread-first list, Study header icon with badge. Pinned posts kept after 7 days.
+- SQL 131/132 channel read position (e67152d, + no_profile case): local test ALL 7 PASSED. NOT run.
+  Advisor pack docs/claude/ADVISOR_131_132.md -> founder sends to the advisor BEFORE running RUN 131 + TEST 132.
+- Store folder done (a539741, 6eef74e): store-play-listing merged; 8 screenshots x ar/fr/en of the NEW app (Home,
+  Play, NB demo, lesson offline, Reels, channel at New messages, Me streak sample, mock exam) + feature graphic with
+  the Fhemt logo, in store/play/screenshots + feature_graphic (gitignored; remake: tools\store\make_screenshots.ps1).
+  store/play/README.md = click by click. offline_cases tests moved to the shelf Home.
+- OPEN: ~10 app texts still say "KampusLink" (appTitle, shareMessage, bacConsent, remindersBatteryTip... in
+  lib/l10n/app_*.arb) -> rename job, founder decision.
+## KEY MIGRATION (founder 9 Dec, deadline mid-Jan 2027): audit approved -> docs/claude/KEY_MIGRATION.md.
+1.4.0 PROVEN sb_publishable (founder's Play file, kind only; copy deleted). Done (NOT deployed): cb895b8 Bearer only
+for eyJ keys (kl-challenge modulePaths, pick_daily5.py, build_nb.py; tests both kinds); 4d8afad kl-push + kl-live
+read SUPABASE_SECRET_KEY ?? SB_SECRET (sb_key.js; tests); 89d8eb5 calm update texts (NEEDS NATIVE CHECK);
+6db7124 SQL 137 read-only key check (ADVISOR_137.md). Video factory + Telegram code: no Supabase key (Telegram post
+uses pick_daily5, fixed). C:\kampuslink-tg = old clone (fix/telegram-kick, 3 Dec), never deploy from it.
+kl-challenge DEPLOYED 9 Dec (founder yes): branch feat/phase2-design pushed (6db7124, not main), dry run 48286011493
+green, deploy run 48286177058, version d9ae3c54. Smoke: no login 401, unknown code 404. 20/30/40 still OFF (SQL 135 not
+run). Undo = run the workflow on main. Next: founder phone test 1.4.0 challenge; SQL 137; dashboard last-used dates.
+
+## READY FOR PHONE TEST 2 (9 Dec): branch feat/phase2-design (local, not pushed). Full suite 1154: 1151 + 3 fixed
+(test-only: fixed date, 2 colour goldens) -> all pass; flutter analyze whole repo no issues; Workers kl-home 11,
+kl-push 33, kl-challenge 6 pass. Waiting: founder phone test (debug build) or GO for 1.4.1+17; kl-challenge deploy
+(check Cloudflare plan) then SQL 135; kl-home deploy; KampusLink texts.
+
+## In progress (9 Dec, after the live debug session 8 Dec 23:52-00:14)
+- Session report: docs/claude/debug/SESSION_REPORT.md. Fixes MERGED 469e101 (fix/debug-session-8dec): sync loop
+  (serverStatsStoredProvider), bac never sends set_study_level, modulesChanged() after set_bac_profile + not_in_module
+  = empty (info), analytics registry test (home_item, play_quick_match), guest_captcha app_config switch (default OFF:
+  no Turnstile, no captcha text). Phone check: new bac onboarding = no set_study_level / no 400; Start = instant guest.
+- Content audit DONE: docs/claude/GAMES_CONTENT_AUDIT.md. All 12 published subjects have game pools (94/94 chapters
+  -> worlds). "No games" = APP BUG: gameModuleProvider (games_providers.dart:171) built once from half-downloaded
+  lessons and never rebuilt; 20 s pool cap leaves empty pools; one failed chapter file drops all pools
+  (duel_pool.dart:206-223); possibly cdn_version <> version for M/TM (needs a read-only SQL check). Fix job = (3b)
+  below. Pipeline: duel_pool.py makes 492 card questions with 2 identical options (compare first line) -> fix +
+  republish (founder). Not published: French 3009 (import stopped on set kind "story"), TM-only subjects empty.
+  No real bac boss items: 3005 HG, 3007 EN, 3013 M chem, 3011 (1/6), 3008 (3/12), 3004 (4/10).
+- Founder feedback 9 Dec (to do, in order after the fixes): (1) Night Battle card on Home compact + same quality on all
+  game screens (Play tab, world map, level, result, lobby, live board); (3) build worlds for subjects that have
+  questions; list subjects needing content; (4) Challenge a friend setup redesign: subject or Mixed -> topic chips
+  (multi, "All topics") -> 5/10/20/30/40 questions; Send button fixed at the bottom; max 3 steps; ar/fr/en.
+  (5) Swiping cards feels heavy (Reels, flash cards, episode cards): velocity-based flick, 1:1 follow from the first
+  pixel, snappy spring, preload next 2-3 cards (images decoded at display size), no heavy work during the swipe
+  (save/sync after the animation), smooth in lite; measure swipe frame times on the phone before/after.
+- (6) COLOUR PASS (founder 9 Dec, do BEFORE the game-screen polish so it uses the new tokens): calm tinted palette
+  (YT Music / Spotify / M3): surfaces = soft neutrals + 5-12% subject/brand tint; dark = #121212-#1A1A1A, never pure
+  black/neon; strong colour only on main button, current tab, progress, amber #FFB703 (~90% calm / 10% colour);
+  hero + subject pages: long multi-stop fade, no banding; ONE tonal token system (M3 tonal / fromSeed), no hex in
+  widgets, light+dark from same tokens; AA contrast (4.5:1 body, 3:1 large/icons), no pure white on black, no
+  flashing, red only for real errors; wrong answer = muted coral + shake, correct = calm green; lite = flat.
+  Deliver docs/claude/COLOURS.md (token table light/dark), before/after screens (Home, subject page, game, cards,
+  channels), list of every hard-coded colour moved to tokens.
+- (3b) Games fix MERGED (fix/games-rebuild-9dec): worlds rebuilt on download/sync end, 8 s wait then "getting games
+  ready" + auto update, per-chapter pool errors (retry 1 min / Retry), 3 files at a time, reason states; "coming soon" only
+  for no game questions / not published. Not re-run: test_screens/v16_screens_test.dart.
+- Game question count 2/10 always shown again (founder 9 Dec).
+- Colour pass MERGED daca55e: lib/core/theme/palette.dart FPalette = only file with colour codes (fc + kc built
+  from it); dark page #131417, text #E3E5EA; tints 12%; wrong = soft coral fc.wrong + WrongShake, red only real
+  errors; Home fade 17 steps; subject page header flat 10% tint; lite flat. 222/224 literals moved (2 in Kampus Store
+  untouched, allow-listed); test/fhemt/no_hard_coded_colours_test.dart. 9 lesson-render goldens updated.
+  docs/claude/COLOURS.md (tokens + contrast), screens docs/claude/screens_colours/ (18 before / 18 after).
+- Game screens polish MERGED: Night Battle card = one compact row (~72 dp; Remind me / 20:20 ✓ / Open / Play; live
+  dot), full width on Play; map pill calm, map skeleton; answers outline only after answering; one main + soft
+  secondary button; NB lobby/live/results calmer, LiveDot in motion.dart; bot label soft fill (shared, 8 places).
+  Screens docs/claude/screens_games_polish/ (before_/after_). Left: NB reveal share bars faint; episode cards spinner.
+- Challenge a friend redesign MERGED c21eef6: one screen, 3 steps (subject or Mixed / topic chips + All topics /
+  5 10 [20 30 40 behind p2_challenge_40]), Play fixed at the bottom, capping line; title chips removed (auto title);
+  arabic/french/islamic/tamazight sent as 'general' until the Worker update. Screens docs/claude/screens_challenge/.
+  kl-challenge 5..40 + new subjects + one CDN read per file: d23997a NOT deployed (founder yes). Then SQL 135
+  (p2_challenge_40 on; advisor pack docs/claude/ADVISOR_135_136.md). Risk: Mixed 40 from 40 different lessons = ~50
+  subrequests (Workers Free limit 50; Paid 1000) - check plan before deploy.
+  Not re-run: test_screens/responsive_test.dart challenge_new (may need challengeSizeOptionsProvider override).
+- Light swipes MERGED (feat/light-swipes): lib/ui/fhemt/swipe.dart (FSwipePhysics: flick >= 200 px/s or 30% drag,
+  FSpring.swipe ~0.35 s no bounce, follows finger from first pixel; SwipePager keeps 2 cards built each side;
+  saves/resume/progress after settle). PC bench test/perf/swipe_bench_test.dart: Reels settle 880 -> 352 ms, heavy
+  frames 24 -> 10 (lite 25 -> 1); episode 24 -> 0. Phone: /diag "Card swipes (last 5)". Left: Reels page spinner.
+- Order now: -> NB card + game screens -> challenge redesign -> swiping.
+- Sign-up spike alert: SQL 133 RUN on prod 9 Dec (134 passed). kl-push DEPLOYED 9 Dec (founder yes) from 7f3acce,
+  version 3e237ed6 (only autopilot.js changed since ea055247; 33 Worker tests pass).
+
+## Next (in order, one heavy job at a time; laptop 8 GB)
+2. Home v2 + Play tab + premium feel (founder brief 8 Dec, full text: docs/claude/HOME_V2_BRIEF.md):
+   a) navbar Home·Study·Play·Me (Play amber pill), tab list from server; Play tab = worlds, quick bot match, NB, challenge,
+      league; Reels not a tab, opened from Home shelf / Study "Swipe cards" / after game-lesson / resume bar.
+   b) server-driven Home shelves (kl-home; cached; local rules fallback behind a ranking interface), chips filter, hero
+      "Today's plan", shelves list, resume bar above navbar, ⋯ menu per item. kl-home deploy only after founder yes.
+   c) top tint from today's subject, smooth fade into background, AA text, animated; lite = flat fade.
+   d) art contract ART_MANIFEST.md (chapter id -> square/wide/tall SVG + tint), fallback tile, fade-in, offline cache.
+   e) premium feel app-wide: stretch overscroll, springs, hero transitions, staggered lists, shimmer, press scale 0.96,
+      haptics (+setting), type/icon/radius families, celebrations, ف pull-to-refresh, illustrated empty/error states,
+      frame-time measurement of Home scroll.
+   Screens: docs/claude/screens_home_v2/ (Home top/middle/bottom, Play, Reels from shelf, resume bar; ar+fr, 360x800).
+2b. Channels like WhatsApp (founder brief 8 Dec, docs/claude/CHANNELS_WA_BRIEF.md): open at first unread + "New
+   messages" divider, read position local+server, "↓ N" button, read-on-screen, unread badges everywhere, "Your channels"
+   Home shelf near top behind the shelf ranking interface. Read-position SQL -> advisor first; kl-channels change -> ask.
+3. Store folder job (branch store-play-listing: listing texts done; screenshots script + feature graphics NOT done).
+4. Full tests, then tell founder "READY FOR FULL TEST"; wait for GO; build 1.4.1+17 (signed AAB, same upload key).
+
+## Post-launch
+- Play Integrity check for guest creation (invisible, no puzzle) via a Worker (verify the integrity token, then
+  create the guest), to replace captcha. Plan before building; founder yes for the Worker.
+
+## Open founder decisions
+- kl-live redeploy yes/no; FCM_SA secret name check. Telegram 20:00 post in Ramadan -> 22:00? Ramadan dates estimated.
+- Google sign-in on debug build needs debug SHA-1 in Firebase (MORNING_TODO.md) - only if wanted.
+
+## Commands that matter
+- Analyze: `flutter analyze <files>` (whole repo takes ~10 min here). Tests: targeted `flutter test <files>`; one full run at the end.
+- Screens: `flutter test test_screens/<file> --update-goldens` (pictures in docs/claude/screens*, never committed).
+- Local SQL test: throw-away Postgres (initdb -A trust in scratch, pg_ctl -o "-p 5533"), `bash backend/sql/local_test/run_127.sh 5533`.
+- SQL hand-off: numbered file + rollback + test; advisor pack via script that embeds files byte-for-byte; founder runs RUN + TEST only.
+- Release build: `flutter build appbundle --release` (~16 min; pause 360 Total Security); cert SHA-1 must be AF:0A:47:...:59:86.
+- Debug build for phone: `flutter build apk --debug --target-platform android-arm`, then `cd android && ./gradlew --stop`.
+- Phone log: adb logcat --uid=<uid> to docs/claude/debug/ (auto-restart loop; USB drops often).
