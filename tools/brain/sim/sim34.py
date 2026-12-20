@@ -616,6 +616,11 @@ def main():
                 bad_day = d + 1
                 bad_note = {"after_live": [], "live_night": None, "bad_day": bad_day,
                             "paired_expected": paired_present(brain_runs, bad_day)}
+        items = [(mod, it, row) for mod, f in loops["auto"].calib.items() for it, row in (f.get("items") or {}).items()]
+        if items:   # live b of the all-auto run vs the hidden true b (only nights with a live calibration file)
+            e_live = sum(abs(row["b"] - true_b[(int(mod), it)]) for mod, it, row in items) / len(items)
+            e_0 = sum(abs(row["b0"] - true_b[(int(mod), it)]) for mod, it, row in items) / len(items)
+            calib_err.append((d + 1, len(items), e_0, e_live))
         if undo_only:
             night_log.append({"auto": {"summary": outs["auto"]["summary"],
                                        "w_students": sum(1 for p in loops["auto"].params.values() if p.get("w")),
@@ -633,12 +638,6 @@ def main():
             shadow_same["same"] += 1
         else:
             shadow_same["diff_nights"].append(night)
-        # calibration error (all-auto run): live b vs the hidden true b, items in the live files
-        items = [(mod, it, row) for mod, f in loops["auto"].calib.items() for it, row in (f.get("items") or {}).items()]
-        if items:
-            e_live = sum(abs(row["b"] - true_b[(int(mod), it)]) for mod, it, row in items) / len(items)
-            e_0 = sum(abs(row["b0"] - true_b[(int(mod), it)]) for mod, it, row in items) / len(items)
-            calib_err.append((d + 1, len(items), e_0, e_live))
         night_log.append({k: {"summary": outs[k]["summary"], "n_params": len(loops[k].params),
                               "w_students": sum(1 for p in loops[k].params.values() if p.get("w")),
                               "gentle": sum(1 for p in loops[k].params.values() if p.get("gentle")),
@@ -683,7 +682,8 @@ def main():
             print(f"night {d + 1}/{DAYS} {time.time() - t0:.0f}s", flush=True)
     node.close()
     if undo_only:
-        res = {"seeds": a.seeds, "students": len(brain_runs), "bad": bad_note,
+        res = {"seeds": a.seeds, "students": len(brain_runs), "bad": bad_note, "calib_err": calib_err,
+               "calib_gate": calib_gate(night_log),
                "nights": undo_summary(night_log, bad_day), "seconds": round(time.time() - t0)}
         with open(a.undo_json, "w", encoding="utf-8", newline="\n") as f:
             json.dump(res, f, indent=1, default=str)
@@ -701,6 +701,7 @@ def main():
     print(f"nights + pushes {t_nights:.0f}s; total {secs:.0f}s", flush=True)
     res = analyse(runs, push_days, night_log, lim, shadow_same, calib_err, reg, bad_day)
     res["bad"] = bad_note
+    res["calib_gate"] = calib_gate(night_log)
     res["m_lag"] = sorted(lag)
     res["calib_target"] = calib_target
     res["seconds"] = round(secs)
@@ -714,6 +715,18 @@ def load_with_undo(path, undo_path):
     if os.path.isfile(undo_path):
         R["undo40"] = json.load(open(undo_path, encoding="utf-8"))
     return R
+
+
+def calib_gate(night_log, name="auto"):
+    """Calibration converge gate per night (advisor 20 Dec): blocked reasons, nights live, nights passing."""
+    why, live, passed = {}, 0, 0
+    for x in night_log:
+        c = x[name]["summary"]["models"]["calibration"]
+        b = c.get("blocked") or "passed"
+        why[b] = why.get(b, 0) + 1
+        live += c["state"] == "live"
+        passed += bool(c.get("converge"))
+    return {"why": why, "live_nights": live, "passed": passed}
 
 
 def undo_summary(night_log, bad_day, name="auto"):
@@ -734,6 +747,8 @@ def undo_summary(night_log, bad_day, name="auto"):
              "metrics": x[name]["summary"]["metrics"]} for i, x in enumerate(night_log)
             if x[name]["summary"]["undo"]["fired"]]
     drops = [i + 1 for i, x in enumerate(night_log) if x[name]["summary"]["undo"]["drop_seen"]]
+    drop_metrics = {i + 1: x[name]["summary"]["metrics"] for i, x in enumerate(night_log)
+                    if x[name]["summary"]["undo"]["drop_seen"]}
     rest = None
     bad = [x for x in undo if bad_day is not None and bad_day + 2 <= x["night"] <= bad_day + 4]
     if bad:
@@ -754,7 +769,8 @@ def undo_summary(night_log, bad_day, name="auto"):
         bad_metrics = night_log[bad_day + 1][name]["summary"]["metrics"]
         bad_metrics = dict(bad_metrics, check=night_log[bad_day + 1][name]["summary"]["undo"].get("check"))
     other = [x for x in undo if not (bad_day is not None and bad_day + 2 <= x["night"] <= bad_day + 4)]
-    return {"trans": trans, "undo": undo, "drops": drops, "checks": checks, "restore": rest, "other": other,
+    return {"trans": trans, "undo": undo, "drops": drops, "drop_metrics": drop_metrics, "checks": checks,
+            "restore": rest, "other": other,
             "bad_metrics": bad_metrics}
 
 
@@ -923,6 +939,36 @@ OLD_PF = {   # first run (commit cf9cdd5, tools/brain/sim/results34_v1.json), be
 }
 
 
+OLD_PF["early40"] = ("-", "not run")
+PF_19DEC = {   # 19 Dec night run (commit 03c3354): paired undo, unhinted calibration, hint m - 20, bandit per form
+    "notif": ("PASS", "0 rules broken"), "move": ("PASS", "1884 moves, 0 over 30"), "home": ("PASS", "820 opens"),
+    "shadow": ("PASS", "60 / 60 nights"), "limits": ("PASS", "0 over"), "live": ("PASS", "4 go-lives, 0 bad"),
+    "undo20": ("NO DECISION (by rule)", "16 paired students < 30"),
+    "undo40": ("PASS", "night 52: dropout undone, 36 paired students"),
+    "early40": ("FAIL", "real drop seen on 6 nights without a bad day (11, 12, 34, 38, 39, 40)"),
+    "calib": ("FAIL", "fit 0.439 -> 0.435, but live b 0.424 -> 0.564 (drifts)"),
+    "digest": ("PASS", "20 / 20 nights"), "reg": ("PASS", "92.4 / 88.2 / 81.5 / 81.3, 17/19"),
+    "false_undo": ("PASS", "0 undo, 0 drop nights (20 students)"),
+    "m_before": ("PASS", "-37 .. -16 (median -20)"), "bandit": ("PASS", "eligible up to 3 groups"),
+}
+PF_ORDER = ("notif", "move", "home", "shadow", "limits", "live", "undo20", "undo40", "false_undo", "early40",
+            "calib", "digest", "reg", "m_before", "bandit")
+
+
+def calib_verdict(ce, gate):
+    """Advisor 20 Dec: calibration must either converge or stay blocked - never a live b that drifts away from the
+    hidden true b. ce = [(night, items, content error, live error)] on nights with live files."""
+    drift = [c for c in ce if c[3] > c[2] + 1e-9]
+    if drift:
+        return "FAIL", (f"live b further from the true b than the content b on {len(drift)} nights (first: night "
+                        f"{drift[0][0]}, {drift[0][2]:.3f} -> {drift[0][3]:.3f})")
+    why = ", ".join(f"{k} {v}" for k, v in sorted((gate or {}).get("why", {}).items()))
+    if ce:
+        return "PASS (converges)", (f"live on {len(ce)} nights, never drifted; night {ce[-1][0]}: {ce[-1][1]} items, "
+                                    f"content {ce[-1][2]:.3f} -> live {ce[-1][3]:.3f}; gate per night: {why}")
+    return "PASS (stays blocked)", f"never live; gate per night: {why}"
+
+
 def undo40_row(U):
     if not U:
         return "-", "not run"
@@ -970,7 +1016,28 @@ def report(R):
     w("")
     w("### 11.0 Changes since the first run (advisor decisions 19 Dec night)")
     w("")
-    w("Code changes in tools/brain/nightly (the live job) - then the same 20 students, 60 days and seeds were re-run:")
+    w("**20 Dec (advisor answers Q1 + Q2), now:**")
+    w("")
+    w(f"- Q1 calibration: (a) an item's b moves only with >= {md.CALIB_MIN_MOVE} UNHINTED first answers (hard "
+      "constant, not lowerable by the simulator); (b) step = sign(D) x max(0, |D| - SE), capped at 0.15, D = fitted b "
+      "- live b, SE = 1 / sqrt(1 + sum p(1-p)) over the item's training answers (prior + Fisher information): a "
+      "change inside one SE does not move the item; (c) HARD BLOCK: a night counts as a win only when the converge "
+      f"test passes: >= {md.CONVERGE_MIN_TEST} held-out unhinted first answers AND tonight's b beats the CONTENT b "
+      f"by >= {md.CONVERGE_MARGIN} log-loss per held-out answer AND the live b is not worse than the content b on "
+      "the same answers. A live calibration that fails it goes back to shadow that night (files emptied). Why: the "
+      "held-out answers were never seen by the fit, and the comparison is against the fixed content b (not "
+      "yesterday's live b), so slow drift cannot ratchet night after night.")
+    w("- Q2 undo: residual = observed - predicted success for the same answers. Prediction for an answer = "
+      "p(theta, content b0), theta = the student's own fit over their 14-day level window, separately for answers "
+      "with and without a hint (the brain shows the hint when its P is low, so they are two different tests; < 5 "
+      "answers in one condition = the student's overall theta); "
+      "for a review = FSRS-6 retrievability with the default weights. Paired per student on the same weekdays, "
+      ">= 30 students; the residual drop must be > 3 points AND > 2 SE AND >= 50 events.")
+    w("- Simulator: notif_driver imports the real kl-push planner, so it now includes kl-push commit 5d4a16c (a brain "
+      "hint minute in a blocked time moves EARLIER first). The 40-student variant also reports calibration.")
+    w("")
+    w("**19 Dec night:** code changes in tools/brain/nightly (the live job) - then the same 20 students, 60 days and "
+      "seeds were re-run:")
     w("")
     w("1. Calibration (models.first_answers): only first answers WITHOUT a hint count; a hinted first answer is "
       "dropped (it was counted wrong before). Same rows feed the fit and the held-out score.")
@@ -990,8 +1057,8 @@ def report(R):
       "paired students when one comes in the next 5 days. 40-student variant (10 per kind, all-auto nights only) for "
       "the undo row.")
     w("")
-    w("| Rule | First run | | This run | |")
-    w("|---|---|---|---|---|")
+    w("| Rule | First run (18 Dec) | | 19 Dec night | | Now (20 Dec) | |")
+    w("|---|---|---|---|---|---|---|")
     PF_SLOT = len(o)
     w("")
     w("### 11.1 What was simulated")
@@ -1072,9 +1139,9 @@ def report(R):
     ct = R.get("calib_target") or []
     # converges = the fit on the last night is closer to the hidden true b than the content b, AND the live b of the
     # all-auto run (what phones would get) is not further from the truth than the content b
-    calib_fit_ok = bool(ct) and ct[-1][3] < ct[-1][2]
-    calib_live_ok = (not ce) or ce[-1][3] <= ce[-1][2]
-    calib_ok = calib_fit_ok and calib_live_ok
+    calib_v, calib_txt = calib_verdict(ce, R.get("calib_gate"))
+    calib_ok = calib_v.startswith("PASS")
+    calib_live_ok = calib_ok
     reg = R["reg"]
     reg_ok = reg["success"] == {"strong": 92.4, "average": 88.2, "weak": 81.5, "lazy": 81.3} and \
         reg["weak_week"] == 71.6 and reg["weak_windows"] == 7 and reg["passed"] == 17
@@ -1150,13 +1217,17 @@ def report(R):
       f"{N['shadow']['scored']['bandit']} |")
     live_txt = (f"live b in the auto run: {ce[-1][1]} items on night {ce[-1][0]}, error {ce[-1][2]:.3f} -> "
                 f"{ce[-1][3]:.3f} (live on {len(ce)} nights)") if ce else "never live in the auto run"
-    if ct:
-        w(f"| Calibration converges (fit error AND live-b error vs the hidden true b below the content b's error) | "
-          f"{pf(calib_ok)} | "
-          + "; ".join(f"night {c[0]}: {c[1]} items, content {c[2]:.3f} -> fit {c[3]:.3f}" for c in ct)
-          + f"; {live_txt} |")
-    else:
-        w(f"| Calibration converges | FAIL | no eligible item; {live_txt} |")
+    w(f"| Calibration converges or stays blocked, never a drifting live b ({4 * SEEDS} students) | {calib_v} | "
+      f"{calib_txt}; shadow-run fit: "
+      + ("; ".join(f"night {c[0]}: {c[1]} items, content {c[2]:.3f} -> fit {c[3]:.3f}" for c in ct) or "no item")
+      + f"; {live_txt} |")
+    c40v, c40t = calib_verdict(U40["calib_err"], U40.get("calib_gate")) if U40 and "calib_err" in U40 else ("-", "not run")
+    w(f"| Calibration, 40-student variant | {c40v} | {c40t} |")
+    early = [x for x in U40["nights"]["drops"] if x < U40["bad"]["bad_day"] + 2] if U40 and U40.get("bad") else None
+    w(f"| No real-drop night without a bad day, 40 students | "
+      f"{'-' if early is None else pf(not early)} | "
+      + ("not run" if early is None else f"drop seen before the bad day on nights {', '.join(map(str, early)) or 'none'}")
+      + " |")
     w(f"| Digest: the same night result from raw events and from daily digests | {pf(dig_ok)} | nights "
       f"{DIGEST_FROM + 1}-{DAYS} of the auto run: identical on {dig['same']} / {dig['nights']} |")
     w(f"| Old stage-2 rows unchanged (section 10.2 '3013 chemistry base' re-run) | {pf(reg_ok)} | success "
@@ -1180,8 +1251,9 @@ def report(R):
                                f"{U40['nights']['restore']['metrics']['students'][0]} paired students; drop seen "
                                f"without a bad day on {sum(1 for x in U40['nights']['drops'] if x < U40['bad']['bad_day'] + 2)} nights")
                       if U40 and U40["nights"].get("restore") else u40_txt.split(";")[0]),
-           "calib": (pf(calib_ok), (f"night {c_last[0]}: content {c_last[2]:.3f} -> fit {c_last[3]:.3f}" if c_last
-                                    else "no eligible item") + (f"; live b {ce[-1][2]:.3f} -> {ce[-1][3]:.3f}" if ce else "")),
+           "calib": (calib_v + " / 40: " + c40v, (f"20: {calib_txt.split(';')[0]}; 40: {c40t.split(';')[0]}")),
+           "early40": ("-" if early is None else pf(not early),
+                       "not run" if early is None else f"{len(early)} drop nights before the bad day"),
            "digest": (pf(dig_ok), f"{dig['same']} / {dig['nights']} nights"),
            "reg": (pf(reg_ok), f"{reg['success']['strong']} / {reg['success']['average']} / {reg['success']['weak']} / "
                                f"{reg['success']['lazy']}, {reg['passed']}/{reg['rows']}"),
@@ -1194,12 +1266,14 @@ def report(R):
               "home": "Home order rules", "shadow": "Shadow changes nothing", "limits": "Limits never exceeded",
               "live": "Live only after 7 winning nights + auto",
               "undo20": f"Undo on the injected bad night ({4 * SEEDS} students)",
-              "undo40": "Undo on the injected bad night (40 students)", "calib": "Calibration converges",
+              "undo40": "Undo on the injected bad night (40 students)",
+              "calib": "Calibration converges or stays blocked (never a drifting live b)",
               "digest": "Digest = raw events", "reg": "Old stage-2 rows unchanged",
-              "false_undo": "No undo without a bad day", "m_before": "Hint m before the usual start",
+              "false_undo": f"No undo / drop night without a bad day ({4 * SEEDS} students)",
+              "early40": "No real-drop night without a bad day (40 students)", "m_before": "Hint m before the usual start",
               "bandit": "Bandit gets data per kind + form"}
-    o[PF_SLOT:PF_SLOT] = [f"| {labels[k]} | {OLD_PF[k][0]} | {OLD_PF[k][1]} | {NEW[k][0]} | {NEW[k][1]} |"
-                          for k in OLD_PF]
+    o[PF_SLOT:PF_SLOT] = [f"| {labels[k]} | {OLD_PF[k][0]} | {OLD_PF[k][1]} | {PF_19DEC[k][0]} | {PF_19DEC[k][1]} | "
+                          f"{NEW[k][0]} | {NEW[k][1]} |" for k in PF_ORDER]
 
     # ---------------- Home
     w("### 11.3 Home order: simple vs brain")
@@ -1311,16 +1385,13 @@ def report(R):
           f"{lagv[0]} .. {lagv[-1]} min (median {lag_med}); first run -14 .. 14 (median 5). Study pushes not sent "
           f"because the student had already started: rules_v1 {P['rules']['late_skip']}, brain_v1 "
           f"{P['brain_a']['late_skip']} (first run 472 -> 519).")
-    if U40 and U40["nights"]["drops"]:
-        early = [x for x in U40["nights"]["drops"] if x < U40["bad"]["bad_day"] + 2]
-        if early:
-            w(f"- **40 students: the paired test still sees drops without a bad day** on nights "
-              f"{', '.join(map(str, early))} (>= 30 paired students, > 3 points, > 2 SE). Nothing was undone only because "
-              "no model had gone live in the 7 nights before. In the simulation the stream's questions get harder over "
-              "the weeks, so a student's success really falls (content, not a model) - the paired test removes the "
-              "change of WHO studies but not a change of WHAT is studied. Live, a model that goes live just before such "
-              "a week would be undone. Option for the advisor: compare against the success the brain PREDICTED for "
-              "those answers (observed - expected), or pair on the same module.")
+    if early:
+        w(f"- **40 students: the residual test still sees drops without a bad day** on nights "
+          f"{', '.join(map(str, early))}. Nothing was undone only because no model had gone live in the 7 nights "
+          "before.")
+    elif early is not None:
+        w("- 40 students: with the residual test no night before the bad day shows a 'real drop' (19 Dec night: "
+          "6 nights, from harder content over the weeks); the prediction falls with the content b0.")
     w("- **kl-push change needed (not made; another session owns kl-push)**: studyMinute() snaps a minute that is "
       "not allowed FORWARD (nextAllowed), so a hint m 20 min before a quiet time (e.g. Maghrib, end of school) "
       "is pushed past it, after the usual start. For a minute that comes from the brain hint (or the learned EMA), "
@@ -1328,18 +1399,16 @@ def report(R):
       "job can only clamp to the day-independent range 07:00-21:44; the per-day windows (school, Maghrib, Ramadan) "
       "exist only in SQL notif_day_windows / kl-push.")
     for c in (R.get("calib_target") or [])[-1:]:
-        w(f"- Calibration (night {c[0]}, {c[1]} eligible items, unhinted first answers only): mean error vs the "
-          f"hidden true b: content {c[2]:.3f} -> fit {c[3]:.3f}; mean signed error {c[5]:+.3f} (items <= 20 % "
-          f"hinted: {c[6]}, {c[7] if c[7] is None else round(c[7], 3)}; >= 50 % hinted: {c[8]}, "
-          f"{c[9] if c[9] is None else round(c[9], 3)})." + ("" if calib_ok else (
-              f" The fit is only {c[2] - c[3]:+.3f} better than the content b, and the LIVE b of the all-auto run "
-              f"moves away from the truth ({ce[-1][2]:.3f} -> {ce[-1][3]:.3f} on night {ce[-1][0]}): the 0.15 nightly "
-              f"steps follow early targets fitted on few answers (night {ct[0][0]} fit {ct[0][3]:.3f} vs content "
-              f"{ct[0][2]:.3f}) and the total "
-              "1.0 cap lets them build up. Calibration does NOT converge yet: it must stay shadow (advisor rule). "
-              "Next idea (not done): a minimum number of unhinted first answers per item before it moves (e.g. 30), "
-              "and shrink the step with the item's standard error." if ce and not calib_live_ok else
-              " It does NOT converge: calibration must stay shadow (advisor rule).")))
+        w(f"- Calibration fit (shadow run, night {c[0]}, {c[1]} eligible items, unhinted first answers): mean error "
+          f"vs the hidden true b: content {c[2]:.3f} -> fit target {c[3]:.3f}, tonight's step {c[4]:.3f}. "
+          f"Verdict {4 * SEEDS} students: {calib_v} ({calib_txt}). 40 students: {c40v} ({c40t}).")
+    w("- With 20 students no item can ever reach 30 unhinted first answers (each student answers an item first "
+      "once), so calibration can never move or go live there. With 40 students an item needs 30 of the 40 to "
+      "answer it first WITHOUT a hint within 60 days; see the 40-student row for whether any did. When none does, "
+      "the simulator shows only the 'stays blocked' half; the 'goes live and converges' half is shown by the unit "
+      "test world (tools/brain/nightly test SixtyNights: 45 students, 48 items, calibration goes live and every "
+      "limit holds, and the live b ends closer to the true b than the content b: mean error 0.381 -> 0.275 when "
+      "checked on 20 Dec) - a larger simulator run (e.g. 80 students) was not done (laptop time).")
     w("- Bandit rows: SQL 171 brain_nightly_config fills `notif` from kl_notif_daily_stats, which notif_retention "
       "fills only with send-log rows older than 90 days, so the live job never had bandit data. SQL 175 "
       "brain_nightly_notif (new, NOT run on production; tested on a local Postgres) totals kl_notif_sends per day x "

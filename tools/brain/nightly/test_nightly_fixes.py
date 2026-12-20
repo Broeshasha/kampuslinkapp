@@ -19,8 +19,8 @@ from nightly.io_live import IoError, LiveIO  # noqa: E402
 from nightly.night import MODELS, NightLoop, run_night  # noqa: E402
 
 
-def raw(anon, item, ok, day, kind="answer", minute=1200, hint=False, module=3013):
-    return {"anon": anon, "kind": kind, "item": item, "module_id": module, "difficulty": 2, "time_ms": 9000,
+def raw(anon, item, ok, day, kind="answer", minute=1200, hint=False, module=3013, diff=2):
+    return {"anon": anon, "kind": kind, "item": item, "module_id": module, "difficulty": diff, "time_ms": 9000,
             "correct": ok, "hint_used": hint, "source": "plan", "at": iso_at(day, minute), "tz": 60}
 
 
@@ -134,6 +134,119 @@ class BanditGroups(unittest.TestCase):
         self.assertEqual(sorted(res["kinds"]), ["study.streak"])
         self.assertEqual(sorted(res["kinds"]["study.streak"]["apply"]),
                          ["study.streak.01", "study.streak.02", "study.streak.03"])
+
+
+class CalibrationGate(unittest.TestCase):
+    """Advisor 20 Dec: >= 30 unhinted first answers to move, a step that shrinks with the standard error, and a
+    hard converge block."""
+
+    def _hard_item(self, n, item="q1"):
+        # every student misses q1 (content b0 = 0 for difficulty 2); q2 is an anchor at 50 %
+        out = [ev(anon(k), item, False, 1080) for k in range(n)]
+        out += [ev(anon(k), "q2", k % 2 == 0, 1080) for k in range(n)]
+        return out
+
+    def test_item_needs_30_unhinted_first_answers_to_move(self):
+        r = md.Rules(calib_min_first=8)
+        few = md.calibration(self._hard_item(20), {}, r)
+        self.assertEqual(few["movable"], 0)
+        self.assertEqual(few["apply"][(3013, "q1")][0], 0.0)          # scored, but never moved
+        many = md.calibration(self._hard_item(40), {}, r)
+        self.assertEqual(many["movable"], 2)
+        self.assertGreater(many["apply"][(3013, "q1")][0], 0.0)
+
+    def test_hinted_answers_do_not_count_for_the_30(self):
+        evs = self._hard_item(25) + [ev(anon(100 + k), "q1", True, 1080, hint=True) for k in range(20)]
+        self.assertEqual(md.calibration(evs, {}, md.Rules(calib_min_first=8))["movable"], 0)
+
+    def test_step_formula(self):
+        self.assertEqual(md.calib_step(0.10, 0.2, 0.15), 0.0)               # inside one SE: no move
+        self.assertAlmostEqual(md.calib_step(0.30, 0.2, 0.15), 0.10)        # only the part beyond one SE
+        self.assertAlmostEqual(md.calib_step(-0.30, 0.1, 0.15), -0.15)      # never more than 0.15
+        self.assertAlmostEqual(md.calib_step(-0.12, 0.05, 0.15), -0.07)
+
+    def test_converge_test_needs_held_out_data_and_a_margin(self):
+        c = md.calibration(self._hard_item(20), {}, md.Rules(calib_min_first=8))
+        self.assertFalse(c["converge"])
+        self.assertIn(c["converge_why"], ("too_few_held_out", "no_item_with_30"))
+
+    def _night(self, prev_cal, n=12):
+        evs = [raw(anon(k), f"q{j}", (k + j) % 2 == 0, 1100) for k in range(n) for j in range(10)]
+        prev = {"models": {"calibration": prev_cal}}
+        return run_night({"night": iso(1101), "events": evs, "students": [], "notif": [],
+                          "switches": {m: "auto" for m in MODELS}, "prev": prev, "calib_prev": None},
+                         md.Rules(calib_min_first=8))
+
+    def test_never_live_without_converge_even_after_7_wins(self):
+        out = self._night({"state": "shadow", "streak": 9})
+        c = out["summary"]["models"]["calibration"]
+        self.assertEqual(c["state"], "shadow")
+        self.assertFalse(c["converge"])
+        self.assertEqual(c["streak"], 0)
+
+    def test_live_calibration_that_fails_the_test_goes_back_to_shadow(self):
+        out = self._night({"state": "live", "streak": 12, "live_since": iso(1090)})
+        c = out["summary"]["models"]["calibration"]
+        self.assertEqual(c["state"], "shadow")
+        self.assertIn("calibration", out["summary"]["reverted"])
+
+
+class ResidualUndo(unittest.TestCase):
+    """Advisor 20 Dec: the undo compares OBSERVED success with what the model PREDICTED for the same answers."""
+
+    def _weeks(self, n, recent_diff=2, bad=False):
+        out = []
+        for d in range(1090, 1111):
+            recent = d >= 1108
+            diff = recent_diff if recent else 2
+            for k in range(n):
+                for j in range(10):
+                    b = bc.b_from_difficulty(diff)
+                    p = bc.p_success(0.5 * ((k % 5) - 2), b)
+                    ok = ((j * 7 + k * 3 + d) % 10) < round(p * 10)
+                    if bad and recent:
+                        ok = ok and j % 2 == 0
+                    out.append(ev(anon(k), f"q{d}_{j}", ok, d, diff=diff))
+        return out
+
+    def test_harder_content_is_not_a_drop(self):
+        m = md.safety_metrics(self._weeks(40, recent_diff=3), 1110)
+        self.assertGreater(m["success_14d"] - m["success_3d"], 0.05)   # observed success falls ...
+        self.assertLess(abs(m["res_drop"][0]), 0.03)                   # ... exactly as predicted
+        self.assertIsNone(md.undo_reason(m))
+
+    def test_worse_than_predicted_is_a_drop(self):
+        m = md.safety_metrics(self._weeks(40, bad=True), 1110)
+        self.assertGreater(m["res_drop"][0], 0.03)
+        self.assertEqual(md.undo_reason(m), "success")
+
+    def test_more_hints_shown_is_not_a_drop(self):
+        # 40 students: 80 % right without a hint, 40 % right with one; recently the hint is shown far more often
+        out = []
+        for d in range(1090, 1111):
+            for k in range(40):
+                for j in range(10):
+                    hint = j < (7 if d >= 1108 else 2)
+                    ok = ((j * 7 + k * 3 + d) % 10) < (4 if hint else 8)
+                    out.append(ev(anon(k), f"q{d}_{j}", ok, d, hint=hint))
+        m = md.safety_metrics(out, 1110)
+        self.assertGreater(m["success_14d"] - m["success_3d"], 0.1)    # observed success falls a lot ...
+        self.assertLess(abs(m["res_drop"][0]), 0.03)                   # ... as predicted per condition
+        self.assertIsNone(md.undo_reason(m))
+
+    def test_still_needs_30_students(self):
+        m = md.safety_metrics(self._weeks(20, bad=True), 1110)
+        self.assertIsNone(md.undo_reason(m))
+        self.assertEqual(md.undo_check(m), "too_few_students")
+
+    def test_review_prediction_uses_default_fsrs(self):
+        evs = []
+        for d in range(1090, 1111, 2):
+            for k in range(3):
+                evs.append(ev(anon(k), f"c{k}", True, d, kind="review"))
+        preds = [x for x in md._predictions(evs, 1110) if x[1] == "review"]
+        self.assertTrue(preds)
+        self.assertTrue(all(0.0 < p < 1.0 and y == 1 for _a, _k, _d, y, p in preds))
 
 
 class LoopDigest(unittest.TestCase):

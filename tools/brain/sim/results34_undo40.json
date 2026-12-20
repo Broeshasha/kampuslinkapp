@@ -9,11 +9,20 @@
   "bad_day": 50,
   "paired_expected": 36
  },
+ "calib_err": [],
+ "calib_gate": {
+  "why": {
+   "too_few_held_out": 4,
+   "no_item_with_30": 56
+  },
+  "live_nights": 0,
+  "passed": 0
+ },
  "nights": {
   "trans": [
    {
-    "night": 21,
-    "model": "calibration",
+    "night": 39,
+    "model": "fsrs",
     "from": "shadow",
     "to": "live",
     "streak": 7,
@@ -34,14 +43,6 @@
     "to": "undone",
     "streak": 0,
     "switch": "auto"
-   },
-   {
-    "night": 55,
-    "model": "bandit",
-    "from": "shadow",
-    "to": "live",
-    "streak": 9,
-    "switch": "auto"
    }
   ],
   "undo": [
@@ -52,39 +53,138 @@
      "dropout"
     ],
     "metrics": {
-     "success_3d": 0.3905,
-     "success_14d": 0.442,
-     "retention_3d": 0.8888,
-     "retention_14d": 0.8874,
+     "success_3d": 0.6892,
+     "success_14d": 0.8679,
+     "retention_3d": 0.8966,
+     "retention_14d": 0.886,
+     "exp": [
+      0.8581,
+      0.8583,
+      0.8945,
+      0.8877
+     ],
+     "res_drop": [
+      0.1785,
+      -0.0038
+     ],
      "n": [
       1393,
       2782,
-      1043,
-      2004
+      880,
+      1574
      ],
      "students": [
       36,
       36
      ],
      "se": [
-      0.0163,
-      0.0122
+      0.0113,
+      0.0131
      ],
-     "paired": 1
+     "paired": 2
     }
    }
   ],
   "drops": [
-   11,
-   12,
-   34,
-   38,
-   39,
-   40,
    52,
    53,
    54
   ],
+  "drop_metrics": {
+   "52": {
+    "success_3d": 0.6892,
+    "success_14d": 0.8679,
+    "retention_3d": 0.8966,
+    "retention_14d": 0.886,
+    "exp": [
+     0.8581,
+     0.8583,
+     0.8945,
+     0.8877
+    ],
+    "res_drop": [
+     0.1785,
+     -0.0038
+    ],
+    "n": [
+     1393,
+     2782,
+     880,
+     1574
+    ],
+    "students": [
+     36,
+     36
+    ],
+    "se": [
+     0.0113,
+     0.0131
+    ],
+    "paired": 2
+   },
+   "53": {
+    "success_3d": 0.7096,
+    "success_14d": 0.86,
+    "retention_3d": 0.8941,
+    "retention_14d": 0.8944,
+    "exp": [
+     0.8598,
+     0.8582,
+     0.8976,
+     0.8908
+    ],
+    "res_drop": [
+     0.152,
+     0.0071
+    ],
+    "n": [
+     1601,
+     3016,
+     954,
+     1854
+    ],
+    "students": [
+     36,
+     36
+    ],
+    "se": [
+     0.0106,
+     0.0122
+    ],
+    "paired": 2
+   },
+   "54": {
+    "success_3d": 0.6986,
+    "success_14d": 0.8575,
+    "retention_3d": 0.8975,
+    "retention_14d": 0.8955,
+    "exp": [
+     0.8573,
+     0.8582,
+     0.9016,
+     0.8965
+    ],
+    "res_drop": [
+     0.1579,
+     0.0031
+    ],
+    "n": [
+     1606,
+     3069,
+     878,
+     1752
+    ],
+    "students": [
+     36,
+     36
+    ],
+    "se": [
+     0.0106,
+     0.0124
+    ],
+    "paired": 2
+   }
+  },
   "checks": {
    "too_few_events": 8,
    "ok": 48,
@@ -97,18 +197,18 @@
    ],
    "why": "success",
    "still_live": [
-    "calibration"
+    "fsrs"
    ],
    "live_since": {
-    "calibration": "2027-01-23",
-    "fsrs": null,
+    "calibration": null,
+    "fsrs": "2027-02-10",
     "bandit": null,
     "dropout": null
    },
    "before": {
-    "w_students": 0,
+    "w_students": 27,
     "gentle": 1,
-    "calib_items": 350,
+    "calib_items": 0,
     "hint_keys": [
      "due",
      "gentle",
@@ -118,9 +218,9 @@
     "bandit": false
    },
    "after": {
-    "w_students": 0,
+    "w_students": 27,
     "gentle": 0,
-    "calib_items": 350,
+    "calib_items": 0,
     "hint_keys": [
      "due",
      "idle",
@@ -129,50 +229,70 @@
     "bandit": false
    },
    "metrics": {
-    "success_3d": 0.3905,
-    "success_14d": 0.442,
-    "retention_3d": 0.8888,
-    "retention_14d": 0.8874,
+    "success_3d": 0.6892,
+    "success_14d": 0.8679,
+    "retention_3d": 0.8966,
+    "retention_14d": 0.886,
+    "exp": [
+     0.8581,
+     0.8583,
+     0.8945,
+     0.8877
+    ],
+    "res_drop": [
+     0.1785,
+     -0.0038
+    ],
     "n": [
      1393,
      2782,
-     1043,
-     2004
+     880,
+     1574
     ],
     "students": [
      36,
      36
     ],
     "se": [
-     0.0163,
-     0.0122
+     0.0113,
+     0.0131
     ],
-    "paired": 1
+    "paired": 2
    }
   },
   "other": [],
   "bad_metrics": {
-   "success_3d": 0.3905,
-   "success_14d": 0.442,
-   "retention_3d": 0.8888,
-   "retention_14d": 0.8874,
+   "success_3d": 0.6892,
+   "success_14d": 0.8679,
+   "retention_3d": 0.8966,
+   "retention_14d": 0.886,
+   "exp": [
+    0.8581,
+    0.8583,
+    0.8945,
+    0.8877
+   ],
+   "res_drop": [
+    0.1785,
+    -0.0038
+   ],
    "n": [
     1393,
     2782,
-    1043,
-    2004
+    880,
+    1574
    ],
    "students": [
     36,
     36
    ],
    "se": [
-    0.0163,
-    0.0122
+    0.0113,
+    0.0131
    ],
-   "paired": 1,
+   "paired": 2,
    "check": "ok"
   }
  },
- "seconds": 194
+ "seconds": 199
 }

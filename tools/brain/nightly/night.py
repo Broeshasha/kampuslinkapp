@@ -162,12 +162,24 @@ def run_night(inp, rules: Rules = DEFAULT_RULES):
         cal = md.calibration(events, cur_b, rules)
         sc = cal["score"]
         beat = None if sc is None else sc["new"] < sc["cur"] - 1e-9
-        res["calibration"] = {"eligible": cal["eligible"], "score": sc, "beat": beat,
+        # HARD BLOCK (advisor 20 Dec): a night counts as a win only when the converge test passes, so calibration
+        # can never go live without it (whatever the switch and the streak) ...
+        if beat and not cal["converge"]:
+            beat = False
+        res["calibration"] = {"eligible": cal["eligible"], "movable": cal["movable"], "score": sc, "beat": beat,
+                              "converge": cal["converge"], "blocked": cal["converge_why"],
                               "limit_hits": cal["limit_hits"], "moved": 0}
+        # ... and a live calibration that fails it goes back to shadow tonight (files emptied, streak 0)
+        if st["calibration"] == "live" and not cal["converge"]:
+            st["calibration"] = "shadow"
+            info["calibration"].update(live_since=None, streak=0)
+            reverted.add("calibration")
+            cur_b = {}
         apply_cal = decide("calibration", beat)
     else:
         apply_cal = False
-        res["calibration"] = {"eligible": 0, "score": None, "beat": None, "limit_hits": 0, "moved": 0}
+        res["calibration"] = {"eligible": 0, "movable": 0, "score": None, "beat": None, "converge": False,
+                              "blocked": "off", "limit_hits": 0, "moved": 0}
 
     calib_modules = sorted(set(int(x) for x in (prev.get("calib_modules") or [])) | set(calib_prev))
     calib_out = {}
@@ -325,6 +337,8 @@ def run_night(inp, rules: Rules = DEFAULT_RULES):
                          "live_since": info[m]["live_since"], "undone_at": info[m]["undone_at"],
                          "eligible": r["eligible"], "beat": r["beat"], "score": r["score"], "moved": r["moved"],
                          "limit_hits": r["limit_hits"]}
+    models_sum["calibration"]["converge"] = res["calibration"]["converge"]
+    models_sum["calibration"]["blocked"] = res["calibration"]["blocked"]
     if st["dropout"] == "live":
         models_sum["dropout"]["gentle_on"] = gentle_on
     counts = {k: sum(1 for m in MODELS if st[m] == k) for k in ("shadow", "live", "undone", "off")}

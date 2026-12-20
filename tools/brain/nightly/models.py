@@ -55,6 +55,11 @@ class Rules:
 
 DEFAULT_RULES = Rules()
 
+# Calibration hard rules (advisor 20 Dec). NOT in Rules on purpose: the simulator / tests cannot lower them.
+CALIB_MIN_MOVE = 30            # an item's b moves only with >= 30 UNHINTED first answers
+CONVERGE_MIN_TEST = 100        # held-out unhinted first answers needed for the converge test
+CONVERGE_MARGIN = 0.002        # tonight's b must beat the CONTENT b by this much log-loss per held-out answer
+
 # FSRS-6 parameter bounds (the optimizer never leaves them; same ranges as the reference optimizer's clamps)
 FSRS_BOUNDS = (
     (0.001, 100.0), (0.001, 100.0), (0.001, 100.0), (0.001, 100.0),
@@ -178,43 +183,76 @@ def fit_rasch(rows, b_prior, iters=25):
     return theta, b
 
 
+def calib_step(delta, se, cap):
+    """Tonight's move of one b (advisor 20 Dec): only the part of the fitted change beyond one standard error,
+    step = sign(delta) * max(0, |delta| - se), then capped at +-cap (0.15). A change inside the item's noise band
+    does not move it; a well-measured item (small se) moves almost the full change."""
+    m = max(0.0, abs(delta) - se)
+    return clamp(m if delta > 0 else -m, -cap, cap)
+
+
 def calibration(events, current_b, rules: Rules = DEFAULT_RULES):
     """current_b: {(module, item): (b_now, b0)} live values from the previous night's files (missing = content b0).
 
-    Returns {eligible, target: {key: b_hat}, apply: {key: (b_new, b0)}, limit_hits, score: {new, cur, n}}.
-    apply = tonight's value with the per-night and total limits; the shadow score compares apply vs current
-    on the held-out first answers (log-loss, lower is better)."""
+    Returns {eligible, movable, target: {key: b_hat}, se: {key: se}, apply: {key: (b_new, b0)}, limit_hits,
+    score: {new, cur, base, n}, converge: bool, converge_why}.
+    eligible = items with >= calib_min_first unhinted first answers (scored); movable = items with >= CALIB_MIN_MOVE
+    (only these move). apply = tonight's value: b_now + calib_step(b_hat - b_now, se), inside the total limit.
+    score on the held-out unhinted first answers (log-loss, lower is better): new = tonight's b, cur = the live b,
+    base = the content b. CONVERGE TEST (hard block, advisor 20 Dec): n >= CONVERGE_MIN_TEST AND base - new >=
+    CONVERGE_MARGIN (tonight's b beats the content b on answers the fit never saw) AND cur <= base (the live b has
+    not drifted below the content b). Calibration can only go / stay live on a night that passes it."""
     fa = first_answers(events)
     elig = {k: v for k, v in fa.items() if len(v) >= rules.calib_min_first}
-    rows, prior, test = [], {}, []
+    rows, prior, test, b0s = [], {}, [], {}
     for k, lst in fa.items():
         b_now = current_b.get(k, (lst[0][2], lst[0][2]))[0]
+        b0 = current_b.get(k, (None, lst[0][2]))[1]
         prior[k] = b_now
+        b0s[k] = lst[0][2] if b0 is None else b0
         for anon, y, _b0, _ts in lst:
             (test if (k in elig and held_out(f"{anon}|{k[0]}|{k[1]}", rules)) else rows).append((anon, k, y))
     theta, b_hat = fit_rasch(rows, prior) if rows else ({}, dict(prior))
-    apply, hits = {}, 0
+    info = {}
+    for anon, k, _y in rows:
+        p = bc.p_success(theta[anon], b_hat[k])
+        info[k] = info.get(k, 0.0) + p * (1 - p)
+    apply, hits, se_out, movable = {}, 0, {}, 0
     for k in sorted(elig):
-        b0 = current_b.get(k, (None, elig[k][0][2]))[1]
-        if b0 is None:
-            b0 = elig[k][0][2]
-        b_now = prior[k]
-        step = clamp(b_hat[k] - b_now, -rules.calib_step, rules.calib_step)
+        b0, b_now = b0s[k], prior[k]
+        se = 1.0 / math.sqrt(1.0 + info.get(k, 0.0))   # prior N(b_now, 1) + the item's Fisher information
+        se_out[k] = round(se, 4)
+        if len(elig[k]) >= max(CALIB_MIN_MOVE, rules.calib_min_first):
+            movable += 1
+            step = calib_step(b_hat[k] - b_now, se, rules.calib_step)
+        else:
+            step = 0.0
         b_new = clamp(b_now + step, b0 - rules.calib_total, b0 + rules.calib_total)
         if abs(b_new - (b_hat[k])) > 1e-9:
             hits += 1
         apply[k] = (round(b_new, 4), b0)
-    new = cur = 0.0
+    new = cur = base = 0.0
     n = 0
     for anon, k, y in test:
         if anon not in theta:
             continue
         new += bce(bc.p_success(theta[anon], apply[k][0]), y)
         cur += bce(bc.p_success(theta[anon], prior[k]), y)
+        base += bce(bc.p_success(theta[anon], b0s[k]), y)
         n += 1
-    score = {"new": round(new / n, 5), "cur": round(cur / n, 5), "n": n} if n else None
-    return {"eligible": len(elig), "target": {k: b_hat[k] for k in elig}, "apply": apply, "limit_hits": hits,
-            "score": score}
+    score = {"new": round(new / n, 5), "cur": round(cur / n, 5), "base": round(base / n, 5), "n": n} if n else None
+    if not score or n < CONVERGE_MIN_TEST:
+        why = "too_few_held_out"
+    elif movable == 0:
+        why = "no_item_with_30"
+    elif (base - new) / n < CONVERGE_MARGIN:
+        why = "not_better_than_content"
+    elif cur > base + 1e-9:
+        why = "live_b_drifted"
+    else:
+        why = None
+    return {"eligible": len(elig), "movable": movable, "target": {k: b_hat[k] for k in elig}, "se": se_out,
+            "apply": apply, "limit_hits": hits, "score": score, "converge": why is None, "converge_why": why}
 
 
 # ---------------------------------------------------------------------------
@@ -503,57 +541,132 @@ def _weekday(day: int) -> int:
     return day % 7
 
 
-def _paired(events, kind, last_day):
-    """Paired comparison (advisor 19 Dec): every student is compared with THEMSELF on the SAME weekdays.
-    recent = the last 3 days; level = the 14 days before them, only on the weekdays on which that student was active
-    in the recent window. Only students with data in both windows count. The level rate is weighted by each
-    student's recent count, so a change in WHO studied (weekday mix, 2-a-week students) does not look like a drop."""
-    rec, lev = {}, {}
+def _fit_theta(rows, iters=12):
+    """MAP ability (prior N(0, 1)) for [(y, b)], b fixed. Deterministic Newton steps."""
+    th = 0.0
+    for _ in range(iters):
+        g, h = -th, 1.0
+        for y, b in rows:
+            p = bc.p_success(th, b)
+            g += y - p
+            h += p * (1 - p)
+        th = clamp(th + g / h, bc.THETA_MIN, bc.THETA_MAX)
+    return th
+
+
+THETA_MIN_ROWS = 5   # answers in one condition (with / without hint) needed for its own theta
+
+
+def _predictions(events, last_day):
+    """What the model PREDICTED for every answer / review of the last 17 days (advisor 20 Dec), independent of the
+    four models under test:
+      answer: y = right; P = p_success(theta, content b0), with the student's own MAP ability (prior N(0, 1))
+        fitted on THEIR answers of the 14-day level window, b fixed at the content b0, SEPARATELY for answers given
+        with and without a hint (the brain shows the hint when its own P is low, so the two are different tests;
+        a condition with < 5 level answers uses the student's theta over all their answers). Harder content
+        (higher b0) lowers P; a change in how often the hint is shown does not look like a drop.
+      review: R = FSRS-6 retrievability with the DEFAULT weights, replaying the student's reviews of the window
+        (only reviews >= 1 day after the card's previous one).
+    Returns [(anon, kind, day, y, p)]."""
+    lo, mid = last_day - 16, last_day - 3
+    out = []
+    ans = {}
     for e in events:
-        if e["kind"] != kind or e["correct"] is None:
+        if e["kind"] == "answer" and e["correct"] is not None and lo <= e["day"] <= last_day:
+            ans.setdefault(e["anon"], []).append(e)
+    for a in sorted(ans):
+        lev = [e for e in ans[a] if e["day"] <= mid]
+        th_all = _fit_theta([(1 if e["correct"] else 0, e["b0"]) for e in lev])
+        th = {}
+        for hint in (False, True):
+            rows = [(1 if e["correct"] else 0, e["b0"]) for e in lev if bool(e["hint"]) == hint]
+            th[hint] = _fit_theta(rows) if len(rows) >= THETA_MIN_ROWS else th_all
+        for e in ans[a]:
+            out.append((a, "answer", e["day"], 1 if e["correct"] else 0, bc.p_success(th[bool(e["hint"])], e["b0"])))
+    f = bc.Fsrs()
+    for a, log in sorted(review_logs(events).items()):
+        state = {}
+        for _ts, day, card, g in log:
+            st = state.get(card)
+            if st is None:
+                state[card] = (f.init_stability(g), f.init_difficulty(g), day)
+                continue
+            s_, d_, last = st
+            t = day - last
+            if t >= 1:
+                r = f.retrievability(t, s_)
+                if lo <= day <= last_day:
+                    out.append((a, "review", day, 1 if g > bc.AGAIN else 0, r))
+                s2 = f.forget_stability(d_, s_, r) if g == bc.AGAIN else f.recall_stability(d_, s_, r, g)
+            else:
+                s2 = f.short_term_stability(s_, g)
+            s2 = s2 if math.isfinite(s2) else bc.S_MIN
+            state[card] = (max(s2, bc.S_MIN), f.next_difficulty(d_, g), day)
+    return out
+
+
+def _paired(preds, kind, last_day):
+    """Paired RESIDUAL comparison (advisor 19 + 20 Dec): residual = observed - predicted success. Every student is
+    compared with THEMSELF on the SAME weekdays: recent = the last 3 days; level = the 14 days before them, only the
+    weekdays on which that student was active in the recent window. Only students with data in both windows count;
+    each student weighs by their recent count. So neither a change in WHO studies nor harder content (the
+    prediction falls with it) looks like a drop; only success below what the model expects does.
+    Returns observed + predicted rates of both windows, the residual drop and its standard error."""
+    rec, lev = {}, {}
+    for a, k, d, y, p in preds:
+        if k != kind:
             continue
-        d = e["day"]
         if last_day - 2 <= d <= last_day:
             box = rec
         elif last_day - 16 <= d <= last_day - 3:
             box = lev
         else:
             continue
-        v = box.setdefault(e["anon"], {}).setdefault(_weekday(d), [0, 0])
+        v = box.setdefault(a, {}).setdefault(_weekday(d), [0, 0, 0.0, 0.0])
         v[0] += 1
-        v[1] += 1 if (e["correct"] and (kind == "review" or not e["hint"])) else 0
-    nr = kr = nl = 0
-    lvl = 0.0
-    pairs = []
+        v[1] += y
+        v[2] += p
+        v[3] += p * (1 - p)
+    nr = nl = 0
+    o_r = p_r = o_l = p_l = 0.0
+    var = 0.0
+    students = 0
     for a in sorted(rec):
         wds = [w for w in sorted(rec[a]) if w in lev.get(a, {})]
         if not wds:
             continue
-        r_n = sum(rec[a][w][0] for w in wds)
-        r_k = sum(rec[a][w][1] for w in wds)
-        l_n = sum(lev[a][w][0] for w in wds)
-        l_k = sum(lev[a][w][1] for w in wds)
-        nr, kr, nl = nr + r_n, kr + r_k, nl + l_n
-        lvl += r_n * (l_k / l_n)
-        pairs.append((r_n, l_n))
-    if not pairs:
-        return {"recent": None, "level": None, "n_recent": 0, "n_level": 0, "students": 0, "se": None}
-    recent, level = kr / nr, lvl / nr
-    p = (recent + level) / 2.0
-    se = (sum(r_n * r_n * p * (1 - p) * (1.0 / r_n + 1.0 / l_n) for r_n, l_n in pairs)) ** 0.5 / nr
-    return {"recent": recent, "level": level, "n_recent": nr, "n_level": nl, "students": len(pairs), "se": se}
+        R = [sum(rec[a][w][i] for w in wds) for i in range(4)]
+        L = [sum(lev[a][w][i] for w in wds) for i in range(4)]
+        students += 1
+        nr, nl = nr + R[0], nl + L[0]
+        o_r, p_r = o_r + R[1], p_r + R[2]
+        o_l += R[0] * L[1] / L[0]          # level rates weighted by the student's recent count
+        p_l += R[0] * L[2] / L[0]
+        var += R[3] + R[0] * R[0] * L[3] / (L[0] * L[0])
+    if not students:
+        return {"recent": None, "level": None, "exp_recent": None, "exp_level": None, "res_drop": None,
+                "n_recent": 0, "n_level": 0, "students": 0, "se": None}
+    recent, level, er, el = o_r / nr, o_l / nr, p_r / nr, p_l / nr
+    return {"recent": recent, "level": level, "exp_recent": er, "exp_level": el,
+            "res_drop": (level - el) - (recent - er), "n_recent": nr, "n_level": nl, "students": students,
+            "se": var ** 0.5 / nr}
 
 
 def safety_metrics(events, last_day: int):
     """First-try success (answers) and card retention (reviews): last 3 days vs the 14 days before them, paired per
-    student on the same weekdays (advisor 19 Dec). Keys kept from the first version; 'students' = students with data
-    in both windows, 'se' = standard error of the paired difference (success, retention)."""
-    s = _paired(events, "answer", last_day)
-    r = _paired(events, "review", last_day)
+    student on the same weekdays, as RESIDUALS (observed - predicted; advisor 20 Dec). Keys kept from the first
+    version (observed rates); new: exp = predicted rates [s3, s14, r3, r14], res_drop = residual drops [success,
+    retention], students, se = standard errors of the residual drops."""
+    preds = _predictions(events, last_day)
+    s = _paired(preds, "answer", last_day)
+    r = _paired(preds, "review", last_day)
     rnd = lambda v: None if v is None else round(v, 4)  # noqa: E731
     return {"success_3d": rnd(s["recent"]), "success_14d": rnd(s["level"]), "retention_3d": rnd(r["recent"]),
-            "retention_14d": rnd(r["level"]), "n": [s["n_recent"], s["n_level"], r["n_recent"], r["n_level"]],
-            "students": [s["students"], r["students"]], "se": [rnd(s["se"]), rnd(r["se"])], "paired": 1}
+            "retention_14d": rnd(r["level"]), "exp": [rnd(s["exp_recent"]), rnd(s["exp_level"]),
+                                                       rnd(r["exp_recent"]), rnd(r["exp_level"])],
+            "res_drop": [rnd(s["res_drop"]), rnd(r["res_drop"])],
+            "n": [s["n_recent"], s["n_level"], r["n_recent"], r["n_level"]],
+            "students": [s["students"], r["students"]], "se": [rnd(s["se"]), rnd(r["se"])], "paired": 2}
 
 
 def _real_drop(recent, level, n_recent, n_level, rules, students=None, se=None):
@@ -585,9 +698,17 @@ def undo_check(m, rules: Rules = DEFAULT_RULES):
 
 
 def undo_reason(m, rules: Rules = DEFAULT_RULES):
+    """'success' / 'retention' / None. With residual metrics (paired 2) the drop tested is the RESIDUAL drop
+    (level residual - recent residual): > 3 points AND > 2 SE AND >= 50 events AND >= 30 students."""
     ns3, ns14, nr3, nr14 = m["n"]
     st = m.get("students") or [None, None]
     se = m.get("se") or [None, None]
+    rd = m.get("res_drop")
+    if rd is not None:
+        for i, (why, a, b) in enumerate((("success", ns3, ns14), ("retention", nr3, nr14))):
+            if rd[i] is not None and _real_drop(0.0, rd[i], a, b, rules, st[i], se[i]):
+                return why
+        return None
     if _real_drop(m["success_3d"], m["success_14d"], ns3, ns14, rules, st[0], se[0]):
         return "success"
     if _real_drop(m["retention_3d"], m["retention_14d"], nr3, nr14, rules, st[1], se[1]):

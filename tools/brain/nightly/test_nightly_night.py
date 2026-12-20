@@ -74,7 +74,8 @@ class Shadow(unittest.TestCase):
 
 class SixtyNights(unittest.TestCase):
     def test_limits_never_exceeded_over_60_nights(self):
-        world = fk.FakeWorld(seed=11, students=30, reviewers=2, reviews_per_day=10, quitters=0.3)
+        # 45 students: an item moves only with >= 30 unhinted first answers (advisor 20 Dec)
+        world = fk.FakeWorld(seed=11, students=45, reviewers=2, reviews_per_day=10, quitters=0.2)
         world.fsrs = bc.Fsrs([0.6, 1.2931, 4.0] + list(bc.FSRS6_DEFAULT_W[3:]))
         loop = NightLoop(FAST, AUTO)
         prev_b, prev_w, prev_bw, gentle_run, worst_gentle = {}, {}, {}, defaultdict(int), 0
@@ -118,6 +119,12 @@ class SixtyNights(unittest.TestCase):
         self.assertIn("calibration", live_seen)
         self.assertIn("bandit", live_seen)
         self.assertTrue(prev_b, "calibration moved some items")
+        # advisor 20 Dec: the live b converges (closer to the fake world's true b than the content b), never drifts
+        rows = [(row["b"], row["b0"], world.items[(int(m), k)][1]) for m, f in loop.calib.items()
+                for k, row in f["items"].items()]
+        err0 = sum(abs(b0 - t) for _b, b0, t in rows) / len(rows)
+        err = sum(abs(b - t) for b, _b0, t in rows) / len(rows)
+        self.assertLess(err, err0 - 0.05)
         self.assertTrue(prev_bw, "the bandit moved weights")
 
 

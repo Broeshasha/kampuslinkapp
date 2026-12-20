@@ -5,7 +5,11 @@ Design: `BRAIN_STAGE34_DESIGN.md` "Stage 4". Nothing is deployed or run on produ
 ## Files
 - `tools/brain/nightly/models.py`: the 4 models + safety metrics. Pure, deterministic, stdlib only.
   - Calibration: Rasch fit with priors on the first answers WITHOUT a hint (a hinted first answer is dropped,
-    advisor 19 Dec night; it must not go live before a re-sim shows it converges).
+    advisor 19 Dec night). Advisor 20 Dec: an item moves only with >= 30 unhinted first answers
+    (`CALIB_MIN_MOVE`, not in Rules); step = sign(D) x max(0, |D| - SE), capped 0.15 (D = fitted - live b,
+    SE = 1/sqrt(1 + sum p(1-p))); HARD converge block: a night is a win only if >= 100 held-out unhinted first
+    answers, tonight's b beats the CONTENT b by >= 0.002 log-loss per answer, and the live b is not worse than the
+    content b. A live calibration that fails it goes back to shadow that night.
   - Personal FSRS: bounded coordinate descent on the 21 weights.
   - Bandit: Beta/Thompson with a fixed seed, one group per kind + form (`study.streak`, `study.daily5`, ...).
   - Dropout: logistic regression on 5 features.
@@ -57,9 +61,12 @@ Limits per night:
   at least 10 %.
 - Gentle flag: never on more than 7 days in a row, then it rests 7 days.
 
-Undo (paired, advisor 19 Dec night): each student is compared with themself on the same weekdays - success (or
-card retention) over the last 3 days vs the 14 days before, only weekdays present in both windows. It drops more
-than 3 points AND more than 2 standard errors AND >= 50 events per window AND >= 30 students are in both windows.
+Undo (paired residual, advisor 19 + 20 Dec): residual = observed - PREDICTED success for the same answers
+(answer: p(theta, content b0), theta fitted on the student's own 14-day answers, separately with / without a
+hint; review: FSRS-6
+retrievability with the default weights). Each student is compared with themself on the same weekdays - last 3
+days vs the 14 days before, only weekdays present in both windows. The RESIDUAL drop must be more than 3 points
+AND more than 2 standard errors AND >= 50 events per window AND >= 30 students in both windows.
 Fewer than 30 students = no undo decision that night (`summary.undo.check = too_few_students`). Every model that
 went live in the last 7 nights goes back to the defaults and becomes `undone`.
 
