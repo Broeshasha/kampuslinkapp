@@ -1,7 +1,13 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
-Updated: 19 Dec 2026. Branch: feat/phase2-design @ 5d4a16c (pushed). Older detail: ENGINEER_STATE.md (history only).
+Updated: 20 Dec 2026 (night). Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- 20 Dec night: BUILD 1.4.1+19 DONE: build/releases/kampuslink-1.4.1+19.aab (87.6 MB, upload key SHA1 AF:0A:47...59:86 OK),
+  flags FHEMT_CONTENT_V2_RELEASE=true + KL_BRAIN_URL=https://brain.kampus-link.com, NO FHEMT_VIDEO_PATH. Not uploaded yet.
+  Morning (founder): upload to Internal testing (steps in FOUNDER_PHONE_TEST.md), run 157 + 158 (advisor approved),
+  then I tail kl-push 2-3 runs (plan counts, sent/failed, no push_batch). Emergency OFF line: ADVISOR_20DEC_EVENING.md.
+  Privacy page: kampus-site PR #3 MERGED 1b68524 + live (Learning activity, 20 December 2026). Flag: terms.html still
+  says XP shop. Phone checks: FOUNDER_PHONE_TEST.md (20). Production switches: PRODUCTION_SWITCHES.md (only on go).
 - 20 Dec: VIDEOS PHASE D built (side session, NOT released, nothing uploaded, no SQL): lib/data/video + lib/features/video,
   Reels tab = videos when a catalog exists (else cards), chapter tile in Study, Home tile, "Watch why" after a mix-up,
   "Practice this", break after 10, rest line after 23:00, LRU cache 200/100 MB via 127.0.0.1 proxy, max 2 players.

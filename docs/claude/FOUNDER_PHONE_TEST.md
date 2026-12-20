@@ -5,6 +5,17 @@ Time: about 30-40 minutes. Use your tester account (the brain and Content V2 are
 For each check: do the step, compare with "You should see". Write OK or what was different (a screenshot helps).
 If something is wrong, keep going and send me the whole list at the end.
 
+## Morning: upload the build to Internal testing (about 10 minutes)
+File: C:\kampuslink\build\releases\kampuslink-1.4.1+19.aab (87.6 MB, signed with the usual key).
+1. Open play.google.com/console > Fhemt > Test and release > Testing > Internal testing.
+2. Click "Create new release".
+3. Under "App bundles", click Upload and choose the file above. Wait until it shows "1.4.1 (19)".
+4. Release name: 1.4.1 (19). Release notes (en-US): "Test build: new navigation, study plan, new lessons. Videos off."
+5. Click Next (or Save), then Review release. Warnings are OK; errors are not (send me a screenshot).
+6. Click "Start rollout to Internal testing" and confirm.
+7. On the phone, wait 5-30 minutes, open the Play Store > Fhemt > Update. Then do the checks below.
+Do NOT touch Production in Play Console. That comes later, step by step (PRODUCTION_SWITCHES.md).
+
 Before you start: Play Store > Fhemt > the version line under "About this app" says **1.4.1 (19)**.
 
 | # | Do this | You should see |
