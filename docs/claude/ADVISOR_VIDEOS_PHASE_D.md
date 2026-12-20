@@ -156,5 +156,15 @@ NOTIF_RUNBOOK.md (A7b), STATE.md. Deleted: lib/features/shop/shop_page.dart.
    and nothing reaches the CDN. It fetches only from `files.kampus-link.com` (+ the new domain when a build sets
    `--dart-define=FHEMT_CDN_HOST=<host>`); any other host = refused (urlFor throws, head prefetch does nothing). Tests added.
 4. **Captions: Arabic only** (`cc.ar`; other languages ignored, no French fallback).
-5. **Full suite:** waits for the lead's "go suite" (laptop busy with a brain re-sim). Results go in section 10.
+5. **Full suite:** run 20 Dec after the lead's "go suite"; results in section 10.
 6. **XP Shop removal:** founder yes 20 Dec ("Yes, remove it"). Stays removed as in 32a1cf9; wallet, streaks and equipped themes kept.
+
+## 10. Full test suite (20 Dec, after the fixes)
+
+`flutter test -j 1`, whole repo, one run, 43 min on the laptop: **1428 pass, 1 skipped, 1 fail.**
+- All 5 video test files pass (cache incl. the new token / host test, catalog incl. the factory-names test, policy,
+  pool, recommender). Nothing red comes from the videos or the XP Shop removal.
+- The 1 red is older and not ours: test/onboarding_test.dart "the sign-in link opens the sign-in screen, Back
+  returns" (the Back button tap is covered by a text). docs/claude/NAV_V2.md already notes it: fails only in this
+  local checkout (local .env / untracked files), passes on a clean copy of the branch. Fails the same alone.
+- home_daily5 goldens: not red in this run (the known stale pictures are remade after the founder's phone check).
