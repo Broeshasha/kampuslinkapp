@@ -85,6 +85,11 @@ bool videoCheckDue({required int? lastOkMs, required int? lastTryMs, required in
 class VideoSwitch extends Notifier<bool> {
   Timer? _timer;
 
+  /// Done when the first read of the switch (this app run) has finished. The
+  /// catalogs wait for it, so "off" means NO catalog reads (founder 20 Dec).
+  Future<void> get firstCheck => _first.future;
+  final _first = Completer<void>();
+
   SharedPreferences get _prefs => ref.read(sharedPrefsProvider);
 
   @override
@@ -118,6 +123,7 @@ class VideoSwitch extends Notifier<bool> {
         appLog.warn('video switch: $e');
       }
     }
+    if (!_first.isCompleted) _first.complete();
     // while the app stays open: check again later
     if (ref.mounted) _timer = Timer(videoRetryAfter, check);
   }
@@ -142,7 +148,11 @@ class VideoLibraryController extends AsyncNotifier<VideoLibrary> {
     final modules = ref.watch(visibleModuleIdsProvider);
     if (modules.isEmpty) return VideoLibrary.empty;
     final lib = _cached(modules);
-    Future.microtask(() => refresh(modules));
+    Future.microtask(() async {
+      // read the switch first: "off" (or off now) = no catalog reads at all
+      await ref.read(videoSwitchProvider.notifier).firstCheck;
+      if (ref.mounted && ref.read(videoSwitchProvider)) await refresh(modules);
+    });
     return lib;
   }
 
