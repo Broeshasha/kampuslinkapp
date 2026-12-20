@@ -31,6 +31,7 @@ on:
 
 permissions:
   contents: write  # only to commit sent.json to the telegram-state branch
+  actions: read    # alert.py --once-per-day reads this job's runs
 
 concurrency:
   group: telegram-post
@@ -93,4 +94,5 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
-        run: python tools/autopilot/alert.py "A Telegram channel run failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Nothing broken was posted; the next run in 15 min tries again."
+          GH_TOKEN: ${{ github.token }}  # once-per-day check (reads this job's runs)
+        run: python tools/autopilot/alert.py --once-per-day "A Telegram channel run failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Nothing broken was posted; the next run in 15 min tries again."
