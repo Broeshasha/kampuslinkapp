@@ -114,3 +114,47 @@ router.dart, module_page.dart, home_v2_view.dart, fhemt_home_page.dart, brain_se
 shop_providers.dart + kampus_api.dart + analytics.dart (shop buy/equip removed), no_hard_coded_colours_test.dart,
 NOTIF_RUNBOOK.md (A7b), STATE.md. Deleted: lib/features/shop/shop_page.dart.
 
+
+## 9. Fixes after review (advisor 20 Dec)
+
+1. **One catalog format:** docs/claude/VIDEO_CATALOG_SCHEMA.md (files and paths, config.json, every field, kinds
+   chapter / skill / mistake, mc, paths relative to files.kampus-link.com only, sizes, hash, qa, captions, events).
+   The copy into the factory repo WAITS: the factory is on hold (founder, 20 Dec). Nothing is written there (a first
+   local copy was removed again). When the factory restarts: copy this file to its `docs/`. App parser: also accepts `key` (= skill) and `misconception_ids` (first id = mc); a row with
+   `qa.status` other than `pass` is hidden; id = 1-48 chars `A-Z a-z 0-9 _ -`.
+2. **TEST1 from the factory:** tools/video/make_test_catalog.py now reads C:\fhemt-video-factory\test1 (job + script +
+   timings) and the ARABIC mp4s. Output C:\kampuslink-content\_cdn_out\v2\video\_test\TEST1 (gitignored): 10 module files
+   (also_modules included), 9 videos, real Arabic captions (one cue per scene, from caption_ar + the rendered timings),
+   sizes + sha256. No 480p file (~0.3 Mbit/s already): no `sd`, the phone streams 720.mp4. No `qa` (test set).
+
+   | Video | Kind | Module(s) | Chapter | Skill / misconception |
+   |---|---|---|---|---|
+   | CH-3002-02 | chapter | 3002, 3012 | 2 | - |
+   | CH-3003-01 | chapter | 3003, 3013 | 1 | - |
+   | CH-3005-09 | chapter | 3005 | 9 | - |
+   | KEY-3006-PH-FREE-05 | skill | 3006 | 7 | PH-FREE-05 |
+   | KEY-3011-S-IMM-09 | skill | 3011 | 5 | S-IMM-09 |
+   | KEY-3015-M-EXP-07 | skill | 3015 | 2 | M-EXP-07 |
+   | MIST-3008-MC-AR-083 | mistake | 3008 | 3 | **MC-AR-083** (real: misconceptions/ar.json + ar/ladder.json) |
+   | MKT-14-CHAT-MC-SVT-002 | mistake | 3011 | 1 | **MC-SVT-002** (real: misconceptions/svt.json + svt/ladder.json) |
+   | MKT-21-QUIZ-MC-TECH-1038 | mistake | 3016 | 6 | MC-TECH-1038: NOT in any brain file (technology has no brain): it shows in Reels only when the brain is on and never as "Watch why". |
+
+   The two testable "Watch why" videos use the real ids MC-AR-083 and MC-SVT-002 (the factory already made them for
+   those ids, so the content matches). All skill keys are real (found in the brain bac_frequency files).
+   Content note for a human check: MKT-14's captions include "45 سؤالا في فهرسنا" (45 questions in our index), a count;
+   please confirm it is true (minors rule: no fake counts).
+
+   **Founder upload line (PowerShell, one line, nothing secret to type; wrangler is already logged in):**
+   ```powershell
+   cd C:\kampuslink\backend\workers\kl-brain; $root='C:\kampuslink-content\_cdn_out\'; Get-ChildItem -Recurse -File "$root\v2\video\_test\TEST1" | ForEach-Object { $key = $_.FullName.Substring($root.Length).Replace('\','/'); $type = @{'.mp4'='video/mp4'; '.vtt'='text/vtt; charset=utf-8'; '.json'='application/json'}[$_.Extension]; Write-Host $key; npx wrangler r2 object put "kampuslink-uploads/$key" --file $_.FullName --content-type $type --remote }
+   ```
+   (28 files: 10 catalogs + 9 mp4 + 9 vtt.) Then the test build with `--dart-define=FHEMT_VIDEO_PATH=v2/video/_test/TEST1`.
+   The phone test list in section 6 still holds, with these modules: chapter tiles in 3002/3012 ch 2, 3003/3013 ch 1,
+   3005 ch 9; "Watch why" in an Arabic (3008) or SVT (3011) brain session after a wrong answer with that mix-up.
+3. **Proxy safety:** still 127.0.0.1 on a random port; now every address is `/v/<token>?p=<path>` with a 32-hex token
+   made by `Random.secure()` at each app start; wrong / missing token, other path, bad `p` or other method = **403**,
+   and nothing reaches the CDN. It fetches only from `files.kampus-link.com` (+ the new domain when a build sets
+   `--dart-define=FHEMT_CDN_HOST=<host>`); any other host = refused (urlFor throws, head prefetch does nothing). Tests added.
+4. **Captions: Arabic only** (`cc.ar`; other languages ignored, no French fallback).
+5. **Full suite:** waits for the lead's "go suite" (laptop busy with a brain re-sim). Results go in section 10.
+6. **XP Shop removal:** founder yes 20 Dec ("Yes, remove it"). Stays removed as in 32a1cf9; wallet, streaks and equipped themes kept.

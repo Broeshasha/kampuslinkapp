@@ -52,6 +52,20 @@ void main() {
       expect([for (final v in c.videos) v.id], ['ok1', 'm1']);
     });
 
+    test('factory names: "key" = skill, misconception_ids[0] = mc; qa review = hidden; Arabic captions only', () {
+      final c = VideoCatalog.parse(3011, catalog([
+        {...okVideo, 'id': 'KEY-3011-S-IMM-09', 'kind': 'skill', 'skill': null, 'key': 'S-IMM-09', 'cc': {'fr': 'v2/x/fr.vtt'}},
+        {...okVideo, 'id': 'MKT-14', 'kind': 'mistake', 'misconception_ids': ['MC-SVT-002', 'MC-SVT-003']},
+        {...okVideo, 'id': 'q1', 'qa': {'status': 'review'}},
+        {...okVideo, 'id': 'q2', 'qa': {'status': 'pass'}},
+        {...okVideo, 'id': 'bad id with spaces'},
+      ]));
+      expect([for (final v in c.videos) v.id], ['KEY-3011-S-IMM-09', 'MKT-14', 'q2']);
+      expect(c.videos[0].skill, 'S-IMM-09');
+      expect(c.videos[0].captionPath('fr'), isNull); // French captions are never used
+      expect(c.videos[1].misconception, 'MC-SVT-002');
+    });
+
     test('unreadable = no videos', () {
       expect(VideoCatalog.parse(1, 'not json').videos, isEmpty);
       expect(VideoCatalog.parse(1, '{"videos": 3}').videos, isEmpty);

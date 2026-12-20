@@ -41,6 +41,14 @@ class FakeCdn {
 
 Uint8List bytes(int n) => Uint8List.fromList([for (var i = 0; i < n; i++) i % 251]);
 
+Future<int> status(Uri url) async {
+  final c = HttpClient();
+  final rs = await (await c.getUrl(url)).close();
+  await rs.drain<void>();
+  c.close();
+  return rs.statusCode;
+}
+
 Future<List<int>> get(Uri url, {String? range}) async {
   final c = HttpClient();
   final rq = await c.getUrl(url);
@@ -65,7 +73,7 @@ void main() {
     cdn = FakeCdn({'v/a.mp4': bytes(300000), 'v/b.mp4': bytes(200000), 'v/c.mp4': bytes(200000)});
     final base = await cdn.start();
     budget = 10 * 1024 * 1024;
-    cache = VideoCache(budget: () => budget, dir: () async => dir, remoteBase: base);
+    cache = VideoCache(budget: () => budget, dir: () async => dir, remoteBase: base, allowedHosts: {'127.0.0.1'});
   });
 
   tearDown(() async {
@@ -142,5 +150,27 @@ void main() {
     expect(await cache.sizeBytes(), 0);
     expect(() => cache.urlFor('../x'), throwsArgumentError);
     expect(() => cache.urlFor('https://evil/x'), throwsArgumentError);
+  });
+
+  test('safety: random token per launch; wrong / missing token = 403; nothing for other hosts', () async {
+    final url = await cache.urlFor('v/a.mp4');
+    expect(url.path, '/v/${cache.token}');
+    expect(cache.token, matches(RegExp(r'^[0-9a-f]{32}$')));
+    final other = VideoCache(budget: () => 0, remoteBase: 'http://127.0.0.1:1/', allowedHosts: {'127.0.0.1'});
+    expect(other.token, isNot(cache.token));
+    await other.close();
+    final sent = cdn.requests;
+    expect(await status(url.replace(path: '/v/0123456789abcdef0123456789abcdef')), 403);
+    expect(await status(url.replace(path: '/v')), 403);
+    expect(await status(url.replace(path: '/x/${cache.token}')), 403);
+    expect(await status(url.replace(queryParameters: {'p': '../etc/passwd'})), 403);
+    expect(cdn.requests, sent); // nothing reached the CDN
+    expect(await status(url), 200);
+    // the real app only fetches from files.kampus-link.com (+ FHEMT_CDN_HOST)
+    final prod = VideoCache(budget: () => 0, remoteBase: 'https://evil.example/', dir: () async => dir);
+    expect(() => prod.urlFor('v/a.mp4'), throwsArgumentError);
+    await prod.prefetchHead('v/a.mp4', 1000); // silently nothing
+    await prod.close();
+    expect(videoCdnHosts, contains('files.kampus-link.com'));
   });
 }

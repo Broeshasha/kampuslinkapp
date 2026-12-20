@@ -21,15 +21,26 @@ import 'video_policy.dart';
 /// `.part` file. Least recently used files go first when the folder is over
 /// [budget] (200 MB, 100 MB on a nearly full phone). Streaming only: the
 /// student never gets a "download".
+///
+/// Safety (advisor 20 Dec): bound to 127.0.0.1 on a random port; every
+/// address carries a random token made at each app start (`/v/<token>?p=…`),
+/// anything else gets 403; it only ever fetches from our CDN host(s)
+/// ([videoCdnHosts]).
 class VideoCache {
   VideoCache({
     required this.budget,
     Future<Directory> Function()? dir,
     String? remoteBase,
     HttpClient? client,
+    Set<String>? allowedHosts,
   }) : _dirOf = dir ?? _defaultDir,
        _remote = remoteBase ?? cdnBaseUrl,
+       _hosts = allowedHosts ?? videoCdnHosts,
        _client = client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 15));
+
+  /// The per-launch secret in every proxy address (32 hex characters).
+  final String token = _newToken();
+  final Set<String> _hosts;
 
   /// Bytes the folder may use (read each time: free space can change).
   final int Function() budget;
@@ -49,6 +60,18 @@ class VideoCache {
 
   static Future<Directory> _defaultDir() async =>
       Directory('${(await getApplicationCacheDirectory()).path}${Platform.pathSeparator}video');
+
+  static String _newToken() {
+    final r = math.Random.secure();
+    return [for (var i = 0; i < 16; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+  }
+
+  /// The CDN address of [cdnPath], or null when it is not on an allowed host.
+  Uri? _remoteOf(String cdnPath) {
+    final u = Uri.tryParse('$_remote$cdnPath');
+    if (u == null || !(u.scheme == 'https' || u.scheme == 'http') || !_hosts.contains(u.host)) return null;
+    return u;
+  }
 
   static String nameOf(String cdnPath) => sha1.convert(utf8.encode(cdnPath)).toString().substring(0, 24);
 
@@ -76,12 +99,14 @@ class VideoCache {
   /// proxy cannot start: streaming still works, only without the cache).
   Future<Uri> urlFor(String cdnPath) async {
     if (!safePath(cdnPath)) throw ArgumentError.value(cdnPath, 'cdnPath');
+    final remote = _remoteOf(cdnPath);
+    if (remote == null) throw ArgumentError.value(cdnPath, 'cdnPath', 'not on our CDN');
     try {
       final s = await _start();
-      return Uri(scheme: 'http', host: '127.0.0.1', port: s.port, path: '/v', queryParameters: {'p': cdnPath});
+      return Uri(scheme: 'http', host: '127.0.0.1', port: s.port, path: '/v/$token', queryParameters: {'p': cdnPath});
     } catch (e) {
       appLog.warn('video cache: no proxy ($e)');
-      return Uri.parse('$_remote$cdnPath');
+      return remote;
     }
   }
 
@@ -90,8 +115,13 @@ class VideoCache {
   Future<void> _handle(HttpRequest req) async {
     final res = req.response;
     final p = req.uri.queryParameters['p'];
-    if (req.uri.path != '/v' || p == null || !safePath(p) || (req.method != 'GET' && req.method != 'HEAD')) {
-      res.statusCode = HttpStatus.notFound;
+    final ok = req.uri.path == '/v/$token' &&
+        p != null &&
+        safePath(p) &&
+        _remoteOf(p) != null &&
+        (req.method == 'GET' || req.method == 'HEAD');
+    if (!ok) {
+      res.statusCode = HttpStatus.forbidden;
       await res.close();
       return;
     }
@@ -154,7 +184,7 @@ class VideoCache {
     }
 
     final netStart = start < prefix ? prefix : start;
-    final rq = await _client.getUrl(Uri.parse('$_remote$p'));
+    final rq = await _client.getUrl(_remoteOf(p)!);
     rq.headers.set(HttpHeaders.rangeHeader, 'bytes=$netStart-${wantEnd ?? ''}');
     final rs = await rq.close();
     var skip = 0;
@@ -248,6 +278,8 @@ class VideoCache {
   /// The first [bytes] of [cdnPath] onto the disk (2nd-3rd next video).
   Future<void> prefetchHead(String cdnPath, int bytes) async {
     if (bytes <= 0 || !safePath(cdnPath)) return;
+    final remote = _remoteOf(cdnPath);
+    if (remote == null) return;
     final name = nameOf(cdnPath);
     if (_writing.contains(name)) return;
     final dir = await _folder();
@@ -263,7 +295,7 @@ class VideoCache {
     if (prefix >= bytes) return;
     _writing.add(name);
     try {
-      final rq = await _client.getUrl(Uri.parse('$_remote$cdnPath'));
+      final rq = await _client.getUrl(remote);
       rq.headers.set(HttpHeaders.rangeHeader, 'bytes=$prefix-${bytes - 1}');
       final rs = await rq.close();
       int? total;
@@ -393,6 +425,13 @@ class VideoCache {
     } catch (_) {}
   }
 }
+
+/// The only hosts the proxy fetches from: files.kampus-link.com, plus the new
+/// domain when a build sets `--dart-define=FHEMT_CDN_HOST=<host>`.
+final Set<String> videoCdnHosts = {
+  Uri.parse(cdnBaseUrl).host,
+  if (const String.fromEnvironment('FHEMT_CDN_HOST') case final h when h.isNotEmpty) h,
+};
 
 /// "bytes=10-" -> (10, null); "bytes=10-99" -> (10, 99); anything else
 /// (no header, a suffix range "bytes=-500", several ranges) -> null = all.

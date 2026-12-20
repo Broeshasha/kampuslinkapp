@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 /// Videos (phase D, founder 19 Dec). One catalog file per module on the CDN:
-/// `v2/video/<module id>.json` (see docs/claude/ADVISOR_VIDEOS_PHASE_D.md for
-/// the full format). Streaming only: nothing here is a download.
+/// `v2/video/<module id>.json`. THE format: docs/claude/VIDEO_CATALOG_SCHEMA.md
+/// (shared with the video factory). Streaming only: nothing here is a download.
 ///
 /// {"v":1, "module":3013, "videos":[{"id":"chem-c1-redox", "kind":"chapter",
 ///   "chapter":1, "skill":"chem.c1.s2", "mc":null, "style":"board",
@@ -75,22 +75,25 @@ class VideoItem {
   /// The path to stream ([lite] = 480p when there is one).
   String path({required bool lite}) => lite && sd != null ? sd! : hd;
 
-  /// Captions in [lang], else Arabic, else French, else any.
-  String? captionPath(String lang) =>
-      captions[lang] ?? captions['ar'] ?? captions['fr'] ?? (captions.isEmpty ? null : captions.values.first);
+  /// Captions: Arabic only (advisor 20 Dec), whatever the app language.
+  String? captionPath(String lang) => captions['ar'];
 
   static VideoItem? fromJson(Object? v, int moduleId) {
     if (v is! Map) return null;
     final id = v['id'];
     final kind = VideoKind.byName(v['kind']);
     final hd = v['hd'];
-    if (id is! String || id.isEmpty || id.length > 64 || kind == null || hd is! String || !_safePath(hd)) {
+    if (id is! String || !_idOk.hasMatch(id) || kind == null || hd is! String || !_safePath(hd)) {
       return null;
     }
+    // QA: a row marked for review is never shown (no qa = test set, shown)
+    final qa = v['qa'];
+    if (qa is Map && qa['status'] != null && qa['status'] != 'pass') return null;
     final sd = v['sd'] is String && _safePath(v['sd'] as String) ? v['sd'] as String : null;
     final poster = v['poster'] is String && _safePath(v['poster'] as String) ? v['poster'] as String : null;
-    final skill = v['skill'] is String && (v['skill'] as String).isNotEmpty ? v['skill'] as String : null;
-    final mc = v['mc'] is String && (v['mc'] as String).isNotEmpty ? v['mc'] as String : null;
+    final skill = _str(v['skill']) ?? _str(v['key']); // "key" = the factory's name
+    final ids = v['misconception_ids'];
+    final mc = _str(v['mc']) ?? (ids is List && ids.isNotEmpty ? _str(ids.first) : null);
     if (kind == VideoKind.mistake && mc == null) return null;
     final ch = v['chapter'];
     return VideoItem(
@@ -130,6 +133,10 @@ class VideoItem {
     'cc': captions,
   };
 }
+
+final _idOk = RegExp(r'^[A-Za-z0-9_-]{1,48}$');
+
+String? _str(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
 
 Map<String, String> _strings(Object? v) => v is Map
     ? {

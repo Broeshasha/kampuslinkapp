@@ -1,87 +1,123 @@
-"""TEST1: a test video catalog from 9 local mp4 files (phase D, until the real catalog is published).
+"""TEST1: the test video catalog from the video factory output (phase D, until the real catalog is published).
 
-Usage (PowerShell):
-  python tools/video/make_test_catalog.py --videos C:\\path\\to\\9_mp4_files --module 3013 [--module 3012 ...]
-         [--skill chem.c1.s1] [--mc chem_mc_1]
+Reads C:\\fhemt-video-factory\\test1 (scripts/<id>.json = job + script, out/<id>.ar.mp4 + out/<id>.ar.json = timings)
+and writes, in the ONE format of docs/claude/VIDEO_CATALOG_SCHEMA.md:
+  C:\\kampuslink-content\\_cdn_out\\v2\\video\\_test\\TEST1\\<module>.json   (one per module, also_modules included)
+  ...\\TEST1\\f\\<id>\\720.mp4   (the ARABIC mp4)   ...\\TEST1\\f\\<id>\\ar.vtt   (from the script's caption_ar + scene times)
+Kinds: chapter -> chapter, key_idea -> skill (job.skill), mistake / mkt_* with a misconception -> mistake.
+Misconception ids are checked against the brain files (v2/brain/misconceptions/*.json); a missing one is reported.
+No 480p file (the test files are ~0.3 Mbit/s already): the catalog has no "sd", the phone streams 720.mp4.
+No "qa" field (test set: shown without QA). Nothing is uploaded: the founder runs the printed line.
 
-Writes C:\\kampuslink-content\\_cdn_out\\v2\\video\\_test\\TEST1\\ :
-  <module>.json            one catalog per module (the 9 videos spread over the modules)
-  f/t1-<n>/720.mp4 (+ 480.mp4 = the same file unless a "<name>_480.mp4" sits next to it)
-  f/t1-<n>/ar.vtt          a 2-line test caption (so captions can be checked on the phone)
-Kinds: videos 1-3 = chapter videos (chapters 1, 2, 3), 4-7 = skill videos, 8-9 = mistake videos (--mc).
-The test build reads them with --dart-define=FHEMT_VIDEO_PATH=v2/video/_test/TEST1
-Upload: the printed wrangler loop (founder, bucket kampuslink-uploads). Nothing here uploads by itself.
+Usage: python tools/video/make_test_catalog.py [--factory C:\\fhemt-video-factory\\test1] [--out C:\\kampuslink-content\\_cdn_out]
 """
 import argparse
+import hashlib
 import json
+import re
 import shutil
 from pathlib import Path
 
-OUT = Path(r"C:\kampuslink-content\_cdn_out")
 BASE = "v2/video/_test/TEST1"
-STYLES = ["board", "animation", "experiment"]
+KINDS = {"chapter": "chapter", "key_idea": "skill", "skill": "skill", "mistake": "mistake"}
 
 
-def build(videos: list[Path], modules: list[int], skill: str | None, mc: str | None, out: Path = OUT) -> dict[int, dict]:
-    if len(videos) < 1:
-        raise SystemExit("no mp4 files found")
-    cats: dict[int, dict] = {m: {"v": 1, "module": m, "videos": []} for m in modules}
-    for i, src in enumerate(sorted(videos)[:9], start=1):
-        vid = f"t1-{i}"
-        m = modules[(i - 1) % len(modules)]
+def vtt_time(s: float) -> str:
+    m, sec = divmod(max(0.0, s), 60)
+    return f"{int(m):02d}:{sec:06.3f}"
+
+
+def make_vtt(script: dict, timing: dict) -> str:
+    """One cue per scene: hook, scenes..., (end card has no caption). Times from the rendered file."""
+    parts = [script.get("hook") or {}] + list(script.get("scenes") or [])
+    cues = ["WEBVTT", ""]
+    for i, scene in enumerate(parts):
+        if i >= len(timing.get("scenes", [])):
+            break
+        text = (scene.get("caption_ar") or "").strip()
+        if not text:
+            continue
+        t = timing["scenes"][i]
+        cues += [f"{vtt_time(t['start'])} --> {vtt_time(t['start'] + t['dur'])}", text, ""]
+    return "\n".join(cues)
+
+
+def known_misconceptions(brain: Path) -> set[str]:
+    ids: set[str] = set()
+    for f in (brain / "misconceptions").glob("*.json"):
+        ids |= set(re.findall(r'"(MC-[A-Z]+-\d+)"', f.read_text(encoding="utf-8")))
+    return ids
+
+
+def build(factory: Path, out: Path, brain: Path) -> tuple[dict[int, dict], list[str]]:
+    known = known_misconceptions(brain)
+    notes: list[str] = []
+    cats: dict[int, dict] = {}
+    order = json.loads((factory / "ids.json").read_text(encoding="utf-8"))
+    for vid in order:
+        doc = json.loads((factory / "scripts" / f"{vid}.json").read_text(encoding="utf-8"))
+        job, script = doc["job"], doc["script"]
+        timing = json.loads((factory / "out" / f"{vid}.ar.json").read_text(encoding="utf-8"))
+        mp4 = factory / "out" / f"{vid}.ar.mp4"
+        mc = job.get("misconception")
+        kind = KINDS.get(job["kind"]) or ("mistake" if mc else None)
+        if kind is None:
+            notes.append(f"{vid}: kind {job['kind']} skipped")
+            continue
+        if mc and mc not in known:
+            notes.append(f"{vid}: misconception {mc} is NOT in the brain files (Watch why can never show it)")
         folder = out / BASE / "f" / vid
         folder.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, folder / "720.mp4")
-        lite = src.with_name(src.stem + "_480.mp4")
-        shutil.copyfile(lite if lite.exists() else src, folder / "480.mp4")
-        (folder / "ar.vtt").write_text(
-            "WEBVTT\n\n00:00.000 --> 00:04.000\nفيديو تجريبي رقم %d\n\n00:04.000 --> 00:08.000\nTEST1 video %d\n" % (i, i),
-            encoding="utf-8",
-        )
-        kind = "chapter" if i <= 3 else ("skill" if i <= 7 else "mistake")
+        shutil.copyfile(mp4, folder / "720.mp4")
+        (folder / "ar.vtt").write_text(make_vtt(script, timing), encoding="utf-8")
+        ch = re.search(r"(\d+)", str(job.get("chapter") or ""))
+        bac = job.get("bac_count")
         row = {
             "id": vid,
             "kind": kind,
-            "style": STYLES[i % len(STYLES)],
-            "title": {"ar": f"فيديو تجريبي {i}", "fr": f"Vidéo test {i}", "en": f"Test video {i}"},
-            "dur": 30,
-            "bac": round(1 - i / 10, 2),
+            "chapter": int(ch.group(1)) if ch else None,
+            "skill": job.get("skill"),
+            "mc": mc if kind == "mistake" else None,
+            "style": (script.get("styles") or [""])[0],
+            "title": {k: v for k, v in (script.get("title") or {}).items() if k in ("ar", "fr", "en") and v},
+            "dur": round(timing["seconds"]),
+            "bac": round(min(1.0, bac / 15), 2) if isinstance(bac, (int, float)) else 0,
             "hd": f"{BASE}/f/{vid}/720.mp4",
-            "sd": f"{BASE}/f/{vid}/480.mp4",
             "cc": {"ar": f"{BASE}/f/{vid}/ar.vtt"},
+            "sizes": {"hd": mp4.stat().st_size},
+            "hash": {"hd": hashlib.sha256(mp4.read_bytes()).hexdigest()},
         }
-        if kind == "chapter":
-            row["chapter"] = i
-        else:
-            row["chapter"] = 1
-        if skill:
-            row["skill"] = skill
-        if kind == "mistake":
-            row["mc"] = mc or "test_mc"
-        cats[m]["videos"].append(row)
+        row = {k: v for k, v in row.items() if v is not None}
+        modules = [int(job["module"])] + [int(m) for m in (job.get("also_modules") or [])]
+        for m in modules:
+            cats.setdefault(m, {"v": 1, "module": m, "videos": []})["videos"].append(row)
+    (out / BASE).mkdir(parents=True, exist_ok=True)
     for m, c in cats.items():
-        (out / BASE).mkdir(parents=True, exist_ok=True)
         (out / BASE / f"{m}.json").write_text(json.dumps(c, ensure_ascii=False, indent=1), encoding="utf-8")
-    return cats
+    return cats, notes
+
+
+UPLOAD = (
+    "cd C:\\kampuslink\\backend\\workers\\kl-brain; $root='C:\\kampuslink-content\\_cdn_out\\'; "
+    "Get-ChildItem -Recurse -File \"$root\\v2\\video\\_test\\TEST1\" | ForEach-Object { "
+    "$key = $_.FullName.Substring($root.Length).Replace('\\','/'); "
+    "$type = @{'.mp4'='video/mp4'; '.vtt'='text/vtt; charset=utf-8'; '.json'='application/json'}[$_.Extension]; "
+    "Write-Host $key; npx wrangler r2 object put \"kampuslink-uploads/$key\" --file $_.FullName --content-type $type --remote }"
+)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--videos", required=True, type=Path)
-    ap.add_argument("--module", type=int, action="append", required=True)
-    ap.add_argument("--skill")
-    ap.add_argument("--mc")
+    ap.add_argument("--factory", type=Path, default=Path(r"C:\fhemt-video-factory\test1"))
+    ap.add_argument("--out", type=Path, default=Path(r"C:\kampuslink-content\_cdn_out"))
+    ap.add_argument("--brain", type=Path, default=Path(r"C:\kampuslink-content\_cdn_out\v2\brain"))
     a = ap.parse_args()
-    files = [p for p in a.videos.glob("*.mp4") if not p.stem.endswith("_480")]
-    cats = build(files, a.module, a.skill, a.mc)
-    print("written:", {m: len(c["videos"]) for m, c in cats.items()})
-    print("Upload (founder, PowerShell, one line):")
-    print(
-        "cd C:\\kampuslink\\backend\\workers\\kl-brain; $root='C:\\kampuslink-content\\_cdn_out\\'; "
-        "Get-ChildItem -Recurse -File \"$root\\v2\\video\\_test\\TEST1\" | ForEach-Object { "
-        "$key = $_.FullName.Substring($root.Length).Replace('\\','/'); Write-Host $key; "
-        "npx wrangler r2 object put \"kampuslink-uploads/$key\" --file $_.FullName --remote }"
-    )
+    cats, notes = build(a.factory, a.out, a.brain)
+    for m, c in sorted(cats.items()):
+        print(m, [f"{v['id']} ({v['kind']})" for v in c["videos"]])
+    for n in notes:
+        print("NOTE:", n)
+    print("\nUpload (founder, PowerShell, one line):\n" + UPLOAD)
 
 
 if __name__ == "__main__":
