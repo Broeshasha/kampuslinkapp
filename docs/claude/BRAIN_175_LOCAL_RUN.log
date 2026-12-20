@@ -1,0 +1,22 @@
+NOTICE:  database "tb175" does not exist, skipping
+== shim: 2 notif tables
+-- 176 before 175 (must FAIL)
+ERROR:  BRAIN NOTIF STATS TEST: 175 has not run (or was rolled back)
+-- 175
+ t            | f                 | t
+-- 175 again
+ t            | f                 | t
+-- 176
+TEST_BRAIN_NOTIF_STATS.sql:51: ERROR:  BRAIN NOTIF STATS TEST: ALL 4 PASSED (rolled back on purpose)
+-- 176 again
+TEST_BRAIN_NOTIF_STATS.sql:51: ERROR:  BRAIN NOTIF STATS TEST: ALL 4 PASSED (rolled back on purpose)
+-- 175 rollback x2
+ f
+ f
+-- 176 after rollback (must FAIL)
+ERROR:  BRAIN NOTIF STATS TEST: 175 has not run (or was rolled back)
+-- 175 after rollback
+ t            | f                 | t
+-- 176
+TEST_BRAIN_NOTIF_STATS.sql:51: ERROR:  BRAIN NOTIF STATS TEST: ALL 4 PASSED (rolled back on purpose)
+== send log empty at the end (test rolled back): 0

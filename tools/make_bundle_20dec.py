@@ -118,7 +118,8 @@ def main():
     stat = run("git", "diff", "--stat", deployed, "HEAD", "--", "backend/workers/kl-push")
     c = read(os.path.join(DOCS, "BUNDLE_20DEC_KLPUSH.md"))
     c += "\n\n## The deploy note written with the fixes (ADVISOR_KLPUSH_DEPLOY.md)\n\n" + read(os.path.join(DOCS, "ADVISOR_KLPUSH_DEPLOY.md"))
-    c += f"\n\n## Code diff since the deployed commit {deployed} (tests left out)\n```\n{stat.rstrip()}\n```\n```diff\n{diff.rstrip()}\n```\n"
+    c += f"\n\n## Code diff since the deployed code (tests left out)\nThe 16 Dec deploy (Cloudflare version 98c6a2a4, GitHub run 49797810912) ran on commit 788da47; the last kl-push change before it is {deployed}, and kl-push is identical between the two.\n"
+    c += f"\n## Diff {deployed}..HEAD\n```\n{stat.rstrip()}\n```\n```diff\n{diff.rstrip()}\n```\n"
     parts.append(section("c) The ONE kl-push deploy", c))
 
     parts.append(section("d) PR #3: brain_nightly.yml on main (full diff)",
