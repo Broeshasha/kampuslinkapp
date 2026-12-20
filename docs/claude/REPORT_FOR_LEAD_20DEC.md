@@ -129,7 +129,7 @@ for students), fixes 3-6 and the hint-minute rule.
 2. D: after the advisor's OK, merge app PR #3 and #4 and kampus-site PR #2.
 3. E: nightly dry run.
 4. G: the website build command + the list of Workers and crons.
-5. Yes/no on the XP Shop.
+5. ~~Yes/no on the XP Shop~~: YES, remove it (founder 20 Dec; already removed in 32a1cf9).
 6. Check the end date of the GitHub dispatch token.
 7. Upload TEST1 videos (the line comes from the videos session).
 
