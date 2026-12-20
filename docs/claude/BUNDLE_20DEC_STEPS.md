@@ -28,7 +28,7 @@ You should see: `job_can_call = true | students_can_call = false | ready = true`
 **Step 6.** New query: `176_TEST_BRAIN_NOTIF_STATS.sql`
 You should see the red line: "BRAIN NOTIF STATS TEST: ALL 4 PASSED (rolled back on purpose)"
 
-**Step 7.** New query: `181_AUTOPILOT_ALERT_RELEASE.sql`
+**Step 7.** New query: `181_AUTOPILOT_ALERT_RELEASE.sql` (advisor-approved exception to "no row deletes": it only lets kl-push remove TODAY's alert mark of one key)
 You should see: `release_fn = true | students_blocked = true | ready = true`
 
 **Step 8.** New query: `182_TEST_AUTOPILOT_ALERT_RELEASE.sql`
@@ -39,10 +39,13 @@ You should see the red line: "ALERT RELEASE TEST: ALL 4 PASSED (rolled back on p
 **Step 9.** Run these, one at a time:
 ```powershell
 cd C:\kampuslink
+git branch --show-current
 git pull
 cd backend\workers\kl-push
 npx wrangler deploy --config wrangler.toml
 ```
+The 2nd line (`git branch --show-current`) MUST print `feat/phase2-design` (where the kl-push code is). If it prints
+anything else: STOP, run nothing more, send Claude what it printed.
 You should see: `Uploaded kl-push`, then `Deployed kl-push triggers` with `*/5 * * * *` and `10 23 * * *`.
 - If it names another Worker: STOP and send Claude the output.
 - If it asks to do anything "on your behalf": answer **no**.

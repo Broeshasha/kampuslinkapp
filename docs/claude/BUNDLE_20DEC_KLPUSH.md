@@ -47,11 +47,12 @@ The kl-push code on `feat/phase2-design` compared with the code deployed on 16 D
 2. PowerShell:
    ```powershell
    cd C:\kampuslink
+   git branch --show-current
    git pull
    cd backend\workers\kl-push
    npx wrangler deploy --config wrangler.toml
    ```
-3. The output MUST say `Uploaded kl-push` and `Deployed kl-push triggers` with `*/5 * * * *` and `10 23 * * *`. If
+3. `git branch --show-current` MUST print `feat/phase2-design`; anything else: STOP. The deploy output MUST say `Uploaded kl-push` and `Deployed kl-push triggers` with `*/5 * * * *` and `10 23 * * *`. If
    it names any other Worker, stop and send Claude the output.
 4. If wrangler asks to do something "on your behalf" (create or bind something), answer **no**.
 5. Undo: Cloudflare → Workers → kl-push → Deployments → the version from 16 Dec, by its **exact version ID**
