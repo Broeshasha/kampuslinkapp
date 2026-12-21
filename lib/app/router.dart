@@ -297,7 +297,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/home',
-                // p2_home_v2 (founder-only until launch): the new Home
+                // p2_home_v2 (true for everyone since SQL 117, 4 Dec): the new Home
                 builder: (_, _) => Consumer(
                   builder: (_, ref, _) => ref.watch(phase2FlagsProvider).homeV2
                       ? const FhemtHomePage()

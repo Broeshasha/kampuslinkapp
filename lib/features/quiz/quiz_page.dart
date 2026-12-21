@@ -23,6 +23,7 @@ import '../../ui/max_width.dart';
 import '../../ui/states.dart';
 import '../cases/report_sheet.dart';
 import '../home/study_activity.dart';
+import '../../ui/fhemt/leave_guard.dart';
 
 /// Lesson quiz: one question per screen, instant feedback + explanation,
 /// progress bar, results with score and confetti. Resumes where it was
@@ -156,7 +157,15 @@ class _QuizPageState extends ConsumerState<QuizPage> {
         onNext: _next,
       );
     }
-    return Scaffold(
+    // mid-quiz a back swipe asks first; results / empty never ask
+    final live = questions != null &&
+        questions.isNotEmpty &&
+        _index < questions.length;
+    return LeaveGuard(
+      active: live,
+      kind: LeaveKind.quiz,
+      onLeave: _close,
+      child: Scaffold(
       appBar: AppBar(
         title: Text(l10n.quizTitle),
         leading: IconButton(
@@ -179,6 +188,7 @@ class _QuizPageState extends ConsumerState<QuizPage> {
         ],
       ),
       body: StudyActivity(child: body),
+      ),
     );
   }
 }

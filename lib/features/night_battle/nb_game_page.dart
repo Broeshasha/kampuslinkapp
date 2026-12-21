@@ -26,6 +26,7 @@ import 'nb_models.dart';
 import 'nb_repository.dart';
 import 'nb_session.dart';
 import 'nb_widgets.dart';
+import '../../ui/fhemt/leave_guard.dart';
 
 /// The live Night Battle game: one question per screen, server clock, round
 /// cards, reveal with % per option, ranks, results. Reconnects by itself and
@@ -106,11 +107,23 @@ class _NbGamePageState extends ConsumerState<NbGamePage> with WidgetsBindingObse
   @override
   Widget build(BuildContext context) {
     final game = ref.watch(nbTonightProvider).value?.byId(widget.gameId);
-    return NbGameView(
-      session: _session,
-      bacNight: game?.bacNight ?? false,
-      onClose: () => context.canPop() ? context.pop() : context.go('/home'),
-      onReport: () => context.push('/nb/report/${widget.gameId}'),
+    void close() => context.canPop() ? context.pop() : context.go('/home');
+    // a back swipe during the live questions asks first (lobby / results never)
+    return ListenableBuilder(
+      listenable: _session,
+      builder: (context, child) => LeaveGuard(
+        active: const {NbStage.round, NbStage.question, NbStage.reveal, NbStage.ranks}
+            .contains(_session.stage),
+        kind: LeaveKind.nightBattle,
+        onLeave: close,
+        child: child!,
+      ),
+      child: NbGameView(
+        session: _session,
+        bacNight: game?.bacNight ?? false,
+        onClose: close,
+        onReport: () => context.push('/nb/report/${widget.gameId}'),
+      ),
     );
   }
 }

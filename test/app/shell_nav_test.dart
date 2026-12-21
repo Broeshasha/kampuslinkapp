@@ -122,6 +122,35 @@ void main() {
     );
   });
 
+  testWidgets('Android Back on the Study / Reels / Play roots goes Home first '
+      '(polish 2); inside a tab it pops the page', (tester) async {
+    _phone(tester);
+    await pumpApp(tester);
+    String path() => _router(tester).routerDelegate.currentConfiguration.uri.path;
+    for (final tab in [
+      Icons.menu_book_outlined,
+      Icons.video_library_outlined,
+      Icons.sports_esports_outlined,
+    ]) {
+      await tester.tap(find.byIcon(tab));
+      await tester.pumpAndSettle();
+      expect(path(), isNot('/home'));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(path(), '/home', reason: 'Back from $tab');
+      expect(find.byType(FhemtNavBar), findsOneWidget);
+    }
+    // a page inside a tab: Back pops that page, not the tab
+    await tester.tap(find.byIcon(Icons.menu_book_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('profile-avatar')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(path(), '/modules');
+  });
+
   testWidgets('old Me links still work (/me, /profile, push targets)', (
     tester,
   ) async {

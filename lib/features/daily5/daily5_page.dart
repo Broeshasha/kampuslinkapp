@@ -19,6 +19,7 @@ import '../reminders/reminder_slot_prompt.dart';
 import '../brain/brain_daily5.dart';
 import 'fhemt_frame.dart';
 import '../cases/report_sheet.dart' show reportPlayedItem;
+import '../../ui/fhemt/leave_guard.dart';
 
 /// «تحدي اليوم»: 5 questions, same for everyone in the stream today.
 /// Answers are saved one by one (a closed app resumes at the same place);
@@ -199,7 +200,11 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
                 );
                 return const Center(child: CircularProgressIndicator());
               }
-              return QuizGameView(
+              // a back swipe mid-game asks first (answers are kept anyway)
+              return LeaveGuard(
+                active: true,
+                kind: LeaveKind.daily5,
+                child: QuizGameView(
                 mode: GameMode.daily5,
                 questions: qs,
                 autoAdvance: false,
@@ -215,6 +220,7 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
                   questionId: q.questionId,
                   lessonId: q.lessonId,
                 ),
+              ),
               );
             },
           ),

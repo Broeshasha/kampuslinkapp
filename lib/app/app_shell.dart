@@ -120,7 +120,16 @@ class _AppShellState extends ConsumerState<AppShell> {
     final depth = widget.observers.tabs[_shell.currentIndex].depth;
     // Nav V2: on the Reels tab the cards are on screen: no «Continue cards»
     final onReels = _shell.currentIndex == AppTab.reels.branch;
-    return LayoutBuilder(
+    // Android Back on the first page of Study / Reels / Play: Home first,
+    // then (on Home) the app closes as usual. Pages inside a tab pop first.
+    final homeListed = visible.any((t) => t.branch == AppTab.home.branch);
+    final onHome = _shell.currentIndex == AppTab.home.branch;
+    return PopScope(
+      canPop: onHome || !homeListed,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _go(AppTab.home.branch);
+      },
+      child: LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         if (width < KBreakpoints.medium) {
@@ -236,6 +245,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
         );
       },
+      ),
     );
   }
 }
