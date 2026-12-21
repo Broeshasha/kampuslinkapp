@@ -2,6 +2,8 @@
 Updated: 20 Dec 2026 (night). Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- 21 Dec 01:2x: founder RAN 157 (mode on, nb_server_reminder_off true, ready) + 158 (NOTIF V2 ON TEST: ALL 5 PASSED).
+  NOTIF V2 IS ON. Old SQL 129 NB push off. Plan is built at the first run from 06:30.
 - 20 Dec night: BUILD 1.4.1+19 DONE: build/releases/kampuslink-1.4.1+19.aab (87.6 MB, upload key SHA1 AF:0A:47...59:86 OK),
   flags FHEMT_CONTENT_V2_RELEASE=true + KL_BRAIN_URL=https://brain.kampus-link.com, NO FHEMT_VIDEO_PATH. Not uploaded yet.
   Morning (founder): upload to Internal testing (steps in FOUNDER_PHONE_TEST.md), run 157 + 158 (advisor approved),
