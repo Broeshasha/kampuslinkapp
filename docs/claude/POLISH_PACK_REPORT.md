@@ -4,7 +4,7 @@ For the founder and the advisor. Plain English.
 Branch: `feat/phase2-design`. Nothing went to production: no SQL run, no Worker deploy, no CDN upload,
 no switch changed, no merge to main, no Play upload.
 
-**Build:** __BUILD_LINE__
+**Build:** `build/releases/kampuslink-1.4.1+20.aab` (92,085,129 bytes; 87.8 MB). Version 1.4.1, versionCode 20. Signed with the upload key (SHA1 AF:0A:47:BC:E8:BD:2A:85:80:69:FD:A0:BC:3C:1D:86:ED:85:59:86, same as +19). Flags as +19: FHEMT_CONTENT_V2_RELEASE=true, KL_BRAIN_URL=https://brain.kampus-link.com, NO FHEMT_VIDEO_PATH. Built 21 Dec 06:40 (57 min). NOT uploaded.
 **Full test suite:** 1,481 pass, 1 skipped, 1 fail. The fail is the OLD local-only onboarding sign-in Back test: a debug-only red strip covers the Back button in the test. It already failed on 20 Dec (STATE.md), so it is not from tonight. New tests tonight: about 35.
 
 ---

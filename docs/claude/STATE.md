@@ -4,7 +4,7 @@ Updated: 21 Dec 2026 (early morning). Branch: feat/phase2-design (pushed). Older
 ## Production now
 - 21 Dec 03:30-05:30: LAUNCH POLISH PACK (founder's go). Items 1-12 done (13 skipped), one commit each + tests,
   NOTHING to production. Report + phone test for +20: docs/claude/POLISH_PACK_REPORT.md. Server ideas (advisor only):
-  PROPOSALS_SERVER_21DEC.md. pubspec 1.4.1+20 (27e1c48). Build +20 = after the full suite (see report header).
+  PROPOSALS_SERVER_21DEC.md. pubspec 1.4.1+20 (27e1c48). BUILD +20 DONE 06:40: build/releases/kampuslink-1.4.1+20.aab (87.8 MB, vc 20, upload key SHA1 AF:0A...59:86 OK), same flags as +19, NOT uploaded. Full suite 1481 pass, 1 skip, 1 old known fail (onboarding sign-in Back).
   New: NetHealth (no-data probe), LeaveGuard, LessonImageCache cap/Clear, brain eid + unsent kept + outbox set-aside,
   LoadingView everywhere (no endless spinner), lite finishing, OfflinePrep ("Get ready for offline"), Data saver
   (data_saver.dart, default on lite), fresh copies (Home 3 min, art 10 min, Daily 5 5 min), one motion style
