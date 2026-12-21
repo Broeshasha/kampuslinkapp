@@ -12,6 +12,7 @@ import '../brain/brain_service.dart';
 import '../content/content_source.dart' show cdnBaseUrl;
 import '../providers.dart';
 import '../sync/outbox_repository.dart';
+import '../../core/connectivity/net_health.dart';
 
 typedef CdnFetch = Future<Uint8List> Function(Uri url);
 
@@ -224,7 +225,11 @@ class CoreLoopRepository {
 }
 
 Future<Uint8List> _get(http.Client client, Uri url) async {
-  final r = await client.get(url);
+  // the saved copy is the fallback: skip at once with no data, 12 s at most
+  final r = await NetHealth.instance.guard(() {
+    NetHealth.instance.skipIfNoData();
+    return client.get(url).timeout(const Duration(seconds: 12));
+  });
   if (r.statusCode != 200) throw http.ClientException('${r.statusCode}', url);
   return r.bodyBytes;
 }

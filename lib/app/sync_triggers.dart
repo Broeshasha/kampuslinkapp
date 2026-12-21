@@ -10,6 +10,7 @@ import '../data/brain/brain_providers.dart' show brainRunnerProvider;
 import '../data/channels/channel_reads.dart';
 import '../data/channels/channels_repository.dart';
 import '../core/connectivity/connectivity.dart';
+import '../core/connectivity/net_health.dart';
 import '../core/device/device_class.dart';
 import '../core/supabase/supabase_bootstrap.dart';
 import '../data/learning/feed_queue_provider.dart';
@@ -105,6 +106,8 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // "connected but no data": ask our servers again (the bundle may be topped up)
+      unawaited(NetHealth.instance.recheck());
       _sync();
       if (mounted && ref.read(isSignedInProvider) && ref.read(notifV2Provider)) {
         // the student may have changed the permission / a channel in the

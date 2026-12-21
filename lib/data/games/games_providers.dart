@@ -14,6 +14,7 @@ import 'duel_pool.dart';
 import 'game_progress.dart';
 import 'play_question.dart';
 import 'world_builder.dart';
+import '../../core/connectivity/net_health.dart';
 
 /// Pools from Cloudflare only (manifest path from the last app_open).
 final duelPoolStoreProvider = Provider<DuelPoolStore>((ref) {
@@ -23,7 +24,10 @@ final duelPoolStoreProvider = Provider<DuelPoolStore>((ref) {
   return DuelPoolStore(
     db: ref.watch(appDatabaseProvider),
     get: (url) async {
-      final r = await client.get(url).timeout(const Duration(seconds: 12));
+      final r = await NetHealth.instance.guard(() {
+        NetHealth.instance.skipIfNoData();
+        return client.get(url).timeout(const Duration(seconds: 12));
+      });
       if (r.statusCode != 200) throw CdnError('HTTP ${r.statusCode}');
       return Uint8List.fromList(r.bodyBytes);
     },

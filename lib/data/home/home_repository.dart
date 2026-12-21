@@ -11,6 +11,7 @@ import '../../core/logging/logger.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../ui/fhemt/channels/channel_screens.dart' show FLoad;
 import '../../ui/fhemt/models.dart';
+import '../../core/connectivity/net_health.dart';
 
 /// The kl-home Worker (launch job 4): the student's home.json.
 /// Our own domain only (founder 6 Dec, build 16: Home failed after startup;
@@ -37,13 +38,23 @@ typedef HomeFetch = Future<http.Response> Function(
 
 final homeFetchProvider = Provider<HomeFetch>(
   (ref) => (url, headers) async {
+    final net = NetHealth.instance;
+    // "connected but no data": the saved Home at once, no 30 s wait
+    net.skipIfNoData();
     try {
-      return await http
+      final r = await http
           .get(url, headers: headers)
           .timeout(const Duration(seconds: 15));
-    } catch (_) {
+      net.reportSuccess();
+      return r;
+    } catch (e) {
+      // one short probe of our servers decides: no data = no second try
+      await net.reportFailure(e);
+      net.skipIfNoData();
       // a slow phone at startup (app_config took 8.6 s on the V30): once more
-      return http.get(url, headers: headers).timeout(const Duration(seconds: 15));
+      return net.guard(
+        () => http.get(url, headers: headers).timeout(const Duration(seconds: 15)),
+      );
     }
   },
 );

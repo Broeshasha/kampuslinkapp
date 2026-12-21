@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/supabase/supabase_bootstrap.dart' show supabaseClientProvider;
 import '../../ui/fhemt/models.dart' show asMap;
+import '../../core/connectivity/net_health.dart';
 
 /// CONTENT V2 preview (docs/claude/CONTENT_V2_BUILD.md): the new lessons
 /// (SQL 141 get_my_content_v2) and the new WebP chapter pictures
@@ -31,12 +32,16 @@ final contentV2CallProvider = Provider<ContentV2Call?>((ref) {
   if (!ref.watch(contentV2EnabledProvider)) return null;
   final client = ref.watch(supabaseClientProvider);
   if (client == null) return null;
-  return (module, chapter) => client
-      .rpc('get_my_content_v2', params: {
-        'p_module': module,
-        'p_chapter': chapter,
-      })
-      .timeout(const Duration(seconds: 30));
+  // no data: fail at once (the stored chapter, else V1, shows)
+  return (module, chapter) => NetHealth.instance.guard(() {
+        NetHealth.instance.skipIfNoData();
+        return client
+            .rpc('get_my_content_v2', params: {
+              'p_module': module,
+              'p_chapter': chapter,
+            })
+            .timeout(const Duration(seconds: 30));
+      });
 });
 
 class V2Chapter {

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../logging/logger.dart';
 import '../supabase/supabase_bootstrap.dart' show supabaseEndpoint;
+import 'net_health.dart';
 
 bool _osOnline(List<ConnectivityResult> results) =>
     results.any((r) => r != ConnectivityResult.none);
@@ -79,7 +80,15 @@ final connectivityProvider = StreamProvider<bool>((ref) async* {
   }
   try {
     yield* connectivity.onConnectivityChanged
-        .asyncMap((r) => decideOnline(_osOnline(r), probe))
+        .asyncMap((r) {
+          // the phone's network changed: "no data" is checked again
+          if (_osOnline(r)) {
+            unawaited(NetHealth.instance.recheck());
+          } else {
+            NetHealth.instance.phoneOffline();
+          }
+          return decideOnline(_osOnline(r), probe);
+        })
         .handleError(
           (Object error, StackTrace stack) =>
               appLog.error(error, stack, reason: 'connectivity stream'),
@@ -89,10 +98,25 @@ final connectivityProvider = StreamProvider<bool>((ref) async* {
   }
 });
 
-/// Simple bool for widgets: online unless we KNOW we are offline.
+/// true = "connected but no data" (Wi-Fi without internet, 0 balance):
+/// see [NetHealth]. Follows NetHealth.instance.
+final noDataProvider = Provider<bool>((ref) {
+  final n = NetHealth.instance.noData;
+  void changed() => ref.invalidateSelf();
+  n.addListener(changed);
+  ref.onDispose(() => n.removeListener(changed));
+  return n.value;
+});
+
+/// Simple bool for widgets: online unless we KNOW we are offline: the phone
+/// says "no network" and none of our servers answers, OR the phone says
+/// online but our servers do not answer after a failed request (no data).
 final isOnlineProvider = Provider<bool>(
-  (ref) => switch (ref.watch(connectivityProvider)) {
-    AsyncData(:final value) => value,
-    _ => true,
+  (ref) {
+    if (ref.watch(noDataProvider)) return false;
+    return switch (ref.watch(connectivityProvider)) {
+      AsyncData(:final value) => value,
+      _ => true,
+    };
   },
 );

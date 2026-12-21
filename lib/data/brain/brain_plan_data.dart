@@ -13,6 +13,7 @@ import '../../brain/recap_notes.dart';
 import '../../ui/fhemt/tokens.dart' show FSubject, subjectForModule;
 import '../content/content_source.dart' show cdnBaseUrl;
 import '../db/app_database.dart';
+import '../../core/connectivity/net_health.dart';
 
 /// Brain V1 stage 2 on the phone: what the picker / planner read, from the
 /// local database (V2 rows under -moduleId, their meta, the brain's skill
@@ -68,7 +69,12 @@ typedef BrainFetch = Future<http.Response> Function(Uri url);
 
 class BrainCdn {
   BrainCdn(this._db, {BrainFetch? fetch, required this.today})
-    : _fetch = fetch ?? ((u) => http.get(u).timeout(const Duration(seconds: 12)));
+    : _fetch = fetch ??
+          ((u) => NetHealth.instance.guard(() {
+                // the stored copy is used: no waiting while "no data"
+                NetHealth.instance.skipIfNoData();
+                return http.get(u).timeout(const Duration(seconds: 12));
+              }));
 
   final AppDatabase _db;
   final BrainFetch _fetch;

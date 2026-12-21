@@ -13,6 +13,7 @@ import '../../ui/fhemt/models.dart' show asMap;
 import '../../ui/fhemt/tokens.dart' show parseHexColor;
 import '../content/content_source.dart' show cdnBaseUrl;
 import '../content/content_v2.dart' show contentV2EnabledProvider;
+import '../../core/connectivity/net_health.dart';
 
 /// The 3 shapes of a chapter picture (docs/claude/ART_MANIFEST.md).
 enum ArtShape {
@@ -156,11 +157,13 @@ final artManifestProvider = FutureProvider<ArtManifest>((ref) async {
 
   void refresh(String path, String key) {
     final saved = prefs.getString(key);
+    // offline / no data: the saved list stays, nothing is asked
+    if (NetHealth.instance.isNoData) return;
     unawaited(() async {
       try {
-        final r = await http
+        final r = await NetHealth.instance.guard(() => http
             .get(Uri.parse('$cdnBaseUrl$path'))
-            .timeout(const Duration(seconds: 15));
+            .timeout(const Duration(seconds: 15)));
         if (r.statusCode == 200 && r.bodyBytes.length < 256 * 1024) {
           final text = utf8.decode(r.bodyBytes);
           jsonDecode(text); // only a good file replaces the saved one

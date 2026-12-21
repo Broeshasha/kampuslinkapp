@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../connectivity/net_health.dart';
 import 'app_failure.dart';
 import 'network_errors.dart';
 
@@ -15,7 +18,12 @@ const _notFoundCodes = {
 /// Network trouble (even inside a token refresh) is offline, not "session".
 AppFailure mapError(Object error) {
   if (error is AppFailure) return error;
-  if (isNetworkError(error)) return const OfflineFailure();
+  if (error is NoDataSkip) return const OfflineFailure();
+  if (isNetworkError(error)) {
+    // the phone may say "online" with no data (Wi-Fi without internet)
+    unawaited(NetHealth.instance.reportFailure(error));
+    return const OfflineFailure();
+  }
   if (error is AuthException) return const UnauthenticatedFailure();
   if (error is PostgrestException) return _mapPostgrest(error);
   return UnknownFailure(error);

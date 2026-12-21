@@ -7,13 +7,18 @@ import 'package:http/http.dart' as http;
 import '../../core/l10n/locale_controller.dart';
 import '../providers.dart';
 import 'content_source.dart';
+import '../../core/connectivity/net_health.dart';
 
 /// The "cdn" object of the last app_open ({module id: manifest path}).
 const cdnPathsKey = 'cdn_paths';
 const _breakerKey = 'cdn_breaker_until';
 
 Future<Uint8List> _httpGet(http.Client client, Uri url) async {
-  final r = await client.get(url);
+  // no data (Wi-Fi without internet): fail at once; a dead line: 30 s, not forever
+  final r = await NetHealth.instance.guard(() {
+    NetHealth.instance.skipIfNoData();
+    return client.get(url).timeout(const Duration(seconds: 30));
+  });
   if (r.statusCode != 200) throw CdnError('HTTP ${r.statusCode}');
   return r.bodyBytes;
 }

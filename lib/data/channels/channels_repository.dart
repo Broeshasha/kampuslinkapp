@@ -17,6 +17,7 @@ import '../providers.dart';
 import '../remote/kampus_api.dart';
 import '../sync/outbox_repository.dart' show outboxBackoff;
 import '../../core/net/host_fallback.dart';
+import '../../core/connectivity/net_health.dart';
 
 /// The counters Worker (reactions, polls, replies, reports): launch job 5.
 /// Our domain first, workers.dev if it does not answer (host_fallback.dart).
@@ -39,13 +40,17 @@ Future<http.Response> _http(
   Uri url,
   Map<String, String> headers, [
   String? body,
-]) => HostFallback.send(
-  url,
-  (u) => (method == 'POST'
-          ? http.post(u, headers: headers, body: body)
-          : http.get(u, headers: headers))
-      .timeout(const Duration(seconds: 10)),
-);
+]) => NetHealth.instance.guard(() {
+  // saved channels show at once while "connected but no data"
+  NetHealth.instance.skipIfNoData();
+  return HostFallback.send(
+    url,
+    (u) => (method == 'POST'
+            ? http.post(u, headers: headers, body: body)
+            : http.get(u, headers: headers))
+        .timeout(const Duration(seconds: 10)),
+  );
+});
 
 /// CDN files (channel list, feeds) kept on the phone, Worker counts, taps
 /// queued while offline. Supabase is only used for join / leave / the bell.

@@ -11,6 +11,7 @@ import '../bundle/bundle_importer.dart';
 import '../db/app_database.dart';
 import '../providers.dart';
 import 'content_v2.dart';
+import '../../core/connectivity/net_health.dart';
 
 /// Content V2 inside the Study tab (testers; docs/claude/V2_IN_STUDY.md).
 ///
@@ -263,6 +264,8 @@ final contentV2StudyListProvider = FutureProvider<List<V2Module>>((ref) async {
   final s = ref.watch(contentV2StudyProvider);
   if (s == null) return const [];
   try {
+    // no data: the cached list at once
+    NetHealth.instance.skipIfNoData();
     return await s.refreshModules().timeout(const Duration(seconds: 12));
   } catch (_) {
     try {
