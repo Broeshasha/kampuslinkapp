@@ -1,4 +1,5 @@
 import '../video/video_settings.dart' show ClearVideoCacheTile;
+import 'clear_pictures_tile.dart';
 import '../../data/notif_v2/notif_admin.dart' show isNotifAdminProvider;
 import '../brain/founder_brain_page.dart' show brainInspectorAllowedProvider;
 import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
@@ -1046,6 +1047,7 @@ class MeSettingsPage extends ConsumerWidget {
       _Section(title: m.app, child: const _AppSettings()),
       // Videos (phase D): empty unless videos exist or something is cached
       const ClearVideoCacheTile(),
+      const ClearPicturesTile(),
       _Section(title: m.help, child: const _AboutGroup()),
       if (founder || kDebugMode || notifAdmin)
         _Section(title: m.founderTools, child: const _FounderTools()),

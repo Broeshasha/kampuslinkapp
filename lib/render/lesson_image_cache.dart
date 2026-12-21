@@ -31,6 +31,69 @@ class LessonImageCache {
   static Future<http.Response> _defaultFetch(Uri url) =>
       http.get(url).timeout(const Duration(seconds: 20));
 
+  /// Total size cap on the phone (polish 3): 50 MB, 25 MB in lite mode.
+  /// Oldest first (by file date); checked at start and every 20 saves.
+  static const capBytes = 50 * 1024 * 1024;
+  static const capBytesLite = 25 * 1024 * 1024;
+  static int cap = capBytes;
+  static int _savesSinceTrim = 0;
+
+  /// Bytes on the phone now.
+  static Future<int> sizeBytes() async {
+    try {
+      final d = await folder();
+      if (!await d.exists()) return 0;
+      var n = 0;
+      await for (final e in d.list()) {
+        if (e is File) n += await e.length();
+      }
+      return n;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Deletes the oldest pictures until the folder is under [maxBytes].
+  /// Returns how many files were deleted.
+  static Future<int> trim([int? maxBytes]) async {
+    final limit = maxBytes ?? cap;
+    try {
+      final d = await folder();
+      if (!await d.exists()) return 0;
+      final files = <(File, int, DateTime)>[];
+      var total = 0;
+      await for (final e in d.list()) {
+        if (e is! File) continue;
+        final st = await e.stat();
+        files.add((e, st.size, st.modified));
+        total += st.size;
+      }
+      if (total <= limit) return 0;
+      files.sort((a, b) => a.$3.compareTo(b.$3)); // oldest first
+      var deleted = 0;
+      for (final f in files) {
+        if (total <= limit) break;
+        try {
+          await f.$1.delete();
+          total -= f.$2;
+          deleted++;
+        } catch (_) {}
+      }
+      return deleted;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Settings > "Clear saved pictures".
+  static Future<void> clear() async {
+    _mem.clear();
+    try {
+      final d = await folder();
+      if (await d.exists()) await d.delete(recursive: true);
+    } catch (_) {}
+  }
+
   /// Forget the loads in flight (tests).
   static void clearMemory() => _mem.clear();
 
@@ -85,6 +148,10 @@ class LessonImageCache {
       }
       await f.parent.create(recursive: true);
       await f.writeAsBytes(r.bodyBytes, flush: true);
+      if (++_savesSinceTrim >= 20) {
+        _savesSinceTrim = 0;
+        unawaited(trim());
+      }
       return r.bodyBytes;
     } catch (_) {
       return null;

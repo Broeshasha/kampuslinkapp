@@ -85,6 +85,32 @@ void main() {
     expect(calls, 2);
   });
 
+  test('size cap: oldest pictures go first, under the cap (50 MB / 25 MB lite)', () async {
+    // 5 files of 100 bytes, oldest = f0
+    for (var i = 0; i < 5; i++) {
+      final f = File('${dir.path}/f$i.png')..writeAsBytesSync(Uint8List(100));
+      f.setLastModifiedSync(DateTime(2026, 12, 1 + i));
+    }
+    expect(await LessonImageCache.sizeBytes(), 500);
+    expect(await LessonImageCache.trim(300), 2);
+    expect(File('${dir.path}/f0.png').existsSync(), isFalse);
+    expect(File('${dir.path}/f1.png').existsSync(), isFalse);
+    expect(File('${dir.path}/f4.png').existsSync(), isTrue);
+    expect(await LessonImageCache.sizeBytes(), 300);
+    expect(await LessonImageCache.trim(300), 0); // already under: nothing
+    expect(LessonImageCache.capBytes, 50 * 1024 * 1024);
+    expect(LessonImageCache.capBytesLite, 25 * 1024 * 1024);
+  });
+
+  test('Clear removes every saved picture; they come back when needed', () async {
+    await LessonImageCache.load(_url);
+    expect(await LessonImageCache.sizeBytes(), greaterThan(0));
+    await LessonImageCache.clear();
+    expect(await LessonImageCache.sizeBytes(), 0);
+    expect(await LessonImageCache.load(_url), _png);
+    expect(calls, 2);
+  });
+
   test('file name: stable, safe, different links differ', () {
     final a = LessonImageCache.fileName(_url);
     expect(a, LessonImageCache.fileName(_url));

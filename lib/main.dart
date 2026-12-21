@@ -30,6 +30,7 @@ import 'core/theme/font_licenses.dart';
 import 'data/providers.dart';
 import 'ui/fhemt/haptics.dart';
 import 'ui/fhemt/sounds.dart';
+import 'render/lesson_image_cache.dart';
 
 /// Before the first frame: only the phone settings. The local database
 /// opens in parallel; Supabase and Firebase start in the background, so
@@ -92,6 +93,11 @@ void _main() {
       );
       // housekeeping a few seconds after Home is up
       Timer(const Duration(seconds: 6), () {
+        // saved lesson pictures: 50 MB cap (25 MB in lite), oldest first
+        LessonImageCache.cap = container.read(liteLookProvider)
+            ? LessonImageCache.capBytesLite
+            : LessonImageCache.capBytes;
+        unawaited(LessonImageCache.trim().catchError((Object _) => 0));
         unawaited(
           PrefsCoreLoopCache.prune(
             prefs,
