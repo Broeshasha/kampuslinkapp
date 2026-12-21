@@ -15,6 +15,11 @@ Colours: GREEN = good. AMBER = works, but should be better. RED = a real problem
 
 ---
 
+> **CORRECTION (21 Dec, later):** point 1 below is WRONG. `p2_home_v2`, `p2_onboarding`, `p2_new_look` and
+> `p2_channels` are already `true` for everyone (SQL 117, run 4 Dec, test 118 5/5). The "founder-only" came from an
+> outdated code comment. Students on 1.4.1+ get the new Home; the brain plan card needs brain mode on (switch step 4).
+> See PRODUCTION_SWITCHES.md section 0b.
+
 ## The 5 things that matter most (short version)
 
 1. **The new Home (with the brain plan) is behind a server switch that is NOT in the production list.**

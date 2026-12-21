@@ -8,7 +8,8 @@ Starting point (20 Dec evening):
 - content_v2 percent = 0 (testers only);
 - brain mode = testers, home_ranker = off, notif_planner = rules_v1, stage4_models all shadow;
 - BRAIN_NIGHTLY_LIVE not set (02:10 runs are dry);
-- Notifications V2: founder decided ON tonight (SQL 157, see ADVISOR_20DEC_EVENING.md part A);
+- Notifications V2: ON since 21 Dec 01:25 (SQL 157 run, 158 5/5 PASS);
+- p2_* app switches: all true since 4 Dec (SQL 117), see 0b;
 - Play: production 1.4.0 (13); test build 1.4.1+19 for Internal testing;
 - videos OFF (CDN config.json "off", no catalog).
 
@@ -19,6 +20,41 @@ Starting point (20 Dec evening):
 1. Founder phone test of 1.4.1+19 passes (Internal testing).
 2. Privacy page "Learning activity" text merged on site.kampus-link.com (advisor item 4).
 3. feat/phase2-design merged to main only after step 1 (website = main).
+
+## 0b. The Phase 2 app switches (p2_*): ALREADY ON for everyone (SQL 117, 4 Dec) - nothing to run
+
+Added 21 Dec (polish pack). The audit said `p2_home_v2` was "founder-only": that came from an old code comment
+(`router.dart:300`) and was **wrong**. SQL 117 set all 13 `p2_*` keys to `true` and the founder ran it (118: 5/5 PASS).
+Only the new app (1.4.1+) reads them, so 1.4.0 students see nothing.
+
+| Switch | What it shows | Today |
+|---|---|---|
+| `p2_home_v2` | the new Home (plan card, shelves, spotlight, Daily 5 card) | true (all) |
+| `p2_onboarding` | the new first-launch flow (stream, name, first match vs a labelled bot) | true (all) |
+| `p2_new_look` | the Fhemt look | true (all) |
+| `p2_channels` | subject channels | true (all) |
+
+- Check (read only, changes nothing): 
+  ```sql
+  select key, value, updated_at from public.app_config where key in ('p2_home_v2','p2_onboarding','p2_new_look','p2_channels') order by key;
+  ```
+- Expected: 4 rows, `value = true`.
+- Back off ONE of them (only if it breaks something after launch; one line, change the key):
+  ```sql
+  update public.app_config set value = 'false'::jsonb, updated_at = now() where key = 'p2_home_v2'; select key, value from public.app_config where key = 'p2_home_v2';
+  ```
+  Expected `false`. Phones switch back to the old screen at their next app_open (catalog read). Nothing is deleted.
+  (`p2_onboarding = false` only changes the flow for NEW installs.)
+- What to watch after the +20 rollout: crash-free users, Home open errors (Crashlytics `home`), first-launch
+  completion (onboarding_done per install), channel joins.
+
+**What +20 needs ON for the new Home + brain plan to show:**
+1. `p2_home_v2 = true`: already true. Nothing to do.
+2. The brain plan card shows only when the brain is on for that student (`brainEnabledProvider`,
+   `fhemt_home_page.dart:707`). Today `brain mode = testers`: the founder and testers see it, students do not.
+   For students: step 4 below (brain mode on), after the phone test and the advisor's go.
+3. Content V2 lessons inside the plan: step 3 below (percent).
+For the founder's own phone test of +20: nothing to switch.
 
 ## 1. Notifications V2 = on (SQL 157) - founder decided: tonight
 
