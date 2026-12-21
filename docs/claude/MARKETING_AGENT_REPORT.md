@@ -1,7 +1,7 @@
 # Fhemt marketing agent - report (21 Dec 2026)
 
 Status: **built and tested. Waiting for the advisor's review.** No real run, no deploy, no merge has happened.
-- App repo: branch `claude/marketing-agent-1a10b3` (code in `tools/marketing/`, texts in `docs/marketing/`,
+- App repo: PR https://github.com/Broeshasha/kampuslinkapp/pull/5, branch `claude/marketing-agent-1a10b3` (code in `tools/marketing/`, texts in `docs/marketing/`,
   workflow `.github/workflows/marketing_weekly.yml`). PR to main, NOT merged.
 - Website repo: PR https://github.com/Broeshasha/kampus-site/pull/4 (blog foundation), NOT merged.
 
