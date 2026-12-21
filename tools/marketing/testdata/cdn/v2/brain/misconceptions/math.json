@@ -1,0 +1,75 @@
+{
+ "subject": "math",
+ "misconceptions": [
+  {
+   "misconception_id": "MC-MATH-001",
+   "skill_id": "M-EXP-01",
+   "text": {
+    "ar": "يجمع الأسس في مجموع: eᵃ + eᵇ = e^{a+b}",
+    "fr": "additionne les exposants dans une somme : eᵃ + eᵇ = e^{a+b}",
+    "en": "adds exponents in a sum: eᵃ + eᵇ = e^{a+b}"
+   },
+   "fix": {
+    "ar": "القاعدة للجداء فقط: eᵃ × eᵇ = e^{a+b}؛ المجموع لا يُبسَّط هكذا.",
+    "fr": "La règle vaut pour le produit : eᵃ × eᵇ = e^{a+b} ; une somme ne se simplifie pas ainsi.",
+    "en": "The rule is for a product: eᵃ × eᵇ = e^{a+b}; a sum does not simplify this way."
+   }
+  },
+  {
+   "misconception_id": "MC-MATH-002",
+   "skill_id": "M-EXP-01",
+   "text": {
+    "ar": "يضرب الأسس في جداء: eᵃ × eᵇ = e^{ab}",
+    "fr": "multiplie les exposants dans un produit : eᵃ × eᵇ = e^{ab}",
+    "en": "multiplies exponents in a product: eᵃ × eᵇ = e^{ab}"
+   },
+   "fix": {
+    "ar": "في الجداء نجمع الأسس: eᵃ × eᵇ = e^{a+b}.",
+    "fr": "Dans un produit on additionne les exposants : eᵃ × eᵇ = e^{a+b}.",
+    "en": "In a product we add the exponents: eᵃ × eᵇ = e^{a+b}."
+   }
+  },
+  {
+   "misconception_id": "MC-MATH-003",
+   "skill_id": "M-EXP-01",
+   "text": {
+    "ar": "يجمع الأسس في حاصل قسمة: eᵃ / eᵇ = e^{a+b}",
+    "fr": "additionne les exposants dans un quotient : eᵃ / eᵇ = e^{a+b}",
+    "en": "adds exponents in a quotient: eᵃ / eᵇ = e^{a+b}"
+   },
+   "fix": {
+    "ar": "في حاصل القسمة نطرح الأسس: eᵃ / eᵇ = e^{a−b}.",
+    "fr": "Dans un quotient on soustrait : eᵃ / eᵇ = e^{a−b}.",
+    "en": "In a quotient we subtract: eᵃ / eᵇ = e^{a−b}."
+   }
+  },
+  {
+   "misconception_id": "MC-MATH-004",
+   "skill_id": "M-EXP-01",
+   "text": {
+    "ar": "يخطئ في قوة قوة: (eᵃ)ⁿ = e^{a+n} أو e^{aⁿ}",
+    "fr": "se trompe sur la puissance d'une puissance : (eᵃ)ⁿ = e^{a+n} ou e^{aⁿ}",
+    "en": "gets a power of a power wrong: (eᵃ)ⁿ = e^{a+n} or e^{aⁿ}"
+   },
+   "fix": {
+    "ar": "(eᵃ)ⁿ = e^{na}: نضرب الأس في n.",
+    "fr": "(eᵃ)ⁿ = e^{na} : on multiplie l'exposant par n.",
+    "en": "(eᵃ)ⁿ = e^{na}: multiply the exponent by n."
+   }
+  },
+  {
+   "misconception_id": "MC-MATH-005",
+   "skill_id": "M-EXP-01",
+   "text": {
+    "ar": "يظن أن e⁰ = 0 أو e⁰ = e",
+    "fr": "pense que e⁰ = 0 ou e⁰ = e",
+    "en": "thinks e⁰ = 0 or e⁰ = e"
+   },
+   "fix": {
+    "ar": "e⁰ = 1 دائما، و e¹ = e.",
+    "fr": "e⁰ = 1 toujours, et e¹ = e.",
+    "en": "e⁰ = 1 always, and e¹ = e."
+   }
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+# Names the marketing agent must never write (other apps, sites, schools, tutors). One per line, any language.
+# Founder: add names here. Matching ignores upper/lower case. Lines starting with # are notes.
+Duolingo
+Khan Academy
+Photomath
+Google Classroom

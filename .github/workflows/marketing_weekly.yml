@@ -1,0 +1,82 @@
+name: Marketing weekly pack
+
+# FHEMT MARKETING AGENT (tools/marketing/README.md). Every Monday 07:00 Algiers it drafts the weekly pack with a
+# free AI (Gemini), checks it with the rule checker (plain code), opens ONE Pull Request on kampus-site and sends the
+# founder one Telegram line. It never publishes or posts anything: the founder's merge publishes the blog.
+# Tries: 07:00, 11:00, 15:00 Algiers (a later try only runs if the earlier one made no pack: free AI quota).
+# Only the 15:00 try (or a manual run) tells the founder when it fails. About 1-2 minutes of GitHub time a run.
+# Stop it: GitHub > Actions > "Marketing weekly pack" > "..." > Disable workflow.
+on:
+  schedule:
+    - cron: '0 6 * * 1'   # Monday 07:00 Algiers
+    - cron: '0 10 * * 1'  # 11:00 retry (only if no pack yet)
+    - cron: '0 14 * * 1'  # 15:00 last retry: "pack delayed" if the quota is still used up
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: make the pack but send nothing (files in the run summary)'
+        type: boolean
+        default: false
+      fake_ai:
+        description: 'Use the fake AI (test only, no Gemini call)'
+        type: boolean
+        default: false
+      rebuild:
+        description: 'Rebuild: close this week''s pack PR and make a fresh one on the newest website'
+        type: boolean
+        default: false
+
+concurrency:
+  group: marketing-weekly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read  # alert.py --once-per-day reads this job's earlier runs
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rule checker + template + agent tests
+        run: python3 -m unittest discover -s tools/marketing -p "test_*.py"
+
+      - name: Make the weekly pack
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          KAMPUS_SITE_TOKEN: ${{ secrets.KAMPUS_SITE_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          FINAL: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '0 14 * * 1' }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+          DRY: ${{ inputs.dry_run }}
+          FAKE: ${{ inputs.fake_ai }}
+          REBUILD: ${{ inputs.rebuild }}
+        run: |
+          set -eu
+          flags=""
+          [ "$FINAL" = "true" ] && flags="$flags --final"
+          [ "$MANUAL" = "true" ] && flags="$flags --manual"
+          [ "$DRY" = "true" ] && flags="$flags --dry-run --out _marketing_out"
+          [ "$FAKE" = "true" ] && flags="$flags --fake-ai"
+          [ "$REBUILD" = "true" ] && flags="$flags --rebuild"
+          python3 tools/marketing/agent.py $flags | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Dry run files (download from this run page)
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketing-dry-run
+          path: _marketing_out
+          retention-days: 7
+
+      - name: Tell the founder (tests broke)
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/autopilot/alert.py --once-per-day "The weekly marketing pack job failed before drafting (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Nothing was published. Tell Claude."

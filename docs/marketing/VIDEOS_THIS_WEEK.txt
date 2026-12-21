@@ -1,0 +1,3 @@
+# This week's videos (founder, optional). One video per line: a short title of what it shows.
+# The agent writes a caption + hashtags for each line. Empty list = the agent suggests captions for 3 short
+# "Spark explains a mix-up" clips taken from this week's topics (only if you choose to film them).
