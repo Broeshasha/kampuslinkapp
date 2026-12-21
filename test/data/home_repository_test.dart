@@ -186,4 +186,33 @@ void main() {
     await c.read(homeProvider.notifier).refresh();
     expect(hosts.toSet(), {'home.kampus-link.com'});
   });
+
+  test('polish 9: a Home saved < 3 min ago is not asked again on open; older is', () async {
+    var calls = 0;
+    Future<http.Response> fetch(Uri u, Map<String, String> h) async {
+      calls++;
+      return http.Response(body, 200);
+    }
+
+    final young = await make(fetch, saved: {
+      homeCacheKey: body,
+      homeCacheAtKey: DateTime.now().subtract(const Duration(minutes: 1)).toIso8601String(),
+    });
+    addTearDown(young.dispose);
+    await young.read(homeProvider.future);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(calls, 0);
+    await young.read(homeProvider.notifier).refresh(); // pull-to-refresh still asks
+    expect(calls, 1);
+
+    calls = 0;
+    final old = await make(fetch, saved: {
+      homeCacheKey: body,
+      homeCacheAtKey: DateTime.now().subtract(const Duration(minutes: 10)).toIso8601String(),
+    });
+    addTearDown(old.dispose);
+    await old.read(homeProvider.future);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(calls, 1);
+  });
 }

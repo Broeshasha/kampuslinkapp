@@ -93,11 +93,24 @@ class CoreLoopRepository {
 
   /// The file at [path]: the CDN first (a good copy is kept on the phone),
   /// else the copy on the phone (offline). null = neither.
+  /// polish 9: a file fetched less than [fresh] ago is taken from the phone
+  /// (Daily 5 opened twice, Home + the game: one download, not two).
+  static const fresh = Duration(minutes: 5);
+  static final Map<String, DateTime> _fetchedAt = {};
+
   Future<String?> _file(String path) async {
+    final at = _fetchedAt[path];
+    if (at != null && _now().difference(at).abs() < fresh) {
+      final saved = cache?.read(path);
+      if (saved != null) return saved;
+    }
     try {
       final bytes = await fetch(Uri.parse('$cdnBaseUrl$path')).timeout(timeout);
       final text = utf8.decode(bytes);
-      if (_parse(text, 'ar') != null) await cache?.write(path, text);
+      if (_parse(text, 'ar') != null) {
+        await cache?.write(path, text);
+        _fetchedAt[path] = _now();
+      }
       return text;
     } catch (_) {
       return cache?.read(path);

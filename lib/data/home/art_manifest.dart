@@ -14,6 +14,7 @@ import '../../ui/fhemt/tokens.dart' show parseHexColor;
 import '../content/content_source.dart' show cdnBaseUrl;
 import '../content/content_v2.dart' show contentV2EnabledProvider;
 import '../../core/connectivity/net_health.dart';
+import '../../core/connectivity/connectivity.dart' show isOnlineProvider;
 
 /// The 3 shapes of a chapter picture (docs/claude/ART_MANIFEST.md).
 enum ArtShape {
@@ -139,6 +140,9 @@ bool validV2ArtPath(String p) =>
 bool isBitmapArt(String? url) => url != null && url.endsWith('.webp');
 
 const artManifestCacheKey = 'art_manifest_cache';
+
+/// The art list is asked at most this often (polish 9).
+const artListFresh = Duration(minutes: 10);
 const artManifestV2CacheKey = 'art_manifest_v2_cache';
 
 /// The manifest: the copy on the phone at once, then the CDN once per run.
@@ -158,7 +162,11 @@ final artManifestProvider = FutureProvider<ArtManifest>((ref) async {
   void refresh(String path, String key) {
     final saved = prefs.getString(key);
     // offline / no data: the saved list stays, nothing is asked
-    if (NetHealth.instance.isNoData) return;
+    if (NetHealth.instance.isNoData || !ref.read(isOnlineProvider)) return;
+    // polish 9: asked less than 10 minutes ago (also after our own
+    // invalidateSelf below): the saved list
+    final at = DateTime.tryParse(prefs.getString('$key:at') ?? '');
+    if (saved != null && at != null && DateTime.now().difference(at).abs() < artListFresh) return;
     unawaited(() async {
       try {
         final r = await NetHealth.instance.guard(() => http
@@ -167,6 +175,7 @@ final artManifestProvider = FutureProvider<ArtManifest>((ref) async {
         if (r.statusCode == 200 && r.bodyBytes.length < 256 * 1024) {
           final text = utf8.decode(r.bodyBytes);
           jsonDecode(text); // only a good file replaces the saved one
+          await prefs.setString('$key:at', DateTime.now().toIso8601String());
           if (text != saved) {
             await prefs.setString(key, text);
             ref.invalidateSelf();

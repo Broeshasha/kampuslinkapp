@@ -71,6 +71,9 @@ final homeFreshTokenProvider = Provider<Future<String?> Function()>(
       () => ref.read(authRepositoryProvider).freshAccessToken(),
 );
 
+/// A saved Home younger than this is not asked again on open (polish 9).
+const homeFresh = Duration(minutes: 3);
+
 /// Shows the last saved copy at once (offline too), then asks the Worker.
 /// The Worker caches 15 min per student, so asking on every Home open costs
 /// Supabase nothing extra.
@@ -105,7 +108,11 @@ class HomeController extends AsyncNotifier<HomeData> {
       }
     });
     final saved = _saved();
-    unawaited(Future.microtask(() => refresh(lang: _lang)));
+    // polish 9: a Home saved less than [homeFresh] ago is shown as it is
+    // (tab switches, a quick return); pull-to-refresh / Try again still ask
+    final at = saved.savedAt;
+    final young = saved.feed != null && at != null && DateTime.now().difference(at).abs() < homeFresh;
+    if (!young) unawaited(Future.microtask(() => refresh(lang: _lang)));
     return saved;
   }
 
