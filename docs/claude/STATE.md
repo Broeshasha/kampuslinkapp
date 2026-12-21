@@ -1,7 +1,15 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
-Updated: 20 Dec 2026 (night). Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
+Updated: 21 Dec 2026 (early morning). Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- 21 Dec 03:30-05:30: LAUNCH POLISH PACK (founder's go). Items 1-12 done (13 skipped), one commit each + tests,
+  NOTHING to production. Report + phone test for +20: docs/claude/POLISH_PACK_REPORT.md. Server ideas (advisor only):
+  PROPOSALS_SERVER_21DEC.md. pubspec 1.4.1+20 (27e1c48). Build +20 = after the full suite (see report header).
+  New: NetHealth (no-data probe), LeaveGuard, LessonImageCache cap/Clear, brain eid + unsent kept + outbox set-aside,
+  LoadingView everywhere (no endless spinner), lite finishing, OfflinePrep ("Get ready for offline"), Data saver
+  (data_saver.dart, default on lite), fresh copies (Home 3 min, art 10 min, Daily 5 5 min), one motion style
+  (FhemtPageTransitionsBuilder), WinMoment/CountUp, speed (art cacheWidth, compute for big brain files, at_ms index).
+  Left: prefs->DB big copies, fully lazy lesson list, item 13 restyle. p2_* already ON (nothing to switch for +20).
 - 21 Dec 01:2x: founder RAN 157 (mode on, nb_server_reminder_off true, ready) + 158 (NOTIF V2 ON TEST: ALL 5 PASSED).
   NOTIF V2 IS ON. Old SQL 129 NB push off. Plan is built at the first run from 06:30.
   wrangler tail from the laptop FAILS (ETIMEDOUT 188.114.97.7, twice). Check instead: read-only 183_CHECK_NOTIF_V2_TODAY.sql
