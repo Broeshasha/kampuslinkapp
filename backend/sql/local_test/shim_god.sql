@@ -44,7 +44,11 @@ create table public.reports (id bigint generated always as identity primary key,
 -- "Report a mistake" (48_B10: _apply_content_report): content kinds only, reason from the app list, note = free text
 create table public.content_reports (id bigint generated always as identity primary key, user_id uuid not null, target_type text not null,
   target_id text not null, lesson_id bigint, reason text not null default 'other', note text, status text not null default 'open',
-  created_at timestamptz not null default now(), unique (user_id, target_type, target_id));
+  created_at timestamptz not null default now(), unique (user_id, target_type, target_id),
+  -- the live CHECK rules (192 on production, 21 Dec)
+  check (reason = any (array['wrong_answer','typo','unclear','translation','other'])),
+  check (target_type = any (array['card','question','set','lesson','block','practice','exam'])),
+  check (note is null or length(note) <= 300), check (length(target_id) <= 80));
 create table public.brain_nightly_runs (id bigint generated always as identity primary key, ran_at timestamptz not null default now(), summary jsonb not null);
 insert into public.brain_nightly_runs (ran_at, summary) values (now() - interval '20 hours', '{"v": 1, "students": 4, "gate": {"undo": 0}}');
 

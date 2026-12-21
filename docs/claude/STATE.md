@@ -10,7 +10,12 @@ Updated: 21 Dec 2026 (early morning). Branch: feat/phase2-design (pushed). Older
   notif_planner shadow, 188 service_role only, 192 read-only check). Privacy draft kampus-site PR #5 (not merged),
   PLAY_DATA_SAFETY_21.md. Do NOT build +21 before +20 is in production.
   PRODUCTION: 184 + 185 RAN (founder 21 Dec; 185 ALL 5 PASSED). kl_app_seen exists, empty until +21; app_seen() callable
-  by signed-in students but unused by the current app. Next SQL (after the advisor's OK): 186->187, 188->189, 190->190_TEST.
+  by signed-in students but unused by the current app.
+  21 Dec night, PRODUCTION: 192 OK, 186 ran (ready), 188 ran + 189 ALL 10 PASSED, 190 ran (is_190_text) + 190_TEST ALL 3
+  PASSED. 187 failed at T12 only (live content_reports CHECK refuses a typed reason; everything rolled back), so it was
+  fixed: T12 uses 'typo' rows + each refusable insert in its own block; the shim now has the live CHECK rules; local
+  runner 184-190 all pass (187 12/12), 27x IDENTICAL. Founder: rerun ONLY the new 187. Live delete_my_account = the
+  19 Dec version (Store lines removed), md5 != 03 is expected; it still deletes the profile, and the cascade exists.
 - 21 Dec (evening): MARKETING AGENT built, NOTHING live: app PR https://github.com/Broeshasha/kampuslinkapp/pull/5
   (tools/marketing, docs/marketing, .github/workflows/marketing_weekly.yml; 48 Python tests) + kampus-site PR
   https://github.com/Broeshasha/kampus-site/pull/4 (blog foundation, site.kampus-link.com/blog). Report:

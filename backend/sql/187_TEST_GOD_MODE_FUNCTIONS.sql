@@ -147,8 +147,12 @@ begin
 
   -- T12: top reported = CONTENT only. A report about a user / a post / a chat message never appears, a typed reason
   -- never appears (only the fixed list), the free-text note never appears.
-  insert into public.reports (reporter_id, target_type, target_id, reason, created_at)
-    values (v_admin, 'user', v_student::text, 'GODTEST typed reason', now() - interval '1 day');
+  -- Each insert the live table may refuse (CHECK rules) is in its own block: a refused row cannot exist at all.
+  begin
+    insert into public.reports (reporter_id, target_type, target_id, reason, created_at)
+      values (v_admin, 'user', v_student::text, 'GODTEST typed reason', now() - interval '1 day');
+  exception when others then null;
+  end;
   begin
     insert into public.content_reports (user_id, target_type, target_id, reason, note, created_at) values
       (v_admin,   'user', v_student::text, 'GODTEST typed reason', 'GODTEST note', now() - interval '1 day'),
@@ -156,9 +160,15 @@ begin
       (v_student, 'post', '1',             'GODTEST typed reason', 'GODTEST note', now() - interval '1 day');
   exception when others then null;  -- the live table may refuse these kinds: then they cannot exist at all
   end;
+  begin
+    insert into public.content_reports (user_id, target_type, target_id, reason, note, created_at) values
+      (v_admin,   'question', '987654321', 'GODTEST typed reason', 'GODTEST note', now() - interval '1 day');
+  exception when others then null;  -- live: reason is CHECKed to the fixed list
+  end;
+  -- A valid content report (fixed reason) with a typed note: it may be listed, but the note never.
   insert into public.content_reports (user_id, target_type, target_id, reason, note, created_at) values
-    (v_admin,   'question', '987654321', 'GODTEST typed reason', 'GODTEST note', now() - interval '1 day'),
-    (v_student, 'question', '987654321', 'GODTEST typed reason', 'GODTEST note', now() - interval '1 day')
+    (v_admin,   'question', '987654321', 'typo', 'GODTEST note', now() - interval '1 day'),
+    (v_student, 'question', '987654321', 'typo', 'GODTEST note', now() - interval '1 day')
   on conflict do nothing;
   r := public.god_compute_day(public.algiers_today() - 1, true, 'job');
   r := (select g.data -> 'snapshot' -> 'top_reported' from public.god_daily g where g.day = public.algiers_today() - 1);
