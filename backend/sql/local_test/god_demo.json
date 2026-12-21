@@ -1,0 +1,365 @@
+f
+true
+{
+    "days": {
+        "v": 1,
+        "ok": true,
+        "days": [
+            {
+                "day": "2026-12-20",
+                "data": {
+                    "v": 1,
+                    "app": {
+                        "seen": 0,
+                        "placement": 0,
+                        "plan_done": 0,
+                        "plan_start": 0,
+                        "reels_cards": 0,
+                        "solid_total": 0,
+                        "offline_prep": 0,
+                        "challenge_sent": 0,
+                        "reels_students": 0,
+                        "solid_students": 0,
+                        "challenge_played": 0
+                    },
+                    "day": "2026-12-20",
+                    "notif": {
+                        "nb": {
+                            "sent": 31,
+                            "failed": null,
+                            "opened": 10,
+                            "studied_2h": "<10"
+                        },
+                        "study": {
+                            "sent": 31,
+                            "failed": "<10",
+                            "opened": 10,
+                            "studied_2h": "<10"
+                        },
+                        "channels": {
+                            "sent": 31,
+                            "failed": null,
+                            "opened": 10,
+                            "studied_2h": "<10"
+                        }
+                    },
+                    "active": 22,
+                    "daily5": 12,
+                    "answers": 66,
+                    "reports": "<10",
+                    "signups": "<10",
+                    "snapshot": {
+                        "paused": {
+                            "notif_v2_held": [
+                                "challenge"
+                            ],
+                            "push_paused_kinds": null
+                        },
+                        "v2_live": {
+                            "count": 2,
+                            "modules": [
+                                "MATH",
+                                "PHILO"
+                            ]
+                        },
+                        "notif_7d": {
+                            "nb": {
+                                "sent": 238,
+                                "failed": 0,
+                                "opened": 70,
+                                "open_pct": 29.4,
+                                "studied_2h": 39,
+                                "studied_pct": 16.4
+                            },
+                            "study": {
+                                "sent": 238,
+                                "failed": "<10",
+                                "opened": 70,
+                                "open_pct": 29.4,
+                                "studied_2h": 39,
+                                "studied_pct": 16.4
+                            },
+                            "channels": {
+                                "sent": 238,
+                                "failed": 0,
+                                "opened": 70,
+                                "open_pct": 29.4,
+                                "studied_2h": 39,
+                                "studied_pct": 16.4
+                            }
+                        },
+                        "struggle": [
+                            {
+                                "module": "MATH",
+                                "chapter": "الدالة الأسية",
+                                "success": 56.2,
+                                "students": 40
+                            }
+                        ],
+                        "retention": [
+                            {
+                                "d1": null,
+                                "d7": null,
+                                "d30": null,
+                                "week": "2026-12-14",
+                                "signups": "<10"
+                            },
+                            {
+                                "d1": null,
+                                "d7": null,
+                                "d30": null,
+                                "week": "2026-12-07",
+                                "signups": "<10"
+                            },
+                            {
+                                "d1": null,
+                                "d7": null,
+                                "d30": null,
+                                "week": "2026-11-30",
+                                "signups": "<10"
+                            },
+                            {
+                                "d1": null,
+                                "d7": null,
+                                "d30": null,
+                                "week": "2026-11-23",
+                                "signups": "<10"
+                            },
+                            {
+                                "d1": null,
+                                "d7": null,
+                                "d30": null,
+                                "week": "2026-11-16",
+                                "signups": "<10"
+                            },
+                            {
+                                "d1": null,
+                                "d7": null,
+                                "d30": null,
+                                "week": "2026-11-09",
+                                "signups": "<10"
+                            },
+                            {
+                                "d1": null,
+                                "d7": null,
+                                "d30": null,
+                                "week": "2026-11-02",
+                                "signups": "<10"
+                            }
+                        ],
+                        "versions_7d": {
+                        },
+                        "older_app_7d": 40,
+                        "top_reported": [
+                            {
+                                "item": "501",
+                                "kind": "set",
+                                "reason": "typo",
+                                "students": 11
+                            },
+                            {
+                                "item": "601",
+                                "kind": "practice",
+                                "reason": "wrong_answer",
+                                "students": "<10"
+                            }
+                        ],
+                        "wrong_questions": [
+                            {
+                                "module": "MATH",
+                                "question": "q2",
+                                "students": 33,
+                                "wrong_pct": 69.7
+                            },
+                            {
+                                "module": "MATH",
+                                "question": "q3",
+                                "students": 30,
+                                "wrong_pct": 26.7
+                            },
+                            {
+                                "module": "MATH",
+                                "question": "q1",
+                                "students": 34,
+                                "wrong_pct": 26.5
+                            }
+                        ]
+                    },
+                    "nb_players": 12,
+                    "success_pct": 54.5,
+                    "signups_by_stream": {
+                        "m": "<10"
+                    }
+                },
+                "computed_at": "2026-12-21T17:14:45.687035+01:00"
+            }
+        ],
+        "audit": [
+        ],
+        "today": "2026-12-21",
+        "manual": {
+        }
+    },
+    "today": {
+        "v": 1,
+        "at": "2026-12-21T17:14:45.764482+01:00",
+        "d7": {
+            "pct": null,
+            "trend": null,
+            "cohort": "<10",
+            "came_back": "<10",
+            "before_pct": null,
+            "before_cohort": "<10"
+        },
+        "ok": true,
+        "day": "2026-12-21",
+        "new_today": {
+            "now": 0,
+            "trend": null,
+            "before": "<10"
+        },
+        "active_week": {
+            "now": 40,
+            "trend": 1,
+            "before": 34
+        },
+        "active_today": {
+            "now": 28,
+            "trend": 1,
+            "before": 24
+        }
+    },
+    "system": {
+        "v": 1,
+        "at": "2026-12-21T17:14:45.764482+01:00",
+        "ok": true,
+        "day": "2026-12-21",
+        "alerts": [
+            {
+                "at": "2026-12-20T17:13:20.799267+01:00",
+                "day": "2026-12-20",
+                "key": "tg_poll",
+                "text": "Telegram: today's 13:00 poll was not posted yet. Nothing to do.",
+                "fixed": true
+            },
+            {
+                "at": "2026-12-18T17:13:20.799267+01:00",
+                "day": "2026-12-18",
+                "key": "horizon_short",
+                "text": "Content is prepared only until 2027-01-20 (should be 60 days ahead).",
+                "fixed": false
+            }
+        ],
+        "db_bytes": 11179711,
+        "brain_mode": "testers",
+        "brain_undo": 0,
+        "notif_mode": "on",
+        "seen_today": 0,
+        "god_last_at": "2026-12-21T17:14:45.687035+01:00",
+        "notif_today": {
+            "sent": 24,
+            "planned": 6
+        },
+        "daily5_today": 10,
+        "god_last_day": "2026-12-20",
+        "nb_last_game": "2026-12-20T21:20:00+01:00",
+        "brain_last_run": "2026-12-20T21:13:21.161605+01:00",
+        "daily5_last_day": "2026-12-21",
+        "channel_last_day": "2026-12-20",
+        "old_pushes_today": 0
+    },
+    "switches": {
+        "v": 1,
+        "ok": true,
+        "switches": [
+            {
+                "key": "content_v2_percent",
+                "back": 0,
+                "value": 0,
+                "danger": true,
+                "values": [
+                    0,
+                    1,
+                    5,
+                    10,
+                    25,
+                    50,
+                    75,
+                    100
+                ]
+            },
+            {
+                "key": "brain_mode",
+                "back": "off",
+                "value": "testers",
+                "danger": true,
+                "values": [
+                    "off",
+                    "testers",
+                    "on"
+                ]
+            },
+            {
+                "key": "home_ranker",
+                "back": "off",
+                "value": "off",
+                "danger": false,
+                "values": [
+                    "off",
+                    "on"
+                ]
+            },
+            {
+                "key": "notif_planner",
+                "back": "rules_v1",
+                "value": "rules_v1",
+                "danger": false,
+                "values": [
+                    "rules_v1",
+                    "brain_v1"
+                ]
+            },
+            {
+                "key": "stage4_models",
+                "back": "all_shadow",
+                "value": {
+                    "fsrs": "shadow",
+                    "bandit": "shadow",
+                    "dropout": "shadow",
+                    "calibration": "shadow"
+                },
+                "danger": false,
+                "values": [
+                    "all_shadow"
+                ]
+            },
+            {
+                "key": "notif_v2_mode",
+                "back": "off",
+                "value": "on",
+                "danger": true,
+                "values": [
+                    "off",
+                    "on"
+                ]
+            },
+            {
+                "key": "play_rollout",
+                "back": null,
+                "value": null,
+                "danger": false,
+                "values": [
+                    0,
+                    1,
+                    2,
+                    5,
+                    10,
+                    20,
+                    50,
+                    100
+                ]
+            }
+        ],
+        "nb_server_reminder": false
+    }
+}
