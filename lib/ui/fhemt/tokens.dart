@@ -408,15 +408,16 @@ abstract final class FElev {
 
 /// Motion (DESIGN_SPEC 3). Use [FhemtLook.of(context).d] to respect
 /// reduce motion.
+/// polish 10: the same values as [KMotion] (one motion style).
 abstract final class FMotion {
-  static const fast = Duration(milliseconds: 150);
-  static const normal = Duration(milliseconds: 250);
-  static const navHide = Duration(milliseconds: 220);
+  static const fast = KMotion.fast;
+  static const normal = KMotion.normal;
+  static const navHide = KMotion.pageOut;
   static const slow = Duration(milliseconds: 350);
   static const celebrate = Duration(milliseconds: 1400);
   static const pulse = Duration(milliseconds: 1600);
-  static const curveIn = Curves.easeOutCubic;
-  static const curveOut = Curves.easeInCubic;
+  static const curveIn = KMotion.curveIn;
+  static const curveOut = KMotion.curveOut;
 }
 
 /// Numbers always with Western digits (never an `ar` NumberFormat).

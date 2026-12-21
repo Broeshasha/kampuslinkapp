@@ -12,12 +12,32 @@ abstract final class KRadius {
   static const double chip = 12, button = 16, card = 20, sheet = 28;
 }
 
-/// Motion: short and ease-out. Respect "reduce motion" where used.
+/// Motion: ONE style for the whole app (polish 10). Fade + 8 % slide,
+/// 280 ms in / 220 ms out, easeOutCubic in / easeInCubic out; sheets 250 ms,
+/// dialogs 150 ms; the first 4 list items 45 ms apart. Lite = fades only;
+/// reduce motion = none. FMotion (ui/fhemt) uses these same values.
 abstract final class KMotion {
   static const fast = Duration(milliseconds: 150);
   static const normal = Duration(milliseconds: 250);
   static const slow = Duration(milliseconds: 300);
   static const curve = Curves.easeOutCubic;
+
+  /// Pages.
+  static const pageIn = Duration(milliseconds: 280);
+  static const pageOut = Duration(milliseconds: 220);
+  static const curveIn = Curves.easeOutCubic;
+  static const curveOut = Curves.easeInCubic;
+
+  /// The slide part of a page / item entrance (8 % of its size).
+  static const slide = 0.08;
+
+  /// Sheets and dialogs.
+  static const sheet = Duration(milliseconds: 250);
+  static const dialog = Duration(milliseconds: 150);
+
+  /// List entrance: the first [staggerCount] items, [stagger] apart.
+  static const stagger = Duration(milliseconds: 45);
+  static const staggerCount = 4;
 }
 
 /// Layout breakpoints (dp of available width).

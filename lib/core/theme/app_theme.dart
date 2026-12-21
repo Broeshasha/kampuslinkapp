@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'palette.dart';
 import 'tokens.dart';
+import '../../ui/fhemt/motion.dart' show fhemtPageTransitions;
 
 /// Brand reference (the dark identity), from FPalette (palette.dart). Screens do NOT use these directly:
 /// they read `context.kc` so light and dark both work (D-011).
@@ -188,6 +189,8 @@ abstract final class AppTheme {
     final indicator = c.accent.withValues(alpha: 0.18);
     return ThemeData(
       useMaterial3: true,
+      // polish 10: one page transition (fade + 8 % slide; lite = fade)
+      pageTransitionsTheme: fhemtPageTransitions,
       fontFamily: KFonts.family,
       fontFamilyFallback: KFonts.fallback,
       brightness: brightness,

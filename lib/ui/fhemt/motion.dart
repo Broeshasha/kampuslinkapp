@@ -33,9 +33,10 @@ abstract final class FSpring {
 
   /// Staggered list entrance: each item [staggerStep] after the one above,
   /// only the first [staggerMax] items (the rest are below the fold).
-  static const enter = Duration(milliseconds: 260);
-  static const staggerStep = Duration(milliseconds: 45);
-  static const staggerMax = 8;
+  /// polish 10: the one motion style (KMotion): 280 ms, first 4 items.
+  static const enter = KMotion.pageIn;
+  static const staggerStep = KMotion.stagger;
+  static const staggerMax = KMotion.staggerCount;
   static const double enterLift = 14;
 
   /// A tile opening into its screen.
@@ -256,7 +257,10 @@ class StaggeredEntrance extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!play || index >= FSpring.staggerMax) return child;
-    if (!FhemtLook.of(context).animate) return child;
+    final look = FhemtLook.of(context);
+    if (!look.animate) return child;
+    // lite (polish 10): fades only
+    final lift = look.lite ? 0.0 : FSpring.enterLift;
     final delay = FSpring.staggerStep * index;
     final total = FSpring.enter + delay;
     final start = delay.inMicroseconds / total.inMicroseconds;
@@ -267,7 +271,7 @@ class StaggeredEntrance extends StatelessWidget {
       builder: (context, t, child) => Opacity(
         opacity: t,
         child: Transform.translate(
-          offset: Offset(0, (1 - t) * FSpring.enterLift),
+          offset: Offset(0, (1 - t) * lift),
           child: child,
         ),
       ),
@@ -289,7 +293,9 @@ class FhemtExpandRoute<T> extends PageRouteBuilder<T> {
          reverseTransitionDuration: FSpring.expandBack,
          pageBuilder: (context, _, _) => builder(context),
          transitionsBuilder: (context, animation, _, child) {
-           final reduce = !FhemtLook.of(context).animate;
+           // lite (polish 10): a fade, like reduce motion
+           final look = FhemtLook.of(context);
+           final reduce = !look.animate || look.lite;
            final fade = CurvedAnimation(
              parent: animation,
              curve: const Interval(0, 0.5, curve: Curves.easeOut),
@@ -447,3 +453,56 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
     ),
   );
 }
+
+/// polish 10: the one page transition. Fade + 8 % slide (from the reading
+/// side, so it follows RTL), seen as 280 ms in / 220 ms out inside the
+/// route's 300 ms, easeOutCubic / easeInCubic. Lite: fade only. Reduce
+/// motion: the route's own duration still runs, but nothing moves.
+class FhemtPageTransitionsBuilder extends PageTransitionsBuilder {
+  const FhemtPageTransitionsBuilder();
+
+  static const _route = 300;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final look = FhemtLook.of(context);
+    if (look.reduceMotion) return child;
+    final a = CurvedAnimation(
+      parent: animation,
+      curve: Interval(0, KMotion.pageIn.inMilliseconds / _route, curve: KMotion.curveIn),
+      reverseCurve: Interval(
+        1 - KMotion.pageOut.inMilliseconds / _route,
+        1,
+        curve: KMotion.curveOut,
+      ),
+    );
+    final faded = FadeTransition(opacity: a, child: child);
+    if (look.lite) return faded;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return SlideTransition(
+      position: Tween(
+        begin: Offset(rtl ? -KMotion.slide : KMotion.slide, 0),
+        end: Offset.zero,
+      ).animate(a),
+      child: faded,
+    );
+  }
+}
+
+/// The app's page transitions on every platform.
+const fhemtPageTransitions = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: FhemtPageTransitionsBuilder(),
+    TargetPlatform.iOS: FhemtPageTransitionsBuilder(),
+    TargetPlatform.fuchsia: FhemtPageTransitionsBuilder(),
+    TargetPlatform.linux: FhemtPageTransitionsBuilder(),
+    TargetPlatform.macOS: FhemtPageTransitionsBuilder(),
+    TargetPlatform.windows: FhemtPageTransitionsBuilder(),
+  },
+);
