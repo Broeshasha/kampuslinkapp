@@ -78,3 +78,7 @@ backend/sql/local_test/*.log
 # Play Store pictures: made on the PC by tools/store/make_screenshots.ps1 (big files, never committed)
 /store/play/screenshots/
 /store/play/feature_graphic/
+
+# Play listing pictures (store_listing/): made on the PC by test_store/listing_shots_test.dart (never committed)
+/store_listing/**/*.png
+/store_listing/*.png

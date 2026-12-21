@@ -32,6 +32,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -184,7 +185,7 @@ Future<void> _font(String family, List<String> assets) async {
   await loader.load();
 }
 
-Future<void> _loadFonts() async {
+Future<void> loadStoreFonts() async {
   await _font('Cairo', ['assets/fonts/Cairo-Regular.ttf', 'assets/fonts/Cairo-SemiBold.ttf', 'assets/fonts/Cairo-Bold.ttf']);
   await _font('NotoSans', ['assets/fonts/NotoSans-Regular.ttf', 'assets/fonts/NotoSans-Bold.ttf']);
   await _font('NotoSansMath', ['assets/fonts/NotoSansMath-Regular.ttf']);
@@ -503,30 +504,40 @@ const _flags = Phase2Flags(
 const rawSize = Size(360, 760);
 const rawDpr = 3.0;
 
-void _phone(WidgetTester t, {double height = 760}) {
-  t.view.physicalSize = Size(rawSize.width, height) * rawDpr;
+/// Phone height in dp for the next screens (the listing set uses 616 = 1848 px + a 72 px status bar).
+double storePhoneHeight = 760;
+
+void _phone(WidgetTester t, {double? height}) {
+  t.view.physicalSize = Size(rawSize.width, height ?? storePhoneHeight) * rawDpr;
   t.view.devicePixelRatio = rawDpr;
   addTearDown(t.view.reset);
 }
 
-Future<void> _settle(WidgetTester t, {int n = 15}) async {
+Future<void> storeSettle(WidgetTester t, {int n = 15}) async {
   for (var i = 0; i < n; i++) {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
     await t.pump(const Duration(milliseconds: 100));
   }
 }
 
-Future<void> _frames(WidgetTester t, int n) async {
+Future<void> storeFrames(WidgetTester t, int n) async {
   for (var i = 0; i < n; i++) {
     await t.pump(const Duration(milliseconds: 100));
   }
 }
 
-GoRouter _router(WidgetTester t) =>
+GoRouter storeRouter(WidgetTester t) =>
     ProviderScope.containerOf(t.element(find.byType(Router<Object>).first)).read(routerProvider);
 
 /// The whole app (router, shell, tab bar), signed in as a guest bac SE student.
-Future<AppDatabase> _app(WidgetTester t, String lang, {String? start, bool online = true}) async {
+Future<AppDatabase> storeApp(
+  WidgetTester t,
+  String lang, {
+  String? start,
+  bool online = true,
+  List<Override> extra = const [],
+  Map<String, Object> extraPrefs = const {},
+}) async {
   _phone(t);
   final now = DateTime.now();
   final db = (await t.runAsync(_appDb))!;
@@ -534,6 +545,7 @@ Future<AppDatabase> _app(WidgetTester t, String lang, {String? start, bool onlin
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({
     ...channels.prefs(),
+    ...extraPrefs,
     'ui_language': lang,
     SpotActed.key: ['g_nb_nb-store-se'],
     'server_stats': jsonEncode({'username': 'swift_comet42', 'xp': 0, 'current_streak': 6}),
@@ -579,26 +591,27 @@ Future<AppDatabase> _app(WidgetTester t, String lang, {String? start, bool onlin
             day: algiersDay(now),
           ),
         ),
+        ...extra,
       ],
       child: const KampusLinkApp(),
     ),
   );
-  await _settle(t);
+  await storeSettle(t);
   if (start != null) {
-    _router(t).go(start);
-    await _settle(t);
+    storeRouter(t).go(start);
+    await storeSettle(t);
   }
   return db;
 }
 
-Future<void> _closeApp(WidgetTester t, AppDatabase db) async {
+Future<void> storeCloseApp(WidgetTester t, AppDatabase db) async {
   await t.pumpWidget(const SizedBox());
   await t.pump(const Duration(seconds: 25));
   await t.runAsync(db.close);
 }
 
 /// One page outside the router (app theme, signed-in bac student).
-Future<void> _page(
+Future<void> storePage(
   WidgetTester t,
   String lang,
   Widget page, {
@@ -606,7 +619,8 @@ Future<void> _page(
   Future<void> Function(AppDatabase db)? seed,
   bool appTheme = true,
   int wait = 6,
-  double height = 760,
+  double? height,
+  List<Override> extra = const [],
 }) async {
   _phone(t, height: height);
   // ignore: invalid_use_of_visible_for_testing_member
@@ -640,6 +654,7 @@ Future<void> _page(
         catalogValueProvider.overrideWithValue(null),
         isBacProvider.overrideWithValue(true),
         serverStatsProvider.overrideWith(_Stats.new),
+        ...extra,
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -658,7 +673,7 @@ Future<void> _page(
 }
 
 /// A view in the Fhemt frame (as the app shows it), no providers needed.
-Future<void> _view(WidgetTester t, String lang, Widget body, {bool page = false, int wait = 6}) async {
+Future<void> storeView(WidgetTester t, String lang, Widget body, {bool page = false, int wait = 6}) async {
   _phone(t);
   await t.pumpWidget(MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -668,7 +683,7 @@ Future<void> _view(WidgetTester t, String lang, Widget body, {bool page = false,
     supportedLocales: AppLocalizations.supportedLocales,
     home: page ? body : FhemtFrame(child: Scaffold(body: body)),
   ));
-  await _frames(t, wait);
+  await storeFrames(t, wait);
 }
 
 Future<void> _raw(WidgetTester t, String name) async {
@@ -681,9 +696,10 @@ Future<void> _raw(WidgetTester t, String name) async {
 // ------------------------------------------------------------------ the 8 screens
 
 /// Night Battle live board after a question: SAMPLE session; names are "You" + Demo names, no player count.
-Widget nbBoard(String lang) {
+/// [name] gives the other players' names (demo names here, labelled bots in the listing set).
+Widget nbBoard(String lang, {String Function(String lang, int k) name = demoName}) {
   final server = DateTime.utc(2026, 12, 17, 19, 40).millisecondsSinceEpoch;
-  final names = [for (var k = 1; k <= 10; k++) k == 6 ? youName(lang) : demoName(lang, k)];
+  final names = [for (var k = 1; k <= 10; k++) k == 6 ? youName(lang) : name(lang, k)];
   return NbGameView(
     session: nbSessionWith([
       {
@@ -743,65 +759,65 @@ Future<void> seedExam(AppDatabase db) async {
 }
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(loadStoreFonts);
 
   for (final lang in langs) {
     testWidgets('raw 01 home $lang', (t) async {
-      final db = await _app(t, lang, start: '/home');
-      await _settle(t, n: 10);
+      final db = await storeApp(t, lang, start: '/home');
+      await storeSettle(t, n: 10);
       await _raw(t, '01_$lang');
-      await _closeApp(t, db);
+      await storeCloseApp(t, db);
     });
 
     testWidgets('raw 02 play tab $lang', (t) async {
-      final db = await _app(t, lang, start: '/play');
-      await _settle(t, n: 10);
+      final db = await storeApp(t, lang, start: '/play');
+      await storeSettle(t, n: 10);
       await _raw(t, '02_$lang');
-      await _closeApp(t, db);
+      await storeCloseApp(t, db);
     });
 
     testWidgets('raw 03 night battle $lang', (t) async {
-      await _view(t, lang, nbBoard(lang), page: true, wait: 8);
+      await storeView(t, lang, nbBoard(lang), page: true, wait: 8);
       await _raw(t, '03_$lang');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 3));
     });
 
     testWidgets('raw 04 offline lesson $lang', (t) async {
-      final db = await _app(t, lang, start: '/modules/$physics/lesson/501', online: false);
-      await _settle(t, n: 10);
+      final db = await storeApp(t, lang, start: '/modules/$physics/lesson/501', online: false);
+      await storeSettle(t, n: 10);
       await _raw(t, '04_$lang');
-      await _closeApp(t, db);
+      await storeCloseApp(t, db);
     });
 
     testWidgets('raw 05 reels $lang', (t) async {
-      final db = await _app(t, lang, start: '/reels');
-      await _settle(t, n: 10);
+      final db = await storeApp(t, lang, start: '/reels');
+      await storeSettle(t, n: 10);
       await _raw(t, '05_$lang');
-      await _closeApp(t, db);
+      await storeCloseApp(t, db);
     });
 
     testWidgets('raw 06 channel feed $lang', (t) async {
-      final db = await _app(t, lang, start: '/home');
-      _router(t).push('/channels/se-physics');
-      await _settle(t, n: 12);
+      final db = await storeApp(t, lang, start: '/home');
+      storeRouter(t).push('/channels/se-physics');
+      await storeSettle(t, n: 12);
       await _raw(t, '06_$lang');
-      await _closeApp(t, db);
+      await storeCloseApp(t, db);
     });
 
     testWidgets('raw 07 me streak $lang', (t) async {
-      final db = await _app(t, lang, start: '/profile');
-      await _settle(t, n: 10);
+      final db = await storeApp(t, lang, start: '/profile');
+      await storeSettle(t, n: 10);
       await _raw(t, '07_$lang');
-      await _closeApp(t, db);
+      await storeCloseApp(t, db);
     });
 
     testWidgets('raw 08 exam correction $lang', (t) async {
-      await _page(t, lang, const ExamPage(paperId: 73, attemptId: 'a1'), seed: seedExam, wait: 10);
+      await storePage(t, lang, const ExamPage(paperId: 73, attemptId: 'a1'), seed: seedExam, wait: 10);
       // the first question (I-1) at the top, its solution below it
       final first = find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('(I-1)')).first;
       await Scrollable.ensureVisible(t.element(first), alignment: 0.02);
-      await _frames(t, 6);
+      await storeFrames(t, 6);
       await _raw(t, '08_$lang');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 3));

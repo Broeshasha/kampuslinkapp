@@ -2,6 +2,9 @@
 Updated: 21 Dec 2026 (early morning). Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- 21 Dec (afternoon): Play listing pictures for "Fhemt – Bac 2027" (founder): store_listing/<ar|fr|en>/01..08 (1080x1920,
+  plain, no captions yet) + feature_graphic_<lang>.png + icon_512.png, list + honesty notes in store_listing/LIST.md.
+  Made by test_store/listing_shots_test.dart + tools/store/finish_listing.py (pictures not in git). Captions: advisor.
 - 21 Dec 03:30-05:30: LAUNCH POLISH PACK (founder's go). Items 1-12 done (13 skipped), one commit each + tests,
   NOTHING to production. Report + phone test for +20: docs/claude/POLISH_PACK_REPORT.md. Server ideas (advisor only):
   PROPOSALS_SERVER_21DEC.md. pubspec 1.4.1+20 (27e1c48). BUILD +20 DONE 06:40: build/releases/kampuslink-1.4.1+20.aab (87.8 MB, vc 20, upload key SHA1 AF:0A...59:86 OK), same flags as +19, NOT uploaded. Full suite 1481 pass, 1 skip, 1 old known fail (onboarding sign-in Back).
