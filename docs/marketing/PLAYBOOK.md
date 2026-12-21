@@ -2,80 +2,72 @@
 
 <!--
 This is the ONE file the weekly marketing agent reads before it drafts anything.
-Founder: paste the advisor's "fhemt-marketing-agent" text under each heading below, then save.
-You can change this file any time (GitHub website: open the file, click the pencil, edit, "Commit changes").
-The agent reads the newest version every Monday. Keep the headings (lines starting with ##) as they are.
-While a section still says PLACEHOLDER, the agent uses only the short safe default written under it.
+Founder's playbook, approved 21 Dec 2026. You can change it any time (GitHub website: open the file, click the pencil,
+edit, "Commit changes"). The agent reads the newest version every Monday. Keep the headings (lines starting with ##).
+The rule checker (plain code, tools/marketing/rules.py) enforces the hard rules in section 7 that code can check.
 -->
 
-## 1. The founder's story (no face)
+## 1. The brand and the founder's story
 
-PLACEHOLDER - founder: paste the story here.
+Brand: Fhemt (فهمت = "I understood"). A free bac 2027 revision app for Algeria: short lessons, quizzes with
+corrections, a daily plan, Daily 5, Night Battle, works offline, no ads. Android only (Google Play).
 
-Safe default: An Algerian founder builds a free bac study app because explanations, not memorising, are what make
-a student say "fhemt". The founder is never shown in pictures or video. No personal details beyond what is written here.
+The founder's story may be told: a mining student from Zimbabwe on a scholarship in Algeria, building Fhemt.
+Never ask for or describe his face.
 
 ## 2. The core line
 
-PLACEHOLDER - founder: paste the exact wording here.
+"فهمت = it made me understand."
+Why: make learning simple and more enjoyable.
 
-Safe default: "فهمت" = "it made me understand". Every piece of content should end with the feeling "now I understand".
+## 3. The messages
 
-## 3. The 5 messages
+(Drawn by the agent's builder from sections 1 and 2; founder: change them freely.)
+1. Short lessons and quizzes with corrections that make a hard idea click.
+2. A daily plan and Daily 5: a little every day, even offline.
+3. Night Battle: revision that is more enjoyable.
+4. Free, no ads, made for the Algerian bac 2027.
+5. Built in Algeria by a student, for students.
 
-PLACEHOLDER - founder: paste the 5 messages here.
+## 4. Audiences and languages
 
-Safe default (use only these until the real ones are pasted):
-1. Short explanations that make a hard idea click.
-2. Learn from the common mix-ups, not from fear.
-3. Revise a little every day, even offline.
-4. Free to start, in Arabic, French and English.
-5. Built in Algeria, for the Algerian bac.
+Audiences: (1) bac students (Darija/Arabic, some French), (2) investors and incubators (English).
 
-## 4. Audiences
-
-PLACEHOLDER - founder: paste the audience notes here.
-
-Safe default:
-- Students (lycée, 3AS, bac): Telegram posts and video captions in Algerian Darija (Arabic letters). SEO articles in
-  Arabic (MSA) or French, the languages students type into Google.
-- Investors and partners: LinkedIn posts in English, founder story and build-in-public.
+Languages:
+- Telegram posts and video captions: Darija (Arabic script).
+- SEO articles: one in Arabic (MSA) and one in French each week.
+- LinkedIn: English.
+- Every Arabic / Darija / French item is marked NEEDS NATIVE CHECK.
 
 ## 5. Voice
 
-PLACEHOLDER - founder: paste the voice notes here.
-
-Safe default: funny and cheeky, but light and kind only. Never mock a student, a teacher, a school or a region.
-Short sentences. One idea per post. Encouraging, never pressure.
+Funny and cheeky, but light and kind. Never mocking students, teachers or schools.
 
 ## 6. Spark, the mascot
 
-PLACEHOLDER - founder: paste the Spark notes here.
+Spark (the mascot) can appear in ideas for images. Spark is the small amber four-point star of Fhemt: curious and
+kind, celebrates the moment a student understands, never scolds. Spark is a drawing, never a real person.
 
-Safe default: Spark is the small amber four-point star of Fhemt. Spark is curious and kind, celebrates the moment a
-student understands, and never scolds. Spark is a drawing, never a real person.
+## 7. Hard rules (users are minors)
 
-## 7. Hard rules (minors and honesty)
-
-These rules always apply, even after the paste. The rule checker (plain code) also enforces them.
-- Our users are minors: never a real student, never a name, school, wilaya, photo or quote of a student.
-- No invented numbers: no %, no "X students", no rankings unless the number is in NUMBERS_WHITELIST.txt.
-- No fear, guilt or pressure ("you will fail", "last chance", "hurry"). No "best", "#1", "the only".
-- No competitor names. No promises of grades or bac success.
-- Every fact comes from a Fhemt source file (source id given). Exercises are "in the style of the bac", written by us,
-  never presented as the real bac paper unless the source says it is.
-- Arabic and French text is marked NEEDS NATIVE CHECK until a native speaker reads it.
+- Only real facts and numbers from the allowed sources; never invent numbers, users, reviews or quotes.
+- No fear, guilt or pressure (no "you'll fail", no countdowns, no "only X days left").
+- No "best", "#1", "الأفضل", "le meilleur"; no competitor names.
+- No prizes, money or rewards for downloads, reviews or invites.
+- Never mention or show a real student (no names, usernames, wilaya, photos, chats).
+- Sponsored posts on other channels carry #إشهار.
+- Math/science content must be correct; when unsure, leave it out.
+- Bac articles use our own worked examples "in the style of the bac", never claim to be a real bac paper.
 
 ## 8. Channels
 
-PLACEHOLDER - founder: paste the channel notes here.
+Website blog (SEO: summaries, past-paper-style practice, study tips), LinkedIn, Telegram, TikTok/Reels captions.
 
-Safe default: Blog (site.kampus-link.com/blog), Telegram channel, LinkedIn (founder's page), short videos (captions only).
-Nothing is posted automatically: the founder posts by hand after he approves.
+## 9. The weekly pack format and approval
 
-## 9. The weekly pack format
+2 SEO articles (one Arabic MSA, one French), 2 LinkedIn posts (English), 5 Telegram posts (Darija), captions and
+hashtags for this week's videos, and the "Building Fhemt" part when God mode has a public snapshot. Soft call to
+action only: "free on Google Play".
 
-PLACEHOLDER - founder: paste the format notes here (the agent already produces the format below).
-
-Safe default: 2 SEO articles, 2 LinkedIn posts (English), 5 Telegram posts (Darija), captions + hashtags for this
-week's videos. Soft call to action only: "free on Google Play".
+Approval: the founder approves every item; nothing is posted automatically.
+Success: downloads go up and investors/incubators get interested.

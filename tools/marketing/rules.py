@@ -151,6 +151,15 @@ def check_numbers(text_n: str, cited_n: str, ctx: RuleContext) -> list[dict]:
     return probs
 
 
+# "only 12 days left", "J-30", "باقي 10 أيام" (norm() already turned Arabic digits into 0-9)
+COUNTDOWN = [re.compile(r'\b\d+\s*(?:days?|weeks?|jours?|semaines?)\s*(?:left|to go|remaining|restante?s?|avant le bac)\b'),
+             re.compile(r'(?<![\w])j\s*-\s*\d+\b'),
+             re.compile(r'\b(?:countdown|compte a rebours|compte à rebours)\b'),
+             re.compile(r'\d+\s*(?:يوم|ايام|نهار|اسبوع|اسابيع|سيمانة)\s*(?:متبقي|متبقيه|متبقية|باقي|باقيه|باقية|على الباك|قبل الباك)'),
+             re.compile(r'(?:باقي|بقات|بقاو|تبقى|يتبقى)\s*\d+\s*(?:يوم|ايام|نهار|اسبوع|اسابيع|سيمانة)'),
+             re.compile(r'العد التنازلي')]
+
+
 def check_item(item: dict, kind: str, ctx: RuleContext) -> list[dict]:
     if not isinstance(item, dict):
         return [{'code': 'bad_field', 'detail': 'item is not an object'}]
@@ -171,6 +180,27 @@ def check_item(item: dict, kind: str, ctx: RuleContext) -> list[dict]:
     for w in _all_words(ctx.words.get('internal', {})):
         if _phrase_hit(text_n, w):
             probs.append({'code': 'internal_detail', 'detail': f'security / cost / engine detail: "{w}"'})
+    for w in _all_words(ctx.words.get('rewards', {})):
+        if _phrase_hit(text_n, w):
+            probs.append({'code': 'reward_offer', 'detail': f'prize / money / reward (none for downloads, reviews or invites): "{w}"'})
+    for rx in COUNTDOWN:
+        m = rx.search(text_n)
+        if m:
+            probs.append({'code': 'pressure_word', 'detail': f'countdown: "{m.group(0)}"'})
+    for w in _all_words(ctx.words.get('founder_face', {})):
+        if _phrase_hit(text_n, w):
+            probs.append({'code': 'founder_face', 'detail': f'never ask for or describe the founder\'s face: "{w}"'})
+    paid = item.get('sponsored') is True or any(_phrase_hit(text_n, w) for w in _all_words(ctx.words.get('sponsored', {})))
+    if paid and norm('#إشهار') not in text_n:
+        probs.append({'code': 'sponsored_tag_missing', 'detail': 'a sponsored post must carry #إشهار'})
+    bac = ctx.words.get('bac_style', {})
+    for w in bac.get('real_claim', []):
+        if _phrase_hit(text_n, w):
+            probs.append({'code': 'real_bac_claim', 'detail': f'never claim a real bac paper: "{w}"'})
+    if kind == 'article' and item.get('kind') == 'bac_style' and bac.get('marker') and \
+            not any(_phrase_hit(text_n, w) for w in bac['marker']):
+        probs.append({'code': 'bac_style_missing', 'detail': 'a bac article must say "in the style of the bac" '
+                                                             '(على نمط البكالوريا / dans le style du bac)'})
     for c in ctx.competitors:
         if competitor_hit(text_n, c):
             probs.append({'code': 'competitor', 'detail': f'competitor name: "{c}"'})

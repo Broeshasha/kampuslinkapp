@@ -158,3 +158,39 @@ class AdvisorCompetitors(unittest.TestCase):
         for text in ('The bac is in June.', 'Deep learning is a field.', 'Master the bac with practice.',
                      'Boost your revision.', 'study plan for the league'):
             self.assertNotIn('competitor', codes({'text': text, 'sources': SRC}, 'linkedin'), text)
+
+
+class PlaybookRules(unittest.TestCase):
+    """Founder's playbook, 21 Dec: rewards, countdowns, founder's face, #إشهار, "in the style of the bac"."""
+
+    def test_rewards_are_flagged(self):
+        for t in ('Download the app and win a prize!', 'Invite 3 friends and get a gift card', 'Concours : cadeau à gagner',
+                  'حمل التطبيق واربح جائزة', 'جيب صحابك وتربح كادو', 'Leave a review for a reward'):
+            self.assertIn('reward_offer', codes(tg(t)), t)
+
+    def test_countdowns_are_flagged(self):
+        for t in ('Only 12 days left!', 'J-30 avant le bac', 'باقي 10 ايام على الباك', 'Plus que 3 semaines restantes'):
+            self.assertIn('pressure_word', codes(tg(t)), t)
+        for t in ('A 10-minute plan for today.', 'Revise for 10 days in a row, a little each day.', 'باقي الدرس ساهل'):
+            self.assertNotIn('pressure_word', codes(tg(t)), t)
+
+    def test_founder_face_is_flagged(self):
+        for t in ("You will never see his face, but here's his story.", 'Selfie du fondateur', 'شوفو وجهو'):
+            self.assertIn('founder_face', codes(tg(t)), t)
+        self.assertNotIn('founder_face', codes(tg('A mining student from Zimbabwe builds Fhemt in Algeria.')))
+
+    def test_sponsored_needs_the_tag(self):
+        self.assertIn('sponsored_tag_missing', codes(tg('Sponsored: Fhemt is free on Google Play.')))
+        self.assertIn('sponsored_tag_missing', codes(tg('Fhemt free', sponsored=True)))
+        self.assertNotIn('sponsored_tag_missing', codes(tg('Fhemt free #إشهار', sponsored=True)))
+        self.assertNotIn('sponsored_tag_missing', codes(tg('Fhemt is free on Google Play.')))
+
+    def test_bac_article_needs_style_words_and_no_real_paper_claim(self):
+        self.assertIn('bac_style_missing', codes(article(kind='bac_style'), 'article'))
+        ok = article(kind='bac_style', intro='Un exercice dans le style du bac, écrit par Fhemt.')
+        self.assertNotIn('bac_style_missing', codes(ok, 'article'))
+        self.assertNotIn('bac_style_missing', codes(article(kind='lesson_summary'), 'article'))
+        ar = article(kind='bac_style', lang='ar', intro='تمرين على نمط البكالوريا من فهمت.')
+        self.assertNotIn('bac_style_missing', codes(ar, 'article'))
+        self.assertIn('real_bac_claim', codes(article(kind='bac_style', intro='Voici le sujet officiel du bac 2024.'),
+                                              'article'))

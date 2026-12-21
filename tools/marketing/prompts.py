@@ -11,7 +11,8 @@ KIND_TEXT = {
                       'avoid them, one short worked example from the facts',
     'bac_style': 'a bac-style exercise WRITTEN BY FHEMT (use the worked example or the practice question from the facts) '
                  'with OUR OWN step-by-step correction. Say clearly it is an exercise "in the style of the bac", written '
-                 'by Fhemt, NOT the real bac paper. You may say in which bac years the skill was used (from the facts)',
+                 'by Fhemt, NOT the real bac paper: write the exact words "على نمط البكالوريا" (Arabic) or '
+                 '"dans le style du bac" (French) in the intro. You may say in which bac years the skill was used (from the facts)',
     'revision_tips': 'practical revision tips for this skill: what to check, the common mix-ups and their fixes, '
                      'a 10-minute revision plan, one practice question from the facts with its explanation',
 }
@@ -28,6 +29,9 @@ Absolute rules (a code checker rejects any draft that breaks them):
 - No "X students", no %, no download counts, no reviews, no testimonials. Never name or describe a real student.
 - No fear, guilt, pressure or urgency. No "best", "#1", "the only", "guaranteed". No competitor names.
 - Never promise a grade or bac success. Kind, light humour only.
+- No prizes, money, gifts, contests or rewards of any kind (not for downloads, reviews, invites or anything else).
+- No countdowns ("only X days left", "J-30"). Never ask for, show or describe the founder's face.
+- These are organic posts, not ads. If the founder later pays to sponsor one on another channel, he adds #إشهار.
 - Every item lists in "sources" the ids of the facts it uses (ids exactly as given).
 - Links: only https://site.kampus-link.com, https://kampus-link.com or the Google Play link given.
 - Every item with Arabic or French text has "native_check": "{NATIVE}".

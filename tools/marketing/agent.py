@@ -332,7 +332,9 @@ def fake_answer(system: str, prompt: str):
         return {'lang': lang, 'kind': kind, 'main_query': f'test query {kind}', 'meta_title': f'Test {kind} {lang}',
                 'meta_description': 'A short test description for the dry run.', 'slug': f'test-{kind}-{lang}'.replace('_', '-'),
                 'title': {'ar': 'مقال تجريبي', 'fr': 'Article de test', 'en': 'Test article'}[lang] + f' ({kind})',
-                'intro': para, 'sections': [{'heading': f'Part {i}', 'paragraphs': [para * 6],
+                'intro': para + ({'ar': ' تمرين على نمط البكالوريا، من كتابة فهمت.', 'fr': ' Exercice dans le style du bac, écrit par Fhemt.',
+                                  'en': ' An exercise in the style of the bac, written by Fhemt.'}[lang] if kind == 'bac_style' else ''),
+                'sections': [{'heading': f'Part {i}', 'paragraphs': [para * 6],
                                              'steps': ['1', '2'] if i == 1 else []} for i in range(1, 4)],
                 'faq': [{'q': f'Q{i}?', 'a': f'A{i}.'} for i in range(1, 4)],
                 'cta': 'Fhemt is free on Google Play.', 'sources': src, 'native_check': P.NATIVE}
