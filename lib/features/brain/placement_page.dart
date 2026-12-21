@@ -15,6 +15,7 @@ import '../../core/logging/logger.dart';
 import '../../ui/states.dart';
 import '../../ui/fhemt/celebrate.dart' show WinMoment;
 import '../../ui/fhemt/fhemt_strings.dart' show FhemtStrings;
+import '../../data/god/app_seen.dart';
 
 /// One subject of the placement: its bac coefficient, its modules, its bank.
 class PlacementSubject {
@@ -188,6 +189,7 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
       }
       final st = await readPlanState(_svc.db);
       st.placementDone(today, (now.year, now.month), results);
+      unawaited(AppSeen.bump('placement'));
       await writePlanState(_svc.db, st);
     }
     if (mounted) setState(() => _stage = _Stage.result);

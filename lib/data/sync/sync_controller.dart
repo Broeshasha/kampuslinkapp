@@ -29,6 +29,8 @@ import '../learning/feed_queue_provider.dart' as feedq;
 import '../learning/learning_providers.dart' as learning;
 import '../local_data.dart' as local;
 import '../../core/device/data_saver.dart';
+import '../../core/config/app_config.dart' show packageInfoProvider;
+import '../god/app_seen.dart';
 
 const _lastSyncKey = 'last_synced_at';
 const _contentCheckKey = 'content_checked_at';
@@ -620,6 +622,13 @@ class SyncController extends Notifier<SyncState> {
     }
     // ONE call: profile stats + wallet + catalog (only when it changed).
     await _appOpen(api);
+    // God mode (SQL 184): this phone's build + today's small counters, once a
+    // day (at most every 30 min when a counter changed). Never blocks the sync.
+    unawaited(AppSeen.maybeSend(
+      ref.read(sharedPrefsProvider),
+      (name, params) => api.notifRpc(name, params),
+      int.tryParse(ref.read(packageInfoProvider).value?.buildNumber ?? ''),
+    ));
     // Chat messages typed offline go out with the sync too (MASTER_PLAN 7.8).
     await guard(() async {
       final chat = ref.read(chatRepositoryProvider);

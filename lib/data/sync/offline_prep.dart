@@ -13,6 +13,7 @@ import '../core_loop/core_loop_repository.dart' show coreLoopRepositoryProvider;
 import '../core_loop/daily5_progress.dart' show bacStreamProvider;
 import '../games/games_providers.dart' show duelPoolStoreProvider;
 import 'sync_controller.dart';
+import '../god/app_seen.dart';
 
 /// "Get ready for offline" (polish 7): ONE button that puts on the phone
 /// everything a week without internet needs, in this order:
@@ -176,6 +177,7 @@ class OfflinePrepController extends Notifier<OfflinePrepState> {
       return;
     }
     _cancel = false;
+    unawaited(AppSeen.bump('offline_prep'));
     final steps = ref.read(offlinePrepStepsProvider);
     final done = _done;
     final failed = <String>[];

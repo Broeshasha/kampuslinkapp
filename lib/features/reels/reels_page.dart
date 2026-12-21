@@ -26,6 +26,7 @@ import '../home/study_activity.dart';
 import '../profile/profile_button.dart';
 import 'reel_cards.dart';
 import 'reels_checkpoint.dart';
+import '../../data/god/app_seen.dart';
 
 /// Reels (Phase 2) before the videos exist: a vertical, full-screen pager
 /// of real flash cards and lesson questions from the phone (works offline).
@@ -343,7 +344,10 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
             controller: _page,
             scrollDirection: Axis.vertical,
             itemCount: count,
-            onPageChanged: (i) => _at.value = i,
+            onPageChanged: (i) {
+              _at.value = i;
+              unawaited(AppSeen.bump('reels'));
+            },
             onSettled: _settled,
             itemBuilder: (context, i) => SwipeSlot(
               index: i,

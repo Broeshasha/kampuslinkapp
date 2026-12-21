@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -16,6 +17,7 @@ import '../learning/learning_providers.dart' show quizRepositoryProvider;
 import '../learning/quiz_repository.dart';
 import '../providers.dart' show appDatabaseProvider;
 import '../../core/net/host_fallback.dart';
+import '../god/app_seen.dart';
 
 /// «تحدَّ صديقًا» (launch job 6): the kl-challenge Worker.
 /// Our domain first, workers.dev if it does not answer (host_fallback.dart).
@@ -278,6 +280,7 @@ class ChallengeRepository {
     final b = asMap(jsonDecode(utf8.decode(r.bodyBytes)));
     final c = Challenge(asMap(b['challenge']));
     await _keep(c);
+    unawaited(AppSeen.bump('challenge_sent'));
     return c;
   }
 
@@ -309,6 +312,7 @@ class ChallengeRepository {
 
   /// The player's score (one per player; the server ignores a second one).
   Future<Challenge> score(String code, int score, int seconds) async {
+    unawaited(AppSeen.bump('challenge_played'));
     final http.Response r;
     try {
       r = await send('POST', Uri.parse('$challengeWorkerUrl/v1/challenges/$code/score'), _headers(),

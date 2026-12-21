@@ -28,6 +28,7 @@ import 'brain_strings.dart';
 import '../../core/errors/failure_mapper.dart';
 import '../../core/logging/logger.dart';
 import '../../ui/states.dart';
+import '../../data/god/app_seen.dart';
 
 /// What one brain session shows now.
 enum _Show { loading, item, done, nothing, failed }
@@ -96,6 +97,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
   @override
   void initState() {
     super.initState();
+    unawaited(AppSeen.bump('plan_start')); // God mode day counter (totals only)
     unawaited(_safeLoad());
   }
 
@@ -421,6 +423,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     final today = _svc.today;
     _record(st, _doneS, quit: false);
     if (!_extraMode) {
+      unawaited(AppSeen.bump('plan_done'));
       st.markDone(today);
       _logFocus(st);
     }
@@ -457,7 +460,10 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
         mc ??= pickLang(r.misconceptions[param]?.text, b.lang);
       }
       note = switch (n.key) {
-        'skill_solid' => b.noteSolid(title ?? param),
+        'skill_solid' => (() {
+          unawaited(AppSeen.bump('solid'));
+          return b.noteSolid(title ?? param);
+        })(),
         'mistake_gone' => b.noteMistake(mc ?? param),
         _ => b.notePlanStream(param),
       };
