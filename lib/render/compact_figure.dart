@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import 'figure_block.dart';
 import 'latex_plain.dart';
 import 'math_text.dart';
+import '../ui/fhemt/look.dart';
 
 final _logged = <int>{};
 
@@ -207,8 +208,8 @@ class _FigureShimmerState extends State<FigureShimmer>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _c.stop();
+    if (MediaQuery.disableAnimationsOf(context) || FhemtLook.of(context).lite) {
+      _c.stop(); // lite (polish 6): a still placeholder
     } else if (!_c.isAnimating) {
       _c.repeat(reverse: true);
     }

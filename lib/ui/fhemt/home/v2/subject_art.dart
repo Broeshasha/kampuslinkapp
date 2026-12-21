@@ -113,7 +113,7 @@ class _SubjectArtState extends State<SubjectArt> {
     _scope = ArtScope.of(context);
     _ticker = TickerMode.valuesOf(context).enabled;
     final look = FhemtLook.of(context);
-    _reduce = look.reduceMotion;
+    _reduce = look.reduceMotion || look.lite; // lite: no rotation (fewer decodes)
     _small = widget.small || look.lite;
     _resolve();
     _schedule();

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/theme/tokens.dart';
+import 'fhemt/look.dart';
 
 /// The Shop celebration played on a right answer: 'confetti', 'stars' or
 /// 'fireworks'. One shot, ignores touches, nothing when reduce motion is on.
@@ -55,7 +56,10 @@ class _CelebrationBurstState extends State<CelebrationBurst>
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return const SizedBox.shrink();
+    // lite (polish 6): no 60-piece burst on weak phones
+    if (MediaQuery.disableAnimationsOf(context) || FhemtLook.of(context).lite) {
+      return const SizedBox.shrink();
+    }
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _c,

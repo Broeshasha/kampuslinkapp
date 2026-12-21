@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import '../brain/brain_recap.dart' show showBrainRecap;
 import '../../ui/fhemt/haptics.dart';
@@ -148,6 +149,8 @@ class NbGameView extends StatefulWidget {
 
 class _NbGameViewState extends State<NbGameView> {
   Timer? _tick;
+  final _clock = ValueNotifier<int>(0);
+  NbQPhase? _lastPhase;
   int? _soundFor;
   bool _bestAsked = false, _bestKnown = false;
   int? _bestBefore;
@@ -178,8 +181,13 @@ class _NbGameViewState extends State<NbGameView> {
     super.initState();
     s.addListener(_changed);
     if (s.stage == NbStage.ended) _personalBest();
+    // polish 6: the 4-a-second tick redraws only the timer ring / lobby
+    // countdown; the whole page only when the question phase changes
     _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
-      if (mounted && (s.stage == NbStage.question || s.stage == NbStage.lobby)) setState(() {});
+      if (!mounted || (s.stage != NbStage.question && s.stage != NbStage.lobby)) return;
+      _clock.value++;
+      final p = s.stage == NbStage.question ? s.qPhase : null;
+      if (p != _lastPhase) setState(() => _lastPhase = p);
     });
   }
 
@@ -206,6 +214,7 @@ class _NbGameViewState extends State<NbGameView> {
   @override
   void dispose() {
     _tick?.cancel();
+    _clock.dispose();
     s.removeListener(_changed);
     super.dispose();
   }
@@ -330,12 +339,12 @@ class _NbGameViewState extends State<NbGameView> {
       case NbStage.error:
         return _ErrorNote(code: s.error ?? 'server', onRetry: s.error == 'server' ? s.retry : null);
       case NbStage.lobby:
-        return _Lobby(session: s, bacNight: widget.bacNight);
+        return _Lobby(session: s, bacNight: widget.bacNight, clock: _clock);
       case NbStage.round:
         return NbRoundCard(name: s.roundName, mult: s.roundMult);
       case NbStage.question:
       case NbStage.reveal:
-        return _Question(session: s, onAnswer: _answer);
+        return _Question(session: s, onAnswer: _answer, clock: _clock);
       case NbStage.ranks:
         return _Ranks(session: s);
       case NbStage.ended:
@@ -353,7 +362,10 @@ class _NbGameViewState extends State<NbGameView> {
 }
 
 class _Lobby extends StatelessWidget {
-  const _Lobby({required this.session, required this.bacNight});
+  const _Lobby({required this.session, required this.bacNight, required this.clock});
+
+  /// Ticks 4 times a second; only the timer parts listen.
+  final ValueListenable<int> clock;
   final NbSession session;
   final bool bacNight;
 
@@ -374,11 +386,14 @@ class _Lobby extends StatelessWidget {
               const SizedBox(height: KSpace.sm),
             ],
             Text(t.startsIn, style: FType.label.copyWith(color: fc.textSoft)),
-            Text(
-              countdown(session.untilStart),
-              key: const ValueKey('nb-lobby-countdown'),
-              textDirection: TextDirection.ltr,
-              style: FType.number(44, color: fc.text),
+            ValueListenableBuilder<int>(
+              valueListenable: clock,
+              builder: (context, _, _) => Text(
+                countdown(session.untilStart),
+                key: const ValueKey('nb-lobby-countdown'),
+                textDirection: TextDirection.ltr,
+                style: FType.number(44, color: fc.text),
+              ),
             ),
             const SizedBox(height: KSpace.sm),
             if (session.questionsTotal > 0)
@@ -411,7 +426,10 @@ class _Lobby extends StatelessWidget {
 }
 
 class _Question extends StatelessWidget {
-  const _Question({required this.session, required this.onAnswer});
+  const _Question({required this.session, required this.onAnswer, required this.clock});
+
+  /// Ticks 4 times a second; only the timer parts listen.
+  final ValueListenable<int> clock;
   final NbSession session;
   final void Function(int c) onAnswer;
 
@@ -460,7 +478,11 @@ class _Question extends StatelessWidget {
                   ),
                 ),
                 if (phase == NbQPhase.answer && reveal == null)
-                  NbTimerRing(left: session.secondsLeft, total: q.ansMs ~/ 1000),
+                  ValueListenableBuilder<int>(
+                    valueListenable: clock,
+                    builder: (context, _, _) =>
+                        NbTimerRing(left: session.secondsLeft, total: q.ansMs ~/ 1000),
+                  ),
               ],
             ),
             const SizedBox(height: KSpace.sm),

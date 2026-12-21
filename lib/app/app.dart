@@ -43,8 +43,12 @@ class KampusLinkApp extends ConsumerWidget {
         builder: (context, ref, _) {
           // card swipe frame stats for /diag: founder account / debug only
           SwipeFrames.enabled = ref.watch(founderToolsProvider);
+          final lite = ref.watch(liteLookProvider);
+          // polish 6: lite chosen by hand (or by the server) also gets the
+          // smaller picture memory (40 MB), not only phones found weak
+          if (lite) applyLowEndLimits();
           return FhemtDeviceLite(
-            lite: ref.watch(liteLookProvider),
+            lite: lite,
             child: SyncTriggers(
               // one small "Offline" strip for every page (tabs, lessons, games)
               child: OfflineFrame(

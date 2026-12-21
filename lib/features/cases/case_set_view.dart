@@ -21,6 +21,7 @@ import '../../ui/bac_badge.dart';
 import '../../ui/confetti.dart';
 import '../../render/math_text.dart';
 import 'case_models.dart';
+import '../../ui/fhemt/look.dart';
 
 /// A carousel set (lead brief 2, D), Stories-like in our colours:
 /// segmented progress bar, kind badge, "2/6", a kebab to report a mistake
@@ -707,7 +708,8 @@ class _SlideBody extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
     if (slide.role == SlideRole.hook) return _hook(context, l10n);
-    final still = MediaQuery.disableAnimationsOf(context);
+    // lite (polish 6): no blur-to-clear on the reveal (a costly filter)
+    final still = MediaQuery.disableAnimationsOf(context) || FhemtLook.of(context).lite;
     final children = <Widget>[
       _label(l10n, accent),
       const SizedBox(height: KSpace.md),

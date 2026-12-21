@@ -216,7 +216,9 @@ class _SpotlightCarouselState extends State<SpotlightCarousel> {
 
   void _restart() {
     _timer?.cancel();
-    if (!FhemtLook.of(context).animate || widget.slides.length < 2) return;
+    final look = FhemtLook.of(context);
+    // lite (polish 6): no auto-advance; the student swipes
+    if (!look.animate || look.lite || widget.slides.length < 2) return;
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _tick());
   }
 
