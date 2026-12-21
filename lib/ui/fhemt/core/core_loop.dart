@@ -17,6 +17,7 @@ import '../skeleton.dart';
 import '../streak.dart';
 import '../tokens.dart';
 import '../haptics.dart';
+import '../celebrate.dart' show CountUp, WinMoment;
 
 /// One question of the first match or the Daily 5 (real bac questions from
 /// the reviewed banks).
@@ -123,7 +124,8 @@ enum GameMode { firstMatch, daily5 }
 /// silent on a silent phone or when turned off in Settings).
 abstract final class GameFeedback {
   static void right() {
-    Haptics.success();
+    // polish 11: a medium vibration for a right answer (Settings: haptics)
+    Haptics.medium();
     GameSounds.right();
   }
 
@@ -1052,7 +1054,7 @@ class _Daily5DoneViewState extends State<Daily5DoneView>
     final colour = flameColor(fc, bestMilestoneFor(now));
     final next = nextMilestoneFor(now);
     final prev = bestMilestoneFor(now);
-    return AccentWash(
+    final page = AccentWash(
       accent: colour,
       child: SafeArea(
         child: ListView(
@@ -1104,8 +1106,11 @@ class _Daily5DoneViewState extends State<Daily5DoneView>
                     color: fc.tint(fc.xp, 0.25),
                     borderRadius: BorderRadius.circular(FRadius.pill),
                   ),
-                  child: Text(
-                    '+${widget.xp} XP',
+                  // polish 11: the XP counts up
+                  child: CountUp(
+                    value: widget.xp,
+                    prefix: '+',
+                    suffix: ' XP',
                     style: FType.number(15, color: fc.readable(fc.xp)),
                   ),
                 ),
@@ -1174,6 +1179,8 @@ class _Daily5DoneViewState extends State<Daily5DoneView>
         ),
       ),
     );
+    // polish 11: confetti (light in lite); the sound already played above
+    return Stack(children: [page, const WinMoment(feedback: false)]);
   }
 }
 

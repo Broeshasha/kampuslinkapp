@@ -30,6 +30,7 @@ import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
 import '../notif_v2/notif_ask.dart';
 import '../../core/logging/logger.dart';
 import '../../ui/states.dart';
+import '../../ui/fhemt/celebrate.dart' show WinMoment;
 
 /// The create screen for a lesson's chapter (end of lesson).
 String challengeRouteFor(int moduleId, String? unitJson) {
@@ -776,6 +777,9 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
   Challenge? _c;
   Object? _error;
   bool _playing = false;
+
+  /// polish 11: the result right after playing gets the win moment once.
+  bool _justPlayed = false;
   final _clock = Stopwatch();
 
   ChallengeRepository get _repo => ref.read(challengeRepositoryProvider);
@@ -822,6 +826,7 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
         setState(() {
           _c = after;
           _playing = false;
+          _justPlayed = true;
         });
       }
     } catch (e) {
@@ -863,7 +868,10 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
         onAnswers: (a, _) => _done(c, qs, a),
       );
     } else {
+      final played = _justPlayed;
+      _justPlayed = false;
       body = ChallengeResultView(
+        winMoment: played,
         challenge: c,
         note: _error == null ? null : _err(s, _error!),
         onPlay: c.mine == null && !c.expired && c.questionsRaw.isNotEmpty
@@ -900,8 +908,11 @@ class ChallengeResultView extends StatelessWidget {
     this.onPlay,
     this.onRematch,
     this.note,
+    this.winMoment = false,
   });
 
+  /// polish 11: win sound + confetti (just played).
+  final bool winMoment;
   final Challenge challenge;
   final VoidCallback? onPlay;
   final VoidCallback? onRematch;
@@ -916,6 +927,12 @@ class ChallengeResultView extends StatelessWidget {
         (a, b) =>
             ((b['score'] as int?) ?? 0).compareTo((a['score'] as int?) ?? 0),
       );
+    final list = _list(context, s, fc, results);
+    if (!winMoment) return list;
+    return Stack(children: [list, const WinMoment()]);
+  }
+
+  Widget _list(BuildContext context, FhemtStrings s, FhemtColors fc, List<Map<String, dynamic>> results) {
     return ListView(
       padding: const EdgeInsets.all(KSpace.xl),
       children: [

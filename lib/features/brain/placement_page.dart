@@ -13,6 +13,8 @@ import 'brain_strings.dart';
 import '../../core/errors/failure_mapper.dart';
 import '../../core/logging/logger.dart';
 import '../../ui/states.dart';
+import '../../ui/fhemt/celebrate.dart' show WinMoment;
+import '../../ui/fhemt/fhemt_strings.dart' show FhemtStrings;
 
 /// One subject of the placement: its bac coefficient, its modules, its bank.
 class PlacementSubject {
@@ -89,6 +91,9 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
   List<PlacementSubject> _subjects = const [];
   Placement? _pl;
   PlacementQuestion? _q;
+
+  /// Where each subject starts (polish 11: shown in words on the result).
+  Map<String, double> _results = const {};
   bool? _correct;
   late final BrainPlanService _svc = ref.read(brainPlanServiceProvider);
 
@@ -166,6 +171,7 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
   Future<void> _end() async {
     final pl = _pl!;
     final results = pl.result();
+    _results = results;
     if (widget.subjectsOverride == null) {
       final today = _svc.today;
       final now = _svc.now();
@@ -220,7 +226,7 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
         ],
       ),
       _Stage.question => _question(context, accent, skip),
-      _Stage.result => ListView(
+      _Stage.result => Stack(children: [ListView(
         key: const ValueKey('placement-result'),
         padding: const EdgeInsets.all(KSpace.xl),
         children: [
@@ -229,7 +235,15 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
           Text(b.startHere, textAlign: TextAlign.center, style: FType.display.copyWith(color: fc.text)),
           const SizedBox(height: KSpace.sm),
           Text(b.startHereBody, textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.textSoft)),
-          const SizedBox(height: KSpace.xl),
+          // polish 11: a real result, per subject, in calm words (never a score)
+          const SizedBox(height: KSpace.lg),
+          for (final sub in _subjects)
+            if (_results.containsKey(sub.key))
+              Padding(
+                padding: const EdgeInsets.only(bottom: KSpace.sm),
+                child: _SubjectStart(subject: sub, theta: _results[sub.key]!, lang: b.lang),
+              ),
+          const SizedBox(height: KSpace.lg),
           FilledButton(
             key: const ValueKey('placement-done'),
             style: FhemtColors.mainButton(accent, minimumSize: const Size.fromHeight(52)),
@@ -238,6 +252,9 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
           ),
         ],
       ),
+      // only after answering (a skip shows the calm text, no party)
+      if (_results.isNotEmpty) const WinMoment(),
+      ]),
     };
     return Scaffold(appBar: AppBar(), body: SafeArea(child: body));
   }
@@ -294,6 +311,49 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
           ),
         Padding(padding: const EdgeInsets.fromLTRB(KSpace.lg, 0, KSpace.lg, KSpace.sm), child: skip),
       ],
+    );
+  }
+}
+
+/// One subject on the placement result: its name and where we start, in
+/// words (ar / fr / en, NEEDS NATIVE CHECK). No number, no score.
+class _SubjectStart extends StatelessWidget {
+  const _SubjectStart({required this.subject, required this.theta, required this.lang});
+
+  final PlacementSubject subject;
+  final double theta;
+  final String lang;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    String t(String ar, String fr, String en) => switch (lang) { 'ar' => ar, 'fr' => fr, _ => en };
+    final fs = subject.modules.isEmpty ? null : subjectForModule(subject.modules.first);
+    final name = fs == null ? subject.key : FhemtStrings.of(context).subjectName(fs);
+    final (icon, words) = theta < -0.5
+        ? (Icons.foundation_rounded, t('نبدأ من الأساسيات', 'On commence par les bases', 'We start with the basics'))
+        : theta > 0.5
+            ? (Icons.trending_up_rounded, t('نبدأ من مستوى متقدم', 'On commence plus loin', 'We start further on'))
+            : (Icons.flag_rounded, t('نبدأ من الوسط', 'On commence au milieu', 'We start in the middle'));
+    final accent = fs == null ? fc.brand : fc.subject(fs);
+    return Container(
+      padding: const EdgeInsets.all(KSpace.md),
+      decoration: BoxDecoration(color: fc.surface, borderRadius: BorderRadius.circular(KRadius.card)),
+      child: Row(
+        children: [
+          Icon(icon, color: accent),
+          const SizedBox(width: KSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: FType.bodyStrong.copyWith(color: fc.text)),
+                Text(words, style: FType.small.copyWith(color: fc.textSoft)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

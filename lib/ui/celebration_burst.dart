@@ -8,9 +8,13 @@ import 'fhemt/look.dart';
 /// The Shop celebration played on a right answer: 'confetti', 'stars' or
 /// 'fireworks'. One shot, ignores touches, nothing when reduce motion is on.
 class CelebrationBurst extends StatefulWidget {
-  const CelebrationBurst({super.key, required this.style, this.onDone});
+  const CelebrationBurst({super.key, required this.style, this.onDone, this.liteSafe = false});
 
   final String style;
+
+  /// polish 11: in lite, a light version (16 plain pieces, no spin) instead
+  /// of nothing. The end-of-game celebrations use it.
+  final bool liteSafe;
   final VoidCallback? onDone;
 
   @override
@@ -37,7 +41,7 @@ class _CelebrationBurstState extends State<CelebrationBurst>
     duration: const Duration(milliseconds: 1400),
   );
   final _random = math.Random();
-  late final List<_Bit> _bits = List.generate(60, (_) => _Bit(_random));
+  List<_Bit>? _bits;
 
   @override
   void initState() {
@@ -56,16 +60,19 @@ class _CelebrationBurstState extends State<CelebrationBurst>
 
   @override
   Widget build(BuildContext context) {
-    // lite (polish 6): no 60-piece burst on weak phones
-    if (MediaQuery.disableAnimationsOf(context) || FhemtLook.of(context).lite) {
+    // lite (polish 6): no 60-piece burst on weak phones; the end-of-game
+    // one (liteSafe) keeps 16 plain pieces
+    final lite = FhemtLook.of(context).lite;
+    if (MediaQuery.disableAnimationsOf(context) || (lite && !widget.liteSafe)) {
       return const SizedBox.shrink();
     }
+    final bits = _bits ??= List.generate(lite ? 16 : 60, (_) => _Bit(_random));
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _c,
         builder: (context, _) => CustomPaint(
           size: Size.infinite,
-          painter: _BurstPainter(_bits, _c.value, widget.style),
+          painter: _BurstPainter(bits, _c.value, lite ? 'plain' : widget.style),
         ),
       ),
     );
@@ -114,6 +121,11 @@ class _BurstPainter extends CustomPainter {
         b.x * size.width + math.sin(b.angle + t * 6) * 18,
         -20 + t * size.height * (0.6 + b.speed),
       );
+      if (style == 'plain') {
+        // lite: no rotation, no path, one rect per piece
+        canvas.drawRect(Rect.fromCenter(center: pos, width: b.size, height: b.size * 0.6), paint);
+        continue;
+      }
       canvas.save();
       canvas.translate(pos.dx, pos.dy);
       canvas.rotate(b.spin * t);

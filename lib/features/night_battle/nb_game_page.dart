@@ -28,6 +28,7 @@ import 'nb_repository.dart';
 import 'nb_session.dart';
 import 'nb_widgets.dart';
 import '../../ui/fhemt/leave_guard.dart';
+import '../../ui/fhemt/celebrate.dart' show WinMoment;
 
 /// The live Night Battle game: one question per screen, server clock, round
 /// cards, reveal with % per option, ranks, results. Reconnects by itself and
@@ -206,7 +207,12 @@ class _NbGameViewState extends State<NbGameView> {
     final r = s.reveal;
     if (s.stage == NbStage.reveal && r != null && _soundFor != r.i && s.myChoice != null) {
       _soundFor = r.i;
-      s.myChoice == r.correct ? GameSounds.right() : GameSounds.wrong();
+      if (s.myChoice == r.correct) {
+        GameSounds.right();
+        Haptics.medium(); // polish 11
+      } else {
+        GameSounds.wrong();
+      }
     }
     setState(() {});
   }
@@ -348,7 +354,7 @@ class _NbGameViewState extends State<NbGameView> {
       case NbStage.ranks:
         return _Ranks(session: s);
       case NbStage.ended:
-        return NbResultsView(
+        final results = NbResultsView(
           end: s.end!,
           total: s.questionsTotal,
           bacNight: widget.bacNight,
@@ -357,6 +363,9 @@ class _NbGameViewState extends State<NbGameView> {
           onReport: s.end!.me == null ? null : widget.onReport,
           onDone: widget.onClose,
         );
+        // polish 11: the win moment once the game is over (players only)
+        if (s.end!.me == null) return results;
+        return Stack(children: [results, const WinMoment()]);
     }
   }
 }
