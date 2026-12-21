@@ -1,5 +1,23 @@
 # Names the marketing agent must never write (other apps, sites, schools, tutors). One per line, any language.
-# Founder: add names here. Matching ignores upper/lower case. Lines starting with # are notes.
+# Founder: add names here. Matching ignores upper/lower case, and spaces / dashes / dots inside a name
+# ("Bac dz" also catches "Bac-DZ", "BacDZ"; "DeepBac" also catches "Deep Bac"). Arabic names also match with
+# و / ال / ب / ل in front. Lines starting with # are notes. Arabic spellings: NEEDS NATIVE CHECK.
+# Advisor list 21 Dec 2026:
+Oustad
+Bac Feljib
+الباك في الجيب
+Eljad
+الجاد
+Bac dz
+DeepBac
+Karras
+Darrasni
+Nadjah
+Study League
+MasterBac
+BoostBac
+# Note: "الجاد" is also a normal Arabic word ("serious"): a text using it is flagged and redrafted (question for the advisor).
+# Earlier examples:
 Duolingo
 Khan Academy
 Photomath

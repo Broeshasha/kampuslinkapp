@@ -229,7 +229,7 @@ def robots(cfg: dict) -> str:
 
 
 # Files the Cloudflare deploy must NOT publish (the weekly pack drafts, notes).
-ASSETSIGNORE = 'packs\n*.md\n.assetsignore\n.github\n'
+ASSETSIGNORE = 'packs\n*.md\n.assetsignore\n.github\ntools\n'  # same as kampus-site; its CI guard checks it
 
 CSS = """/* Fhemt blog: one small file, system fonts, logical sides (works RTL and LTR). */
 :root{--navy:#14213D;--spark:#FFB703;--brand:#3A5CC8;--bg:#F5F6F9;--card:#FFFFFF;--text:#1A1C21;--soft:#525764;--line:#DFE2E8}

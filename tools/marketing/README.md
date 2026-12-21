@@ -52,3 +52,10 @@ GitHub > Actions > "Marketing weekly pack" > "..." (top right) > **Disable workf
   up, or "the weekly pack failed (...)".
 - `KAMPUS_SITE_TOKEN` is a fine-grained token limited to kampus-site (Contents + Pull requests). The agent creates a
   new branch `pack/<date>` and a PR; it never merges, never pushes to main, never force-pushes.
+- God mode (build in public): the 3 functions `god_journey_public`, `god_decision_propose`, `god_decision_answer`
+  are service_role ONLY (advisor 21 Dec). The agent calls them with the existing secret `SUPABASE_SECRET_KEY`
+  (header `apikey`, plus `authorization: Bearer` only for an old JWT-style key), never the anon key, plus
+  `JOURNEY_KEY` in the body as a second lock. Neither key is ever printed, logged or put in a URL (tested).
+- Drafts never public: the site's `.assetsignore` hides `packs/` and `*.md`; kampus-site's "Drafts never public"
+  check fails on a bad config and checks the live site for 404s after each merge; `test_journey.PacksNeverPublic`
+  checks the agent side.

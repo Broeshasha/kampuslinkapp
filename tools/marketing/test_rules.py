@@ -137,3 +137,24 @@ class PlantedViolations(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AdvisorCompetitors(unittest.TestCase):
+    """The advisor's list (21 Dec) from docs/marketing/COMPETITORS.txt, with spelling variants and Arabic prefixes."""
+
+    def test_list_is_loaded(self):
+        names = R.RuleContext.load(CFG).competitors
+        for n in ('Oustad', 'Bac Feljib', 'الباك في الجيب', 'Eljad', 'الجاد', 'Bac dz', 'DeepBac', 'Karras',
+                  'Darrasni', 'Nadjah', 'Study League', 'MasterBac', 'BoostBac'):
+            self.assertIn(n, names)
+
+    def test_planted_competitors_are_caught(self):
+        for text in ('Mieux que Bac-DZ !', 'unlike deep bac', 'Better than MASTERBAC', 'Boost Bac fans',
+                     'on Study-League', 'Karras explains', 'جربت تطبيق الباك في الجيب؟', 'والجاد زاد',
+                     'Oustad app', 'bac feljib', 'Nadjah and Darrasni', 'Eljad'):
+            self.assertIn('competitor', codes(tg(text)), text)
+
+    def test_no_false_alarm_on_parts(self):
+        for text in ('The bac is in June.', 'Deep learning is a field.', 'Master the bac with practice.',
+                     'Boost your revision.', 'study plan for the league'):
+            self.assertNotIn('competitor', codes({'text': text, 'sources': SRC}, 'linkedin'), text)

@@ -73,6 +73,8 @@ One "Domain" property covers kampus-link.com AND site.kampus-link.com (the blog)
 ## Step E. Later: the journey key (JOURNEY_KEY) - only when God mode says its part is live
 
 This lets the agent read ONLY the numbers and events you ticked "public" in God mode, and save your Monday answers.
+The agent reaches God mode with the secret `SUPABASE_SECRET_KEY` that is ALREADY in GitHub (the brain nightly job uses
+it). Nothing to add for that, no new Supabase key. The journey key below is a second lock on top of it.
 1. Make up a long random password (for example with your password manager: 32 characters). Do not reuse one.
 2. Type it into the place God mode shows you (God mode keeps only a scrambled copy).
 3. https://github.com/Broeshasha/kampuslinkapp/settings/secrets/actions > **New repository secret**.

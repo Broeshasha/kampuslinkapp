@@ -101,21 +101,36 @@ the next Monday.
 - NOT done (on purpose): a real Gemini call, a real PR from the agent, a real Telegram message. One real run only
   when you say go.
 
-## 9. Questions for the advisor
-1. OK with site.kampus-link.com/blog (section 2)?
-2. Article languages: one Arabic (MSA) + one French each week (`article_langs`), Darija only for Telegram/captions?
-3. Model: `gemini-2.5-flash`, fallback `gemini-2.5-flash-lite`. Change if the advisor prefers another free model.
-4. Word lists (`tools/marketing/rules/words.json`, Arabic and Darija: NEEDS NATIVE CHECK) and the competitor list
-   (`docs/marketing/COMPETITORS.txt`, only 4 examples now).
-5. `.assetsignore` keeps `packs/` off the website (kampus-site is deployed as Cloudflare static files: unknown pages
-   give 404, `.html` redirects with 307). To confirm after the first pack merge: site.kampus-link.com/packs/... = 404.
+## 9. Questions for the advisor - ANSWERED 21 Dec
+1. site.kampus-link.com/blog: **YES**.
+2. One Arabic (MSA) + one French article a week, Darija only for Telegram posts and captions: **YES** (as built).
+3. `gemini-2.5-flash`, fallback `gemini-2.5-flash-lite`: **YES** (as built).
+4. Competitor list: **DONE**. `docs/marketing/COMPETITORS.txt` now has Oustad, Bac Feljib / الباك في الجيب, Eljad /
+   الجاد, Bac dz, DeepBac, Karras, Darrasni, Nadjah, Study League, MasterBac, BoostBac (+ the 4 earlier examples).
+   The checker matches whole words, ignores case and spaces / dashes / dots inside a name ("Bac-DZ", "BacDZ",
+   "Deep Bac"), and Arabic names also with و / ف / ب / ل / ك / ال in front. Tested with planted names, and with
+   look-alikes that must NOT match ("the bac", "deep learning", "Master the bac", "الجادة"). Arabic spellings and the
+   Arabic/Darija word lists stay NEEDS NATIVE CHECK. One side effect for the advisor: "الجاد" is also the normal word
+   "serious", so a text that uses it is flagged and redrafted once.
+5. `packs/` never public: **DONE, automatic**, in two places.
+   - kampus-site (PR #4): `.assetsignore` hides `packs`, `*.md`, `.github`, `tools`. A GitHub check "Drafts never
+     public" (`.github/workflows/private-guard.yml` + `tools/check_private.py`, with its own tests) runs on every PR
+     and push. It goes red if `.assetsignore` is missing or does not hide packs/ and *.md, or if a wrangler config is
+     ever added whose upload folder would include them. After every merge to main it waits 2 minutes for the deploy,
+     then asks the live site for every packs/ file: anything other than 404 = red (GitHub e-mails you).
+   - The agent: a test builds a full pack (with journey, chart, investor draft) and proves every file it writes is
+     either a public page (blog/, sitemap.xml) or hidden by `.assetsignore`, that no page or the sitemap links to
+     /packs/, and that the agent's `.assetsignore` is the same as kampus-site's.
 
 ## 10. ADDED 21 Dec: Building Fhemt (build in public), with God mode
 
 The founder's idea (advisor OK 21 Dec). God mode will hold a weekly journey snapshot of the numbers and events YOU
 tick as public, plus a decision log. Agreed with the God mode session: its SQL 188+ (built after its Phase 1, after
-the advisor's OK), functions `god_journey_public`, `god_decision_propose`, `god_decision_answer`, key `JOURNEY_KEY`
-(you type it, stored as a hash), an off switch, and any count 1-9 shown only as "<10". Until that exists, the pack
+the advisor's OK), functions `god_journey_public`, `god_decision_propose`, `god_decision_answer`.
+**Advisor change 21 Dec: these 3 functions are service_role ONLY** (the public app keys cannot run them). The agent
+calls them with the EXISTING GitHub secret `SUPABASE_SECRET_KEY` (the same one the brain nightly job uses; sent only
+in the request headers, never printed or logged) instead of the anon key. `JOURNEY_KEY` stays as a second lock
+checked inside the functions (you type it, stored as a hash), an off switch, and any count 1-9 shown only as "<10". Until that exists, the pack
 says "Building Fhemt part skipped" and everything else works as before.
 
 When the snapshot exists, the weekly pack ALSO has:
@@ -136,4 +151,4 @@ Safety: the agent keeps only the agreed fields of the snapshot (anything else is
 The rule checker also rejects security details, internal costs and learning-engine internals, and any number that
 is not one of your public numbers. One more secret later: `JOURNEY_KEY` (steps in FOUNDER_STEPS.md, step E, only
 when God mode says its part is live). AI calls: about 8 a week (9 on the first Monday of a month).
-Tests: 66 pass (18 new for this part: public-only fields, "<10", off switch, chart, page, rules, buttons, answers).
+Tests: 75 pass after the advisor review (18 for this part: public-only fields, "<10", off switch, chart, page, rules, buttons, answers).

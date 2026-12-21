@@ -1,7 +1,10 @@
 """Build-in-public journey: reads ONLY God mode's public snapshot (founder-ticked items), never anything else.
 
 Contract (proposed to the God mode session 21 Dec; God mode owns the tables and functions):
-  POST {SUPABASE_URL}/rest/v1/rpc/god_journey_public   apikey = SUPABASE_ANON_KEY, body {"p_key": JOURNEY_KEY}
+  POST {SUPABASE_URL}/rest/v1/rpc/god_journey_public   key = SUPABASE_SECRET_KEY, body {"p_key": JOURNEY_KEY}
+  The 3 functions are service_role ONLY (advisor 21 Dec: anon / authenticated cannot execute them); JOURNEY_KEY is
+  checked inside as a second lock. Headers as the brain nightly job and kl-push: apikey always, plus
+  "authorization: Bearer" only for a legacy JWT key (eyJ...); a new sb_secret_ key is not a JWT. Keys are never printed.
   -> {"ok": true, "week_start", "week_number", "numbers": [{id,label,value,prev,unit}], "history": [{week_start,id,value}],
       "milestones": [{date,title}], "decisions": [{date,title,why,outcome}], "problems_fixed": [{date,title}],
       "switches_changed": [{date,title}]}
@@ -69,19 +72,21 @@ def clean(raw) -> dict | None:
 class GodMode:
     def __init__(self, env=os.environ, opener=urllib.request.urlopen):
         self.url = env.get('SUPABASE_URL', '').strip().rstrip('/')
-        self.anon = env.get('SUPABASE_ANON_KEY', '').strip()
+        self.secret = env.get('SUPABASE_SECRET_KEY', '').strip()
         self.key = env.get('JOURNEY_KEY', '').strip()
         self.opener = opener
 
     @property
     def ready(self) -> bool:
-        return bool(self.url and self.anon and self.key)
+        return bool(self.url and self.secret and self.key)
 
     def _rpc(self, fn: str, body: dict):
-        req = urllib.request.Request(f'{self.url}/rest/v1/rpc/{fn}', data=json.dumps(body).encode(), method='POST',
-                                     headers={'apikey': self.anon, 'authorization': f'Bearer {self.anon}',
-                                              'content-type': 'application/json', 'user-agent': 'fhemt-marketing'})
+        headers = {'apikey': self.secret, 'content-type': 'application/json', 'user-agent': 'fhemt-marketing'}
+        if self.secret.startswith('eyJ'):  # legacy service_role JWT: also as Bearer (same rule as brain nightly)
+            headers['authorization'] = f'Bearer {self.secret}'
         try:
+            req = urllib.request.Request(f'{self.url}/rest/v1/rpc/{fn}', data=json.dumps(body).encode(), method='POST',
+                                         headers=headers)
             with self.opener(req, timeout=30) as r:
                 return json.loads(r.read().decode('utf-8'))
         except Exception as e:  # never print the request (it carries the keys)
@@ -90,7 +95,7 @@ class GodMode:
     def snapshot(self) -> tuple[dict | None, str]:
         """(clean snapshot or None, reason when None)."""
         if not self.ready:
-            return None, 'JOURNEY_KEY not set yet'
+            return None, 'JOURNEY_KEY or SUPABASE_SECRET_KEY not set'
         raw = self._rpc('god_journey_public', {'p_key': self.key})
         snap = clean(raw)
         if snap is None:

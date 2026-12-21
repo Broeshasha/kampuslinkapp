@@ -59,7 +59,7 @@ jobs:
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
           # God mode public journey snapshot + decision log (SQL 188+, after the advisor's OK). Missing = skipped.
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}  # the 3 journey functions are service_role only
           JOURNEY_KEY: ${{ secrets.JOURNEY_KEY }}
           ANSWERS: ${{ contains(fromJSON('["30 17 * * 1","0 8 * * 2","0 18 * * 2"]'), github.event.schedule) }}
           FINAL: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '0 14 * * 1' }}

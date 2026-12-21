@@ -79,6 +79,21 @@ def _phrase_hit(text_n: str, phrase: str) -> bool:
     return re.search(left + re.escape(p) + right, text_n) is not None
 
 
+def competitor_hit(text_n: str, name: str) -> bool:
+    """A competitor name, tolerant to spaces / dashes / dots / camel case inside it ("Bac dz" = "Bac-DZ" = "BacDZ",
+    "DeepBac" = "Deep Bac"), on word edges; Arabic names allow the one-letter prefixes (و ف ب ل ك ال)."""
+    parts = [p for p in re.split(r'[\s\-_.]+|(?<=[a-z])(?=[A-Z])', name.strip()) if p]
+    toks = [norm(p) for p in parts if norm(p)]
+    if not toks:
+        return False
+    body = r'[\s\-_.]*'.join(re.escape(t) for t in toks)
+    if ARABIC.search(toks[0]):
+        left = r'(?<![\w])(?:و|ف|ب|ل|ك|ال|وال|بال|لل)?'
+    else:
+        left = r'(?<![\w])'
+    return re.search(left + body + r'(?![\w])', text_n) is not None
+
+
 def item_texts(item) -> list[str]:
     """Every human-readable string of an item (not ids, slugs, sources or flags)."""
     skip = {'sources', 'native_check', 'slug', 'lang', 'kind', 'id'}
@@ -157,7 +172,7 @@ def check_item(item: dict, kind: str, ctx: RuleContext) -> list[dict]:
         if _phrase_hit(text_n, w):
             probs.append({'code': 'internal_detail', 'detail': f'security / cost / engine detail: "{w}"'})
     for c in ctx.competitors:
-        if _phrase_hit(text_n, c):
+        if competitor_hit(text_n, c):
             probs.append({'code': 'competitor', 'detail': f'competitor name: "{c}"'})
 
     rs = ctx.words['real_students']

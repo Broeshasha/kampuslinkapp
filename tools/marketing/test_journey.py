@@ -38,8 +38,8 @@ class Snapshot(unittest.TestCase):
         self.assertEqual(J.clean({'ok': True, 'numbers': [{'id': 'a', 'value': '12'}]})['numbers'], [])  # text numbers refused
 
     def test_god_mode_call_and_reasons(self):
-        self.assertEqual(J.GodMode(env={}).snapshot(), (None, 'JOURNEY_KEY not set yet'))
-        env = {'SUPABASE_URL': 'https://s.example', 'SUPABASE_ANON_KEY': 'anon', 'JOURNEY_KEY': 'k'}
+        self.assertEqual(J.GodMode(env={}).snapshot(), (None, 'JOURNEY_KEY or SUPABASE_SECRET_KEY not set'))
+        env = {'SUPABASE_URL': 'https://s.example', 'SUPABASE_SECRET_KEY': 'sb_secret_x', 'JOURNEY_KEY': 'k'}
         g = J.GodMode(env=env)
         with mock.patch.object(g, '_rpc', return_value={'ok': False, 'error': 'off'}) as rpc:
             self.assertEqual(g.snapshot(), (None, 'switched off in God mode'))
@@ -205,7 +205,7 @@ class AgentWithJourney(unittest.TestCase):
         with mock.patch.object(A.notify, 'send') as send:
             A.ask_decisions(pack, A.dt.date(2026, 12, 21), 3, env={})
             send.assert_not_called()  # secrets missing: skipped quietly
-        env = {'SUPABASE_URL': 'u', 'SUPABASE_ANON_KEY': 'a', 'JOURNEY_KEY': 'k', 'TELEGRAM_BOT_TOKEN': 't',
+        env = {'SUPABASE_URL': 'u', 'SUPABASE_SECRET_KEY': 's', 'JOURNEY_KEY': 'k', 'TELEGRAM_BOT_TOKEN': 't',
                'FOUNDER_CHAT_ID': '42'}
         with mock.patch.object(J.GodMode, 'propose', return_value=['q1']) as prop, \
                 mock.patch.object(D, 'send_questions', return_value=1) as sq:
@@ -216,3 +216,83 @@ class AgentWithJourney(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SecretKeyHeaders(unittest.TestCase):
+    """Advisor 21 Dec: the journey functions are service_role only -> SUPABASE_SECRET_KEY, never the anon key."""
+
+    def call(self, key):
+        seen = []
+
+        def opener(req, timeout=None):
+            seen.append(req)
+            resp = mock.MagicMock()
+            resp.read.return_value = b'{"ok": false, "error": "off"}'
+            resp.__enter__.return_value = resp
+            return resp
+        g = J.GodMode(env={'SUPABASE_URL': 'https://s.example/', 'SUPABASE_SECRET_KEY': key,
+                           'SUPABASE_ANON_KEY': 'ANON-MUST-NOT-BE-USED', 'JOURNEY_KEY': 'jk'}, opener=opener)
+        out = g.snapshot()
+        return seen[0], out
+
+    def test_new_secret_key_in_apikey_only(self):
+        req, out = self.call('sb_secret_abc')
+        self.assertEqual(req.get_header('Apikey'), 'sb_secret_abc')
+        self.assertIsNone(req.get_header('Authorization'))
+        self.assertEqual(req.full_url, 'https://s.example/rest/v1/rpc/god_journey_public')
+        self.assertNotIn('sb_secret_abc', req.full_url)
+        self.assertEqual(out, (None, 'switched off in God mode'))
+
+    def test_legacy_jwt_also_as_bearer(self):
+        req, _ = self.call('eyJhbGciOi.x.y')
+        self.assertEqual(req.get_header('Authorization'), 'Bearer eyJhbGciOi.x.y')
+
+    def test_anon_key_alone_is_not_enough(self):
+        g = J.GodMode(env={'SUPABASE_URL': 'u', 'SUPABASE_ANON_KEY': 'a', 'JOURNEY_KEY': 'k'})
+        self.assertFalse(g.ready)
+
+    def test_errors_never_contain_the_keys(self):
+        def boom(req, timeout=None):
+            raise OSError('sb_secret_abc jk')  # even if a library put the key in its message
+        g = J.GodMode(env={'SUPABASE_URL': 'u', 'SUPABASE_SECRET_KEY': 'sb_secret_abc', 'JOURNEY_KEY': 'jk'}, opener=boom)
+        with self.assertRaises(J.JourneyError) as e:
+            g.snapshot()
+        self.assertNotIn('sb_secret_abc', str(e.exception))
+        self.assertNotIn('jk', str(e.exception).replace('god_journey_public', ''))
+
+
+class PacksNeverPublic(unittest.TestCase):
+    """Advisor 21 Dec: drafts (packs/, *.md) must never be served. Every file the agent writes into the site PR is
+    either a public page (blog/, sitemap.xml) or hidden by the site's .assetsignore (the same rules Cloudflare uses;
+    kampus-site's CI guard tools/check_private.py checks the live config and the live 404s)."""
+    PUBLIC = re.compile(r'^(blog/([a-z0-9-]+/)?(index\.html|articles\.json|journey\.json|[a-z0-9-]+\.(css|svg|png))'
+                        r'|blog/journey/index\.html|sitemap\.xml)$')
+
+    @staticmethod
+    def hidden(rel, pats):
+        import fnmatch
+        parts = rel.split('/')
+        return any(fnmatch.fnmatch(rel, p) or any(fnmatch.fnmatch(x, p) for x in parts) for p in pats)
+
+    def test_every_written_file_is_public_page_or_hidden(self):
+        pats = [p for p in S.ASSETSIGNORE.split('\n') if p]
+        for p in ('packs', '*.md'):
+            self.assertIn(p, pats)
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            self.assertEqual(A.run(AgentWithJourney.args(self, t)), 0)
+            site = t / 'out' / 'site'
+            written = [f.relative_to(site).as_posix() for f in site.rglob('*') if f.is_file()]
+            self.assertTrue(any(w.startswith('packs/') for w in written))
+            for rel in written:
+                if rel.startswith('packs/') or rel.endswith('.md'):
+                    self.assertTrue(self.hidden(rel, pats), f'{rel} would be public')
+                else:
+                    self.assertRegex(rel, self.PUBLIC)
+                    self.assertFalse(self.hidden(rel, pats), f'{rel} is a page but hidden')
+            for f in site.rglob('*.html'):  # no public page links to a draft
+                self.assertNotIn('/packs/', f.read_text(encoding='utf-8'))
+            self.assertNotIn('/packs/', (site / 'sitemap.xml').read_text(encoding='utf-8'))
+
+    def test_foundation_matches_kampus_site(self):
+        self.assertEqual(S.foundation_files(CFG)['.assetsignore'].decode(), S.ASSETSIGNORE)
