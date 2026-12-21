@@ -12,6 +12,7 @@ import '../../data/sync/sync_controller.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/max_width.dart';
 import '../../ui/responsive.dart';
+import 'offline_prep_sheet.dart';
 
 /// Stored size per module + everything else, refreshed after each sync.
 final storedSizesProvider =
@@ -138,6 +139,14 @@ class DownloadsPage extends ConsumerWidget {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: KSpace.sm),
+                // polish 7: everything for a week offline, in one tap
+                OutlinedButton.icon(
+                  key: const ValueKey('downloads-offline-prep'),
+                  onPressed: () => showOfflinePrepSheet(context),
+                  icon: const Icon(Icons.download_for_offline_rounded),
+                  label: Text(OfflinePrepText(Localizations.localeOf(context).languageCode).title),
                 ),
                 const SizedBox(height: KSpace.lg),
                 for (final m in modules)

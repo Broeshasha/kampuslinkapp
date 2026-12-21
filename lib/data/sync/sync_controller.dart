@@ -347,6 +347,34 @@ class SyncController extends Notifier<SyncState> {
     await syncNow(force: true);
   }
 
+  /// "Get ready for offline" (polish 7): one pass over EVERY semester's
+  /// modules (the normal passes keep only the current semester).
+  bool _everySemester = false;
+
+  Future<void> downloadEverySemester() async {
+    _everySemester = true;
+    try {
+      await downloadNow();
+    } finally {
+      _everySemester = false;
+    }
+  }
+
+  /// Lesson bytes still missing on the phone, every semester (an estimate).
+  /// Cancel of "Get ready for offline": the running pass stops between two
+  /// lessons (no pause kept; the normal passes go on later).
+  void stopPass() => _stop = true;
+
+  Future<int> estimateEverySemester() async {
+    final r = await guard(
+      () => ref.read(moduleRepositoryProvider).needingDownload(langs: _firstLanguages()),
+    );
+    return switch (r) {
+      Ok(:final value) => value.fold<int>(0, (sum, m) => sum + m.lessonCount) * lessonBytesEstimate,
+      Err() => 0,
+    };
+  }
+
   /// Size shown before the first full download: refreshes the module list
   /// (one small call) and estimates the lessons still missing.
   Future<int> estimateFirstDownload() async {
@@ -624,7 +652,7 @@ class SyncController extends Notifier<SyncState> {
       modules: ref.read(moduleRepositoryProvider),
       downloader: downloader,
       fetchModules: api.getMyModules,
-      include: (m) => inSemester(m, _semesterNow()),
+      include: (m) => _everySemester || inSemester(m, _semesterNow()),
       shouldStop: () => _stop,
     );
     final report = await service.sync(

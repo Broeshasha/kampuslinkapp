@@ -133,10 +133,13 @@ class MeData {
 
 /// The Me tab (stop 3).
 class MeView extends StatelessWidget {
-  const MeView({super.key, required this.data, this.offline = false});
+  const MeView({super.key, required this.data, this.offline = false, this.onDownloadAll});
 
   final MeData data;
   final bool offline;
+
+  /// "Download all" = Get ready for offline (polish 7).
+  final VoidCallback? onDownloadAll;
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +197,7 @@ class MeView extends StatelessWidget {
           ],
           _Section(
             title: s.settings,
-            child: _Settings(d: d, offline: offline),
+            child: _Settings(d: d, offline: offline, onDownloadAll: onDownloadAll),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -798,9 +801,12 @@ class _Tile extends StatelessWidget {
 }
 
 class _Settings extends StatelessWidget {
-  const _Settings({required this.d, required this.offline});
+  const _Settings({required this.d, required this.offline, this.onDownloadAll});
   final MeData d;
   final bool offline;
+
+  /// polish 7: opens "Get ready for offline" (the app passes it).
+  final VoidCallback? onDownloadAll;
 
   @override
   Widget build(BuildContext context) {
@@ -871,7 +877,7 @@ class _Settings extends StatelessWidget {
         _Tile(
           icon: Icons.download_for_offline_outlined,
           title: s.downloadAll,
-          onTap: offline ? null : () {},
+          onTap: offline ? null : onDownloadAll,
         ),
         gap(),
         Material(

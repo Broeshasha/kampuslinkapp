@@ -55,6 +55,9 @@ import 'language_picker.dart';
 import 'semester_sheet.dart';
 import 'share_app.dart';
 import '../../ui/responsive.dart';
+import 'offline_prep_sheet.dart';
+import '../../data/sync/offline_prep.dart' show offlinePrepProvider;
+import '../../ui/fhemt/games_strings.dart';
 
 /// Where feedback goes. Change it here only.
 const feedbackEmail = 'kampuslink.team@kampus-link.com';
@@ -891,6 +894,20 @@ class _Library extends ConsumerWidget {
             iconColour: fc.brandText,
             title: l10n.downloadsTitle,
             onTap: () => context.push('/profile/downloads'),
+          ),
+          // polish 7: ONE button for everything a week offline needs
+          Consumer(
+            builder: (context, ref, _) {
+              final t = OfflinePrepText(GamesStrings.of(context).lang);
+              final ready = ref.watch(offlinePrepProvider).readyAt != null;
+              return _Row(
+                key: const ValueKey('me-offline-prep'),
+                icon: ready ? Icons.offline_pin_rounded : Icons.cloud_download_outlined,
+                iconColour: ready ? fc.success : fc.brandText,
+                title: ready ? t.readyShort : t.title,
+                onTap: () => showOfflinePrepSheet(context),
+              );
+            },
           ),
         ],
       ),
