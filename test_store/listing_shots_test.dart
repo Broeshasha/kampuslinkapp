@@ -11,8 +11,8 @@
 //
 // The 8 screens: 01 Home with today's plan card, 02 a Content V2 subject page with its chapter picture (V2 lessons
 // have no pictures inside the text; the chapter pictures are on the subject page), 03 a question answered wrong with
-// its explanation, 04 the placement result (a level in words per subject), 05 Night Battle (the other players are
-// labelled Bot), 06 Daily 5 done, 07 "Get ready for offline" ready ✓, 08 the skill map.
+// its explanation, 04 the placement result (a level in words per subject), 05 a Night Battle question (no ranks, no
+// names), 06 Daily 5 done, 07 "Get ready for offline" ready ✓, 08 the skill map.
 //
 // HONESTY (users are minors): no real names (the student is the generated pseudonym of the store set), no school, no
 // wilaya, no "#1", no "best", no ratings, no player counts. Streak / XP / skill colours / placement levels are SAMPLE
@@ -50,7 +50,10 @@ import 'package:kampuslink/ui/fhemt/core/core_loop.dart' show Daily5DoneView;
 import 'package:kampuslink/ui/fhemt/fhemt_strings.dart';
 import 'package:kampuslink/ui/fhemt/tokens.dart';
 
+import 'package:kampuslink/features/night_battle/nb_game_page.dart' show NbGameView;
+
 import '../test_screens/app_harness.dart' show closeHarnessApp, harnessRouter, settleApp;
+import '../test_screens/nb_fixtures.dart' show nbSessionWith;
 import '../test_screens/responsive_shots_test.dart' show pumpShotScreen;
 import 'store_screens_test.dart';
 
@@ -68,13 +71,6 @@ const names = <String>[
   '07_offline_ready',
   '08_skill_map',
 ];
-
-/// Night Battle board: "You" + players clearly labelled as bots (founder 21 Dec).
-/// ar «روبوت» = "robot / bot" (the word the games already use: «الروبوت»).
-String botBoardName(String lang, int k) => switch (lang) {
-  'ar' => 'روبوت $k',
-  _ => 'Bot $k',
-};
 
 /// Content language of a UI language: lessons are Arabic + English (French UI shows Arabic content, as the app does).
 String contentLang(String lang) => lang == 'en' ? 'en' : 'ar';
@@ -240,6 +236,24 @@ bool _placementRight(String id, int n) => switch (id.split(':').first) {
 
 // ------------------------------------------------------------------ 07 offline
 
+// ------------------------------------------------------------------ 05 Night Battle
+
+/// A Night Battle question while it is open (founder 21 Dec: no rank, no "Top 10", no names, no player count).
+/// The same real-style maths question as the store set's board.
+Widget nbQuestion() {
+  final server = DateTime.utc(2026, 12, 17, 19, 40).millisecondsSinceEpoch;
+  return NbGameView(
+    session: nbSessionWith([
+      {
+        't': 'q', 'i': 7, 'n': 20, 'round': 'core', 'kind': 'concept',
+        'text': r'احسب نهاية الدالة \(f(x)=\frac{2x+1}{x-3}\) عندما يؤول \(x\) إلى \(+\infty\)',
+        'opts': [r'\(2\)', r'\(0\)', r'\(+\infty\)', r'\(-\frac{1}{3}\)'],
+        'read_ms': 4000, 'ans_ms': 15000, 't_open': server - 2000, 'bac': null,
+      },
+    ]),
+  );
+}
+
 // ------------------------------------------------------------------ 08 skill map
 
 /// Real chemistry skills (C:\kampuslink-content\v2\skills\3003), SAMPLE colours of the demo student.
@@ -388,7 +402,7 @@ void main() {
     });
 
     testWidgets('listing raw 05 night battle $lang', (t) async {
-      await storeView(t, lang, nbBoard(lang, name: botBoardName), page: true, wait: 8);
+      await storeView(t, lang, nbQuestion(), page: true, wait: 8);
       await _rawShot(t, '05_$lang');
       await _done(t);
     });
