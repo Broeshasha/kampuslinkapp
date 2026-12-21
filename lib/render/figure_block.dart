@@ -8,6 +8,7 @@ import '../core/theme/tokens.dart';
 import 'block_style.dart';
 import 'compact_figure.dart' show DiagramUnavailable;
 import 'latex_plain.dart';
+import 'lesson_image_cache.dart';
 import 'math_text.dart';
 
 List<Object?> _list(Object? v) => v is List ? v : const <Object?>[];
@@ -240,19 +241,18 @@ class FigureBlock extends StatelessWidget {
         return GestureDetector(
           onTap: () => _zoom(
             context,
-            Image.network(url, fit: BoxFit.contain, semanticLabel: caption),
+            CachedLessonImage(url: url, semanticLabel: caption),
             caption,
           ),
-          child: Image.network(
-            url,
+          // saved on the phone: shows offline after one online view
+          child: CachedLessonImage(
+            url: url,
             height: 200 * style.scale,
             // decoded at the shown height (aspect kept), not full size
             cacheHeight:
                 (200 * style.scale * MediaQuery.devicePixelRatioOf(context))
                     .round(),
-            fit: BoxFit.contain,
             semanticLabel: caption,
-            errorBuilder: (context, error, stack) => const SizedBox.shrink(),
           ),
         );
       }
