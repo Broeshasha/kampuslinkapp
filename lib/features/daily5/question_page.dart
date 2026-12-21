@@ -7,6 +7,8 @@ import '../../data/learning/quiz_repository.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import 'fhemt_frame.dart';
 import '../cases/report_sheet.dart' show reportPlayedItem;
+import '../../core/errors/failure_mapper.dart';
+import '../../ui/states.dart';
 
 /// A comeback push's question ("N of 10 got this wrong. Do you know it?"):
 /// one question, the normal answer (saved + queued like any lesson quiz),
@@ -22,6 +24,11 @@ class QuestionPage extends ConsumerStatefulWidget {
 
 class _QuestionPageState extends ConsumerState<QuestionPage> {
   Future<({int lessonId, QuizQuestion question})?>? _load;
+
+  void _retry() => setState(() {
+    _load = null;
+    didChangeDependencies();
+  });
 
   @override
   void didChangeDependencies() {
@@ -45,7 +52,11 @@ class _QuestionPageState extends ConsumerState<QuestionPage> {
           future: _load,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return LoadingView(onRetry: _retry);
+            }
+            if (snap.hasError) {
+              // polish 5: a failed local read shows words + Try again
+              return ErrorView(failure: mapError(snap.error!), onRetry: _retry);
             }
             final found = snap.data;
             if (found == null) {

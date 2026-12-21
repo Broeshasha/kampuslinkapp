@@ -198,7 +198,8 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
                 WidgetsBinding.instance.addPostFrameCallback(
                   (_) => _finish(qs, given),
                 );
-                return const Center(child: CircularProgressIndicator());
+                // polish 5: never an endless spinner while finishing
+                return LoadingView(onRetry: () => _finish(qs, given));
               }
               // a back swipe mid-game asks first (answers are kept anyway)
               return LeaveGuard(

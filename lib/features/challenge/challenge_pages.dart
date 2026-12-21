@@ -28,6 +28,8 @@ import 'challenge_share.dart';
 import '../../ui/responsive.dart';
 import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
 import '../notif_v2/notif_ask.dart';
+import '../../core/logging/logger.dart';
+import '../../ui/states.dart';
 
 /// The create screen for a lesson's chapter (end of lesson).
 String challengeRouteFor(int moduleId, String? unitJson) {
@@ -119,9 +121,14 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
       for (final m in ref.read(catalogValueProvider)?.modules ?? const []) m.id,
     ];
     final pools = <ChallengeChapter, List<PickedQuestion>>{};
-    for (final c in await _repo.chapters(ids)) {
-      final qs = await _repo.questionsOf(c, lang);
-      if (qs.isNotEmpty) pools[c] = qs;
+    try {
+      for (final c in await _repo.chapters(ids)) {
+        final qs = await _repo.questionsOf(c, lang);
+        if (qs.isNotEmpty) pools[c] = qs;
+      }
+    } catch (e, st) {
+      // polish 5: a failed read never leaves the setup spinning
+      appLog.error(e, st, reason: 'challenge setup');
     }
     if (!mounted) return;
     setState(() {
@@ -279,7 +286,8 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
         action: _error == null ? null : (s.sendChallenge, _send),
       );
     } else if (_pools == null) {
-      body = const Center(child: CircularProgressIndicator());
+      // after 5 s words + Try again
+      body = LoadingView(onRetry: () => unawaited(_load(s.lang)));
     } else {
       final effective = _effective;
       body = _Setup(

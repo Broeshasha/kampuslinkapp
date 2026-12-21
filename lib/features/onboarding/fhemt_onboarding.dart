@@ -33,6 +33,7 @@ import '../reminders/reminder_slot_prompt.dart';
 import 'onboarding_status.dart';
 import '../cases/report_sheet.dart' show reportPlayedItem;
 import '../../ui/responsive.dart';
+import '../../ui/states.dart';
 
 /// 1.5.0 onboarding (PLAN_1.5.0 §1, behind app_config p2_onboarding):
 /// "I'm preparing..." (stream) -> username -> first match (5 questions vs the
@@ -316,7 +317,8 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
       _Step.username => FutureBuilder<List<String>>(
         future: _names,
         builder: (context, snap) => snap.connectionState != ConnectionState.done
-            ? const Center(child: CircularProgressIndicator())
+            // polish 5: after 5 s words + Try again (asks for names again)
+            ? LoadingView(onRetry: () => setState(() => _names = _suggest()))
             : UsernameView(
                 suggestions: snap.data ?? const [],
                 onReroll: () {
@@ -326,7 +328,8 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
                 onSubmit: _save,
               ),
       ),
-      _Step.loading => const Center(child: CircularProgressIndicator()),
+      // the first match loads (no data: skipped at once to Home); slow = words
+      _Step.loading => const LoadingView(),
       _Step.match => QuizGameView(
         key: ValueKey(_round),
         mode: GameMode.firstMatch,

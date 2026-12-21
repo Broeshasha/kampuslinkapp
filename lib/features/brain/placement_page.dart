@@ -10,6 +10,9 @@ import '../../data/brain/brain_plan_service.dart';
 import '../../ui/fhemt/tokens.dart';
 import '../home/quick_question_card.dart';
 import 'brain_strings.dart';
+import '../../core/errors/failure_mapper.dart';
+import '../../core/logging/logger.dart';
+import '../../ui/states.dart';
 
 /// One subject of the placement: its bac coefficient, its modules, its bank.
 class PlacementSubject {
@@ -79,7 +82,7 @@ class PlacementPage extends ConsumerStatefulWidget {
   ConsumerState<PlacementPage> createState() => _PlacementPageState();
 }
 
-enum _Stage { loading, intro, question, result, none }
+enum _Stage { loading, intro, question, result, none, failed }
 
 class _PlacementPageState extends ConsumerState<PlacementPage> {
   _Stage _stage = _Stage.loading;
@@ -95,13 +98,31 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
     unawaited(_load());
   }
 
+  Object? _error;
+
   Future<void> _load() async {
-    final subs = widget.subjectsOverride ?? await loadPlacementSubjects(_svc);
-    if (!mounted) return;
-    setState(() {
-      _subjects = subs;
-      _stage = subs.isEmpty ? _Stage.none : _Stage.intro;
-    });
+    try {
+      final subs = widget.subjectsOverride ?? await loadPlacementSubjects(_svc);
+      if (!mounted) return;
+      setState(() {
+        _subjects = subs;
+        _stage = subs.isEmpty ? _Stage.none : _Stage.intro;
+      });
+    } catch (e, st) {
+      // polish 5: never an endless spinner
+      appLog.error(e, st, reason: 'placement load');
+      if (mounted) {
+        setState(() {
+          _error = e;
+          _stage = _Stage.failed;
+        });
+      }
+    }
+  }
+
+  void _retryLoad() {
+    setState(() => _stage = _Stage.loading);
+    unawaited(_load());
   }
 
   void _begin() {
@@ -178,7 +199,8 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
       child: Text(b.skipStart),
     );
     final Widget body = switch (_stage) {
-      _Stage.loading => const Center(child: CircularProgressIndicator()),
+      _Stage.loading => LoadingView(onRetry: _retryLoad),
+      _Stage.failed => ErrorView(failure: mapError(_error ?? 'load'), onRetry: _retryLoad),
       _Stage.none => Center(child: Text(b.mapEmpty, style: FType.body.copyWith(color: fc.textSoft))),
       _Stage.intro => ListView(
         padding: const EdgeInsets.all(KSpace.xl),

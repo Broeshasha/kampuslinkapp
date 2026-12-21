@@ -7,6 +7,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kampuslink/data/providers.dart' show appDatabaseProvider;
+import 'package:kampuslink/data/db/app_database.dart';
+import 'package:drift/native.dart';
+import 'package:kampuslink/core/l10n/locale_controller.dart' show sharedPrefsProvider;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:kampuslink/features/brain/brain_session_page.dart';
+import 'package:kampuslink/ui/states.dart' show ErrorView;
 import 'package:kampuslink/brain/box_migration.dart' show brainDayOf;
 import 'package:kampuslink/brain/placement.dart';
 import 'package:kampuslink/brain/plan_core.dart';
@@ -402,6 +409,44 @@ void main() {
       expect(hidden, isTrue);
       expect(bacLine(100, 110, hide: true), isNull);
       expect(bacLine(100, 110)!.toJson(), {'key': 'bac_mode', 'estimate': true});
+    });
+  });
+
+  group('polish 5: no endless spinner', () {
+    testWidgets('brain session: a failing read shows Try again', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          sharedPrefsProvider.overrideWithValue(prefs),
+          appDatabaseProvider.overrideWithValue(db),
+        ],
+        child: host(BrainSessionPage(
+        moduleId: 3013,
+        runOverride: () async => throw StateError('db'),
+      )),
+      ));
+      // the plan read is real (in-memory) database work
+      for (var i = 0; i < 5; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(ErrorView), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 30));
+    });
+
+    testWidgets('placement: a failing read shows Try again', (t) async {
+      await t.pumpWidget(host(const PlacementPage()));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(ErrorView), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 30));
     });
   });
 }

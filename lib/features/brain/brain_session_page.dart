@@ -25,9 +25,12 @@ import '../home/flash_card.dart';
 import '../home/quick_question_card.dart';
 import '../video/video_pages.dart' show WatchWhyButton;
 import 'brain_strings.dart';
+import '../../core/errors/failure_mapper.dart';
+import '../../core/logging/logger.dart';
+import '../../ui/states.dart';
 
 /// What one brain session shows now.
-enum _Show { loading, item, done, nothing }
+enum _Show { loading, item, done, nothing, failed }
 
 /// A brain session (BRAIN_V1_SPEC 9 + 10.4): the picker over the existing
 /// question card (QuickQuestionCard) and flashcard (FlashCardView). Ends at
@@ -93,7 +96,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    unawaited(_safeLoad());
   }
 
   @override
@@ -115,6 +118,31 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     final run = await (widget.runOverride ?? () => _svc.run(module, state: _state))();
     _state ??= run?.state;
     return _runs[module] = run;
+  }
+
+  Object? _error;
+
+  /// Polish 5: a local read that throws never leaves an endless spinner.
+  Future<void> _safeLoad() async {
+    try {
+      await _load();
+    } catch (e, st) {
+      appLog.error(e, st, reason: 'brain session load');
+      if (mounted) {
+        setState(() {
+          _error = e;
+          _show = _Show.failed;
+        });
+      }
+    }
+  }
+
+  void _retryLoad() {
+    setState(() {
+      _error = null;
+      _show = _Show.loading;
+    });
+    unawaited(_safeLoad());
   }
 
   Future<void> _load() async {
@@ -466,7 +494,9 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     final b = BrainStrings.of(context);
     final accent = fc.subject(subjectForModule(_module));
     final Widget body = switch (_show) {
-      _Show.loading => const Center(child: CircularProgressIndicator()),
+      // never an endless spinner: after 5 s words + Try again
+      _Show.loading => LoadingView(onRetry: _retryLoad),
+      _Show.failed => ErrorView(failure: mapError(_error ?? 'load'), onRetry: _retryLoad),
       _Show.nothing => Center(
         child: Padding(
           padding: const EdgeInsets.all(KSpace.lg),
