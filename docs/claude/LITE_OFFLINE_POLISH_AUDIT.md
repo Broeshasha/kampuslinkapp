@@ -76,7 +76,9 @@ The good news:
 
 That is far too many steps. One "Get ready for offline" button should do all of it (Top 15, item 3).
 
-**A3. How many lesson pictures are internet links?** See the count at the end of section A (one read-only script over the content repo).
+**A3. How many lesson pictures are internet links?** **None today.** A read-only scan found 0 picture links in the 1,511 published
+V1 files (`kampuslink-content/_cdn_out`) and 0 in the 1,302 V2 files (`kampuslink-content/v2`). All lesson pictures are
+SVG or embedded, so nothing disappears offline today. The fix (commit 61f62d9) is a safety net for future content.
 
 **A4. After many days offline:**
 - Answers and XP: nothing is lost and nothing doubles. They all go out when the internet comes back (up to 5,000 per sync).
