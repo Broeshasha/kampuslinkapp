@@ -42,7 +42,22 @@ a student sees "This page is not available." with no call made. No ids, names, u
   only write the decision log, never anything in the app. "What happened" is filled by the founder, or automatically 14+
   days after the choice when a metric was picked (before -> after).
 
-## SQL bundle (advisor): `docs/claude/ADVISOR_BUNDLE_GOD_MODE.md`
+## v2 after the advisor review (21 Dec, evening)
+Bundle: `docs/claude/ADVISOR_BUNDLE_GOD_MODE_V2.md` (what changed, findings, run order for "184 already run" or not).
+- 184/185 approved and unchanged. **190** (new): `app_seen` caps a counter before the int cast (1e20 -> 999, -5 -> 0).
+- 186: notif_planner values rules_v1 / shadow / brain_v1 (back = shadow, the production value). Reports read only
+  `content_reports`, content kinds only, reason only from the fixed list, never the note. **v1 read `public.reports`
+  (reports about people and chat) by mistake**; the new 187 T12 proves that no longer happens.
+- 188: the 3 journey functions are service_role only (the marketing job uses SUPABASE_SECRET_KEY); key + chat id
+  stay as a second lock. 189 T1 updated.
+- Account delete: the 03 `delete_my_account` deletes the profile, so kl_app_seen goes by cascade (local proof). No 191.
+- 192 (read-only) for the founder: live report kinds/reasons + delete_my_account md5 + cascade.
+- Privacy page: kampus-site draft PR #5 (do not merge yet). Play Data safety: `docs/claude/PLAY_DATA_SAFETY_21.md`.
+- Runner 184 -> 190: 185 5/5, 187 12/12, 189 10/10, 190 3/3; 1.4.0 fingerprint, 74 old functions and switch values
+  IDENTICAL after every step.
+- App: switch text for "shadow" + a widget test.
+
+## SQL bundle (advisor, v1; v2 above replaces 186-189): `docs/claude/ADVISOR_BUNDLE_GOD_MODE.md`
 | Step | RUN | TEST (expected last line) | Rollback (advisor only) |
 |---|---|---|---|
 | 1 | 184_GOD_MODE_SCHEMA | 185: GOD SCHEMA TEST: ALL 5 PASSED | 184_ROLLBACK |

@@ -6,6 +6,9 @@ Updated: 21 Dec 2026 (early morning). Branch: feat/phase2-design (pushed). Older
   lib/data/god, lib/features/god, app_seen counters (ship in +21). SQL 184-189 tested locally (1.4.0 + 74 old functions
   identical), NOT run: advisor bundle docs/claude/ADVISOR_BUNDLE_GOD_MODE.md. Daily job tools/god + god_daily.yml (main only).
   Report: GOD_MODE_REPORT.md. Runbook: GOD_MODE_GUIDE.md. Journey/decision RPCs = the marketing agent's step E contract.
+  21 Dec late: advisor review fixed -> ADVISOR_BUNDLE_GOD_MODE_V2.md (190 app_seen cap, 186 content-only reports +
+  notif_planner shadow, 188 service_role only, 192 read-only check). Privacy draft kampus-site PR #5 (not merged),
+  PLAY_DATA_SAFETY_21.md. Do NOT build +21 before +20 is in production.
 - 21 Dec (evening): MARKETING AGENT built, NOTHING live: app PR https://github.com/Broeshasha/kampuslinkapp/pull/5
   (tools/marketing, docs/marketing, .github/workflows/marketing_weekly.yml; 48 Python tests) + kampus-site PR
   https://github.com/Broeshasha/kampus-site/pull/4 (blog foundation, site.kampus-link.com/blog). Report:

@@ -904,3 +904,5 @@ Details, tests, phone test: POLISH_PACK_REPORT.md. Server proposals: PROPOSALS_S
 ## 21 Dec (evening) - GOD MODE Phase 1 + 1.5 (history)
 Founder dashboard /founder/god + journey/decision log page. SQL 184-189 (+rollbacks, local runner run_184.sh) NOT run,
 waiting for the advisor (ADVISOR_BUNDLE_GOD_MODE.md). Daily job god_daily.yml. Details: GOD_MODE_REPORT.md. No production change.
+21 Dec late: advisor fixes (190 new, 186/187/188/189 changed, 192 read-only) -> ADVISOR_BUNDLE_GOD_MODE_V2.md. v1 186 read
+public.reports (people/chat) by mistake: fixed before any run. Privacy draft kampus-site PR #5. No production change.

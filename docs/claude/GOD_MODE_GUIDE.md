@@ -48,8 +48,8 @@ Arrow up/down = better/worse than last week. No arrow = fewer than 10 students o
 - **Top 10 struggle chapters** (30 days, 10+ students each): send this list to the content team.
 
 ## 4. Content health
-- **Mistake reports per day**: more than 10 on one day means a broken item. Look at the top list.
-- **10 most reported items**: kind + item number + the most common reason. Send them to the content team.
+- **Mistake reports per day**: only "Report a mistake" on content (cards, questions, lessons, exams...). Reports about people or chat are never shown here. More than 10 on one day means a broken item. Look at the top list.
+- **10 most reported items**: kind + item number + the most common reason (only the app's fixed reasons: wrong answer, typo, unclear, translation, other; a typed note is never shown). Send them to the content team.
 - **10 questions most often wrong** (first try, 10+ students): over 70 % wrong is often a wrong key or an unclear question. Ask the content team to check them.
 - **Modules live in V2**: how many modules students read in V2.
 
@@ -98,7 +98,7 @@ Tap a switch to open "Are you sure?". It shows **what will happen** and **the wa
 | Content V2 for all students (%) | 0, 1, 5, 10, 25, 50, 75, 100 | YES | Set 0: those students read V1 at the next start. Progress is kept. |
 | Brain (study plan) | off / testers / on | YES | Set testers or off. Phones follow within a day. Saved data stays. |
 | Brain order on Home | off / on | | Set off. |
-| Push times planner | rules_v1 / brain_v1 | | Set rules_v1. It acts in 5 minutes. |
+| Push times planner | rules_v1 / shadow (now on production) / brain_v1 | | Set shadow (normal rules + a brain log). It acts in 5 minutes. |
 | Nightly models | all_shadow only | | Already the safe value. |
 | Notifications V2 | off / on | YES | **off = the emergency OFF line**: V2 stops, the old pushes and the old Night Battle reminder come back. on = the same as SQL 157. It acts in 5 minutes. |
 | Play rollout % | a note only | | Change the note. Nothing changes for students. |
@@ -109,9 +109,12 @@ If God mode itself is broken, every switch also has its own SQL file in `backend
 ## 9. Journey + decisions (build in public)
 Open it from the bottom of God mode: **Journey + decisions (what goes public)**.
 - **Nothing is public until you tick it.** Off = the marketing agent gets "off" and posts nothing about numbers.
-- **Key**: type a long secret (24+ characters), the same one you type as `JOURNEY_KEY` in GitHub for the marketing agent.
-  Only a scrambled copy is kept; nobody can read it back. To change it, type a new one (the old one stops working).
-- **Chat id**: your own Telegram chat id. Only button presses from this chat are accepted.
+- **Who can read it**: only the marketing job on GitHub. It uses the Supabase secret key that GitHub already has
+  (`SUPABASE_SECRET_KEY`; no new secret). Apps, students and signed-out phones cannot call these functions at all.
+- **Key (second lock)**: type a long secret (24+ characters), the same one you type as `JOURNEY_KEY` in GitHub for the
+  marketing agent. Only a scrambled copy is kept; nobody can read it back. To change it, type a new one (the old one
+  stops working).
+- **Chat id**: your own Telegram chat id. Only button presses from this chat are accepted (third lock).
 - **Ticks**: each number or section you tick goes into the weekly "Building Fhemt" note, for finished weeks only,
   good weeks and bad weeks. 1-9 is always "<10". No costs, no security details, no brain internals ever leave.
 - **Milestones**: pick a number and a threshold ("100 students a week"). It is marked reached by the first finished
