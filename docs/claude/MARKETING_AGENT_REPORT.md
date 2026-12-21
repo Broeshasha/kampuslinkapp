@@ -85,7 +85,7 @@ to the AI, ever. Gemini terms: you, an adult, are the API user; this is an inter
 for minors (written in `tools/marketing/README.md`). If the AI or GitHub fails: one Telegram line, then nothing until
 the next Monday.
 
-## 8. Tests (48 pass, `python -m unittest discover -s tools/marketing -p "test_*.py"`)
+## 8. Tests (48 pass at first build, 66 with section 10, `python -m unittest discover -s tools/marketing -p "test_*.py"`)
 - Rule checker with planted violations (18): every rule catches its bad text in its languages; clean items pass;
   a number or name that is in the cited source is allowed; word edges (no false alarm on "blazy").
 - HTML template (11): Arabic RTL / French LTR, title, description, canonical, hreflang, Open Graph, JSON-LD Article +
@@ -109,3 +109,31 @@ the next Monday.
    (`docs/marketing/COMPETITORS.txt`, only 4 examples now).
 5. `.assetsignore` keeps `packs/` off the website (kampus-site is deployed as Cloudflare static files: unknown pages
    give 404, `.html` redirects with 307). To confirm after the first pack merge: site.kampus-link.com/packs/... = 404.
+
+## 10. ADDED 21 Dec: Building Fhemt (build in public), with God mode
+
+The founder's idea (advisor OK 21 Dec). God mode will hold a weekly journey snapshot of the numbers and events YOU
+tick as public, plus a decision log. Agreed with the God mode session: its SQL 188+ (built after its Phase 1, after
+the advisor's OK), functions `god_journey_public`, `god_decision_propose`, `god_decision_answer`, key `JOURNEY_KEY`
+(you type it, stored as a hash), an off switch, and any count 1-9 shown only as "<10". Until that exists, the pack
+says "Building Fhemt part skipped" and everything else works as before.
+
+When the snapshot exists, the weekly pack ALSO has:
+- **Building Fhemt - Week N**: 1 LinkedIn post (English) + 1 Telegram post (Darija), presented by Spark: what
+  happened, 1 public number, 1 decision + why, 1 lesson. Honest, also in a bad week.
+- **A chart image** (`packs/charts/building-fhemt-week-N.png`): only your public numbers, Fhemt navy + amber. A value
+  "<10" is written as text, never turned into a number.
+- **The "Our journey" page** `site.kampus-link.com/blog/journey/`: your public milestones and decisions, in your own
+  words, newest first. It grows week by week and changes only through the same Pull Request (your merge).
+- **A monthly investor update** (first Monday of the month): English, 1 page (growth, learning results, key
+  decisions, next month, honest challenges), in `packs/INVESTOR_UPDATE_<month>.md`. A draft: you edit it and send it.
+- **Monday decision questions**: the AI proposes 2-3 questions with 2-3 options from your public numbers. Each comes
+  as a Telegram message with buttons. Your press goes only into God mode's decision log; nothing in the app changes.
+  The agent collects presses on Monday 18:30, Tuesday 09:00 and Tuesday 19:00 (Telegram forgets presses after 24 h,
+  so answer by Tuesday evening). A press that could not be saved is kept and tried again at the next collection.
+
+Safety: the agent keeps only the agreed fields of the snapshot (anything else is thrown away before the AI sees it).
+The rule checker also rejects security details, internal costs and learning-engine internals, and any number that
+is not one of your public numbers. One more secret later: `JOURNEY_KEY` (steps in FOUNDER_STEPS.md, step E, only
+when God mode says its part is live). AI calls: about 8 a week (9 on the first Monday of a month).
+Tests: 66 pass (18 new for this part: public-only fields, "<10", off switch, chart, page, rules, buttons, answers).

@@ -35,6 +35,9 @@ import facts as F  # noqa: E402
 import notify  # noqa: E402
 import prompts as P  # noqa: E402
 import rules as R  # noqa: E402
+import chart as C  # noqa: E402
+import decisions as D  # noqa: E402
+import journey as J  # noqa: E402
 import site_pages as S  # noqa: E402
 
 REPO = HERE.parents[1]
@@ -81,7 +84,9 @@ def _title_of(kind, item) -> str:
 
 
 def draft(ai, config: dict, playbook: str, topics: list, social: dict, english: dict, videos: list[str],
-          ctx_base: R.RuleContext) -> Pack:
+          ctx_base: R.RuleContext, journey_in: dict | None = None) -> Pack:
+    """journey_in (build in public, only when God mode gave a public snapshot):
+    {"facts": {...}, "week": N, "month": "December 2026" or None (monthly investor update)}."""
     system = P.system_text(playbook)
     lim, cnt = config['limits'], config['counts']
     pack = Pack()
@@ -112,11 +117,25 @@ def draft(ai, config: dict, playbook: str, topics: list, social: dict, english: 
     cap = ask(P.captions_prompt(social, videos, cnt['captions_default'], lim), 'captions')
     for x in (cap or {}).get('videos', [])[:max(len(videos), cnt['captions_default'])] if isinstance(cap, dict) else []:
         drafts.append({'kind': 'caption', 'item': x, 'facts': social})
+    if journey_in:
+        jf = journey_in['facts']
+        jr = ask(P.journey_prompt(jf, journey_in['week'], lim), 'journey')
+        if isinstance(jr, dict):
+            for key, kind in (('linkedin', 'journey_linkedin'), ('telegram', 'journey_telegram')):
+                if isinstance(jr.get(key), dict):
+                    drafts.append({'kind': kind, 'item': jr[key], 'facts': jf})
+        if journey_in.get('month'):
+            inv = ask(P.investor_prompt(jf, journey_in['month'], lim['investor']), 'investor')
+            if isinstance(inv, dict):
+                drafts.append({'kind': 'investor', 'item': inv, 'facts': jf})
+        dq = ask(P.decisions_prompt(jf), 'decisions')
+        for x in (dq or {}).get('questions', [])[:3] if isinstance(dq, dict) else []:
+            drafts.append({'kind': 'decision', 'item': x, 'facts': jf})
 
     def check(d):
         ctx = R.RuleContext(**{**ctx_base.__dict__, 'facts': d['facts']})
         item = {k: v for k, v in d['item'].items() if not k.startswith('_')} if isinstance(d['item'], dict) else d['item']
-        return R.check_item(item, d['kind'], ctx)
+        return R.check_item(item, BASE_KIND.get(d['kind'], d['kind']), ctx)
 
     flagged = []
     for d in drafts:
@@ -158,9 +177,13 @@ def draft(ai, config: dict, playbook: str, topics: list, social: dict, english: 
                                      'reasons': [p['detail'] for p in probs2]})
             else:
                 pack.items.append({**d2, 'problems_fixed': [p['detail'] for p in f['problems']]})
-    order = {'article': 0, 'linkedin': 1, 'telegram': 2, 'caption': 3}
-    pack.items.sort(key=lambda x: order[x['kind']])
+    pack.items.sort(key=lambda x: ORDER[x['kind']])
     return pack
+
+
+BASE_KIND = {'journey_linkedin': 'linkedin', 'journey_telegram': 'telegram'}  # same length rules
+ORDER = {'article': 0, 'linkedin': 1, 'telegram': 2, 'caption': 3, 'journey_linkedin': 4, 'journey_telegram': 5,
+         'investor': 6, 'decision': 7}
 
 
 # ------------------------------------------------------------------ site files + pack markdown
@@ -174,8 +197,27 @@ def unique_slug(slug: str, taken: set) -> str:
     return s
 
 
-def build_files(pack: Pack, config: dict, existing: list[dict], date: dt.date, pr_note: str = '') -> dict:
+def build_files(pack: Pack, config: dict, existing: list[dict], date: dt.date, pr_note: str = '',
+                journey_snap: dict | None = None, journey_old: list | None = None, week: int | None = None,
+                month: str | None = None) -> dict:
     files: dict[str, bytes] = {}
+    journey_day = None
+    if journey_snap is not None:  # build in public: chart (packs/, not served) + the public timeline page
+        files[f'packs/charts/building-fhemt-week-{week}.svg'] = C.svg(journey_snap, week).encode('utf-8')
+        png = C.png(journey_snap, week)
+        if png:
+            files[f'packs/charts/building-fhemt-week-{week}.png'] = png
+        timeline = S.merge_journey(journey_old or [], journey_snap)
+        files['blog/journey.json'] = (json.dumps(timeline, ensure_ascii=False, indent=1) + '\n').encode('utf-8')
+        files['blog/journey/index.html'] = S.render_journey(timeline, config).encode('utf-8')
+        journey_day = date.isoformat()
+    elif journey_old:
+        journey_day = max((x.get('date', '') for x in journey_old), default=None) or None
+    for x in pack.kept('investor'):
+        files[f'packs/INVESTOR_UPDATE_{date.strftime("%Y-%m")}.md'] = (
+            f'# Investor update - {month or date.strftime("%B %Y")} (DRAFT)\n\n'
+            '> Draft by the marketing agent from your PUBLIC numbers only. Edit it, then send it yourself.\n\n'
+            + x['item'].get('text', '').strip() + '\n').encode('utf-8')
     entries = [x for x in existing if isinstance(x, dict) and x.get('slug')]
     taken = {x['slug'] for x in entries}
     for x in pack.kept('article'):
@@ -186,8 +228,8 @@ def build_files(pack: Pack, config: dict, existing: list[dict], date: dt.date, p
                         'description': a['meta_description'], 'date': date.isoformat()})
     files['blog/articles.json'] = (json.dumps(entries, ensure_ascii=False, indent=1) + '\n').encode('utf-8')
     files['blog/index.html'] = S.render_index(entries, config).encode('utf-8')
-    files['sitemap.xml'] = S.render_sitemap(entries, config, date).encode('utf-8')
-    files[f'packs/PACK_{date.isoformat()}.md'] = pack_markdown(pack, config, date, pr_note).encode('utf-8')
+    files['sitemap.xml'] = S.render_sitemap(entries, config, date, journey_day).encode('utf-8')
+    files[f'packs/PACK_{date.isoformat()}.md'] = pack_markdown(pack, config, date, pr_note, week).encode('utf-8')
     return files
 
 
@@ -195,7 +237,7 @@ def _block(text: str) -> str:
     return '```text\n' + (text or '').replace('```', "'''").strip() + '\n```\n'
 
 
-def pack_markdown(pack: Pack, config: dict, date: dt.date, note: str = '') -> str:
+def pack_markdown(pack: Pack, config: dict, date: dt.date, note: str = '', week: int | None = None) -> str:
     n = len(pack.items)
     out = [f'# Weekly pack {date.isoformat()}\n',
            f'{n} items ready, {pack.flagged} flagged by the rule checker, {len(pack.dropped)} dropped.\n',
@@ -228,13 +270,34 @@ def pack_markdown(pack: Pack, config: dict, date: dt.date, note: str = '') -> st
         out.append(f"### Video {i}: {v.get('title', '')}\n" +
                    _block(v.get('caption', '') + '\n\n' + ' '.join(v.get('hashtags') or [])) +
                    f"Sources: {', '.join(v.get('sources') or [])}\n")
-    out.append(f'\n## 5. Dropped by the rule checker ({len(pack.dropped)})\n')
+    jl, jt = pack.kept('journey_linkedin'), pack.kept('journey_telegram')
+    if jl or jt:
+        out.append(f'\n## 5. Building Fhemt - Week {week} (Spark)\n'
+                   f'Chart: `packs/charts/building-fhemt-week-{week}.png` (public numbers only; attach it to both posts). '
+                   'The public timeline page /blog/journey/ is updated by this PR.\n')
+        for head, items in (('LinkedIn (English)', jl), ('Telegram (Darija)', jt)):
+            for x in items:
+                out.append(f'### {head}\n' + _block(x['item'].get('text', '')) +
+                           f"Sources: {', '.join(x['item'].get('sources') or [])}\n")
+    inv = pack.kept('investor')
+    if inv:
+        out.append(f'\n## 6. Monthly investor update (draft)\nIn `packs/INVESTOR_UPDATE_{date.strftime("%Y-%m")}.md`. '
+                   'You edit it and send it yourself.\n')
+    dqs = pack.kept('decision')
+    if dqs:
+        out.append('\n## 7. Monday decision questions\nSent to you on Telegram with buttons (your answer only goes '
+                   'into your God mode decision log; nothing in the app changes).\n')
+        for x in dqs:
+            q = x['item']
+            out.append(f"- **{q['question']}** Options: {' / '.join(q['options'])}. Why: {q.get('why', '')}\n")
+    out.append(f'\n## 8. Dropped by the rule checker ({len(pack.dropped)})\n')
     if not pack.dropped:
         out.append('None.\n')
     for d in pack.dropped:
         out.append(f"- **{d['kind']}** \"{d['title']}\": " + '; '.join(d['reasons']) + '\n')
     out.append('\n## Sources\nEvery source id is a public Fhemt file on files.kampus-link.com '
-               '(path before "#"), and the key inside it (after "#").\n')
+               '(path before "#"), and the key inside it (after "#"). "journey#..." = an item you marked public '
+               'in God mode.\n')
     return '\n'.join(out)
 
 
@@ -282,6 +345,17 @@ def fake_answer(system: str, prompt: str):
     if task == 'captions':
         return {'videos': [{'title': f'Test clip {i}', 'caption': 'Spark يشرح غلطة معروفة ✨', 'hashtags': ['#bac', '#fhemt'],
                             'sources': src[:1], 'native_check': P.NATIVE} for i in range(1, 4)]}
+    if task == 'journey':
+        return {'linkedin': {'text': 'Spark here: this week we shipped one thing and learned one lesson. #buildinpublic',
+                             'sources': src[:1]},
+                'telegram': {'text': 'Spark ✨: هاد السمانة خدمنا وتعلمنا حاجة. فهمت؟', 'sources': src[:1],
+                             'native_check': P.NATIVE}}
+    if task == 'investor':
+        return {'text': '## Growth\nNothing public to report this month.\n## Next month\n[Founder: add your plan]',
+                'sources': src[:1]}
+    if task == 'decisions':
+        return {'questions': [{'question': f'Test question {i}?', 'options': ['Option A', 'Option B'],
+                               'why': 'From the public facts.', 'sources': src[:1]} for i in (1, 2)]}
     if task == 'redraft':
         items = json.loads(prompt.split('ITEMS:\n', 1)[1].split('\n\nReturn JSON', 1)[0])
         return {'items': [{'n': x['n'], 'item': x['item']} for x in items]}
@@ -290,7 +364,53 @@ def fake_answer(system: str, prompt: str):
 
 # ------------------------------------------------------------------ main
 
+def load_journey(args, env) -> tuple[dict | None, str]:
+    """God mode's PUBLIC snapshot only. Dry runs never call God mode (use --journey-json for a test file)."""
+    path = getattr(args, 'journey_json', None)
+    if path:
+        snap = J.clean(json.loads(Path(path).read_text(encoding='utf-8')))
+        return snap, '' if snap else 'the test snapshot file is not a public snapshot'
+    if args.dry_run:
+        return None, 'dry run (God mode not called)'
+    try:
+        return J.GodMode(env).snapshot()
+    except J.JourneyError as e:
+        return None, f'God mode not reachable ({e})'
+
+
+def ask_decisions(pack: Pack, date: dt.date, week, env) -> None:
+    """Register the AI's decision questions in God mode, then one Telegram message per question with buttons.
+    Any failure: one line to the founder, the pack itself is already done."""
+    qs = [x['item'] for x in pack.kept('decision')]
+    if not qs:
+        return
+    god, bot = J.GodMode(env), D.Bot(env)
+    if not (god.ready and bot.ready):
+        print('decision questions not sent: JOURNEY_KEY or Telegram secrets missing')
+        return
+    clean_qs = [{'question': q['question'], 'options': q['options'][:3], 'why': q.get('why', '')} for q in qs]
+    try:
+        ids = god.propose(date.isoformat(), clean_qs)
+        sent = D.send_questions(bot, clean_qs, ids, week)
+        print(f'decision questions sent: {sent}/{len(qs)}')
+    except Exception as e:
+        notify.send(f'Monday questions not sent ({type(e).__name__}). The pack is fine.', env=env)
+
+
+def collect_answers(env=os.environ) -> int:
+    """Option B (agreed with God mode): forward the founder's button presses to the decision log. Quiet."""
+    god, bot = J.GodMode(env), D.Bot(env)
+    if not (god.ready and bot.ready):
+        print('answers: JOURNEY_KEY or Telegram secrets missing - skipped')
+        return 0
+    r = D.collect(bot, god)
+    print(f"answers: {r['recorded']} recorded, {r['failed']} to retry, {r['ignored']} ignored {r['note']}")
+    return 0
+
+
 def run(args, env=os.environ) -> int:
+    if getattr(args, 'collect_answers', False):
+        return collect_answers(env)
     config = load_config(getattr(args, 'config', None))
     day = dt.date.fromisoformat(args.date) if args.date else algiers_today()
     date = F.monday_of(day) if not args.date else day
@@ -307,8 +427,8 @@ def run(args, env=os.environ) -> int:
             open_packs = site.open_pack_prs()
             mine = [p for p in open_packs if p['head']['ref'] == branch or p['head']['ref'].startswith(branch + '-')]
             if site.branch_exists(branch) and not args.rebuild:
-                print(f'{branch} already exists: this week\'s pack was made. Nothing to do.')
-                return 0
+                print(f'{branch} already exists: this week\'s pack was made. Only the decision answers are collected.')
+                return collect_answers(env)
             if args.rebuild:
                 for p in mine:
                     site.close_pr(p['number'], 'Closed by the marketing agent: rebuilt on the newest main by hand.')
@@ -329,19 +449,26 @@ def run(args, env=os.environ) -> int:
         else:
             the_ai = ai_mod.GeminiAI(config, env.get('GEMINI_API_KEY'))
         ctx = R.RuleContext.load(config)
-        pack = draft(the_ai, config, playbook, topics, social, english, read_videos(), ctx)
+        snap, jnote = load_journey(args, env)
+        week = J.week_number(snap, date, config['journey_start']) if snap else None
+        month = date.strftime('%B %Y') if snap and (date.day <= 7 or getattr(args, 'investor', False)) else None
+        journey_in = {'facts': J.facts(snap), 'week': week, 'month': month} if snap else None
+        if jnote:
+            note = (note + '\n' if note else '') + f'Building Fhemt part skipped: {jnote}.'
+        pack = draft(the_ai, config, playbook, topics, social, english, read_videos(), ctx, journey_in)
         if not pack.items:
             raise ai_mod.AIError('every item was dropped: ' + '; '.join(
                 f"{d['kind']}: {d['reasons'][0]}" for d in pack.dropped[:3]))
-        existing = []
+        existing, jold = [], []
         if site:
             raw = site.read_text('blog/articles.json')
             if raw is None:
                 raise G.GitHubError('kampus-site has no blog/articles.json yet (merge the blog foundation PR first)')
             existing = json.loads(raw)
+            jold = json.loads(site.read_text('blog/journey.json') or '[]')
         elif out and (out / 'site' / 'blog' / 'articles.json').exists():
             existing = json.loads((out / 'site' / 'blog' / 'articles.json').read_text(encoding='utf-8'))
-        files = build_files(pack, config, existing, date, note)
+        files = build_files(pack, config, existing, date, note, snap, jold, week, month)
         n, m = len(pack.items), pack.flagged
         summary = f'{n} items, {m} flagged' + (f' ({len(pack.dropped)} dropped)' if pack.dropped else '')
         title = f'Weekly pack {date.isoformat()}: {summary}'
@@ -352,7 +479,9 @@ def run(args, env=os.environ) -> int:
                 (out / 'site' / p).parent.mkdir(parents=True, exist_ok=True)
                 (out / 'site' / p).write_bytes(b)
             (out / 'PR_BODY.md').write_text(pr_body(pack, date, note), encoding='utf-8')
-            (out / 'TELEGRAM.txt').write_text(f'Your weekly pack is ready: <PR link>, {summary}.', encoding='utf-8')
+            (out / 'TELEGRAM.txt').write_text(f'Your weekly pack is ready: <PR link>, {summary}.\n\n' + '\n\n'.join(
+                D.question_text(x['item'], week) + '\nButtons: ' + ' | '.join(x['item']['options'])
+                for x in pack.kept('decision')), encoding='utf-8')
             if isinstance(the_ai, ai_mod.FakeAI):
                 (out / 'PROMPTS_SENT.txt').write_text('\n\n=====\n\n'.join(the_ai.prompts), encoding='utf-8')
             print(f'DRY RUN: nothing sent. {title}. Files in {out}')
@@ -364,6 +493,7 @@ def run(args, env=os.environ) -> int:
             msg += '\n' + note
         notify.send(msg, env=env)
         print(msg)
+        ask_decisions(pack, date, week, env)
         return 0
     except ai_mod.QuotaError as e:
         print(f'quota: {e}')
@@ -392,6 +522,9 @@ def main(argv=None) -> int:
     ap.add_argument('--final', action='store_true', help='last scheduled try today: tell the founder on failure')
     ap.add_argument('--manual', action='store_true', help='run by hand (always tell the founder on failure)')
     ap.add_argument('--config', help='another config.json (tests)')
+    ap.add_argument('--journey-json', help='a test public snapshot file instead of God mode (dry runs)')
+    ap.add_argument('--investor', action='store_true', help='make the monthly investor update this week too')
+    ap.add_argument('--collect-answers', action='store_true', help='only forward decision button presses (Option B)')
     ap.add_argument('--rebuild', action='store_true', help='close this week\'s pack PR and make a fresh one')
     return run(ap.parse_args(argv))
 

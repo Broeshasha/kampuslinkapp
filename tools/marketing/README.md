@@ -21,6 +21,9 @@ posts the social texts by hand.
 | `site_pages.py` | Blog HTML, index, sitemap, robots; `site_pages.py foundation <folder>` = the one-time setup. |
 | `github_site.py` | Opens the PR on kampus-site (never merges). |
 | `notify.py` | One Telegram line to the founder. |
+| `journey.py` | God mode's PUBLIC journey snapshot (agreed fields only) + decision log calls. |
+| `chart.py` | "Building Fhemt - Week N" chart (SVG; PNG with Pillow). |
+| `decisions.py` | Monday decision questions with Telegram buttons; answer polling (`--collect-answers`). |
 
 ## Run it locally (no secrets needed)
 ```

@@ -128,3 +128,56 @@ ITEMS:
 
 Return JSON: {{"items": [{{"n": 0, "item": {{...the fixed item, same shape...}}}}]}}
 """
+
+
+JOURNEY_RULES = """Build-in-public rules: use ONLY the journey facts below (the founder marked them public). Be honest:
+a bad week is told as a bad week, a number that went down is said plainly, no spin. Never mention security details,
+internal costs, money, servers, keys, or how the learning engine works inside (no algorithm names or parameters)."""
+
+
+def journey_prompt(facts: dict, week: int, limits: dict) -> str:
+    return f"""TASK=journey
+"Building Fhemt - Week {week}". Write 2 posts, both presented by Spark (the amber star mascot):
+- one LinkedIn post in English (max {limits['linkedin']} characters),
+- one Telegram post in Algerian Darija, Arabic letters (max {limits['telegram']} characters).
+Each post says: what happened this week, exactly ONE public number (as given), ONE decision and why, ONE lesson
+learned. If there is no number or no decision in the facts, say so simply instead of inventing one.
+{JOURNEY_RULES}
+
+JOURNEY FACTS:
+{_facts_block(facts)}
+
+Return JSON: {{"linkedin": {{"text": "...", "sources": ["fact ids used"]}},
+ "telegram": {{"text": "...", "sources": ["fact ids used"], "native_check": "{NATIVE}"}}}}
+"""
+
+
+def investor_prompt(facts: dict, month: str, limit: int) -> str:
+    return f"""TASK=investor
+Draft a one-page monthly investor update for {month}, in English, Markdown, max {limit} characters. Sections:
+## Growth, ## Learning results, ## Key decisions, ## Next month, ## Honest challenges.
+Use ONLY the journey facts. A section without facts says "Nothing public to report this month." For "Next month"
+write only what a decision in the facts says comes next, then the line "[Founder: add your plan]".
+It is a draft: the founder edits and sends it himself.
+{JOURNEY_RULES}
+
+JOURNEY FACTS:
+{_facts_block(facts)}
+
+Return JSON: {{"text": "the Markdown update", "sources": ["fact ids used"]}}
+"""
+
+
+def decisions_prompt(facts: dict, n_min: int = 2, n_max: int = 3) -> str:
+    return f"""TASK=decisions
+From the public numbers and events below, propose {n_min}-{n_max} decision questions for the founder for this week.
+Each question has 2-3 short options (max 40 characters each) and one sentence "why" pointing at the facts.
+Questions are about product or content priorities, never about a person, never about money or security.
+You only propose: the founder decides.
+{JOURNEY_RULES}
+
+JOURNEY FACTS:
+{_facts_block(facts)}
+
+Return JSON: {{"questions": [{{"question": "...", "options": ["...", "..."], "why": "...", "sources": ["fact ids"]}}]}}
+"""

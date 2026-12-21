@@ -69,3 +69,12 @@ One "Domain" property covers kampus-link.com AND site.kampus-link.com (the blog)
 2. **Run workflow** (right) > leave the boxes empty > green **Run workflow**.
 3. About 2 minutes later you get a Telegram message: "Your weekly pack is ready: <link>, N items, M flagged."
    (The weekly Monday runs only start once this workflow is on the main branch.)
+
+## Step E. Later: the journey key (JOURNEY_KEY) - only when God mode says its part is live
+
+This lets the agent read ONLY the numbers and events you ticked "public" in God mode, and save your Monday answers.
+1. Make up a long random password (for example with your password manager: 32 characters). Do not reuse one.
+2. Type it into the place God mode shows you (God mode keeps only a scrambled copy).
+3. https://github.com/Broeshasha/kampuslinkapp/settings/secrets/actions > **New repository secret**.
+   Name: `JOURNEY_KEY`. Secret: the same password. **Add secret**.
+Monday questions: press a button by Tuesday evening. The agent saves presses Monday 18:30, Tuesday 09:00 and 19:00.

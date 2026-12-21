@@ -176,10 +176,46 @@ def render_index(entries: list[dict], cfg: dict) -> str:
             + listing + _cta(cfg, lang, None) + '</main>\n' + _footer(lang) + '</body>\n</html>\n')
 
 
-def render_sitemap(entries: list[dict], cfg: dict, today: dt.date) -> str:
+def merge_journey(old: list[dict], snap: dict) -> list[dict]:
+    """The public timeline grows: old items kept, this week's milestones + decisions added (no duplicates)."""
+    items = [x for x in old if isinstance(x, dict) and x.get('title')]
+    seen = {(x.get('date', ''), x['title']) for x in items}
+    for kind in ('milestones', 'decisions'):
+        for x in snap.get(kind) or []:
+            key = (x.get('date', ''), x['title'])
+            if key not in seen:
+                seen.add(key)
+                items.append({'kind': kind[:-1], 'date': x.get('date', ''), 'title': x['title'],
+                              **({'why': x['why']} if x.get('why') else {})})
+    return sorted(items, key=lambda x: (x.get('date', ''), x['title']))
+
+
+def render_journey(items: list[dict], cfg: dict) -> str:
+    """Public "Our journey" page: milestones and decisions the founder marked public, newest first.
+    Texts are the founder's own words (escaped); English layout (texts keep their own direction via dir=auto)."""
+    canonical = url(cfg, '/blog/journey/')
+    title = 'Building Fhemt: our journey'
+    desc = 'The milestones and decisions behind Fhemt, the free bac study app built in Algeria. Told honestly, week by week.'
+    lis = []
+    for x in sorted(items, key=lambda x: (x.get('date', ''), x['title']), reverse=True):
+        tag = 'Decision' if x.get('kind') == 'decision' else 'Milestone'
+        why = f'<p dir="auto">Why: {e(x["why"])}</p>' if x.get('why') else ''
+        lis.append(f'<li><span class="meta">{e(x.get("date", ""))} · {tag}</span>'
+                   f'<p dir="auto"><strong>{e(x["title"])}</strong></p>{why}</li>\n')
+    body = ('<ul class="list">\n' + ''.join(lis) + '</ul>\n') if lis else '<p class="empty">The first milestones are coming soon.</p>\n'
+    return (_head(cfg, 'en', title, desc, canonical, 'website')
+            + '<body>\n' + _header('en') + '<main class="post">\n'
+            + f'<h1>Our journey <img src="/blog/spark.svg" width="24" height="24" alt=""></h1>\n'
+            + f'<p class="intro">{e(desc)}</p>\n' + body + _cta(cfg, 'en', None) + '</main>\n'
+            + _footer('en') + '</body>\n</html>\n')
+
+
+def render_sitemap(entries: list[dict], cfg: dict, today: dt.date, journey: str | None = None) -> str:
     rows = [(url(cfg, p), None) for p in SITE_PAGES]
     last = max([x['date'] for x in entries], default=today.isoformat())
     rows.append((url(cfg, '/blog/'), last))
+    if journey:
+        rows.append((url(cfg, '/blog/journey/'), journey))
     rows += [(url(cfg, f"/blog/{x['slug']}/"), x['date']) for x in sorted(entries, key=lambda x: (x['date'], x['slug']))]
     out = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for loc, mod in rows:

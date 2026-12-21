@@ -244,5 +244,58 @@
       "from Oran",
       "from Algiers"
     ]
+  },
+  "internal": {
+    "_note": "Build-in-public: never security details, internal costs or brain internals.",
+    "en": [
+      "password",
+      "api key",
+      "secret key",
+      "token",
+      "service role",
+      "row level security",
+      "vulnerability",
+      "breach",
+      "hacked",
+      "exploit",
+      "server cost",
+      "hosting cost",
+      "our costs",
+      "burn rate",
+      "invoice",
+      "per month in fees",
+      "fsrs",
+      "elo rating",
+      "calibration",
+      "stability parameter",
+      "retrievability",
+      "supabase",
+      "cloudflare",
+      "r2 bucket",
+      "worker cron"
+    ],
+    "fr": [
+      "mot de passe",
+      "clé api",
+      "faille",
+      "piratage",
+      "coût serveur",
+      "nos coûts",
+      "facture",
+      "dépenses"
+    ],
+    "ar": [
+      "كلمة السر",
+      "كلمة المرور",
+      "ثغرة",
+      "اختراق",
+      "تكلفة الخادم",
+      "فاتورة"
+    ],
+    "darija": [
+      "الباسوورد",
+      "تهكر",
+      "شحال نخلصو"
+    ]
   }
 }

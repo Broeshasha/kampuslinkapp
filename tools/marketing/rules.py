@@ -1,7 +1,7 @@
 """Rule checker for the weekly marketing pack. Plain code, no AI. Runs on every drafted item BEFORE the founder sees it.
 
 check_item(item, kind, ctx) -> list of problems (empty = clean). A problem is {"code": ..., "detail": ...}.
-Codes: invented_number, pressure_word, superlative, competitor, missing_source, unknown_source, too_long, too_short,
+Codes: invented_number, internal_detail, pressure_word, superlative, competitor, missing_source, unknown_source, too_long, too_short,
        native_check_missing, real_student, bad_link, bad_field.
 
 ctx (RuleContext) holds the word lists, the founder's whitelist of real numbers, the competitor list, the limits and
@@ -129,6 +129,9 @@ def check_numbers(text_n: str, cited_n: str, ctx: RuleContext) -> list[dict]:
     for claim in _numbers_with_people(text_n, ctx):
         if any(a and (a in claim or claim in a) for a in allowed):
             continue
+        num = re.search(NUM, claim)
+        if num and re.search(rf'(?<![\d.,]){re.escape(num.group(0))}(?![\d.,])', cited_n):
+            continue  # a founder-ticked public number, cited
         probs.append({'code': 'invented_number', 'detail': f'people count not in the whitelist: "{claim}"'})
     return probs
 
@@ -150,6 +153,9 @@ def check_item(item: dict, kind: str, ctx: RuleContext) -> list[dict]:
     for w in _all_words(ctx.words['superlatives']):
         if _phrase_hit(text_n, w) and not _phrase_hit(cited_n, w):
             probs.append({'code': 'superlative', 'detail': f'superlative / ranking: "{w}"'})
+    for w in _all_words(ctx.words.get('internal', {})):
+        if _phrase_hit(text_n, w):
+            probs.append({'code': 'internal_detail', 'detail': f'security / cost / engine detail: "{w}"'})
     for c in ctx.competitors:
         if _phrase_hit(text_n, c):
             probs.append({'code': 'competitor', 'detail': f'competitor name: "{c}"'})
@@ -232,6 +238,17 @@ def check_lengths(item: dict, kind: str, lim: dict) -> list[dict]:
             p.append({'code': 'bad_field', 'detail': f'FAQ must have {lim["faq_min"]}-{lim["faq_max"]} questions with answers'})
         if item.get('lang') not in ('ar', 'fr', 'en'):
             p.append({'code': 'bad_field', 'detail': 'lang must be ar, fr or en'})
+    elif kind == 'investor':
+        too_long('investor update', item.get('text', ''), lim.get('investor', 3500))
+    elif kind == 'decision':
+        opts = item.get('options')
+        if not item.get('question') or not isinstance(opts, list) or not 2 <= len(opts) <= 3 or \
+                not all(isinstance(o, str) and o.strip() for o in opts):
+            p.append({'code': 'bad_field', 'detail': 'a decision needs a question and 2-3 options'})
+        else:
+            too_long('question', item['question'], 250)
+            for o in opts:
+                too_long('option', o, 40)
     elif kind == 'linkedin':
         too_long('LinkedIn post', item.get('text', ''), lim['linkedin'])
     elif kind == 'telegram':
@@ -241,6 +258,6 @@ def check_lengths(item: dict, kind: str, lim: dict) -> list[dict]:
         tags = item.get('hashtags') or []
         if len(tags) > lim['hashtags']:
             p.append({'code': 'too_long', 'detail': f'{len(tags)} hashtags (max {lim["hashtags"]})'})
-    if kind in ('linkedin', 'telegram') and not (item.get('text') or '').strip():
+    if kind in ('linkedin', 'telegram', 'investor') and not (item.get('text') or '').strip():
         p.append({'code': 'bad_field', 'detail': 'empty text'})
     return p
