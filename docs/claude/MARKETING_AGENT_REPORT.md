@@ -1,0 +1,111 @@
+# Fhemt marketing agent - report (21 Dec 2026)
+
+Status: **built and tested. Waiting for the advisor's review.** No real run, no deploy, no merge has happened.
+- App repo: branch `claude/marketing-agent-1a10b3` (code in `tools/marketing/`, texts in `docs/marketing/`,
+  workflow `.github/workflows/marketing_weekly.yml`). PR to main, NOT merged.
+- Website repo: PR https://github.com/Broeshasha/kampus-site/pull/4 (blog foundation), NOT merged.
+
+## 1. How it works (one Monday)
+
+1. **07:00 Algiers**, GitHub starts the job (or you press "Run workflow").
+2. It reads the **playbook** `docs/marketing/PLAYBOOK.md` (placeholder headings now; paste the advisor's text there).
+3. It reads **real facts** from the public CDN only, the same files every phone downloads
+   (`files.kampus-link.com/v2/brain/`): skill title + key idea + worked example (ladder), how often the skill came up
+   in bac papers and in which years (bac_frequency), common mix-ups and their fix (misconceptions), our own
+   practice questions with explanations (placement). Nothing else can be read: the code refuses any other path.
+   No Supabase, no student data.
+4. **The free AI (Google Gemini)** drafts, in about 5 calls:
+   - 2 SEO articles. Types rotate weekly: lesson summary / bac-style exercise with OUR step-by-step correction /
+     revision tips. Subjects rotate over 9 subjects; inside a subject the skills most used in the bac come first.
+     Languages: one Arabic (MSA) and one French article. Each has a main search query, meta title (60 max),
+     meta description (155 max), slug, FAQ (3-6), source ids and a soft Google Play line.
+   - 2 LinkedIn posts in English (founder story, build in public).
+   - 5 Telegram posts in Darija.
+   - Captions + hashtags for this week's videos (list in `docs/marketing/VIDEOS_THIS_WEEK.txt`; if empty: 3 caption
+     ideas for "Spark explains a mix-up" clips).
+5. **The rule checker** (plain code, no AI) checks every item: invented % or "N students" (only numbers in
+   `NUMBERS_WHITELIST.txt`, or written word for word in the cited source, pass), fear / guilt / pressure words
+   (ar, Darija, fr, en), "best / #1 / the only / الأفضل / le meilleur", competitor names (`COMPETITORS.txt`), missing
+   or unknown sources, too long / too short, Arabic or French not marked NEEDS NATIVE CHECK, anything about a real
+   student (names, quotes, reviews), links to unknown sites. A flagged item is **redrafted once** (one AI call for
+   all flagged items); if it still fails it is **dropped, with the reason** written in the pack.
+6. **One Pull Request** on kampus-site with: the article pages (`/blog/<slug>/`), the updated blog index and
+   sitemap.xml, and `packs/PACK_<date>.md` (all social texts, ready to copy; this file is never shown on the website).
+7. **One Telegram message** to you: "Your weekly pack is ready: <PR link>, N items, M flagged."
+
+Bac exercises: the public files have no real bac paper text. So the "bac" article uses our own worked example /
+practice question and says it is "in the style of the bac, written by Fhemt"; it may say in which bac years the
+skill came up (real data). It never claims to be the real bac paper. When a public bac file exists, it can be added.
+
+## 2. Where the blog lives: site.kampus-link.com/blog (my proposal)
+
+kampus-link.com is the app's own Cloudflare Worker (the Flutter web app, every unknown path shows the app). Serving
+/blog there means changing the app's web router (`web_router.js` / `wrangler.jsonc`) and deploying the app's main
+branch, or adding a second Worker route on the main domain. Both touch the live app domain. site.kampus-link.com is
+the plain static website (kampus-site, Cloudflare static files) that already holds the legal pages: adding /blog
+there touches nothing in the app and goes live with one merge. So: **site.kampus-link.com/blog now.** The address is
+one line in `config.json` (`site_base`); moving to kampus-link.com/blog later is possible with redirects.
+
+## 3. Your one-time steps (slow version: `docs/marketing/FOUNDER_STEPS.md`)
+- A. Create the free AI key in Google AI Studio and save it as the GitHub secret `GEMINI_API_KEY` (5 min).
+- B. Create a fine-grained GitHub token limited to kampus-site (Contents + Pull requests: read and write), save it
+  as the secret `KAMPUS_SITE_TOKEN` (7 min). Expiry 1 year: put a reminder.
+- C. Google Search Console: add the Domain property kampus-link.com, add one TXT record in Cloudflare DNS, Verify,
+  then submit `https://site.kampus-link.com/sitemap.xml` (after the blog foundation PR is merged).
+- D. First real run: Actions > Marketing weekly pack > Run workflow (only after the advisor's OK).
+Secrets are typed only into GitHub's secret box. Never in a chat.
+
+## 4. What a weekly approval looks like (about 15 minutes)
+1. Telegram: "Your weekly pack is ready: <link>, 11 items, 1 flagged."
+2. Open the link (the Pull Request). Tab **Files changed**: open `packs/PACK_<date>.md` (click "..." > View file for
+   a readable page). Read the 2 articles' titles and the social posts. Ask a native speaker for the Arabic / French.
+3. Happy: click **Merge pull request** > Confirm. The 2 articles are live on site.kampus-link.com/blog a minute later.
+   Not happy: click **Close pull request**. Nothing is published.
+4. Copy the LinkedIn / Telegram texts and captions from the pack file (copy button on each grey box) and post them
+   yourself, when you want.
+5. Please merge or close each pack before the next Monday. If an old pack is still open, the Telegram message says
+   so; if GitHub then shows a "conflict", press Run workflow with **rebuild** ticked: it makes a fresh pack.
+
+## 5. Costs and limits
+- **$0.** Gemini free tier (no billing), GitHub Actions (about 1-2 minutes a run; at most 3 tries on Monday; hard
+  cap 10 minutes), Cloudflare static site (free). The agent uses about 6 AI calls a week.
+- Google changes the free limits from time to time. If the free quota is used up: the 11:00 and 15:00 tries run
+  again; after the 15:00 try you get "Pack delayed". Nothing breaks; no retry storm.
+- Free-tier prompts may be used by Google to improve its products: fine here, only public content is sent.
+- Quality: the AI can still be wrong about maths. The checker stops lies about numbers and tone, not every maths
+  mistake: your read (and the native check) before merging stays the real safety.
+
+## 6. Switch the AI model, or stop the agent (one line each)
+- Switch: edit `tools/marketing/config.json`, line `"model": "gemini-2.5-flash"` (and `"fallback_model"`).
+- Stop: GitHub > Actions > "Marketing weekly pack" > "..." > **Disable workflow**.
+
+## 7. Safety summary
+No auto-posting, no social logins. Nothing is published without your merge or your own hands. No student data goes
+to the AI, ever. Gemini terms: you, an adult, are the API user; this is an internal drafting tool, not an app feature
+for minors (written in `tools/marketing/README.md`). If the AI or GitHub fails: one Telegram line, then nothing until
+the next Monday.
+
+## 8. Tests (48 pass, `python -m unittest discover -s tools/marketing -p "test_*.py"`)
+- Rule checker with planted violations (18): every rule catches its bad text in its languages; clean items pass;
+  a number or name that is in the cited source is allowed; word edges (no false alarm on "blazy").
+- HTML template (11): Arabic RTL / French LTR, title, description, canonical, hreflang, Open Graph, JSON-LD Article +
+  FAQPage with the fields Google needs, FAQ also visible, only the 2 JSON-LD scripts, AI text escaped (planted
+  `<script>`), sitemap valid XML, robots, foundation files, CSS has no left/right.
+- Agent (19): full dry run with the fake AI, only `v2/brain/` facts reach the AI, CDN path guard, redraft once then
+  keep, still failing -> dropped with reason, quota during redraft keeps the clean items, quota on an early try =
+  silent, on the last try = one "Pack delayed", manual failure = one line and no PR, week already done = nothing,
+  real run (fake GitHub) = one PR + one message, Gemini client (key only in the header, 429 -> wait once -> fallback
+  model -> quota error, 400 not retried), GitHub flow (new branch from main, never merge, failed PR removes the branch).
+- Dry run on the LIVE public CDN (fake AI): 12 items, facts from math + philosophy this week. Pages checked on a
+  phone-width screen (RTL, FAQ, Arabic Play badge).
+- NOT done (on purpose): a real Gemini call, a real PR from the agent, a real Telegram message. One real run only
+  when you say go.
+
+## 9. Questions for the advisor
+1. OK with site.kampus-link.com/blog (section 2)?
+2. Article languages: one Arabic (MSA) + one French each week (`article_langs`), Darija only for Telegram/captions?
+3. Model: `gemini-2.5-flash`, fallback `gemini-2.5-flash-lite`. Change if the advisor prefers another free model.
+4. Word lists (`tools/marketing/rules/words.json`, Arabic and Darija: NEEDS NATIVE CHECK) and the competitor list
+   (`docs/marketing/COMPETITORS.txt`, only 4 examples now).
+5. `.assetsignore` keeps `packs/` off the website (kampus-site is deployed as Cloudflare static files: unknown pages
+   give 404, `.html` redirects with 307). To confirm after the first pack merge: site.kampus-link.com/packs/... = 404.

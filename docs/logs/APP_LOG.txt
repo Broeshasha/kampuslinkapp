@@ -241,3 +241,8 @@ TESTED: 59 on local Postgres 16 with the live bodies (twice, re-run safe); 60 = 
 FOUND: the website kampus-link.com is the Cloudflare Worker "kampuslinkapp", built and deployed by Cloudflare "Workers Builds" (Cloudflare's own GitHub app, config = wrangler.jsonc) on every push to main. Its check "Workers Builds: kampuslinkapp" succeeded for 1.4.0+13 (16 Nov) and for the 1 Dec push; kampus-link.com/version.json shows 1.4.0 build 13. The GitHub workflow .github/workflows/deploy.yml pushed to a Cloudflare PAGES project "kampuslink-app" that does not exist; it failed on every run since it was added (19 Aug) and never deployed anything.
 DONE: removed .github/workflows/deploy.yml (branch fix/remove-broken-pages-deploy, not merged). Nothing else changes: same Worker, same domains, same Cloudflare build.
 NOT CHECKED: the Workers Builds build command and its SUPABASE_URL / SUPABASE_ANON_KEY variables (only visible in the Cloudflare dashboard).
+
+[2026-12-21] LANE: ops | AI/Person: founder + Claude | WP: FHEMT MARKETING AGENT (weekly pack)
+DONE: tools/marketing (Gemini free tier drafts 2 SEO articles, 2 LinkedIn, 5 Telegram, captions from PUBLIC CDN v2/brain/ facts only; plain-code rule checker; redraft once, else drop with reason; one PR on kampus-site + one Telegram line; never merges or posts). Workflow marketing_weekly.yml (Monday 07/11/15 Algiers, runs only from main). Blog foundation = kampus-site PR #4 (site.kampus-link.com/blog). Report: docs/claude/MARKETING_AGENT_REPORT.md; founder steps: docs/marketing/FOUNDER_STEPS.md.
+TESTED: 48 Python tests; dry run with fake AI on the live CDN; pages checked at phone width.
+NOT DONE: advisor review, the 2 secrets, Search Console, one real run (only on the founder's go). Nothing merged.
