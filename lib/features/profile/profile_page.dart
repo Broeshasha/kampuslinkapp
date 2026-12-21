@@ -14,6 +14,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_repository.dart';
 import '../../core/config/founder.dart';
+import '../../data/god/god_api.dart' show godCacheProvider;
+import '../../data/profile/me_values.dart' show isAdmin;
 import '../../core/config/phase2_flags.dart';
 import '../../core/device/device_class.dart'
     show LiteChoice, liteChoiceProvider;
@@ -1249,6 +1251,14 @@ class _FounderTools extends ConsumerWidget {
             icon: Icons.monitor_heart_outlined,
             title: 'Diagnostics (founder)',
             onTap: () => context.push('/diag'),
+          ),
+        // FHEMT GOD MODE: admin accounts only (the server refuses everybody else)
+        if (isAdmin(ref.watch(serverStatsProvider).value) || ref.watch(godCacheProvider).adminSeen)
+          _Row(
+            key: const ValueKey('me-founder-god'),
+            icon: Icons.dashboard_customize_outlined,
+            title: 'God mode (founder)',
+            onTap: () => context.push('/founder/god'),
           ),
         // Notifications V2 founder page: only on the server's yes
         if (ref.watch(isNotifAdminProvider))

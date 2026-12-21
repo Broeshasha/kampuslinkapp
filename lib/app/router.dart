@@ -27,6 +27,8 @@ import '../features/profile/download_doctor_page.dart';
 import '../features/profile/founder_diag_page.dart';
 import '../features/notif_v2/founder_notifs_page.dart';
 import '../features/brain/founder_brain_page.dart';
+import '../features/god/god_journey_page.dart';
+import '../features/god/god_mode_page.dart';
 import '../features/profile/renderer_preview_page.dart';
 import '../features/profile/downloads_page.dart';
 import '../features/profile/math_audit_page.dart';
@@ -123,6 +125,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const FounderBrainPage(),
       ),
       // Videos (phase D): counts of this phone (founder only, the page checks)
+      // FHEMT GOD MODE (founder only, the page + every server function check is_admin)
+      GoRoute(path: '/founder/god', builder: (_, _) => const GodModePage()),
+      GoRoute(path: '/founder/god/journey', builder: (_, _) => const GodJourneyPage()),
       GoRoute(
         path: '/founder/videos',
         builder: (_, _) => const FounderVideosPage(),
