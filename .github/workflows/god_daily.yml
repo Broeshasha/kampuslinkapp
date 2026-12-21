@@ -1,0 +1,46 @@
+name: God mode daily numbers
+
+# FHEMT GOD MODE (docs/claude/GOD_MODE_GUIDE.md): once a day, after the brain nightly (02:10 UTC), the database
+# computes yesterday's and today's dashboard numbers (totals only, "<10" for small groups) into god_daily (SQL 186).
+# Light: one function call per day (plus up to 31 missing older days the first time).
+# Safe: missing secrets or SQL 184/186 not run -> one clear line, nothing done.
+# GitHub runs schedules only from main: this starts after the next merge to main.
+on:
+  schedule:
+    - cron: '50 2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only show which days would be computed'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: god-daily
+  cancel-in-progress: false
+
+jobs:
+  compute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Tests
+        run: python -m unittest discover -s tools/god -p "test_*.py"
+      - name: Compute
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python tools/god/god_daily.py --backfill 31 ${{ inputs.dry_run && '--dry-run' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tell the founder it broke
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+        run: python tools/autopilot/alert.py "God mode: the daily numbers job failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Students are not affected. The dashboard shows the last saved day. Nothing to do; Claude looks at it."
