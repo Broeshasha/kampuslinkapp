@@ -1,0 +1,4 @@
+# Real numbers the marketing agent may use (founder only).
+# One per line, written exactly as it may appear, for example:   1000 students
+# A percentage or "N students / élèves / تلاميذ" that is NOT on this list is rejected by the rule checker.
+# Lines starting with # are notes. The list is empty on purpose until the founder adds a real, checked number.

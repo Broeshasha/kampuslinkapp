@@ -1,0 +1,430 @@
+{
+ "_note": "Word lists for the rule checker (plain code, no AI). Matching ignores case and Arabic diacritics. Add words freely; a phrase matches anywhere in the text. Arabic / Darija lists: NEEDS NATIVE CHECK.",
+ "pressure": {
+  "en": [
+   "you will fail",
+   "you'll fail",
+   "last chance",
+   "hurry",
+   "don't miss out",
+   "before it's too late",
+   "too late",
+   "you should be ashamed",
+   "shame on",
+   "lazy",
+   "failure",
+   "panic",
+   "scared",
+   "afraid",
+   "only today",
+   "act now",
+   "limited time",
+   "everyone else is",
+   "falling behind",
+   "you have no excuse",
+   "guilty"
+  ],
+  "fr": [
+   "tu vas rater",
+   "tu vas échouer",
+   "échec",
+   "dernière chance",
+   "dépêche-toi",
+   "dépêchez-vous",
+   "trop tard",
+   "honte",
+   "paresseux",
+   "panique",
+   "peur",
+   "aujourd'hui seulement",
+   "ne rate pas",
+   "tout le monde sauf toi",
+   "en retard sur",
+   "aucune excuse",
+   "coupable"
+  ],
+  "ar": [
+   "سترسب",
+   "سوف ترسب",
+   "الرسوب",
+   "فرصة أخيرة",
+   "آخر فرصة",
+   "أسرع",
+   "عجل",
+   "بعد فوات الأوان",
+   "فات الأوان",
+   "عيب عليك",
+   "كسول",
+   "خوف",
+   "تخاف",
+   "ذعر",
+   "لا عذر",
+   "مذنب",
+   "متأخر عن"
+  ],
+  "darija": [
+   "راك تطيح",
+   "غادي تطيح",
+   "تطيح فالباك",
+   "تحبس",
+   "الفرصة الأخيرة",
+   "آخر شانس",
+   "اخر شانس",
+   "زرب روحك",
+   "فاتك الحال",
+   "حشمة عليك",
+   "عڨون",
+   "كسلان",
+   "خايف",
+   "ماعندكش عذر",
+   "قاع راهم قبلك"
+  ]
+ },
+ "superlatives": {
+  "en": [
+   "the best",
+   "best app",
+   "#1",
+   "number one",
+   "no. 1",
+   "the only",
+   "unbeatable",
+   "guaranteed",
+   "100% success"
+  ],
+  "fr": [
+   "le meilleur",
+   "la meilleure",
+   "les meilleurs",
+   "n°1",
+   "numéro un",
+   "numéro 1",
+   "le seul",
+   "la seule",
+   "imbattable",
+   "garanti",
+   "réussite assurée"
+  ],
+  "ar": [
+   "الأفضل",
+   "أفضل تطبيق",
+   "رقم 1",
+   "رقم واحد",
+   "الوحيد",
+   "الوحيدة",
+   "مضمون",
+   "نجاح مضمون"
+  ],
+  "darija": [
+   "خير تطبيق",
+   "الخير فيهم",
+   "نمبر وان",
+   "الوحيد لي",
+   "مضمونة"
+  ]
+ },
+ "people_words": {
+  "en": [
+   "students",
+   "student",
+   "users",
+   "user",
+   "pupils",
+   "learners",
+   "downloads",
+   "people",
+   "kids",
+   "parents"
+  ],
+  "fr": [
+   "élèves",
+   "élève",
+   "étudiants",
+   "étudiant",
+   "utilisateurs",
+   "lycéens",
+   "téléchargements",
+   "personnes",
+   "parents"
+  ],
+  "ar": [
+   "طالب",
+   "طلاب",
+   "طالبة",
+   "تلميذ",
+   "تلاميذ",
+   "تلميذة",
+   "مستخدم",
+   "مستخدمين",
+   "تحميل",
+   "شخص",
+   "أولياء"
+  ],
+  "darija": [
+   "قراية",
+   "قاريين",
+   "ولاد",
+   "ناس"
+  ]
+ },
+ "real_students": {
+  "_note": "Phrases that point at a real student, a quote or a review. Plus common first names below. Names that are also common words (Amine = a chemistry word, نور = light, آية, كريم, أمين, Islam) are left out on purpose.",
+  "phrases": [
+   "a student told",
+   "one of our students",
+   "our student",
+   "testimonial",
+   "review from",
+   "rated us",
+   "5 stars",
+   "5 étoiles",
+   "un élève m'a dit",
+   "une élève m'a dit",
+   "témoignage",
+   "avis de",
+   "قال لي تلميذ",
+   "قالت لي تلميذة",
+   "شهادة تلميذ",
+   "واحد من التلاميذ قال",
+   "قالي واحد"
+  ],
+  "first_names": [
+   "Mohamed",
+   "Mohammed",
+   "Ahmed",
+   "Yacine",
+   "Yassine",
+   "Karim",
+   "Walid",
+   "Sofiane",
+   "Bilal",
+   "Rayan",
+   "Adem",
+   "Ayoub",
+   "Abdelkader",
+   "Sara",
+   "Sarah",
+   "Lina",
+   "Meriem",
+   "Maria",
+   "Fatima",
+   "Amina",
+   "Rania",
+   "Ines",
+   "Imene",
+   "Nour",
+   "Yasmine",
+   "Aya",
+   "Khadidja",
+   "Chaima",
+   "محمد",
+   "أحمد",
+   "ياسين",
+   "وليد",
+   "سفيان",
+   "بلال",
+   "ريان",
+   "آدم",
+   "أيوب",
+   "سارة",
+   "لينا",
+   "مريم",
+   "فاطمة",
+   "رانيا",
+   "إيناس",
+   "ياسمين",
+   "خديجة",
+   "شيماء"
+  ],
+  "places_next_to_person": [
+   "من وهران",
+   "من الجزائر العاصمة",
+   "de Oran",
+   "d'Alger",
+   "from Oran",
+   "from Algiers"
+  ]
+ },
+ "internal": {
+  "_note": "Build-in-public: never security details, internal costs or brain internals.",
+  "en": [
+   "password",
+   "api key",
+   "secret key",
+   "token",
+   "service role",
+   "row level security",
+   "vulnerability",
+   "breach",
+   "hacked",
+   "exploit",
+   "server cost",
+   "hosting cost",
+   "our costs",
+   "burn rate",
+   "invoice",
+   "per month in fees",
+   "fsrs",
+   "elo rating",
+   "calibration",
+   "stability parameter",
+   "retrievability",
+   "supabase",
+   "cloudflare",
+   "r2 bucket",
+   "worker cron"
+  ],
+  "fr": [
+   "mot de passe",
+   "clé api",
+   "faille",
+   "piratage",
+   "coût serveur",
+   "nos coûts",
+   "facture",
+   "dépenses"
+  ],
+  "ar": [
+   "كلمة السر",
+   "كلمة المرور",
+   "ثغرة",
+   "اختراق",
+   "تكلفة الخادم",
+   "فاتورة"
+  ],
+  "darija": [
+   "الباسوورد",
+   "تهكر",
+   "شحال نخلصو"
+  ]
+ },
+ "rewards": {
+  "_note": "Playbook: no prizes, money or rewards for downloads, reviews or invites. Arabic/Darija: NEEDS NATIVE CHECK",
+  "en": [
+   "prize",
+   "prizes",
+   "giveaway",
+   "give away",
+   "reward",
+   "rewards",
+   "win a",
+   "to win",
+   "free gift",
+   "gift card",
+   "cash",
+   "contest",
+   "lucky draw",
+   "invite your friends and get",
+   "get paid"
+  ],
+  "fr": [
+   "cadeau",
+   "cadeaux",
+   "à gagner",
+   "gagne un",
+   "gagnez",
+   "récompense",
+   "récompenses",
+   "concours",
+   "tirage au sort",
+   "parrainage"
+  ],
+  "ar": [
+   "جائزة",
+   "جوائز",
+   "مسابقة",
+   "هدية",
+   "هدايا",
+   "اربح",
+   "مكافأة",
+   "مكافآت"
+  ],
+  "darija": [
+   "كادو",
+   "كادوات",
+   "تربح",
+   "اربح",
+   "ربح"
+  ]
+ },
+ "founder_face": {
+  "_note": "Playbook: the founder's story may be told, but never ask for or describe his face. Arabic/Darija: NEEDS NATIVE CHECK",
+  "en": [
+   "his face",
+   "my face",
+   "founder's face",
+   "face of the founder",
+   "what he looks like",
+   "photo of the founder",
+   "photo of me",
+   "selfie",
+   "show his face",
+   "face reveal"
+  ],
+  "fr": [
+   "son visage",
+   "mon visage",
+   "visage du fondateur",
+   "photo du fondateur",
+   "selfie"
+  ],
+  "ar": [
+   "وجهه",
+   "وجه المؤسس",
+   "صورة المؤسس",
+   "ملامحه",
+   "ملامح المؤسس"
+  ],
+  "darija": [
+   "وجهو",
+   "وجهي",
+   "تصويرتو",
+   "سيلفي"
+  ]
+ },
+ "sponsored": {
+  "_note": "Playbook: sponsored posts on other channels carry #إشهار. These words mean \"this is paid\".",
+  "en": [
+   "sponsored",
+   "paid partnership",
+   "paid post"
+  ],
+  "fr": [
+   "sponsorisé",
+   "partenariat payé",
+   "publicité"
+  ],
+  "ar": [
+   "ممول",
+   "إعلان مدفوع",
+   "محتوى مدعوم"
+  ],
+  "darija": [
+   "سبونسور",
+   "مسبونسوري"
+  ]
+ },
+ "bac_style": {
+  "_note": "Playbook: bac articles use our own worked examples \"in the style of the bac\", never a real bac paper.",
+  "marker": [
+   "in the style of the bac",
+   "dans le style du bac",
+   "sur le modèle du bac",
+   "على نمط البكالوريا",
+   "على نمط الباك",
+   "بأسلوب البكالوريا",
+   "بأسلوب الباك"
+  ],
+  "real_claim": [
+   "real bac paper",
+   "official bac paper",
+   "the actual bac",
+   "sujet officiel",
+   "vrai sujet du bac",
+   "sujet réel du bac",
+   "الموضوع الرسمي",
+   "الموضوع الحقيقي للبكالوريا",
+   "موضوع البكالوريا الرسمي"
+  ]
+ }
+}

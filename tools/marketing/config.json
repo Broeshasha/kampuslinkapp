@@ -1,0 +1,111 @@
+{
+  "_note": "Weekly marketing agent settings. To switch the AI model, change 'model' (and 'fallback_model') only. To stop the agent: GitHub > Actions > 'Marketing weekly pack' > ... > Disable workflow.",
+  "model": "gemini-2.5-flash",
+  "fallback_model": "gemini-2.5-flash-lite",
+  "temperature": 0.7,
+  "cdn_base": "https://files.kampus-link.com/",
+  "cdn_allowed_prefixes": [
+    "v2/brain/"
+  ],
+  "subjects": [
+    "math",
+    "phy",
+    "chem",
+    "svt",
+    "philo",
+    "hg",
+    "ar",
+    "fr",
+    "eng"
+  ],
+  "subject_names": {
+    "math": {
+      "ar": "الرياضيات",
+      "fr": "Mathématiques",
+      "en": "Maths"
+    },
+    "phy": {
+      "ar": "الفيزياء",
+      "fr": "Physique",
+      "en": "Physics"
+    },
+    "chem": {
+      "ar": "الكيمياء",
+      "fr": "Chimie",
+      "en": "Chemistry"
+    },
+    "svt": {
+      "ar": "علوم الطبيعة والحياة",
+      "fr": "Sciences naturelles",
+      "en": "Natural sciences"
+    },
+    "philo": {
+      "ar": "الفلسفة",
+      "fr": "Philosophie",
+      "en": "Philosophy"
+    },
+    "hg": {
+      "ar": "التاريخ والجغرافيا",
+      "fr": "Histoire-géographie",
+      "en": "History and geography"
+    },
+    "ar": {
+      "ar": "اللغة العربية",
+      "fr": "Arabe",
+      "en": "Arabic"
+    },
+    "fr": {
+      "ar": "اللغة الفرنسية",
+      "fr": "Français",
+      "en": "French"
+    },
+    "eng": {
+      "ar": "اللغة الإنجليزية",
+      "fr": "Anglais",
+      "en": "English"
+    }
+  },
+  "article_kinds": [
+    "lesson_summary",
+    "bac_style",
+    "revision_tips"
+  ],
+  "article_langs": [
+    "ar",
+    "fr"
+  ],
+  "rotation_start": "2026-12-21",
+  "site_repo": "Broeshasha/kampus-site",
+  "site_base": "https://site.kampus-link.com",
+  "play_url": "https://play.google.com/store/apps/details?id=com.kampuslink.kampuslink",
+  "allowed_link_domains": [
+    "kampus-link.com",
+    "site.kampus-link.com",
+    "files.kampus-link.com",
+    "play.google.com",
+    "t.me"
+  ],
+  "limits": {
+    "meta_title": 60,
+    "meta_description": 155,
+    "slug": 60,
+    "article_body_min": 1200,
+    "article_body_max": 9000,
+    "faq_min": 3,
+    "faq_max": 6,
+    "linkedin": 1300,
+    "telegram": 700,
+    "caption": 300,
+    "hashtags": 6,
+    "investor": 3500
+  },
+  "counts": {
+    "articles": 2,
+    "linkedin": 2,
+    "telegram": 5,
+    "captions_default": 3
+  },
+  "ai_wait_seconds_max": 60,
+  "ai_timeout_seconds": 90,
+  "journey_start": "2026-12-21"
+}

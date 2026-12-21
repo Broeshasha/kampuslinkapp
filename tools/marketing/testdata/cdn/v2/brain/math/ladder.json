@@ -1,0 +1,92 @@
+{
+ "version": 1,
+ "skills": {
+  "M-STU-05": {
+   "short_title": {
+    "ar": "جدول التغيرات",
+    "fr": "Tableau de variations",
+    "en": "Table of variations"
+   },
+   "key_idea": {
+    "ar": "نكتب f′(x) على شكل جداء أو حاصل قسمة، نحذف العوامل الموجبة تماما (مربع، أسية) وندرس إشارة الباقي. الجدول الكامل: إشارة f′، الأسهم، النهايات، القيم الحدية، و ‖ عند كل قيمة مستثناة.",
+    "fr": "On écrit f′(x) en produit ou quotient, on enlève les facteurs strictement positifs (carré, exponentielle) et on étudie le signe du reste. Tableau complet : signe de f′, flèches, limites, extremums, et ‖ en chaque valeur interdite.",
+    "en": "Write f′(x) as a product or quotient, drop the strictly positive factors (a square, an exponential) and study the sign of the rest. Full table: sign of f′, arrows, limits, extreme values, and ‖ at each excluded value."
+   },
+   "hint": {
+    "ar": "اكتب الجملة: «إشارة f′(x) من إشارة …».",
+    "fr": "Écris la phrase : « le signe de f′(x) est celui de … ».",
+    "en": "Write the sentence: 'the sign of f′(x) is the sign of …'."
+   },
+   "worked_example": {
+    "problem": {
+     "ar": "f(x) = (x² + 3)/(x − 1) على ℝ − {1}. احسب f′(x) وعيّن القيم الحدية.",
+     "fr": "f(x) = (x² + 3)/(x − 1) sur ℝ − {1}. Calcule f′(x) et trouve les extremums.",
+     "en": "f(x) = (x² + 3)/(x − 1) on ℝ − {1}. Compute f′(x) and find the extreme values."
+    },
+    "steps": [
+     {
+      "ar": "f′(x) = (2x(x − 1) − (x² + 3))/(x − 1)² = (x² − 2x − 3)/(x − 1)² = (x − 3)(x + 1)/(x − 1)².",
+      "fr": "f′(x) = (2x(x − 1) − (x² + 3))/(x − 1)² = (x² − 2x − 3)/(x − 1)² = (x − 3)(x + 1)/(x − 1)².",
+      "en": "f′(x) = (2x(x − 1) − (x² + 3))/(x − 1)² = (x² − 2x − 3)/(x − 1)² = (x − 3)(x + 1)/(x − 1)²."
+     },
+     {
+      "ar": "إشارة f′ من إشارة (x − 3)(x + 1): + ثم − (مع ‖ عند 1) ثم +.",
+      "fr": "Signe de f′ = signe de (x − 3)(x + 1) : + puis − (avec ‖ en 1) puis +.",
+      "en": "The sign of f′ is that of (x − 3)(x + 1): + then − (with ‖ at 1) then +."
+     },
+     {
+      "ar": "f(−1) = 4/(−2) = −2 و f(3) = 12/2 = 6.",
+      "fr": "f(−1) = 4/(−2) = −2 et f(3) = 12/2 = 6.",
+      "en": "f(−1) = 4/(−2) = −2 and f(3) = 12/2 = 6."
+     }
+    ],
+    "answer": {
+     "ar": "قيمة كبرى محلية −2 عند −1 وصغرى محلية 6 عند 3.",
+     "fr": "Maximum local −2 en −1 et minimum local 6 en 3.",
+     "en": "Local maximum −2 at −1 and local minimum 6 at 3."
+    }
+   }
+  },
+  "M-EXP-01": {
+   "short_title": {
+    "ar": "قواعد الدالة الأسية",
+    "fr": "Règles de exp",
+    "en": "Exp rules"
+   },
+   "key_idea": {
+    "ar": "e⁰ = 1، eᵃ × eᵇ = e^{a+b}، eᵃ / eᵇ = e^{a−b}، e^{−a} = 1/eᵃ، (eᵃ)ⁿ = e^{na}. هذه القواعد للجداء والقسمة والقوة فقط، وليست للمجموع: eᵃ + eᵇ يبقى كما هو.",
+    "fr": "e⁰ = 1, eᵃ × eᵇ = e^{a+b}, eᵃ / eᵇ = e^{a−b}, e^{−a} = 1/eᵃ, (eᵃ)ⁿ = e^{na}. Ces règles valent pour produits, quotients et puissances, jamais pour une somme : eᵃ + eᵇ reste tel quel.",
+    "en": "e⁰ = 1, eᵃ × eᵇ = e^{a+b}, eᵃ / eᵇ = e^{a−b}, e^{−a} = 1/eᵃ, (eᵃ)ⁿ = e^{na}. These rules are for products, quotients and powers only, never for a sum: eᵃ + eᵇ stays as it is."
+   },
+   "hint": {
+    "ar": "اكتب العبارة جداء أو حاصل قسمة لقوى e، ثم اجمع الأسس أو اطرحها.",
+    "fr": "Écris tout comme un produit ou un quotient de puissances de e, puis additionne ou soustrais les exposants.",
+    "en": "Write everything as one product or quotient of powers of e, then add or subtract the exponents."
+   },
+   "worked_example": {
+    "problem": {
+     "ar": "بسّط A = (e^{2x} × e^{1−x}) / eˣ.",
+     "fr": "Simplifier A = (e^{2x} × e^{1−x}) / eˣ.",
+     "en": "Simplify A = (e^{2x} × e^{1−x}) / eˣ."
+    },
+    "steps": [
+     {
+      "ar": "الجداء: e^{2x} × e^{1−x} = e^{2x+1−x} = e^{x+1}.",
+      "fr": "Produit : e^{2x} × e^{1−x} = e^{2x+1−x} = e^{x+1}.",
+      "en": "Product: e^{2x} × e^{1−x} = e^{2x+1−x} = e^{x+1}."
+     },
+     {
+      "ar": "القسمة: e^{x+1} / eˣ = e^{x+1−x} = e¹.",
+      "fr": "Quotient : e^{x+1} / eˣ = e^{x+1−x} = e¹.",
+      "en": "Quotient: e^{x+1} / eˣ = e^{x+1−x} = e¹."
+     }
+    ],
+    "answer": {
+     "ar": "A = e",
+     "fr": "A = e",
+     "en": "A = e"
+    }
+   }
+  }
+ }
+}

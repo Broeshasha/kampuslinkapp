@@ -1,0 +1,89 @@
+{
+ "clusters": [
+  {
+   "cluster_id": "math-exp-rules",
+   "questions": [
+    {
+     "id": "pl_exp_rules_01",
+     "skill_id": "M-EXP-01",
+     "difficulty": 1,
+     "qtype": "mcq",
+     "prompt": {
+      "ar": "(e⁵)² =",
+      "fr": "(e⁵)² =",
+      "en": "(e⁵)² ="
+     },
+     "options": [
+      {
+       "ar": "2e⁵",
+       "fr": "2e⁵",
+       "en": "2e⁵"
+      },
+      {
+       "ar": "e²⁵",
+       "fr": "e²⁵",
+       "en": "e²⁵"
+      },
+      {
+       "ar": "e¹⁰",
+       "fr": "e¹⁰",
+       "en": "e¹⁰"
+      },
+      {
+       "ar": "e⁷",
+       "fr": "e⁷",
+       "en": "e⁷"
+      }
+     ],
+     "correct_index": 2,
+     "explanation": {
+      "ar": "قوة قوة: نضرب الأسين: 5 × 2 = 10.",
+      "fr": "Puissance d'une puissance : on multiplie : 5 × 2 = 10.",
+      "en": "Power of a power: multiply the exponents: 5 × 2 = 10."
+     },
+     "from": "math_ch02/T-M-EXP-01-02#0"
+    }
+   ]
+  },
+  {
+   "cluster_id": "math-stu-curves",
+   "questions": [
+    {
+     "id": "pl_stu_curves_01",
+     "skill_id": "M-STU-05",
+     "difficulty": 1,
+     "qtype": "mcq",
+     "prompt": {
+      "ar": "f قابلة للاشتقاق على ℝ و f′(x) = (x − 2)e^{x}. f متناقصة تماما على:",
+      "fr": "f est dérivable sur ℝ et f′(x) = (x − 2)e^{x}. f est strictement décroissante sur :",
+      "en": "f is differentiable on ℝ and f′(x) = (x − 2)e^{x}. f is strictly decreasing on:"
+     },
+     "options": [
+      {
+       "ar": "ℝ",
+       "fr": "ℝ",
+       "en": "ℝ"
+      },
+      {
+       "ar": "]−∞;2]",
+       "fr": "]−∞;2]",
+       "en": "]−∞;2]"
+      },
+      {
+       "ar": "[2;+∞[",
+       "fr": "[2;+∞[",
+       "en": "[2;+∞["
+      }
+     ],
+     "correct_index": 1,
+     "explanation": {
+      "ar": "الأسية موجبة: إشارة f′(x) هي إشارة x − 2.",
+      "fr": "L'exponentielle est positive : f′(x) a le signe de x − 2.",
+      "en": "The exponential is positive: f′(x) has the sign of x − 2."
+     },
+     "from": "math_ch04/T-M-STU-05-01#0"
+    }
+   ]
+  }
+ ]
+}
