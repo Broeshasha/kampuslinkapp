@@ -19,6 +19,7 @@ import 'brain_config.dart' show brainBacConfig, brainBacDayOf, brainClockProvide
 import 'brain_plan_data.dart';
 import 'brain_providers.dart' show brainProvider;
 import 'brain_service.dart';
+import '../../core/device/data_saver.dart';
 
 /// Brain V1 stage 2 (BRAIN_V1_SPEC.md 8-15): today's plan, built in the
 /// background (compute) and kept for the day; a session's live context.
@@ -444,7 +445,11 @@ class BrainPlanService {
 
 final brainCdnProvider = Provider<BrainCdn>((ref) {
   final now = ref.watch(brainClockProvider);
-  return BrainCdn(ref.watch(appDatabaseProvider), today: () => brainDayOf(now()));
+  return BrainCdn(
+    ref.watch(appDatabaseProvider),
+    today: () => brainDayOf(now()),
+    weekly: () => SavingData.now(ref.read(dataSaverProvider)),
+  );
 });
 
 final brainPlanServiceProvider = Provider<BrainPlanService>((ref) {

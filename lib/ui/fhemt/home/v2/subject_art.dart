@@ -60,6 +60,9 @@ class SubjectArt extends StatefulWidget {
   /// Off in tests / screenshots that want one fixed picture.
   static bool rotation = true;
 
+  /// Data saver (polish 8, set at the app root): the small picture size.
+  static bool saveData = false;
+
   /// About every 4.5 s (each tile a little apart, so they never all change
   /// at once).
   static const period = Duration(milliseconds: 4500);
@@ -114,7 +117,7 @@ class _SubjectArtState extends State<SubjectArt> {
     _ticker = TickerMode.valuesOf(context).enabled;
     final look = FhemtLook.of(context);
     _reduce = look.reduceMotion || look.lite; // lite: no rotation (fewer decodes)
-    _small = widget.small || look.lite;
+    _small = widget.small || look.lite || SubjectArt.saveData;
     _resolve();
     _schedule();
   }

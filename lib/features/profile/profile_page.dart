@@ -58,6 +58,7 @@ import '../../ui/responsive.dart';
 import 'offline_prep_sheet.dart';
 import '../../data/sync/offline_prep.dart' show offlinePrepProvider;
 import '../../ui/fhemt/games_strings.dart';
+import '../../core/device/data_saver.dart' show dataSaverProvider, dataSaverChoiceProvider;
 
 /// Where feedback goes. Change it here only.
 const feedbackEmail = 'kampuslink.team@kampus-link.com';
@@ -1188,6 +1189,24 @@ class _AppSettings extends ConsumerWidget {
             ],
           ),
         ),
+        // polish 8: a real data saver (default on for lite phones)
+        Builder(builder: (context) {
+          final lang = GamesStrings.of(context).lang;
+          String t(String ar, String fr, String en) => switch (lang) { 'ar' => ar, 'fr' => fr, _ => en };
+          return SwitchListTile(
+            key: const ValueKey('me-data-saver'),
+            value: ref.watch(dataSaverProvider),
+            onChanged: (v) => ref.read(dataSaverChoiceProvider.notifier).set(v),
+            secondary: const Icon(Icons.data_saver_on_rounded),
+            // NEEDS NATIVE CHECK
+            title: Text(t('توفير البيانات', 'Économiseur de données', 'Data saver')),
+            subtitle: Text(t(
+              'على بيانات الهاتف: لا تنزيلات كبيرة تلقائية، صور أصغر.',
+              'Sur les données mobiles : pas de gros téléchargements automatiques, images plus petites.',
+              'On mobile data: no big automatic downloads, smaller pictures.',
+            )),
+          );
+        }),
         // Phase 2 (only behind p2_new_look): game sounds on/off.
         if (flags.newLook) const GameSoundsTile(),
         // every vibration of the app on / off (premium feel)

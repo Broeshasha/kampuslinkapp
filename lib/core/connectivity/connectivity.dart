@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../logging/logger.dart';
 import '../supabase/supabase_bootstrap.dart' show supabaseEndpoint;
 import 'net_health.dart';
+import '../device/data_saver.dart' show SavingData;
 
 bool _osOnline(List<ConnectivityResult> results) =>
     results.any((r) => r != ConnectivityResult.none);
@@ -83,6 +84,7 @@ final connectivityProvider = StreamProvider<bool>((ref) async* {
         .asyncMap((r) {
           // the phone's network changed: "no data" is checked again
           if (_osOnline(r)) {
+            SavingData.forget(); // Wi-Fi <-> mobile data: read again
             unawaited(NetHealth.instance.recheck());
           } else {
             NetHealth.instance.phoneOffline();

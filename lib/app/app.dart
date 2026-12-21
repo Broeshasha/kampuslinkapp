@@ -18,6 +18,8 @@ import '../ui/offline_banner.dart';
 import '../features/notif_v2/notif_banner.dart';
 import 'router.dart';
 import 'sync_triggers.dart';
+import '../core/device/data_saver.dart';
+import '../ui/fhemt/home/v2/subject_art.dart' show SubjectArt;
 
 class KampusLinkApp extends ConsumerWidget {
   const KampusLinkApp({super.key});
@@ -47,6 +49,8 @@ class KampusLinkApp extends ConsumerWidget {
           // polish 6: lite chosen by hand (or by the server) also gets the
           // smaller picture memory (40 MB), not only phones found weak
           if (lite) applyLowEndLimits();
+          // polish 8: data saver = the small chapter pictures
+          SubjectArt.saveData = ref.watch(dataSaverProvider);
           return FhemtDeviceLite(
             lite: lite,
             child: SyncTriggers(

@@ -68,7 +68,7 @@ String? pickLang(Object? m, String lang) {
 typedef BrainFetch = Future<http.Response> Function(Uri url);
 
 class BrainCdn {
-  BrainCdn(this._db, {BrainFetch? fetch, required this.today})
+  BrainCdn(this._db, {BrainFetch? fetch, required this.today, this.weekly})
     : _fetch = fetch ??
           ((u) => NetHealth.instance.guard(() {
                 // the stored copy is used: no waiting while "no data"
@@ -79,6 +79,10 @@ class BrainCdn {
   final AppDatabase _db;
   final BrainFetch _fetch;
   final int Function() today;
+
+  /// Data saver on mobile data (polish 8): a stored file is checked again
+  /// after 7 days instead of every day.
+  final Future<bool> Function()? weekly;
   final Map<String, Object?> _mem = {};
 
   static String key(String path) => 'brain:cdn:$path';
@@ -89,7 +93,12 @@ class BrainCdn {
     final row = await (_db.select(_db.keyValues)..where((t) => t.name.equals(key(path)))).getSingleOrNull();
     final stored = _map(_decode(row?.value));
     Map<String, dynamic>? body = stored['body'] is Map ? _map(stored['body']) : null;
-    if (stored['day'] != today()) {
+    final day = stored['day'];
+    var stale = day != today();
+    if (stale && body != null && day is int && today() - day < 7 && weekly != null) {
+      stale = !await weekly!();
+    }
+    if (stale) {
       try {
         final r = await _fetch(Uri.parse('$cdnBaseUrl$path'));
         if (r.statusCode == 200) {

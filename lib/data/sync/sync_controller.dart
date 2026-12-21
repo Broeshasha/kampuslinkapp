@@ -28,6 +28,7 @@ import 'server_merge.dart';
 import '../learning/feed_queue_provider.dart' as feedq;
 import '../learning/learning_providers.dart' as learning;
 import '../local_data.dart' as local;
+import '../../core/device/data_saver.dart';
 
 const _lastSyncKey = 'last_synced_at';
 const _contentCheckKey = 'content_checked_at';
@@ -401,6 +402,13 @@ class SyncController extends Notifier<SyncState> {
   /// [auto]: resume / timer / network back (B04 throttle). Pull-to-refresh,
   /// sign-in, Retry, semester and language changes are never throttled.
   Future<void> syncNow({bool force = false, bool auto = false}) async {
+    // data saver on mobile data (polish 8): automatic passes only send what
+    // the phone has to send; lesson downloads wait for Wi-Fi or a tap
+    if (auto && !force && !state.running &&
+        await SavingData.now(ref.read(dataSaverProvider))) {
+      await _flushOnly();
+      return;
+    }
     if (auto && !force && !state.running) {
       final now = DateTime.now();
       if (!autoPassDue(

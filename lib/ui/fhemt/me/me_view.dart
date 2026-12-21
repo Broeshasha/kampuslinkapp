@@ -133,7 +133,17 @@ class MeData {
 
 /// The Me tab (stop 3).
 class MeView extends StatelessWidget {
-  const MeView({super.key, required this.data, this.offline = false, this.onDownloadAll});
+  const MeView({
+    super.key,
+    required this.data,
+    this.offline = false,
+    this.onDownloadAll,
+    this.dataSaver = false,
+    this.onDataSaver,
+  });
+
+  final bool dataSaver;
+  final ValueChanged<bool>? onDataSaver;
 
   final MeData data;
   final bool offline;
@@ -197,7 +207,13 @@ class MeView extends StatelessWidget {
           ],
           _Section(
             title: s.settings,
-            child: _Settings(d: d, offline: offline, onDownloadAll: onDownloadAll),
+            child: _Settings(
+              d: d,
+              offline: offline,
+              onDownloadAll: onDownloadAll,
+              dataSaver: dataSaver,
+              onDataSaver: onDataSaver,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -801,9 +817,19 @@ class _Tile extends StatelessWidget {
 }
 
 class _Settings extends StatelessWidget {
-  const _Settings({required this.d, required this.offline, this.onDownloadAll});
+  const _Settings({
+    required this.d,
+    required this.offline,
+    this.onDownloadAll,
+    this.dataSaver = false,
+    this.onDataSaver,
+  });
   final MeData d;
   final bool offline;
+
+  /// polish 8: the real data saver (the app passes both).
+  final bool dataSaver;
+  final ValueChanged<bool>? onDataSaver;
 
   /// polish 7: opens "Get ready for offline" (the app passes it).
   final VoidCallback? onDownloadAll;
@@ -866,8 +892,8 @@ class _Settings extends StatelessWidget {
           color: fc.surface,
           borderRadius: BorderRadius.circular(KRadius.chip),
           child: SwitchListTile(
-            value: false,
-            onChanged: (_) {},
+            value: dataSaver,
+            onChanged: onDataSaver,
             secondary: const Icon(Icons.data_saver_on_rounded),
             title: Text(s.dataSaver),
             subtitle: Text(s.dataMeter(d.dataToday, d.dataMonth)),
