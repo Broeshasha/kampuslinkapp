@@ -137,6 +137,25 @@ void main() {
       expect(fake.calls.last['p_confirm'], isNull);
     });
 
+    testWidgets('notif_planner: "shadow" (production) is shown as now, is the way back, the other two can be picked', (t) async {
+      final planner = demoSwitches()['switches'][3] as Map<String, dynamic>;
+      final fake = await open(t, planner);
+      expect(find.text('Push times planner · now: shadow'), findsOneWidget);
+      expect(find.byKey(const Key('god-yes')), findsNothing);
+      for (final v in ['rules_v1', 'shadow', 'brain_v1']) {
+        expect(find.byKey(Key('god-value-$v')), findsOneWidget, reason: v);
+      }
+      await t.tap(find.byKey(const Key('god-value-shadow'))); // = current: disabled
+      await t.pump();
+      expect(t.widget<FilledButton>(find.byKey(const Key('god-sheet-change'))).onPressed, isNull);
+      await t.tap(find.byKey(const Key('god-value-rules_v1')));
+      await t.pump();
+      expect(find.textContaining('Set it back to "shadow"'), findsOneWidget);
+      await t.tap(find.byKey(const Key('god-sheet-change')));
+      await t.pumpAndSettle();
+      expect(fake.calls.last, {'name': 'god_set_switch', 'p_key': 'notif_planner', 'p_value': 'rules_v1', 'p_confirm': null});
+    });
+
     testWidgets('the server refuses: the reason is shown, nothing else happens', (t) async {
       final fake = FakeGod(answers: {'god_set_switch': {'ok': false, 'error': 'type_yes'}});
       await _pump(t, await godOverrides(fake), Scaffold(body: GodSwitchSheet(def: ranker)));

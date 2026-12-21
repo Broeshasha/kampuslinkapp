@@ -435,10 +435,12 @@ final Map<String, SwitchText> switchTexts = {
   ),
   'notif_planner': SwitchText(
     'Push times planner',
-    (v) => v == 'brain_v1'
-        ? 'kl-push uses the brain\'s hints to pick push times (brain students only).'
-        : 'kl-push uses the normal rules (rules_v1).',
-    'Set it back to "rules_v1". It acts on the next kl-push run (5 minutes).',
+    (v) => switch (v) {
+      'brain_v1' => 'kl-push uses the brain\'s hints to pick push times (brain students only).',
+      'shadow' => 'kl-push sends with the normal rules and only logs what the brain would have done.',
+      _ => 'kl-push uses the normal rules (rules_v1), with no brain log.',
+    },
+    'Set it back to "shadow" (the value now on production). It acts on the next kl-push run (5 minutes).',
   ),
   'stage4_models': SwitchText(
     'Nightly models',

@@ -110,7 +110,7 @@ Map<String, dynamic> demoSwitches() => {
     {'key': 'content_v2_percent', 'values': [0, 1, 5, 10, 25, 50, 75, 100], 'danger': true, 'back': 0, 'value': 0},
     {'key': 'brain_mode', 'values': ['off', 'testers', 'on'], 'danger': true, 'back': 'off', 'value': 'testers'},
     {'key': 'home_ranker', 'values': ['off', 'on'], 'danger': false, 'back': 'off', 'value': 'off'},
-    {'key': 'notif_planner', 'values': ['rules_v1', 'brain_v1'], 'danger': false, 'back': 'rules_v1', 'value': 'rules_v1'},
+    {'key': 'notif_planner', 'values': ['rules_v1', 'shadow', 'brain_v1'], 'danger': false, 'back': 'shadow', 'value': 'shadow'},
     {
       'key': 'stage4_models', 'values': ['all_shadow'], 'danger': false, 'back': 'all_shadow',
       'value': {'fsrs': 'shadow', 'bandit': 'shadow', 'dropout': 'shadow', 'calibration': 'shadow'},
