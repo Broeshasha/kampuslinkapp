@@ -191,7 +191,7 @@ true
                         "m": "<10"
                     }
                 },
-                "computed_at": "2026-12-21T17:14:45.687035+01:00"
+                "computed_at": "2026-12-21T20:51:14.006295+01:00"
             }
         ],
         "audit": [
@@ -202,7 +202,7 @@ true
     },
     "today": {
         "v": 1,
-        "at": "2026-12-21T17:14:45.764482+01:00",
+        "at": "2026-12-21T20:51:14.068294+01:00",
         "d7": {
             "pct": null,
             "trend": null,
@@ -231,31 +231,31 @@ true
     },
     "system": {
         "v": 1,
-        "at": "2026-12-21T17:14:45.764482+01:00",
+        "at": "2026-12-21T20:51:14.068294+01:00",
         "ok": true,
         "day": "2026-12-21",
         "alerts": [
             {
-                "at": "2026-12-20T17:13:20.799267+01:00",
+                "at": "2026-12-20T20:50:02.939195+01:00",
                 "day": "2026-12-20",
                 "key": "tg_poll",
                 "text": "Telegram: today's 13:00 poll was not posted yet. Nothing to do.",
                 "fixed": true
             },
             {
-                "at": "2026-12-18T17:13:20.799267+01:00",
+                "at": "2026-12-18T20:50:02.939195+01:00",
                 "day": "2026-12-18",
                 "key": "horizon_short",
                 "text": "Content is prepared only until 2027-01-20 (should be 60 days ahead).",
                 "fixed": false
             }
         ],
-        "db_bytes": 11179711,
+        "db_bytes": 11703999,
         "brain_mode": "testers",
         "brain_undo": 0,
         "notif_mode": "on",
         "seen_today": 0,
-        "god_last_at": "2026-12-21T17:14:45.687035+01:00",
+        "god_last_at": "2026-12-21T20:51:14.006295+01:00",
         "notif_today": {
             "sent": 24,
             "planned": 6
@@ -263,7 +263,7 @@ true
         "daily5_today": 10,
         "god_last_day": "2026-12-20",
         "nb_last_game": "2026-12-20T21:20:00+01:00",
-        "brain_last_run": "2026-12-20T21:13:21.161605+01:00",
+        "brain_last_run": "2026-12-21T00:50:03.547416+01:00",
         "daily5_last_day": "2026-12-21",
         "channel_last_day": "2026-12-20",
         "old_pushes_today": 0
@@ -311,11 +311,12 @@ true
             },
             {
                 "key": "notif_planner",
-                "back": "rules_v1",
-                "value": "rules_v1",
+                "back": "shadow",
+                "value": "shadow",
                 "danger": false,
                 "values": [
                     "rules_v1",
+                    "shadow",
                     "brain_v1"
                 ]
             },

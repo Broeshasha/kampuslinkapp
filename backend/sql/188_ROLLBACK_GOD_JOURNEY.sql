@@ -13,11 +13,12 @@ begin
                            'public.god_journey_set(text, jsonb)', 'public.god_milestone_save(bigint, text, integer, text)',
                            'public.god_decision_save(jsonb)'] loop
     if to_regprocedure(f) is not null then
-      execute format('revoke all on function %s from public, anon, authenticated', f);
+      execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
     end if;
   end loop;
 end $rb$;
 commit;
 select (select value from public.god_journey_settings where key = 'enabled') as enabled,
   has_function_privilege('anon', 'public.god_journey_public(text)', 'execute')
-  or has_function_privilege('authenticated', 'public.god_journey_admin()', 'execute') as callable;
+  or has_function_privilege('authenticated', 'public.god_journey_admin()', 'execute')
+  or has_function_privilege('service_role', 'public.god_journey_public(text)', 'execute') as callable;

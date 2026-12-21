@@ -12,10 +12,15 @@ begin
   select p.id into v_student from public.profiles p where not coalesce(p.is_admin, false) order by p.id limit 1;
   if v_admin is null or v_student is null then raise exception 'GOD JOURNEY TEST FAILED (setup: need one admin and one student)'; end if;
 
-  -- T1 grants: key functions open to anon (the key decides), admin functions not, tables closed
-  if not has_function_privilege('anon', 'public.god_journey_public(text)', 'execute')
-     or not has_function_privilege('anon', 'public.god_decision_answer(text, text, integer, bigint)', 'execute')
-     or has_function_privilege('anon', 'public.god_journey_admin()', 'execute')
+  -- T1 grants: the 3 key functions = service_role ONLY (not anon, not students); admin functions not for anon; tables closed
+  foreach f in array array['public.god_journey_public(text)', 'public.god_decision_propose(text, date, jsonb)',
+                           'public.god_decision_answer(text, text, integer, bigint)'] loop
+    if has_function_privilege('anon', f, 'execute') or has_function_privilege('authenticated', f, 'execute')
+       or not has_function_privilege('service_role', f, 'execute') then
+      raise exception 'GOD JOURNEY TEST T1 FAILED (grants of %)', f;
+    end if;
+  end loop;
+  if has_function_privilege('anon', 'public.god_journey_admin()', 'execute')
      or has_function_privilege('anon', 'public.god_decision_save(jsonb)', 'execute')
      or has_function_privilege('anon', 'public._god_week(date)', 'execute')
      or has_function_privilege('authenticated', 'public._god_key_ok(text)', 'execute')

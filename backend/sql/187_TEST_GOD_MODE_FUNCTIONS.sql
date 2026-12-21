@@ -1,9 +1,11 @@
 -- 187_TEST_GOD_MODE_FUNCTIONS.sql - run AFTER 186 (any time). Changes nothing (ends with an error on purpose, so
 -- every change made by the test is rolled back: switch values, audit rows, saved days). Uses one existing admin
 -- account and one existing student account for a moment.
--- Expected last line: "GOD FUNCTIONS TEST: ALL 10 PASSED (rolled back on purpose)".
+-- Expected last line: "GOD FUNCTIONS TEST: ALL 12 PASSED (rolled back on purpose)".
 do $t$
 declare
+  v_kinds text[] := array['card', 'question', 'set', 'lesson', 'block', 'practice', 'exam'];
+  v_reasons text[] := array['wrong_answer', 'typo', 'unclear', 'translation', 'other'];
   v_ok int := 0; v_admin uuid; v_student uuid; r jsonb; f text; e text; n int; wk date;
   admin_fns text[] := array['select public.god_today()', 'select public.god_days(30)', 'select public.god_system()',
     'select public.god_switches()', 'select public.god_set_switch(''home_ranker'', ''"off"'')',
@@ -130,6 +132,41 @@ begin
   if r ->> 'error' is distinct from 'too_soon'
      or not exists (select 1 from public.god_daily where day = public.algiers_today() and computed_by = 'founder') then
     raise exception 'GOD FUNCTIONS TEST T10 FAILED'; end if;
+  v_ok := v_ok + 1;
+
+  -- T11: notif_planner accepts "shadow" (the production value), shows it, and "shadow" is the way back
+  r := public.god_set_switch('notif_planner', '"rules_v1"');
+  r := public.god_set_switch('notif_planner', '"shadow"');
+  if r ->> 'ok' <> 'true' or r -> 'new' <> '"shadow"'::jsonb
+     or not exists (select 1 from jsonb_array_elements(public.god_switches() -> 'switches') s
+                     where s.value ->> 'key' = 'notif_planner' and s.value -> 'value' = '"shadow"'::jsonb
+                       and s.value -> 'back' = '"shadow"'::jsonb and s.value -> 'values' = '["rules_v1", "shadow", "brain_v1"]'::jsonb)
+     or public.god_set_switch('notif_planner', '"auto"') ->> 'error' <> 'bad_value' then
+    raise exception 'GOD FUNCTIONS TEST T11 FAILED (%)', r; end if;
+  v_ok := v_ok + 1;
+
+  -- T12: top reported = CONTENT only. A report about a user / a post / a chat message never appears, a typed reason
+  -- never appears (only the fixed list), the free-text note never appears.
+  insert into public.reports (reporter_id, target_type, target_id, reason, created_at)
+    values (v_admin, 'user', v_student::text, 'GODTEST typed reason', now() - interval '1 day');
+  begin
+    insert into public.content_reports (user_id, target_type, target_id, reason, note, created_at) values
+      (v_admin,   'user', v_student::text, 'GODTEST typed reason', 'GODTEST note', now() - interval '1 day'),
+      (v_admin,   'post', '1',             'GODTEST typed reason', 'GODTEST note', now() - interval '1 day'),
+      (v_student, 'post', '1',             'GODTEST typed reason', 'GODTEST note', now() - interval '1 day');
+  exception when others then null;  -- the live table may refuse these kinds: then they cannot exist at all
+  end;
+  insert into public.content_reports (user_id, target_type, target_id, reason, note, created_at) values
+    (v_admin,   'question', '987654321', 'GODTEST typed reason', 'GODTEST note', now() - interval '1 day'),
+    (v_student, 'question', '987654321', 'GODTEST typed reason', 'GODTEST note', now() - interval '1 day')
+  on conflict do nothing;
+  r := public.god_compute_day(public.algiers_today() - 1, true, 'job');
+  r := (select g.data -> 'snapshot' -> 'top_reported' from public.god_daily g where g.day = public.algiers_today() - 1);
+  if r is null or jsonb_typeof(r) <> 'array'
+     or exists (select 1 from jsonb_array_elements(r) x
+                 where not (x.value ->> 'kind' = any (v_kinds)) or not (x.value ->> 'reason' = any (v_reasons)))
+     or r::text ~ 'GODTEST' or (public.god_days(30)::text ~ 'GODTEST') then
+    raise exception 'GOD FUNCTIONS TEST T12 FAILED (%)', left(r::text, 300); end if;
   v_ok := v_ok + 1;
 
   raise exception 'GOD FUNCTIONS TEST: ALL % PASSED (rolled back on purpose)', v_ok;

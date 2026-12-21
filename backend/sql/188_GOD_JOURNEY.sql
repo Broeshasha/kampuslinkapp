@@ -481,8 +481,10 @@ begin
   end loop;
   foreach f in array array['public.god_journey_public(text)', 'public.god_decision_propose(text, date, jsonb)',
                            'public.god_decision_answer(text, text, integer, bigint)'] loop
-    execute format('revoke all on function %s from public', f);
-    execute format('grant execute on function %s to anon, authenticated', f);
+    -- service_role ONLY (advisor, 21 Dec): the marketing job calls them with SUPABASE_SECRET_KEY; the key hash and
+    -- the founder chat id inside stay as a second lock
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
   end loop;
   foreach f in array array['public.god_journey_admin()', 'public.god_journey_set(text, jsonb)',
                            'public.god_milestone_save(bigint, text, integer, text)', 'public.god_decision_save(jsonb)'] loop
@@ -498,8 +500,13 @@ select (select count(*) from pg_tables where schemaname = 'public' and tablename
   public._god_jset('enabled') as enabled,
   (select count(*) from public.god_journey_items where public) as public_items,
   has_table_privilege('anon', 'public.god_decisions', 'select') or has_table_privilege('anon', 'public.god_journey_settings', 'select') as anon_can_read_tables,
-  has_function_privilege('anon', 'public.god_journey_public(text)', 'execute') as anon_can_call_public,
+  (has_function_privilege('anon', 'public.god_journey_public(text)', 'execute')
+   or has_function_privilege('authenticated', 'public.god_journey_public(text)', 'execute')) as apps_can_call_public,
+  has_function_privilege('service_role', 'public.god_journey_public(text)', 'execute') as service_can_call_public,
   has_function_privilege('authenticated', 'public.god_journey_admin()', 'execute') as students_can_call_admin_guarded,
   (to_regprocedure('public.god_decision_save(jsonb)') is not null
    and not has_function_privilege('anon', 'public.god_journey_admin()', 'execute')
+   and not has_function_privilege('anon', 'public.god_decision_answer(text, text, integer, bigint)', 'execute')
+   and not has_function_privilege('authenticated', 'public.god_decision_answer(text, text, integer, bigint)', 'execute')
+   and has_function_privilege('service_role', 'public.god_decision_answer(text, text, integer, bigint)', 'execute')
    and not has_function_privilege('anon', 'public._god_week(date)', 'execute')) as ready;

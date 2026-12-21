@@ -80,7 +80,7 @@ returns jsonb language sql immutable set search_path = public as $$
     {"key": "content_v2_percent", "values": [0, 1, 5, 10, 25, 50, 75, 100], "danger": true,  "back": 0},
     {"key": "brain_mode",         "values": ["off", "testers", "on"],        "danger": true,  "back": "off"},
     {"key": "home_ranker",        "values": ["off", "on"],                   "danger": false, "back": "off"},
-    {"key": "notif_planner",      "values": ["rules_v1", "brain_v1"],        "danger": false, "back": "rules_v1"},
+    {"key": "notif_planner",      "values": ["rules_v1", "shadow", "brain_v1"], "danger": false, "back": "shadow"},
     {"key": "stage4_models",      "values": ["all_shadow"],                  "danger": false, "back": "all_shadow"},
     {"key": "notif_v2_mode",      "values": ["off", "on"],                   "danger": true,  "back": "off"},
     {"key": "play_rollout",       "values": [0, 1, 2, 5, 10, 20, 50, 100],   "danger": false, "back": null}
@@ -388,9 +388,11 @@ begin
     res := res || jsonb_build_object('nb_players', public._god_k(n));
   exception when others then null;
   end;
-  -- mistake reports that day (reports, not students; reporters are never shown)
+  -- "Report a mistake" that day: CONTENT reports only (public.content_reports, the 7 content kinds). Reports about
+  -- people or chat (public.reports) are never read. Reports, not students; reporters are never shown.
   begin
-    execute 'select count(*) from public.reports where created_at >= $1 and created_at < $2'
+    execute 'select count(*) from public.content_reports where created_at >= $1 and created_at < $2
+              and target_type in (''card'', ''question'', ''set'', ''lesson'', ''block'', ''practice'', ''exam'')'
       into n using public._god_t0(t), public._god_t0(t + 1);
     res := res || jsonb_build_object('reports', public._god_k(n));
   exception when others then null;
@@ -489,14 +491,18 @@ begin
       snap := snap || jsonb_build_object('wrong_questions', v);
     exception when others then snap := snap || jsonb_build_object('wrong_questions', null);
     end;
-    -- 10 most-reported items (last 30 days): kind + item number + students who reported + the most common reason
+    -- 10 most-reported CONTENT items (last 30 days): kind + item number + students who reported + the most common
+    -- reason. Only the 7 content kinds (never a user, a post, a comment or anything a student wrote). The reason only
+    -- from the app's fixed list (anything else = "other"); the free-text note is never read.
     begin
       execute 'select coalesce(jsonb_agg(jsonb_build_object(''kind'', target_type, ''item'', target_id, ''students'', public._god_k(st),
                  ''reason'', reason) order by st desc, target_id), ''[]''::jsonb)
-                 from (select r.target_type, r.target_id::text target_id, count(distinct r.reporter_id) st,
-                              left(mode() within group (order by r.reason), 40) reason
-                         from public.reports r where r.created_at >= $1
-                        group by 1, 2 order by count(distinct r.reporter_id) desc, 2 limit 10) x'
+                 from (select r.target_type, r.target_id::text target_id, count(distinct r.user_id) st,
+                              mode() within group (order by case when r.reason in (''wrong_answer'', ''typo'', ''unclear'', ''translation'')
+                                                                 then r.reason else ''other'' end) reason
+                         from public.content_reports r where r.created_at >= $1
+                          and r.target_type in (''card'', ''question'', ''set'', ''lesson'', ''block'', ''practice'', ''exam'')
+                        group by 1, 2 order by count(distinct r.user_id) desc, 2 limit 10) x'
         into v using public._god_t0(t - 29);
       snap := snap || jsonb_build_object('top_reported', v);
     exception when others then snap := snap || jsonb_build_object('top_reported', null);

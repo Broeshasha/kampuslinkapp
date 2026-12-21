@@ -10,7 +10,7 @@ update public.profiles set created_at = now() - interval '200 days';
 insert into public.profiles (id, track, is_admin, created_at) values ('00000000-0000-0000-0000-0000000000a1', 'bac', true, now() - interval '300 days');
 
 create table public.brain_settings (key text primary key, value jsonb not null, updated_at timestamptz not null default now());
-insert into public.brain_settings (key, value) values ('mode', '"testers"'), ('home_ranker', '"off"'), ('notif_planner', '"rules_v1"'),
+insert into public.brain_settings (key, value) values ('mode', '"testers"'), ('home_ranker', '"off"'), ('notif_planner', '"shadow"'),
   ('stage4_models', '{"calibration": "shadow", "fsrs": "shadow", "bandit": "shadow", "dropout": "shadow"}');
 create table public.content_v2_settings (key text primary key, value jsonb not null, updated_at timestamptz not null default now());
 insert into public.content_v2_settings values ('percent', '0');
@@ -41,6 +41,10 @@ create table public.live_results (game_id text not null references public.kl_liv
 create table public.kl_question_stats (question_id bigint primary key, n int not null, wrong int not null, updated_at timestamptz not null default now());
 create table public.reports (id bigint generated always as identity primary key, reporter_id uuid, target_type text, target_id text,
   reason text, details text, created_at timestamptz not null default now());
+-- "Report a mistake" (48_B10: _apply_content_report): content kinds only, reason from the app list, note = free text
+create table public.content_reports (id bigint generated always as identity primary key, user_id uuid not null, target_type text not null,
+  target_id text not null, lesson_id bigint, reason text not null default 'other', note text, status text not null default 'open',
+  created_at timestamptz not null default now(), unique (user_id, target_type, target_id));
 create table public.brain_nightly_runs (id bigint generated always as identity primary key, ran_at timestamptz not null default now(), summary jsonb not null);
 insert into public.brain_nightly_runs (ran_at, summary) values (now() - interval '20 hours', '{"v": 1, "students": 4, "gate": {"undo": 0}}');
 
@@ -65,10 +69,15 @@ select s.user_id, q.lesson_id, q.id, 0, abs(hashtext(s.user_id::text || q.id || 
  where s.day > public.algiers_today() - 20 and q.id in (201, 202, 203);
 drop function public._demo_t(date);
 insert into public.kl_question_stats (question_id, n, wrong) values (201, 34, 9), (202, 33, 23), (203, 30, 8);
-insert into public.reports (reporter_id, target_type, target_id, reason, created_at)
+insert into public.content_reports (user_id, target_type, target_id, reason, note, created_at)
 select md5('demo' || i)::uuid, case when i < 12 then 'set' else 'practice' end, case when i < 12 then '501' else '601' end,
-       case when i % 2 = 0 then 'wrong_answer' else 'typo' end, now() - make_interval(days => i % 9)
+       case when i % 2 = 0 then 'wrong_answer' else 'typo' end, case when i = 3 then 'the answer key looks wrong' end,
+       now() - make_interval(days => i % 9)
   from generate_series(1, 16) i;
+-- reports about people / chat live in public.reports (02_V1: user, module_message, flashcard_comment, resource): never shown
+insert into public.reports (reporter_id, target_type, target_id, reason, details, created_at)
+select md5('demo' || i)::uuid, 'user', md5('demo1')::text, 'spam', 'free text about someone', now() - interval '1 day'
+  from generate_series(2, 20) i;
 -- Night Battle: 3 games, 12-14 players each
 insert into public.kl_live_games (game_id, n, finished_at)
 select 'nb-' || d, 14, (public.algiers_today() - d)::timestamp at time zone 'Africa/Algiers' + interval '21 hours 20 minutes'
