@@ -14,6 +14,8 @@ import '../../ui/fhemt/tokens.dart' show FSubject, subjectForModule;
 import '../content/content_source.dart' show cdnBaseUrl;
 import '../db/app_database.dart';
 import '../../core/connectivity/net_health.dart';
+import 'package:flutter/foundation.dart' show compute;
+import 'dart:typed_data';
 
 /// Brain V1 stage 2 on the phone: what the picker / planner read, from the
 /// local database (V2 rows under -moduleId, their meta, the brain's skill
@@ -102,7 +104,11 @@ class BrainCdn {
       try {
         final r = await _fetch(Uri.parse('$cdnBaseUrl$path'));
         if (r.statusCode == 200) {
-          final v = jsonDecode(utf8.decode(r.bodyBytes));
+          // polish 12: a big file (ladder, placement bank) is decoded off
+          // the main thread, so the screen never stutters
+          final v = r.bodyBytes.length > 64 * 1024
+              ? await compute(_decodeBytes, r.bodyBytes)
+              : jsonDecode(utf8.decode(r.bodyBytes));
           body = v is Map ? v.cast<String, dynamic>() : null;
         } else if (r.statusCode == 404) {
           body = null;
@@ -668,3 +674,5 @@ Map<String, SkillRating> planStatesFromJson(Map<String, Object?> j) => {
       lastDay: ((e.value as List)[2] as num).toInt(),
     ),
 };
+
+Object? _decodeBytes(Uint8List b) => jsonDecode(utf8.decode(b));

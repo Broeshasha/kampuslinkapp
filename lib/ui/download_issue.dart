@@ -40,7 +40,8 @@ class DownloadIssueCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(KSpace.md, KSpace.sm, KSpace.sm, 0),
+        // polish 12: start/end so Arabic (RTL) gets the mirror image
+        padding: const EdgeInsetsDirectional.fromSTEB(KSpace.md, KSpace.sm, KSpace.sm, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

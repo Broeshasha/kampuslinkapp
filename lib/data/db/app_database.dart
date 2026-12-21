@@ -74,6 +74,8 @@ class AppDatabase extends _$AppDatabase {
         'ON brain_events (uploaded, id)',
     'CREATE INDEX IF NOT EXISTS idx_brain_cards_skill '
         'ON brain_cards (module_id, skill_id)',
+    // polish 12: the daily prune reads brain events by time
+    'CREATE INDEX IF NOT EXISTS idx_brain_events_at ON brain_events (at_ms)',
   ];
 
   @override

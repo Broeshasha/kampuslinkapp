@@ -161,8 +161,17 @@ class _ChapterArtState extends State<ChapterArt> {
                 duration: look.d(FMotion.slow),
                 builder: (context, t, child) =>
                     Opacity(opacity: t, child: child),
-                // Content V2 pictures (WebP: test builds), else SVG
-                child: artPicture(b, _url),
+                // Content V2 pictures (WebP: test builds), else SVG.
+                // polish 12: decoded at the size on screen, not full size
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final w = box.maxWidth;
+                    final cw = w.isFinite && w > 0
+                        ? (w * MediaQuery.devicePixelRatioOf(context)).ceil()
+                        : null;
+                    return artPicture(b, _url, cacheWidth: cw);
+                  },
+                ),
               );
             },
           ),
