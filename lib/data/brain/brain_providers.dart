@@ -14,6 +14,7 @@ import 'brain_config.dart';
 import 'brain_home.dart' show brainHomeSwitchProvider;
 import 'brain_service.dart';
 import 'brain_uploader.dart';
+import '../../core/device/device_net.dart';
 
 /// The brain of this phone. Its methods do nothing while the switch is off.
 final brainProvider = Provider<Brain>(
@@ -45,6 +46,8 @@ final brainUploaderProvider = Provider<BrainUploader>(
     freshToken: () => ref.read(authRepositoryProvider).freshAccessToken(),
     post: ref.watch(brainPostProvider),
     now: ref.watch(brainClockProvider),
+    // unsent events are only dropped when the phone is nearly full
+    freeBytes: readFreeBytes,
   ),
 );
 

@@ -20,6 +20,11 @@ Duration outboxBackoff(int attempts) {
   return const Duration(minutes: 15);
 }
 
+/// After this many failed server answers an op is "set aside" (polish 4):
+/// it stays in the queue and is still retried at its own time, but newer ops
+/// no longer wait behind it. Never deleted, never lost.
+const outboxAsideAfter = 6;
+
 /// The phone-side queue of writes. An op is only deleted when the server
 /// answered applied / duplicate / rejected. Network errors keep it.
 class OutboxRepository {
@@ -79,7 +84,11 @@ class OutboxRepository {
             .get();
     final out = <OutboxRow>[];
     for (final r in rows) {
-      if (r.nextAttemptAt.isAfter(now)) break;
+      if (r.nextAttemptAt.isAfter(now)) {
+        // a stuck op (set aside) does not hold back the newer ones
+        if (r.attempts >= outboxAsideAfter) continue;
+        break;
+      }
       out.add(r);
     }
     return out;
@@ -139,6 +148,9 @@ class OutboxRepository {
         )..where((t) => t.opId.equals(id))).getSingleOrNull();
         if (row == null) continue;
         final attempts = countAttempt ? row.attempts + 1 : row.attempts;
+        if (countAttempt && attempts == outboxAsideAfter) {
+          appLog.warn('outbox: ${row.kind} set aside after $attempts tries ($error); kept, retried later');
+        }
         final wait = countAttempt
             ? outboxBackoff(attempts)
             : const Duration(seconds: 5);

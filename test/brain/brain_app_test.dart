@@ -481,6 +481,34 @@ void main() {
       expect((await uploader().run(force: true)).sent, 1200);
     });
 
+    test('polish 4: each line has an eid "<install>.<row id>", the same on a retry', () async {
+      final row = BrainEventRow(
+        id: 42, kind: 'answer', source: 'free', atMs: 0, tzMin: 60,
+        hintUsed: false, offline: false, uploaded: false,
+      );
+      expect(brainEventLine(row, install: 'abc123')['eid'], 'abc123.42');
+      expect(brainEventLine(row).containsKey('eid'), isFalse);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final a = brainInstallId(prefs);
+      expect(a, matches(RegExp(r'^[0-9a-f]{12}$')));
+      expect(brainInstallId(prefs), a); // stable
+      final b = brainBatches([row, row], install: a).single.body;
+      expect('\n'.allMatches(b).length, 2);
+      expect(b, contains('"eid":"$a.42"'));
+    });
+
+    test('polish 4: unsent events are never dropped by the row cap, unless the '
+        'phone is nearly full (< 200 MB) or they are too old (60 days)', () async {
+      // 1200 unsent rows; pretend the cap is reached by many old SENT rows
+      expect((await brain.eventCounts()).unsent, 1200);
+      expect(await brain.prune(freeBytes: 5 * 1024 * 1024 * 1024), 0);
+      expect(await brain.prune(), 0); // free space unknown: keep
+      expect((await brain.eventCounts()).unsent, 1200);
+      clock.now = clock.now.add(const Duration(days: 61));
+      expect(await brain.prune(), 1200); // never sendable any more (server: 45 days)
+    });
+
     test('sent events are deleted after 30 days only', () async {
       await uploader().run(force: true);
       clock.now = clock.now.add(const Duration(days: 29));

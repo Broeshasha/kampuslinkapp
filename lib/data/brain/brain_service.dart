@@ -90,9 +90,13 @@ const brainBacCapKey = 'brain:bac_cap';
 /// Events kept on the phone this long after they were uploaded.
 const brainEventKeep = Duration(days: 30);
 
-/// Safety cap: never more rows than this on the phone (oldest go first),
-/// even when nothing can be uploaded (no KL_BRAIN_URL, always offline).
+/// Soft cap: above it the oldest UPLOADED rows go first. Rows not uploaded
+/// yet are kept (polish 4: never lost) unless the phone is nearly full
+/// ([brainLowStorage]) or they are older than [brainEventMaxAge] (kl-brain
+/// refuses lines older than 45 days anyway).
 const brainEventMaxRows = 20000;
+const brainLowStorage = 200 * 1024 * 1024;
+const brainEventMaxAge = Duration(days: 60);
 
 /// Again: the card comes back later the same day (not at once).
 const brainAgainDelay = Duration(minutes: 10);
@@ -685,20 +689,38 @@ class Brain {
   /// Uploaded events older than 30 days go; and never more than
   /// [brainEventMaxRows] rows. Works while the switch is off too (it only
   /// deletes brain rows).
-  Future<int> prune() async {
+  Future<int> prune({int? freeBytes}) async {
     final cut = _now().subtract(brainEventKeep).toUtc().millisecondsSinceEpoch;
     var n = await (_db.delete(
       _db.brainEvents,
     )..where((t) => t.uploaded.equals(true) & t.atMs.isSmallerThanValue(cut))).go();
-    final count = await _db.brainEvents.count().getSingle();
+    // never sent and too old for the server (it refuses > 45 days): useless
+    final tooOld = _now().subtract(brainEventMaxAge).toUtc().millisecondsSinceEpoch;
+    n += await (_db.delete(_db.brainEvents)..where((t) => t.atMs.isSmallerThanValue(tooOld))).go();
+    var count = await _db.brainEvents.count().getSingle();
     if (count > brainEventMaxRows) {
-      n += await _db.customUpdate(
+      // 1) the oldest rows that are already on the server
+      final gone = await _db.customUpdate(
+        'DELETE FROM brain_events WHERE id IN '
+        '(SELECT id FROM brain_events WHERE uploaded = 1 ORDER BY id ASC LIMIT ?)',
+        variables: [Variable.withInt(count - brainEventMaxRows)],
+        updates: {_db.brainEvents},
+        updateKind: UpdateKind.delete,
+      );
+      n += gone;
+      count -= gone;
+    }
+    if (count > brainEventMaxRows && freeBytes != null && freeBytes < brainLowStorage) {
+      // 2) only when the phone is nearly full: the oldest unsent rows too
+      final gone = await _db.customUpdate(
         'DELETE FROM brain_events WHERE id IN '
         '(SELECT id FROM brain_events ORDER BY id ASC LIMIT ?)',
         variables: [Variable.withInt(count - brainEventMaxRows)],
         updates: {_db.brainEvents},
         updateKind: UpdateKind.delete,
       );
+      appLog.warn('brain: phone nearly full, $gone unsent events dropped');
+      n += gone;
     }
     return n;
   }

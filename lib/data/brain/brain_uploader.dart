@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,6 +26,21 @@ const brainMaxBytes = 256 * 1024;
 const brainMaxBatchesPerRun = 4;
 
 const brainUploadAtKey = 'brain_upload_at';
+
+/// A random id of this install (never the account): the first part of `eid`.
+const brainInstallKey = 'brain:install';
+
+String brainInstallId(SharedPreferences prefs) {
+  final have = prefs.getString(brainInstallKey);
+  if (have != null && have.isNotEmpty) return have;
+  final r = Random.secure();
+  final id = List.generate(12, (_) => r.nextInt(16).toRadixString(16)).join();
+  unawaited(prefs.setString(brainInstallKey, id));
+  return id;
+}
+
+/// Free storage (bytes) for [Brain.prune]; null = unknown (keep everything).
+typedef FreeBytes = Future<int?> Function();
 const brainUploadResultKey = 'brain_upload_result';
 
 typedef BrainPost = Future<http.Response> Function(Uri url, Map<String, String> headers, String body);
@@ -35,7 +52,13 @@ Future<http.Response> defaultBrainPost(Uri url, Map<String, String> headers, Str
 /// (no user id, no name: the Worker knows the account from the token and
 /// stores it under an anonymous id). kl-brain skips a line without an item
 /// or a module (e.g. Night Battle answers: no question id, no module).
-Map<String, Object?> brainEventLine(BrainEventRow e) => {
+///
+/// `eid` (polish 4): "<install>.<row id>", the same on every retry of the same
+/// event, so the server can drop a batch it already stored (its reply was
+/// lost). kl-brain ignores it until the server part is done
+/// (PROPOSALS_SERVER_21DEC.md).
+Map<String, Object?> brainEventLine(BrainEventRow e, {String? install}) => {
+  'eid': ?(install == null ? null : '$install.${e.id}'),
   'kind': e.kind,
   'item': ?(e.itemId ?? e.ref),
   'ref': ?e.ref,
@@ -57,13 +80,14 @@ List<({String body, List<int> ids})> brainBatches(
   List<BrainEventRow> events, {
   int maxLines = brainMaxLines,
   int maxBytes = brainMaxBytes,
+  String? install,
 }) {
   final out = <({String body, List<int> ids})>[];
   var buf = StringBuffer();
   var ids = <int>[];
   var bytes = 0;
   for (final e in events) {
-    final line = '${jsonEncode(brainEventLine(e))}\n';
+    final line = '${jsonEncode(brainEventLine(e, install: install))}\n';
     final n = utf8.encode(line).length;
     if (ids.isNotEmpty && (ids.length >= maxLines || bytes + n > maxBytes)) {
       out.add((body: buf.toString(), ids: ids));
@@ -101,8 +125,12 @@ class BrainUploader {
     this.freshToken,
     BrainPost? post,
     DateTime Function()? now,
+    this.freeBytes,
   }) : _post = post ?? defaultBrainPost,
        _now = now ?? DateTime.now;
+
+  /// Free storage, read before pruning (unsent events go only when < 200 MB).
+  final FreeBytes? freeBytes;
 
   final Brain brain;
   final SharedPreferences prefs;
@@ -143,7 +171,7 @@ class BrainUploader {
       for (var round = 0; round < brainMaxBatchesPerRun; round++) {
         final events = await brain.unsent(limit: brainMaxLines);
         if (events.isEmpty) break;
-        for (final b in brainBatches(events)) {
+        for (final b in brainBatches(events, install: brainInstallId(prefs))) {
           Future<http.Response> send() => _post(url, {
             'authorization': 'Bearer $t',
             'content-type': 'application/x-ndjson',
@@ -170,7 +198,11 @@ class BrainUploader {
         }
         if (events.length < brainMaxLines) break;
       }
-      await brain.prune();
+      int? free;
+      try {
+        free = await freeBytes?.call();
+      } catch (_) {}
+      await brain.prune(freeBytes: free);
       return await _keep(BrainUploadResult(sent == 0 ? 'nothing' : 'ok', sent: sent, at: _now()));
     } catch (error) {
       appLog.info('brain upload: $error');

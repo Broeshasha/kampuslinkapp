@@ -98,6 +98,29 @@ void main() {
     expect([for (final r in rows) r.kind], ['answer', 'review']);
   });
 
+  test('polish 4: a stuck op is set aside after 6 tries; newer ops still go; '
+      'the stuck one is kept and retried later', () async {
+    final stuck = await outbox.enqueue('answer', {'question_id': 1});
+    for (var i = 0; i < outboxAsideAfter; i++) {
+      await outbox.markFailed([stuck], 'no_result');
+    }
+    await outbox.enqueue('review', {'card_id': 2});
+    final now = await outbox.due();
+    expect([for (final r in now) r.kind], ['review']);
+    // kept, never lost: once its wait is over it goes again
+    clock.advance(const Duration(minutes: 16));
+    expect([for (final r in await outbox.due()) r.kind], ['answer', 'review']);
+    // 5 tries only: still strict order (normal back-off)
+    final other = await outbox.enqueue('lesson_done', {'lesson_id': 3});
+    for (var i = 0; i < outboxAsideAfter - 1; i++) {
+      await outbox.markFailed([other], 'no_result');
+    }
+    await outbox.enqueue('review', {'card_id': 4});
+    final kinds = [for (final r in await outbox.due()) r.kind];
+    expect(kinds.contains('lesson_done'), isFalse);
+    expect(kinds.where((k) => k == 'review').length, 1); // card 4 waits behind it
+  });
+
   test('B09: offline work carries the moment it happened', () async {
     final progress = ProgressRepository(db, outbox, now: clock.call);
     await progress.reviewCard(9, correct: true);
