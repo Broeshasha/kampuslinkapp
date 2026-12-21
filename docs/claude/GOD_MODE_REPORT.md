@@ -58,6 +58,8 @@ the live switch values are IDENTICAL. 186 without 184 STOPs. Demo output: `backe
 - `test/god/god_load_test.dart`: offline copies with date, 5-min window, not_admin wipes the copies, API args, app counters.
 - `test/god/god_page_test.dart`: student sees nothing (no call), admin tiles + "<10" + every card, one slow source with
   Try again, offline saved copies, switch sheet (YES, refusals, audit), journey page (ticks, key rules).
+- Results 21 Dec: test/god 36/36 pass; screenshots 11/11; the 16 older test files touching the hooked screens 125/125 pass;
+  flutter analyze clean on all touched files (one old info in skill_map_page.dart, not mine).
 - `tools/god/test_god_daily.py` (5). Goldens: `test_screens/god_shots_test.dart` -> `docs/claude/screens_god/`.
 
 ## Screenshots (demo data): `docs/claude/screens_god/`
