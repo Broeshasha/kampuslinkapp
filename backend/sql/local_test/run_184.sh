@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# LOCAL TEST of SQL 184-187 (FHEMT GOD MODE phase 1) on a THROW-AWAY Postgres (never Supabase).
+# LOCAL TEST of SQL 184-189 (FHEMT GOD MODE phase 1 + 1.5 journey) on a THROW-AWAY Postgres (never Supabase).
 # Usage (Git Bash, from backend/sql): bash local_test/run_184.sh <port> [psql path]
 # Database tg184 = shim_content_v2.sql (the V1 functions byte-for-byte + the V1 fixture used for the 1.4.0
 # fingerprint) + the switch tables (brain_settings, content_v2_settings, app_config notif rows) + the tables God mode
@@ -34,9 +34,9 @@ qi -d tg184 -v ON_ERROR_STOP=1 -f local_test/shim_god.sql > /dev/null || { echo 
 FP0=$(fp); FN0=$(oldfns); SW0=$(switches)
 echo "== baseline: 1.4.0 fingerprint $(echo "$FP0" | wc -l) lines; old functions $(echo "$FN0" | wc -l); switches: $SW0"
 
-for n in 184:185:SCHEMA 186:187:FUNCTIONS; do
+for n in 184:185:MODE_SCHEMA 186:187:MODE_FUNCTIONS 188:189:JOURNEY; do
   R=${n%%:*}; rest=${n#*:}; T=${rest%%:*}; NAME=${rest#*:}
-  RUN=${R}_GOD_MODE_${NAME}.sql; RB=${R}_ROLLBACK_GOD_MODE_${NAME}.sql; TEST=${T}_TEST_GOD_MODE_${NAME}.sql
+  RUN=${R}_GOD_${NAME}.sql; RB=${R}_ROLLBACK_GOD_${NAME}.sql; TEST=${T}_TEST_GOD_${NAME}.sql
   echo "== $R"
   echo "-- $T before $R (must FAIL)"; db -f $TEST | failed
   echo "-- $R";        db -v ON_ERROR_STOP=1 -f $RUN | tail -3 | head -1
@@ -51,7 +51,7 @@ for n in 184:185:SCHEMA 186:187:FUNCTIONS; do
   echo "-- $R after rollback"; db -v ON_ERROR_STOP=1 -f $RUN | tail -3 | head -1
   echo "-- $T";        db -f $TEST | passed
 done
-echo '-- 185 again at the end'; db -f 185_TEST_GOD_MODE_SCHEMA.sql | passed
+echo '-- 185 + 187 again at the end'; db -f 185_TEST_GOD_MODE_SCHEMA.sql | passed; db -f 187_TEST_GOD_MODE_FUNCTIONS.sql | passed
 same "all"
 echo '== 186 without 184 (fresh copy, must STOP)'
 q -d postgres -c 'drop database if exists tg184b' -c 'create database tg184b' | tail -1
