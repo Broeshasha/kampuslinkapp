@@ -44,7 +44,7 @@ a student sees "This page is not available." with no call made. No ids, names, u
 
 ## v2 after the advisor review (21 Dec, evening)
 Bundle: `docs/claude/ADVISOR_BUNDLE_GOD_MODE_V2.md` (what changed, findings, run order for "184 already run" or not).
-- 184/185 approved and unchanged. **190** (new): `app_seen` caps a counter before the int cast (1e20 -> 999, -5 -> 0).
+- 184/185 approved, unchanged and ALREADY RUN on production (founder, 21 Dec; 185 ALL 5 PASSED). **190** (new): `app_seen` caps a counter before the int cast (1e20 -> 999, -5 -> 0).
 - 186: notif_planner values rules_v1 / shadow / brain_v1 (back = shadow, the production value). Reports read only
   `content_reports`, content kinds only, reason only from the fixed list, never the note. **v1 read `public.reports`
   (reports about people and chat) by mistake**; the new 187 T12 proves that no longer happens.

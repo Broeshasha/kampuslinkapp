@@ -9,6 +9,8 @@ Updated: 21 Dec 2026 (early morning). Branch: feat/phase2-design (pushed). Older
   21 Dec late: advisor review fixed -> ADVISOR_BUNDLE_GOD_MODE_V2.md (190 app_seen cap, 186 content-only reports +
   notif_planner shadow, 188 service_role only, 192 read-only check). Privacy draft kampus-site PR #5 (not merged),
   PLAY_DATA_SAFETY_21.md. Do NOT build +21 before +20 is in production.
+  PRODUCTION: 184 + 185 RAN (founder 21 Dec; 185 ALL 5 PASSED). kl_app_seen exists, empty until +21; app_seen() callable
+  by signed-in students but unused by the current app. Next SQL (after the advisor's OK): 186->187, 188->189, 190->190_TEST.
 - 21 Dec (evening): MARKETING AGENT built, NOTHING live: app PR https://github.com/Broeshasha/kampuslinkapp/pull/5
   (tools/marketing, docs/marketing, .github/workflows/marketing_weekly.yml; 48 Python tests) + kampus-site PR
   https://github.com/Broeshasha/kampus-site/pull/4 (blog foundation, site.kampus-link.com/blog). Report:

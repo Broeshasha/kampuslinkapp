@@ -1,7 +1,7 @@
 # ADVISOR BUNDLE v2: God mode SQL (186-190 + read-only 192), 21 Dec 2026 (after your review of v1)
 
 From the lead engineer of Fhemt. The founder pastes this whole file to the advisor in one go.
-v1 = ADVISOR_BUNDLE_GOD_MODE.md. **184 and 185 are unchanged** (approved, maybe already run) and are not repeated here.
+v1 = ADVISOR_BUNDLE_GOD_MODE.md. **184 and 185 are unchanged** (approved and ALREADY RUN on production) and are not repeated here.
 None of these files has run on production. No app build: +20 goes to production first.
 
 ## What changed since v1
@@ -78,17 +78,13 @@ reports about users in public.reports.
 ## Run order (founder, only after your OK; never a rollback)
 First, any time (read-only): **192**. Send its result to the lead and the advisor.
 
-**Case A: 184 has NOT been run yet**
-1. 184, then 185 ("GOD SCHEMA TEST: ALL 5 PASSED")
-2. 186, then 187 ("GOD FUNCTIONS TEST: ALL 12 PASSED")
-3. 188, then 189 ("GOD JOURNEY TEST: ALL 10 PASSED")
-4. 190, then 190_TEST ("GOD APP_SEEN CAP TEST: ALL 3 PASSED")
-
-**Case B: 184 has already been run**
-1. 186, then 187
-2. 188, then 189
-3. 190, then 190_TEST
-(185 can be run again at any time.)
+**184 and 185 ALREADY RAN on production (founder, 21 Dec).** 184 returned tables=4, rls_on=true, students_can_read=false,
+students_can_call_seen=true, anon_can_call_seen=false, ready=true. 185 ended "GOD SCHEMA TEST: ALL 5 PASSED". kl_app_seen
+exists and stays empty until build +21: the current app never calls app_seen().
+1. 186, then 187 ("GOD FUNCTIONS TEST: ALL 12 PASSED")
+2. 188, then 189 ("GOD JOURNEY TEST: ALL 10 PASSED")
+3. 190, then 190_TEST ("GOD APP_SEEN CAP TEST: ALL 3 PASSED")
+No 191.
 
 Nothing here needs to wait for an app build: +20 does not call any of these functions.
 
