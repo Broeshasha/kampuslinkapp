@@ -6,6 +6,8 @@ Updated: 20 Dec 2026 (night). Branch: feat/phase2-design (pushed). Older detail:
   NOTIF V2 IS ON. Old SQL 129 NB push off. Plan is built at the first run from 06:30.
   wrangler tail from the laptop FAILS (ETIMEDOUT 188.114.97.7, twice). Check instead: read-only 183_CHECK_NOTIF_V2_TODAY.sql
   (counts per kind/status today; tested locally) after 07:00, or Cloudflare > Workers > kl-push > Logs.
+  01:50 founder ran 183: mode on, nb false, 0 rows (expected before 06:30). Lead report: REPORT_FOR_LEAD_21DEC_NIGHT.md
+  (incl. offline answer: mostly yes after one online start; gap = lesson pictures by link not saved to disk).
 - 20 Dec night: BUILD 1.4.1+19 DONE: build/releases/kampuslink-1.4.1+19.aab (87.6 MB, upload key SHA1 AF:0A:47...59:86 OK),
   flags FHEMT_CONTENT_V2_RELEASE=true + KL_BRAIN_URL=https://brain.kampus-link.com, NO FHEMT_VIDEO_PATH. Not uploaded yet.
   Morning (founder): upload to Internal testing (steps in FOUNDER_PHONE_TEST.md), run 157 + 158 (advisor approved),

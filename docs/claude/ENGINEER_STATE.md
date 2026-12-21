@@ -895,3 +895,4 @@ responsive + day simulator + launch regression green. Then ONE message "READY TO
 ## 20 Dec (night)
 - Build 1.4.1+19 signed AAB (87.6 MB, key AF:0A:47...59:86) in build/releases; Internal testing upload steps in FOUNDER_PHONE_TEST.md.
 - kampus-site PR #3 (privacy, advisor fix) merged 1b68524, live. 157/158 approved: founder runs them in the morning.
+- 21 Dec 01:25: founder ran 157/158 (notif V2 ON, test 5/5); 183 at 01:50 = 0 rows (plan from 06:30). wrangler tail blocked from laptop. Report: REPORT_FOR_LEAD_21DEC_NIGHT.md.
