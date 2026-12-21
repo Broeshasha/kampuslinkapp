@@ -2,6 +2,15 @@
 Updated: 21 Dec 2026 (early morning). Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- 21 Dec (evening): GOD MODE Phase 1 + 1.5 built (side session), NOTHING live. App: /founder/god (+ /founder/god/journey),
+  lib/data/god, lib/features/god, app_seen counters (ship in +21). SQL 184-189 tested locally (1.4.0 + 74 old functions
+  identical), NOT run: advisor bundle docs/claude/ADVISOR_BUNDLE_GOD_MODE.md. Daily job tools/god + god_daily.yml (main only).
+  Report: GOD_MODE_REPORT.md. Runbook: GOD_MODE_GUIDE.md. Journey/decision RPCs = the marketing agent's step E contract.
+- 21 Dec (evening): MARKETING AGENT built, NOTHING live: app PR https://github.com/Broeshasha/kampuslinkapp/pull/5
+  (tools/marketing, docs/marketing, .github/workflows/marketing_weekly.yml; 48 Python tests) + kampus-site PR
+  https://github.com/Broeshasha/kampus-site/pull/4 (blog foundation, site.kampus-link.com/blog). Report:
+  docs/claude/MARKETING_AGENT_REPORT.md (on the PR branch). Waiting: advisor review, then founder secrets GEMINI_API_KEY +
+  KAMPUS_SITE_TOKEN (docs/marketing/FOUNDER_STEPS.md), Search Console, ONE real run on go. kampus-site clone: C:\kampus-site.
 - 21 Dec (afternoon): Play listing pictures for "Fhemt – Bac 2027" (founder): store_listing/<ar|fr|en>/01..08 (1080x1920,
   plain, no captions yet) + feature_graphic_<lang>.png + icon_512.png, list + honesty notes in store_listing/LIST.md.
   Made by test_store/listing_shots_test.dart + tools/store/finish_listing.py (pictures not in git). Captions: advisor.
