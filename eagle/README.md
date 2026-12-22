@@ -24,6 +24,7 @@ NOT part of the Flutter app and NOT on kampus-link.com. Plain HTML/JS, no build 
 | `logic.js` | the pure rules ("<10", sums, health checks, YES, texts), same as the app's god_values.dart |
 | `style.css`, `icon.svg`, `robots.txt` | look, icon, no search engines |
 | `_headers.template` | security headers; deploy.py fills in the Supabase address |
+| `_worker.template.js` | host lock: only eagle.kampus-link.com is served, *.pages.dev gets 403; sets the security headers |
 | `deploy.py` | builds `dist/` (+ `config.js` from `C:\kampuslink\.env`, public anon key only) and uploads it |
 | `test/` | tests + demo page (never uploaded) |
 
@@ -53,7 +54,7 @@ The folder is `C:\kampuslink-eagle` (its own copy of the repo on branch `feat/ea
    python C:\kampuslink-eagle\eagle\deploy.py --create
    ```
    Next times (after a change): `python C:\kampuslink-eagle\eagle\deploy.py`
-3. It ends with `DONE. Live at https://fhemt-eagle.pages.dev`.
+3. It ends with `DONE. Live ONLY at https://eagle.kampus-link.com` (the pages.dev address answers 403 on purpose).
    If it says "fetch failed" / timeout: the laptop's connection to Cloudflare dropped. Wait a minute, run it again.
 
 ### 3. Add the address eagle.kampus-link.com (Cloudflare)
@@ -74,10 +75,10 @@ The folder is `C:\kampuslink-eagle` (its own copy of the repo on branch `feat/ea
 6. **Login methods**: leave **One-time PIN** ticked (it is there by default). Click **Next** until **Save**.
 7. Test in a private window: open https://eagle.kampus-link.com. Cloudflare asks your e-mail, sends a code, you type it.
    Then Eagle Eye asks **Sign in with Google**: use your Fhemt admin account. A student account sees "Not available".
-8. Optional (closes the second address too): Workers & Pages > fhemt-eagle > **Settings** > **General** >
-   **Access policy** > **Enable**. Then in Zero Trust > Access > Applications open the new app it made and change its
-   domain from `*.fhemt-eagle.pages.dev` to `fhemt-eagle.pages.dev`, policy `Founder only`. Without this, the
-   pages.dev address still shows only the login page: no numbers without your admin account.
+8. The second address `fhemt-eagle.pages.dev` (and every preview address `xxxx.fhemt-eagle.pages.dev`) is closed
+   by the page itself: `_worker.js` (from `_worker.template.js`) answers **403 "Not available here."** for every host
+   except `eagle.kampus-link.com`, before any file is sent. Nothing to click. Check: open https://fhemt-eagle.pages.dev
+   -> you must see "Not available here." (tested in `test/worker.test.js`).
 
 ### Way back
 - Hide it now: Zero Trust > Access > Applications > Eagle Eye: remove your e-mail from the policy (nobody gets in).

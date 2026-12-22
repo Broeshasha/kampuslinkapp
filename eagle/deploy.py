@@ -74,7 +74,28 @@ def build(env_path):
     headers = headers.replace('__SUPABASE__', f'https://{host} wss://{host}')
     headers = '\n'.join(l for l in headers.splitlines() if not l.startswith('#')) + '\n'
     (DIST / '_headers').write_text(headers, encoding='utf-8')
-    print(f'Built {DIST} ({len(FILES) + 2} files). Supabase project: {host.split(".")[0][:4]}… (key not shown)')
+    (DIST / '_worker.js').write_text(worker_js(headers), encoding='utf-8')
+    print(f'Built {DIST} ({len(FILES) + 3} files). Supabase project: {host.split(".")[0][:4]}… (key not shown)')
+
+
+def worker_js(headers_text):
+    """The host lock: dist/_worker.js serves the page ONLY on eagle.kampus-link.com (403 on *.pages.dev) and sets
+    the security headers itself (the _headers file may not apply to Worker responses)."""
+    hdrs = {}
+    for line in headers_text.splitlines():
+        if line.startswith('  ') and ':' in line:
+            k, v = line.strip().split(':', 1)
+            hdrs[k.strip()] = v.strip()
+    tpl = (HERE / '_worker.template.js').read_text(encoding='utf-8')
+    return tpl.replace('__HEADERS_JSON__', json.dumps(hdrs, indent=2))
+
+
+def default_env():
+    """The app's .env: C:\\kampuslink\\.env (this folder may be a separate copy such as C:\\kampuslink-eagle)."""
+    for p in (REPO / '.env', pathlib.Path('C:/kampuslink/.env')):
+        if p.exists():
+            return str(p)
+    return str(REPO / '.env')
 
 
 def wrangler(*args):
@@ -88,7 +109,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build-only', action='store_true')
     ap.add_argument('--create', action='store_true', help='first time: create the Pages project')
-    ap.add_argument('--env', default=str(REPO / '.env'))
+    ap.add_argument('--env', default=default_env())
     a = ap.parse_args()
     build(pathlib.Path(a.env))
     if a.build_only:
@@ -99,7 +120,7 @@ def main():
             print('(the project may already exist: going on with the upload)')
     rc = wrangler('pages', 'deploy', str(DIST), '--project-name', PROJECT, '--branch', 'main', '--commit-dirty=true')
     if rc == 0:
-        print(f'DONE. Live at https://{PROJECT}.pages.dev (and https://eagle.kampus-link.com once the domain is added).')
+        print('DONE. Live ONLY at https://eagle.kampus-link.com (the pages.dev address answers 403 on purpose).')
     else:
         print('Upload failed. If it says "not logged in": run  wrangler login  and try again.')
     return rc
