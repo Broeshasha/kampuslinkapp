@@ -66,7 +66,7 @@ Website blog (SEO: summaries, past-paper-style practice, study tips), LinkedIn, 
 ## 9. The weekly pack format and approval
 
 2 SEO articles (one Arabic MSA, one French), 2 LinkedIn posts (English), 5 Telegram posts (Darija), captions and
-hashtags for this week's videos, and the "Building Fhemt" part when God mode has a public snapshot. Soft call to
+hashtags for this week's videos, and the "Building Fhemt" part when Eagle Eye has a public snapshot. Soft call to
 action only: "free on Google Play".
 
 Approval: the founder approves every item; nothing is posted automatically.

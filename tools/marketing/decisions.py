@@ -1,9 +1,9 @@
-"""Monday decision questions (agreed with the God mode session 21 Dec: Option B, no webhook).
+"""Monday decision questions (agreed with the Eagle Eye session 21 Dec: Option B, no webhook).
 
 send_questions(): each question is ONE private Telegram message to the founder with inline buttons,
                   callback_data "gdq:<id>:<option index>". The AI only proposes; a button changes nothing in the app.
 collect():        the workflow polls the bot's getUpdates a few times Monday-Tuesday. Only button presses from
-                  FOUNDER_CHAT_ID with data "gdq:..." are forwarded to God mode (god_decision_answer). Each press is
+                  FOUNDER_CHAT_ID with data "gdq:..." are forwarded to Eagle Eye (god_decision_answer). Each press is
                   acknowledged and the message is edited to "Recorded: <option>". Other updates are only acknowledged
                   (Telegram keeps updates 24 h; this bot has no webhook and no other reader).
 """
@@ -53,7 +53,7 @@ def send_questions(bot: Bot, questions: list[dict], ids: list[str], week: int) -
 
 
 def collect(bot: Bot, god, max_rounds: int = 5) -> dict:
-    """Forward the founder's button presses to God mode. Returns counts. Never loops more than max_rounds pages."""
+    """Forward the founder's button presses to Eagle Eye. Returns counts. Never loops more than max_rounds pages."""
     out = {'recorded': 0, 'ignored': 0, 'failed': 0, 'note': ''}
     offset = None
     for _ in range(max_rounds):

@@ -85,7 +85,7 @@ def _title_of(kind, item) -> str:
 
 def draft(ai, config: dict, playbook: str, topics: list, social: dict, english: dict, videos: list[str],
           ctx_base: R.RuleContext, journey_in: dict | None = None) -> Pack:
-    """journey_in (build in public, only when God mode gave a public snapshot):
+    """journey_in (build in public, only when Eagle Eye gave a public snapshot):
     {"facts": {...}, "week": N, "month": "December 2026" or None (monthly investor update)}."""
     system = P.system_text(playbook)
     lim, cnt = config['limits'], config['counts']
@@ -286,7 +286,7 @@ def pack_markdown(pack: Pack, config: dict, date: dt.date, note: str = '', week:
     dqs = pack.kept('decision')
     if dqs:
         out.append('\n## 7. Monday decision questions\nSent to you on Telegram with buttons (your answer only goes '
-                   'into your God mode decision log; nothing in the app changes).\n')
+                   'into your Eagle Eye decision log; nothing in the app changes).\n')
         for x in dqs:
             q = x['item']
             out.append(f"- **{q['question']}** Options: {' / '.join(q['options'])}. Why: {q.get('why', '')}\n")
@@ -297,7 +297,7 @@ def pack_markdown(pack: Pack, config: dict, date: dt.date, note: str = '', week:
         out.append(f"- **{d['kind']}** \"{d['title']}\": " + '; '.join(d['reasons']) + '\n')
     out.append('\n## Sources\nEvery source id is a public Fhemt file on files.kampus-link.com '
                '(path before "#"), and the key inside it (after "#"). "journey#..." = an item you marked public '
-               'in God mode.\n')
+               'in Eagle Eye.\n')
     return '\n'.join(out)
 
 
@@ -367,21 +367,21 @@ def fake_answer(system: str, prompt: str):
 # ------------------------------------------------------------------ main
 
 def load_journey(args, env) -> tuple[dict | None, str]:
-    """God mode's PUBLIC snapshot only. Dry runs never call God mode (use --journey-json for a test file)."""
+    """Eagle Eye's PUBLIC snapshot only. Dry runs never call Eagle Eye (use --journey-json for a test file)."""
     path = getattr(args, 'journey_json', None)
     if path:
         snap = J.clean(json.loads(Path(path).read_text(encoding='utf-8')))
         return snap, '' if snap else 'the test snapshot file is not a public snapshot'
     if args.dry_run:
-        return None, 'dry run (God mode not called)'
+        return None, 'dry run (Eagle Eye not called)'
     try:
         return J.GodMode(env).snapshot()
     except J.JourneyError as e:
-        return None, f'God mode not reachable ({e})'
+        return None, f'Eagle Eye not reachable ({e})'
 
 
 def ask_decisions(pack: Pack, date: dt.date, week, env) -> None:
-    """Register the AI's decision questions in God mode, then one Telegram message per question with buttons.
+    """Register the AI's decision questions in Eagle Eye, then one Telegram message per question with buttons.
     Any failure: one line to the founder, the pack itself is already done."""
     qs = [x['item'] for x in pack.kept('decision')]
     if not qs:
@@ -400,7 +400,7 @@ def ask_decisions(pack: Pack, date: dt.date, week, env) -> None:
 
 
 def collect_answers(env=os.environ) -> int:
-    """Option B (agreed with God mode): forward the founder's button presses to the decision log. Quiet."""
+    """Option B (agreed with Eagle Eye): forward the founder's button presses to the decision log. Quiet."""
     god, bot = J.GodMode(env), D.Bot(env)
     if not (god.ready and bot.ready):
         print('answers: JOURNEY_KEY or Telegram secrets missing - skipped')
@@ -524,7 +524,7 @@ def main(argv=None) -> int:
     ap.add_argument('--final', action='store_true', help='last scheduled try today: tell the founder on failure')
     ap.add_argument('--manual', action='store_true', help='run by hand (always tell the founder on failure)')
     ap.add_argument('--config', help='another config.json (tests)')
-    ap.add_argument('--journey-json', help='a test public snapshot file instead of God mode (dry runs)')
+    ap.add_argument('--journey-json', help='a test public snapshot file instead of Eagle Eye (dry runs)')
     ap.add_argument('--investor', action='store_true', help='make the monthly investor update this week too')
     ap.add_argument('--collect-answers', action='store_true', help='only forward decision button presses (Option B)')
     ap.add_argument('--rebuild', action='store_true', help='close this week\'s pack PR and make a fresh one')

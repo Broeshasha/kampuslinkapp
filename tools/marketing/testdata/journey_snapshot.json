@@ -1,4 +1,4 @@
-{"_note": "TEST ONLY: made-up public snapshot in God mode's agreed shape. Never published.",
+{"_note": "TEST ONLY: made-up public snapshot in Eagle Eye's agreed shape. Never published.",
  "ok": true, "week_start": "2026-12-21", "week_number": 3,
  "numbers": [{"id": "weekly_active", "label": "Students active this week", "value": 120, "prev": 95, "unit": ""},
              {"id": "lessons_done", "label": "Lessons finished", "value": "<10", "prev": null, "unit": ""},

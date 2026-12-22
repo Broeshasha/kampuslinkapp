@@ -21,7 +21,7 @@ posts the social texts by hand.
 | `site_pages.py` | Blog HTML, index, sitemap, robots; `site_pages.py foundation <folder>` = the one-time setup. |
 | `github_site.py` | Opens the PR on kampus-site (never merges). |
 | `notify.py` | One Telegram line to the founder. |
-| `journey.py` | God mode's PUBLIC journey snapshot (agreed fields only) + decision log calls. |
+| `journey.py` | Eagle Eye's PUBLIC journey snapshot (agreed fields only) + decision log calls. |
 | `chart.py` | "Building Fhemt - Week N" chart (SVG; PNG with Pillow). |
 | `decisions.py` | Monday decision questions with Telegram buttons; answer polling (`--collect-answers`). |
 
@@ -52,7 +52,7 @@ GitHub > Actions > "Marketing weekly pack" > "..." (top right) > **Disable workf
   up, or "the weekly pack failed (...)".
 - `KAMPUS_SITE_TOKEN` is a fine-grained token limited to kampus-site (Contents + Pull requests). The agent creates a
   new branch `pack/<date>` and a PR; it never merges, never pushes to main, never force-pushes.
-- God mode (build in public): the 3 functions `god_journey_public`, `god_decision_propose`, `god_decision_answer`
+- Eagle Eye (build in public): the 3 functions `god_journey_public`, `god_decision_propose`, `god_decision_answer`
   are service_role ONLY (advisor 21 Dec). The agent calls them with the existing secret `SUPABASE_SECRET_KEY`
   (header `apikey`, plus `authorization: Bearer` only for an old JWT-style key), never the anon key, plus
   `JOURNEY_KEY` in the body as a second lock. Neither key is ever printed, logged or put in a URL (tested).

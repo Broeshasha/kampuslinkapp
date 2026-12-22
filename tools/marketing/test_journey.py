@@ -42,7 +42,7 @@ class Snapshot(unittest.TestCase):
         env = {'SUPABASE_URL': 'https://s.example', 'SUPABASE_SECRET_KEY': 'sb_secret_x', 'JOURNEY_KEY': 'k'}
         g = J.GodMode(env=env)
         with mock.patch.object(g, '_rpc', return_value={'ok': False, 'error': 'off'}) as rpc:
-            self.assertEqual(g.snapshot(), (None, 'switched off in God mode'))
+            self.assertEqual(g.snapshot(), (None, 'switched off in Eagle Eye'))
             rpc.assert_called_once_with('god_journey_public', {'p_key': 'k'})
 
     def test_facts_cite_ids(self):
@@ -241,7 +241,7 @@ class SecretKeyHeaders(unittest.TestCase):
         self.assertIsNone(req.get_header('Authorization'))
         self.assertEqual(req.full_url, 'https://s.example/rest/v1/rpc/god_journey_public')
         self.assertNotIn('sb_secret_abc', req.full_url)
-        self.assertEqual(out, (None, 'switched off in God mode'))
+        self.assertEqual(out, (None, 'switched off in Eagle Eye'))
 
     def test_legacy_jwt_also_as_bearer(self):
         req, _ = self.call('eyJhbGciOi.x.y')

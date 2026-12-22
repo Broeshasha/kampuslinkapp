@@ -1,6 +1,6 @@
-"""Build-in-public journey: reads ONLY God mode's public snapshot (founder-ticked items), never anything else.
+"""Build-in-public journey: reads ONLY Eagle Eye's public snapshot (founder-ticked items), never anything else.
 
-Contract (proposed to the God mode session 21 Dec; God mode owns the tables and functions):
+Contract (proposed to the Eagle Eye session 21 Dec; Eagle Eye owns the tables and functions):
   POST {SUPABASE_URL}/rest/v1/rpc/god_journey_public   key = SUPABASE_SECRET_KEY, body {"p_key": JOURNEY_KEY}
   The 3 functions are service_role ONLY (advisor 21 Dec: anon / authenticated cannot execute them); JOURNEY_KEY is
   checked inside as a second lock. Headers as the brain nightly job and kl-push: apikey always, plus
@@ -38,7 +38,7 @@ def _num(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-SMALL = '<10'  # God mode returns any count 1-9 as this text (never the exact small number)
+SMALL = '<10'  # Eagle Eye returns any count 1-9 as this text (never the exact small number)
 
 
 def _val(v):
@@ -99,8 +99,8 @@ class GodMode:
         raw = self._rpc('god_journey_public', {'p_key': self.key})
         snap = clean(raw)
         if snap is None:
-            return None, 'switched off in God mode' if isinstance(raw, dict) and raw.get('error') == 'off' \
-                else 'God mode gave no snapshot'
+            return None, 'switched off in Eagle Eye' if isinstance(raw, dict) and raw.get('error') == 'off' \
+                else 'Eagle Eye gave no snapshot'
         return snap, ''
 
     def answer(self, qid: str, option: int, from_id: int) -> bool:
