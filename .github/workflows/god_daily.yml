@@ -43,4 +43,5 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
-        run: python tools/autopilot/alert.py "Eagle Eye: the daily numbers job failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Students are not affected. Eagle Eye shows the last saved day. Nothing to do; Claude looks at it."
+        run: |
+          python tools/autopilot/alert.py "Eagle Eye: the daily numbers job failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Students are not affected. Eagle Eye shows the last saved day. Nothing to do; Claude looks at it."
