@@ -14,8 +14,8 @@ import '../../ui/responsive.dart';
 import 'god_switch_sheet.dart';
 import 'god_widgets.dart';
 
-/// /founder/god: FHEMT GOD MODE, the founder-only dashboard (guide:
-/// docs/claude/GOD_MODE_GUIDE.md). Shown only to an admin account
+/// /founder/god: FHEMT EAGLE EYE, the founder-only dashboard (guide:
+/// docs/claude/EAGLE_EYE_GUIDE.md). Shown only to an admin account
 /// (profiles.is_admin); every number comes from admin-only server functions
 /// that refuse everybody else. Totals only, "<10" for small groups.
 /// English only (a founder tool). Every card loads on its own, offline it
@@ -34,7 +34,7 @@ class GodModePage extends ConsumerWidget {
     }
     return Scaffold(
       appBar: AppBar(
-        title: const Text('God mode', key: Key('god-title')),
+        title: const Text('Eagle Eye', key: Key('god-title')),
         actions: [
           IconButton(
             key: const Key('god-refresh'),

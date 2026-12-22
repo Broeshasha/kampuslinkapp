@@ -125,7 +125,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const FounderBrainPage(),
       ),
       // Videos (phase D): counts of this phone (founder only, the page checks)
-      // FHEMT GOD MODE (founder only, the page + every server function check is_admin)
+      // FHEMT EAGLE EYE (founder only, the page + every server function check is_admin)
       GoRoute(path: '/founder/god', builder: (_, _) => const GodModePage()),
       GoRoute(path: '/founder/god/journey', builder: (_, _) => const GodJourneyPage()),
       GoRoute(

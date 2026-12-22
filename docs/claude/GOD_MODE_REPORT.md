@@ -1,11 +1,11 @@
-# GOD MODE: report (Phase 1 + Phase 1.5), 21 Dec 2026
+# EAGLE EYE: report (Phase 1 + Phase 1.5), 21 Dec 2026
 
 Branch `feat/phase2-design`. **Nothing is on production**: no SQL run, no deploy, no switch changed, no release build.
 The app part ships with build **+21**. The founder runs the SQL only after the advisor's OK.
 
 ## What it is
-One founder-only page that shows all of Fhemt: `/founder/god` (phone: Me > Founder tools > "God mode (founder)";
-web: kampus-link.com/#/founder/god after the next merge). Plain-English runbook: `docs/claude/GOD_MODE_GUIDE.md`.
+One founder-only page that shows all of Fhemt: `/founder/god` (phone: Me > Founder tools > "Eagle Eye (founder)";
+web: kampus-link.com/#/founder/god after the next merge). Plain-English runbook: `docs/claude/EAGLE_EYE_GUIDE.md`.
 
 ## Phase 1: what was built
 | Part | Where |
@@ -30,7 +30,7 @@ admin function starts with `_god_guard()`; the SQL tests prove a student AND ano
 a student sees "This page is not available." with no call made. No ids, names, usernames, wilaya.
 
 ## Phase 1.5: Building Fhemt (journey) + decision log
-- Page `/founder/god/journey` (link at the bottom of God mode): journey on/off, the key (typed by the founder, only its
+- Page `/founder/god/journey` (link at the bottom of Eagle Eye): journey on/off, the key (typed by the founder, only its
   sha256 is stored), founder Telegram chat id, public ticks per number/section (default: nothing public), milestones
   (founder thresholds, "reached" set by finished weeks), decision log (question, options, choice, why, metric to check,
   "what happened", public).
@@ -83,10 +83,10 @@ phone_all, laptop_all, one per section, phone_switch_sheet, phone_journey.
 ## Founder steps (in order, only after the advisor's OK)
 1. Send `docs/claude/ADVISOR_BUNDLE_GOD_MODE.md` to the advisor.
 2. After OK: Supabase > SQL editor: run 184, then 185; 186, then 187; 188, then 189. Send the 3 TEST lines.
-3. Build +21 (when you ask). Phone: Me > Founder tools > God mode. Press "Compute now" once. Check the 5 tiles.
-4. After the merge to main: GitHub job "God mode daily numbers" runs each night (needs secrets SUPABASE_URL +
+3. Build +21 (when you ask). Phone: Me > Founder tools > Eagle Eye. Press "Compute now" once. Check the 5 tiles.
+4. After the merge to main: GitHub job "Eagle Eye daily numbers" runs each night (needs secrets SUPABASE_URL +
    SUPABASE_SECRET_KEY, already used by the brain nightly).
-5. Journey (when you want): God mode > Journey + decisions: type the key (the same you type as JOURNEY_KEY in GitHub for
+5. Journey (when you want): Eagle Eye > Journey + decisions: type the key (the same you type as JOURNEY_KEY in GitHub for
    the marketing agent), your chat id, tick what may be public, then switch it on.
 
 ## Honest limits

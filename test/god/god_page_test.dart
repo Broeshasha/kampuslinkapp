@@ -39,6 +39,8 @@ void main() {
       'god_switches': demoSwitches(),
     });
     await _pump(t, await godOverrides(fake), const GodModePage());
+    expect(find.text('Eagle Eye'), findsOneWidget); // the new name (22 Dec), not "God mode"
+    expect(find.text('God mode'), findsNothing);
     for (final k in ['new', 'active', 'week', 'd7', 'status']) {
       expect(find.byKey(Key('god-tile-$k')), findsOneWidget, reason: k);
     }

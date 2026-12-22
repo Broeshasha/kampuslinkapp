@@ -1,4 +1,4 @@
-# Play Console: Data safety answers for build 1.4.1+21 (God mode counters), 21 Dec 2026
+# Play Console: Data safety answers for build 1.4.1+21 (Eagle Eye counters), 21 Dec 2026
 
 Do this **before +21 goes to Play**, in the same session as the privacy page merge (kampus-site PR #5,
 https://github.com/Broeshasha/kampus-site/pull/5). Advisor review of 21 Dec, point 4b.
@@ -41,7 +41,7 @@ Notes:
   and keep the privacy page wording as it is.
 
 ## Order on the day +21 goes to Play
-1. Advisor OK on the God mode SQL (bundle v2) and on this page.
+1. Advisor OK on the Eagle Eye SQL (bundle v2) and on this page.
 2. Founder runs the SQL (see ADVISOR_BUNDLE_GOD_MODE_V2.md).
 3. Merge kampus-site PR #5 and change "Last updated" to that day. Check privacy.html on the live site.
 4. Update the Data safety form as above and save it (Play reviews it with the release).

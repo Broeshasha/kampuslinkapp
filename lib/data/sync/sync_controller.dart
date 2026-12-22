@@ -622,7 +622,7 @@ class SyncController extends Notifier<SyncState> {
     }
     // ONE call: profile stats + wallet + catalog (only when it changed).
     await _appOpen(api);
-    // God mode (SQL 184): this phone's build + today's small counters, once a
+    // Eagle Eye (SQL 184): this phone's build + today's small counters, once a
     // day (at most every 30 min when a counter changed). Never blocks the sync.
     unawaited(AppSeen.maybeSend(
       ref.read(sharedPrefsProvider),

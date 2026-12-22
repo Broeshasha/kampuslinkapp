@@ -6,7 +6,7 @@ import '../../core/theme/tokens.dart';
 import '../../data/god/god_api.dart';
 import '../../data/god/god_values.dart';
 
-/// God mode building blocks: a section card that loads on its own (with
+/// Eagle Eye building blocks: a section card that loads on its own (with
 /// "Try again" and the date of a saved copy), a big tile, a tiny bar chart.
 
 String hhmm(DateTime d) {

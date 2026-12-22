@@ -10,7 +10,7 @@ import '../content/content_source.dart' show cdnBaseUrl;
 import '../providers.dart' show kampusApiProvider;
 import 'god_values.dart';
 
-/// FHEMT GOD MODE data (SQL 184/186, founder only). The SERVER decides who
+/// FHEMT EAGLE EYE data (SQL 184/186, founder only). The SERVER decides who
 /// is admin (profiles.is_admin): every god_* function refuses anybody else
 /// with "not_admin". No key in the app. Totals only, "<10" for small groups.
 typedef GodRpc = Future<Map<String, dynamic>> Function(String name, [Map<String, dynamic>? params]);

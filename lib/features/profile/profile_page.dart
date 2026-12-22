@@ -1252,12 +1252,12 @@ class _FounderTools extends ConsumerWidget {
             title: 'Diagnostics (founder)',
             onTap: () => context.push('/diag'),
           ),
-        // FHEMT GOD MODE: admin accounts only (the server refuses everybody else)
+        // FHEMT EAGLE EYE: admin accounts only (the server refuses everybody else)
         if (isAdmin(ref.watch(serverStatsProvider).value) || ref.watch(godCacheProvider).adminSeen)
           _Row(
             key: const ValueKey('me-founder-god'),
             icon: Icons.dashboard_customize_outlined,
-            title: 'God mode (founder)',
+            title: 'Eagle Eye (founder)',
             onTap: () => context.push('/founder/god'),
           ),
         // Notifications V2 founder page: only on the server's yes

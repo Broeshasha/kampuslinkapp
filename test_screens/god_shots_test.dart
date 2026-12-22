@@ -1,4 +1,4 @@
-// God mode pictures with DEMO data (docs/claude/GOD_MODE_REPORT.md):
+// Eagle Eye pictures with DEMO data (docs/claude/GOD_MODE_REPORT.md):
 //   flutter test --no-pub -j 1 test_screens/god_shots_test.dart --update-goldens
 // writes docs/claude/screens_god/<section>.png (phone 412 wide + laptop 1366 wide).
 import 'package:flutter/material.dart';

@@ -1,7 +1,7 @@
-# God mode: the founder's guide (plain English)
+# Eagle Eye: the founder's guide (plain English)
 
-God mode is one page that shows all of Fhemt. You use it to decide fast.
-- Phone: Me > Founder tools > **God mode (founder)**.
+Eagle Eye is one page that shows all of Fhemt. You use it to decide fast.
+- Phone: Me > Founder tools > **Eagle Eye (founder)**.
 - Laptop: kampus-link.com, sign in with your admin account, then open `/#/founder/god`. The web gets it after the next merge to main.
 
 Only accounts with `profiles.is_admin = true` can open it. The server checks again on every call: a student or a signed-out phone gets "not_admin" and sees nothing.
@@ -15,7 +15,7 @@ Only accounts with `profiles.is_admin = true` can open it. The server checks aga
 
 ## How the numbers arrive
 - **Live tiles** (the 5 at the top) are light queries. They are kept 5 minutes. Pull down (or press the round arrow) to refresh now.
-- **Daily numbers** (charts, tables, top 10 lists) are computed once a day at 03:50 Algiers by the GitHub job "God mode daily numbers", into the table `god_daily`.
+- **Daily numbers** (charts, tables, top 10 lists) are computed once a day at 03:50 Algiers by the GitHub job "Eagle Eye daily numbers", into the table `god_daily`.
   - Your button **"Compute now"** (in Growth) does today and yesterday, at most once every 10 minutes.
   - The GitHub job starts only after the next merge to main. Until then, use "Compute now".
 - **Each card loads on its own.** If one source is slow, only that card shows "Try again".
@@ -104,10 +104,10 @@ Tap a switch to open "Are you sure?". It shows **what will happen** and **the wa
 | Play rollout % | a note only | | Change the note. Nothing changes for students. |
 | Videos | (read-only, CDN file) | | NOTIF_RUNBOOK A7b. |
 
-If God mode itself is broken, every switch also has its own SQL file in `backend/sql/` (the RUN and its ROLLBACK). Ask Claude or the advisor first.
+If Eagle Eye itself is broken, every switch also has its own SQL file in `backend/sql/` (the RUN and its ROLLBACK). Ask Claude or the advisor first.
 
 ## 9. Journey + decisions (build in public)
-Open it from the bottom of God mode: **Journey + decisions (what goes public)**.
+Open it from the bottom of Eagle Eye: **Journey + decisions (what goes public)**.
 - **Nothing is public until you tick it.** Off = the marketing agent gets "off" and posts nothing about numbers.
 - **Who can read it**: only the marketing job on GitHub. It uses the Supabase secret key that GitHub already has
   (`SUPABASE_SECRET_KEY`; no new secret). Apps, students and signed-out phones cannot call these functions at all.
@@ -124,7 +124,7 @@ Open it from the bottom of God mode: **Journey + decisions (what goes public)**.
   check, "what happened" fills itself 2 weeks later (before -> after); you can always write it yourself.
 - Stop everything at once: switch **Journey feed on** off.
 
-## If God mode itself breaks
+## If Eagle Eye itself breaks
 - The page says "Could not load": press Try again. Offline, you still see the saved numbers.
-- To turn God mode off (advisor only): `186_ROLLBACK_GOD_MODE_FUNCTIONS.sql`. Nothing is deleted, and the app simply shows "not available".
-- Students never depend on God mode. The only student-side part is the once-a-day `app_seen` report of the new app, and the app ignores it when it fails.
+- To turn Eagle Eye off (advisor only): `186_ROLLBACK_GOD_MODE_FUNCTIONS.sql`. Nothing is deleted, and the app simply shows "not available".
+- Students never depend on Eagle Eye. The only student-side part is the once-a-day `app_seen` report of the new app, and the app ignores it when it fails.

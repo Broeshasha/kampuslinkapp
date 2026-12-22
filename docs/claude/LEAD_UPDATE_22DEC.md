@@ -1,10 +1,10 @@
-# Update for the lead engineer: God mode + marketing agent (22 Dec 2026)
+# Update for the lead engineer: Eagle Eye + marketing agent (22 Dec 2026)
 
 ## In one line
-- **God mode:** the database is LIVE on production. The app screens are built and wait for build +21.
+- **Eagle Eye:** the database is LIVE on production. The app screens are built and wait for build +21.
 - **Marketing agent:** MERGED and active. The first real run waits for the founder to press "Run workflow".
 
-## God mode (branch feat/phase2-design, NOT on main)
+## Eagle Eye (branch feat/phase2-design, NOT on main)
 - **Production SQL, all run by the founder on 21 Dec:**
   - 184/185 (5/5)
   - 186 (ready) + 187 (ALL 12 PASSED)
@@ -22,9 +22,9 @@
   - /founder/god (tiles, growth, learning, content, notifications, features, system, switches with a YES sheet + audit).
   - /founder/god/journey (public ticks, milestones, decision log).
   - Usage counters ship in +21.
-  - Tests: God mode 37/37, screenshots 11/11, older touched tests 125/125, analyze clean.
+  - Tests: Eagle Eye 37/37, screenshots 11/11, older touched tests 125/125, analyze clean.
 - **Daily job:** `god_daily.yml` (02:50 UTC) runs only from main, so it starts after the next main merge.
-- **Docs:** GOD_MODE_GUIDE.md (runbook), GOD_MODE_REPORT.md, ADVISOR_BUNDLE_GOD_MODE_V2.md, PLAY_DATA_SAFETY_21.md, GOD_MODE_AND_MARKETING_REPORT.md (all founder steps).
+- **Docs:** EAGLE_EYE_GUIDE.md (runbook), GOD_MODE_REPORT.md, ADVISOR_BUNDLE_GOD_MODE_V2.md, PLAY_DATA_SAFETY_21.md, GOD_MODE_AND_MARKETING_REPORT.md (all founder steps).
 
 ## Marketing agent (MERGED 22 Dec)
 - **Merges:**
@@ -46,7 +46,7 @@
 3. **Before +21 goes to Play:**
    - Merge the privacy draft (kampus-site PR #5, NOT merged): https://github.com/Broeshasha/kampus-site/pull/5
    - Update Play Data safety from PLAY_DATA_SAFETY_21.md.
-4. **After the +21 phone test passes:** merge feat/phase2-design into main. This starts God mode on the web and the nightly job.
-5. **Journey:** the founder types the key + chat id in God mode, ticks the public numbers, switches it on, and adds JOURNEY_KEY in GitHub.
+4. **After the +21 phone test passes:** merge feat/phase2-design into main. This starts Eagle Eye on the web and the nightly job.
+5. **Journey:** the founder types the key + chat id in Eagle Eye, ticks the public numbers, switches it on, and adds JOURNEY_KEY in GitHub.
 6. **Small fix for later:** kampus-site's Cloudflare preview build fails on every PR branch. Main deploys fine.
-7. **Phase 2 (not started):** a marketing card in God mode, a weekly "3 decisions" summary, and a public investor page.
+7. **Phase 2 (not started):** a marketing card in Eagle Eye, a weekly "3 decisions" summary, and a public investor page.

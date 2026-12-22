@@ -8,7 +8,7 @@ import '../../data/god/god_values.dart';
 import '../../ui/responsive.dart';
 import 'god_widgets.dart';
 
-/// /founder/god/journey (God mode phase 1.5): "Building Fhemt" in public +
+/// /founder/god/journey (Eagle Eye phase 1.5): "Building Fhemt" in public +
 /// the decision log. ONLY the items ticked "public" here ever leave God
 /// mode (through the marketing agent, with the journey key). Admin only.
 class GodJourneyPage extends ConsumerWidget {
@@ -27,7 +27,7 @@ class GodJourneyPage extends ConsumerWidget {
               maxWidth: 900,
               child: GodSection<GodLoad<Map<String, dynamic>>>(
                 title: 'Build in public',
-                meaning: 'Only what you tick "public" leaves God mode (weekly totals, "<10" for small groups). Off = nothing leaves.',
+                meaning: 'Only what you tick "public" leaves Eagle Eye (weekly totals, "<10" for small groups). Off = nothing leaves.',
                 async: async,
                 onRetry: () => ref.invalidate(godJourneyProvider),
                 at: (l) => l.at,

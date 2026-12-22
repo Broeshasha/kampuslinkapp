@@ -1,4 +1,4 @@
-// Demo data for the God mode tests and screenshots (made-up totals, shaped
+// Demo data for the Eagle Eye tests and screenshots (made-up totals, shaped
 // like SQL 186 answers; see backend/sql/local_test/god_demo.json). Not a test file.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;

@@ -1,4 +1,4 @@
-# God mode + Marketing agent: one report (21 Dec 2026)
+# Eagle Eye + Marketing agent: one report (21 Dec 2026)
 
 This report is for the founder and the lead engineer. It covers what was built, how it was tested, what went well,
 and **every step and SQL file the founder must do, in order**.
@@ -7,7 +7,7 @@ and **every step and SQL file the founder must do, in order**.
 changed, and no release was built. Everything waits for the advisor's OK.
 
 Details are in these documents:
-- God mode: `docs/claude/GOD_MODE_REPORT.md`, the runbook `docs/claude/GOD_MODE_GUIDE.md`, and the SQL bundle
+- Eagle Eye: `docs/claude/GOD_MODE_REPORT.md`, the runbook `docs/claude/EAGLE_EYE_GUIDE.md`, and the SQL bundle
   `docs/claude/ADVISOR_BUNDLE_GOD_MODE.md`.
 - Marketing: `docs/claude/MARKETING_AGENT_REPORT.md` and `docs/marketing/FOUNDER_STEPS.md`. Both are on the branch
   `claude/marketing-agent-1a10b3` (PR #5).
@@ -18,16 +18,16 @@ Details are in these documents:
 
 | Piece | Where | State |
 |---|---|---|
-| God mode (Phase 1 + 1.5): app, SQL, daily job, docs | branch `feat/phase2-design`, commits 613a08d … 72fedf0 (pushed) | done, tested, waits for the advisor |
+| Eagle Eye (Phase 1 + 1.5): app, SQL, daily job, docs | branch `feat/phase2-design`, commits 613a08d … 72fedf0 (pushed) | done, tested, waits for the advisor |
 | Marketing agent (weekly pack + Building Fhemt) | https://github.com/Broeshasha/kampuslinkapp/pull/5 (branch `claude/marketing-agent-1a10b3`) | done, tested, NOT merged |
 | Blog foundation (site.kampus-link.com/blog) | https://github.com/Broeshasha/kampus-site/pull/4 | done, NOT merged |
 
 ---
 
-## 2. God mode: what was built
+## 2. Eagle Eye: what was built
 
 **One founder-only page.**
-- On the phone: Me > Founder tools > "God mode (founder)".
+- On the phone: Me > Founder tools > "Eagle Eye (founder)".
 - On the web: kampus-link.com/#/founder/god, after the next merge to main.
 - Only `profiles.is_admin` accounts see it. A student sees "This page is not available." and the app makes no call.
 
@@ -61,7 +61,7 @@ Details are in these documents:
 10. **Offline and cheap:**
     - Each card loads on its own, with "Try again" if it fails.
     - The last numbers are saved on the phone with their date.
-11. **Runbook** `GOD_MODE_GUIDE.md` in plain English: what each number means, what "good" looks like, what to do when
+11. **Runbook** `EAGLE_EYE_GUIDE.md` in plain English: what each number means, what "good" looks like, what to do when
     a tile is red, and how to undo every switch.
 
 **Phase 1.5 (journey + decisions):** a page at /founder/god/journey.
@@ -107,11 +107,11 @@ Details are in these documents:
 6. It sends **one Telegram message** to you: "Your weekly pack is ready: <link>, N items, M flagged."
 7. **You merge = published. You close = nothing happens.** It never posts anywhere by itself.
 
-**The Building Fhemt part** works once God mode Phase 1.5 is live and JOURNEY_KEY is set:
+**The Building Fhemt part** works once Eagle Eye Phase 1.5 is live and JOURNEY_KEY is set:
 - "Building Fhemt – Week N": 1 LinkedIn post + 1 Telegram post, with a chart made only from your public numbers.
 - An "Our journey" page on the blog.
 - A monthly investor update, as a draft you send yourself.
-- Monday decision questions on Telegram with buttons. A button only writes to the God mode decision log and never
+- Monday decision questions on Telegram with buttons. A button only writes to the Eagle Eye decision log and never
   changes the app. **Answer by Tuesday evening**, because Telegram forgets a press after 24 h.
 
 **The blog address:** the agent proposes site.kampus-link.com/blog. Serving it from kampus-link.com/blog would touch
@@ -127,20 +127,20 @@ the live app's web router; the site option touches nothing in the app. The addre
 
 | Check | Result |
 |---|---|
-| God mode SQL 184–189 on a local Postgres copy | all pass. Each TEST fails before RUN and after ROLLBACK, and RUN, TEST and ROLLBACK each work twice |
+| Eagle Eye SQL 184–189 on a local Postgres copy | all pass. Each TEST fails before RUN and after ROLLBACK, and RUN, TEST and ROLLBACK each work twice |
 | Old app 1.4.0 safety | after each SQL step, the **1.4.0 fingerprint and the md5 + grants of 74 old functions are IDENTICAL**. Live switch values are unchanged. Only NEW tables and functions. No DROP, and the Store is not touched |
-| God mode app tests | 36/36 pass. They cover "<10", the YES sheet, the whitelist, the audit row, offline copies, one slow card with Try again, and a student seeing nothing |
-| God mode screenshots (demo data) | 11/11, in `docs/claude/screens_god/` (phone, laptop, each section, the switch sheet, the journey page) |
-| Older app tests on the screens God mode touches | 125/125 pass. `flutter analyze` is clean |
-| God mode daily job | 5/5 Python tests pass |
+| Eagle Eye app tests | 36/36 pass. They cover "<10", the YES sheet, the whitelist, the audit row, offline copies, one slow card with Try again, and a student seeing nothing |
+| Eagle Eye screenshots (demo data) | 11/11, in `docs/claude/screens_god/` (phone, laptop, each section, the switch sheet, the journey page) |
+| Older app tests on the screens Eagle Eye touches | 125/125 pass. `flutter analyze` is clean |
+| Eagle Eye daily job | 5/5 Python tests pass |
 | Marketing agent | 66/66 tests pass. They cover: the rule checker with planted violations, the HTML (RTL, meta, schema), a full dry run with a fake AI, the public-only journey fields, "<10", the off switch, and the buttons |
 | Marketing dry run on the LIVE public CDN (fake AI) | 12 items made. The pages were checked at phone width |
-| The two sessions agreed one interface | the God mode SQL 188 functions match the agent's step E exactly |
+| The two sessions agreed one interface | the Eagle Eye SQL 188 functions match the agent's step E exactly |
 
 **Good things worth noting:**
 - Nothing was changed on production.
 - Every secret is typed by you into GitHub or the app, never written in a file or chat.
-- Every number that leaves God mode is one **you** ticked as public.
+- Every number that leaves Eagle Eye is one **you** ticked as public.
 - Every post is a draft **you** approve.
 
 **Honest limits:**
@@ -157,7 +157,7 @@ the live app's web router; the site option touches nothing in the app. The addre
 
 ## 5. Questions for the advisor (send these with the bundles)
 
-God mode (in `ADVISOR_BUNDLE_GOD_MODE.md`):
+Eagle Eye (in `ADVISOR_BUNDLE_GOD_MODE.md`):
 1. Is "anon + key (hash compare)" enough for the 3 journey functions, or should they be service-role only?
 2. Is it OK that `kl_app_seen` keeps one row per student per day (build number + 8 small counters, deleted after 60
    days)?
@@ -173,11 +173,11 @@ Marketing (in `MARKETING_AGENT_REPORT.md`, section 9):
 
 ## 6. FOUNDER STEPS, all in one list (in order)
 
-Do nothing before **step 1's OK**. Secrets go only into the GitHub "Secret" box or the God mode page, never into a
+Do nothing before **step 1's OK**. Secrets go only into the GitHub "Secret" box or the Eagle Eye page, never into a
 chat.
 
 ### Step 1. Send to the advisor (today)
-- [ ] Send `docs/claude/ADVISOR_BUNDLE_GOD_MODE.md` (God mode SQL + 2 questions).
+- [ ] Send `docs/claude/ADVISOR_BUNDLE_GOD_MODE.md` (Eagle Eye SQL + 2 questions).
 - [ ] Send the marketing PR https://github.com/Broeshasha/kampuslinkapp/pull/5, `MARKETING_AGENT_REPORT.md` and the
       blog PR https://github.com/Broeshasha/kampus-site/pull/4.
 - [ ] Wait for the OK.
@@ -193,19 +193,19 @@ Run them in this order. Paste the whole file, then press Run. Send Claude the la
 
 - If a file says **STOP**, stop and send that line to Claude. Nothing will have changed.
 - **Never run a ROLLBACK file.** Those are for the advisor only.
-- If the advisor answers "service-role only" to God mode question 1, file 188 changes first. Wait for the new file.
+- If the advisor answers "service-role only" to Eagle Eye question 1, file 188 changes first. Wait for the new file.
 
 ### Step 3. The app (build +21) — only when you ask for the build
 - [ ] Ask Claude for build 1.4.1+21 and install it on your phone.
-- [ ] Phone test: Me > Founder tools > **God mode** > press **Compute now** once. Check that the 5 tiles show numbers,
+- [ ] Phone test: Me > Founder tools > **Eagle Eye** > press **Compute now** once. Check that the 5 tiles show numbers,
       then open each section.
 - [ ] Open the switch list, but **do not change a switch** unless you mean to. Every change is recorded.
 - [ ] If it is OK on the phone: upload to Play (internal testing first) as usual.
 
 ### Step 4. Merge to main (only after your phone test passes)
 - [ ] `feat/phase2-design` → main. After that:
-  - the web God mode works at kampus-link.com/#/founder/god
-  - the nightly job "God mode daily numbers" starts. It needs no new secret: SUPABASE_URL and SUPABASE_SECRET_KEY
+  - the web Eagle Eye works at kampus-link.com/#/founder/god
+  - the nightly job "Eagle Eye daily numbers" starts. It needs no new secret: SUPABASE_URL and SUPABASE_SECRET_KEY
     already exist.
 
 ### Step 5. Marketing agent (after the advisor's OK) — slow steps in `docs/marketing/FOUNDER_STEPS.md`
@@ -227,7 +227,7 @@ SUPABASE_ANON_KEY.
 
 ### Step 6. Building Fhemt journey (when you want it, after Steps 2 and 4)
 - [ ] Make a long random password (32 characters, from a password manager). Do not reuse one.
-- [ ] Open God mode > **Journey + decisions**. Type the password as the key, type your Telegram chat id, tick what may
+- [ ] Open Eagle Eye > **Journey + decisions**. Type the password as the key, type your Telegram chat id, tick what may
       be public, then switch the journey **on**.
 - [ ] Save the same password in GitHub as the secret **`JOURNEY_KEY`** (step E in FOUNDER_STEPS.md).
 - [ ] From the next Monday, the pack has the Building Fhemt posts and chart. The decision questions come to Telegram:
@@ -237,20 +237,20 @@ SUPABASE_ANON_KEY.
 - Monday: open the Telegram link, read the pack (ask a native speaker for the Arabic and French), then merge or close
   it. Copy the posts and post them yourself.
 - Answer the decision buttons by Tuesday evening.
-- Glance at God mode. If a tile is red, follow `GOD_MODE_GUIDE.md`.
+- Glance at Eagle Eye. If a tile is red, follow `EAGLE_EYE_GUIDE.md`.
 
 ### How to stop or undo things (one line each)
 - Stop the marketing agent: GitHub > Actions > "Marketing weekly pack" > "…" > **Disable workflow**.
 - Change the AI model: edit `tools/marketing/config.json`, the `"model"` line.
-- Stop the journey feed: God mode > Journey > switch **off**. The agent then skips the Building Fhemt part.
-- Undo a switch: God mode > Switches. Each sheet shows the way back, and `GOD_MODE_GUIDE.md` lists every one.
-- Stop the God mode nightly job: GitHub > Actions > "God mode daily numbers" > Disable workflow.
+- Stop the journey feed: Eagle Eye > Journey > switch **off**. The agent then skips the Building Fhemt part.
+- Undo a switch: Eagle Eye > Switches. Each sheet shows the way back, and `EAGLE_EYE_GUIDE.md` lists every one.
+- Stop the Eagle Eye nightly job: GitHub > Actions > "Eagle Eye daily numbers" > Disable workflow.
 
 ---
 
 ## 7. Left for later (Phase 2)
-- A marketing card inside God mode: pack status, Search Console clicks and top queries, Telegram channel views.
-- A weekly "3 decisions" summary note at the top of God mode. The Monday questions already work; the summary note
+- A marketing card inside Eagle Eye: pack status, Search Console clicks and top queries, Telegram channel views.
+- A weekly "3 decisions" summary note at the top of Eagle Eye. The Monday questions already work; the summary note
   does not exist yet.
 - A public investor page (e.g. kampus-link.com/traction). It would read only your public numbers and have an off
   switch.

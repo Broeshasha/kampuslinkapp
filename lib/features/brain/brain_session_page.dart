@@ -97,7 +97,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(AppSeen.bump('plan_start')); // God mode day counter (totals only)
+    unawaited(AppSeen.bump('plan_start')); // Eagle Eye day counter (totals only)
     unawaited(_safeLoad());
   }
 

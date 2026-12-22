@@ -1,7 +1,7 @@
 # ADVISOR BUNDLE: God mode SQL (184-189), in run order (21 Dec 2026)
 
 From the lead engineer of Fhemt (ex-KampusLink). The founder pastes this whole file to the advisor in one go.
-Full report: docs/claude/GOD_MODE_REPORT.md. Runbook: docs/claude/GOD_MODE_GUIDE.md.
+Full report: docs/claude/GOD_MODE_REPORT.md. Runbook: docs/claude/EAGLE_EYE_GUIDE.md.
 
 **What it is:** a founder-only dashboard ("God mode", /founder/god in the app and on the web) + a weekly
 "Building Fhemt" journey feed and a decision log (phase 1.5) for the marketing agent (PR #5).

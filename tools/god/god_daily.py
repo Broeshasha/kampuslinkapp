@@ -1,4 +1,4 @@
-"""FHEMT GOD MODE: the daily numbers job (docs/claude/GOD_MODE_GUIDE.md).
+"""FHEMT EAGLE EYE (founder dashboard): the daily numbers job (docs/claude/EAGLE_EYE_GUIDE.md).
 
 Calls the database function god_compute_day (SQL 186) for yesterday and today WITH the lists (retention table,
 top 10 lists, version split) and, the first times, for older missing days WITHOUT the lists (up to --backfill days,
@@ -70,7 +70,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     url, key = os.environ.get("SUPABASE_URL", ""), os.environ.get("SUPABASE_SECRET_KEY", "")
     if not url or not key:
-        print("God mode daily: SUPABASE_URL / SUPABASE_SECRET_KEY missing -> nothing done.")
+        print("Eagle Eye daily: SUPABASE_URL / SUPABASE_SECRET_KEY missing -> nothing done.")
         return 0
     sb = Supa(url, key)
     today = algiers_today()
@@ -78,11 +78,11 @@ def main(argv=None):
         have = sb.saved_days()
     except urllib.error.HTTPError as e:
         if e.code in (401, 403, 404):
-            print(f"God mode daily: god_daily not readable (HTTP {e.code}; SQL 184 not run yet?) -> nothing done.")
+            print(f"Eagle Eye daily: god_daily not readable (HTTP {e.code}; SQL 184 not run yet?) -> nothing done.")
             return 0
         raise
     days = plan_days(today, have, a.backfill)
-    print(f"God mode daily: today {today}, {len(have)} days saved, computing {len(days)}"
+    print(f"Eagle Eye daily: today {today}, {len(have)} days saved, computing {len(days)}"
           + (" (DRY RUN: nothing written)" if a.dry_run else ""))
     bad = 0
     for d, lists in days:
@@ -93,7 +93,7 @@ def main(argv=None):
             r = sb.rpc("god_compute_day", {"p_day": d.isoformat(), "p_snapshot": lists, "p_by": "job"})
         except urllib.error.HTTPError as e:
             if e.code == 404:
-                print("God mode daily: god_compute_day missing (SQL 186 not run yet) -> nothing done.")
+                print("Eagle Eye daily: god_compute_day missing (SQL 186 not run yet) -> nothing done.")
                 return 0
             print(f"  {d} HTTP {e.code}")
             bad += 1

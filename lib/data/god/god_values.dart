@@ -1,4 +1,4 @@
-/// FHEMT GOD MODE (founder only): the pure rules behind the dashboard, kept
+/// FHEMT EAGLE EYE (founder only): the pure rules behind the dashboard, kept
 /// apart from the widgets so they are unit-tested (test/god/).
 /// Users are minors: the server only ever sends totals; a group of 1-9
 /// students arrives as the text "<10" and is shown exactly like that.
