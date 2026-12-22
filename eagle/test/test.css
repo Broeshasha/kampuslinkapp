@@ -1,0 +1,5 @@
+.t-title { padding: 0 16px; }
+#results { font: 13px/1.6 ui-monospace, Consolas, monospace; }
+#results .pass { color: var(--green); }
+#results .fail { color: var(--red); font-weight: 700; }
+.demo-flag { position: fixed; right: 12px; bottom: 12px; z-index: 50; background: #d64545; color: #fff; font: 700 12px system-ui; padding: 4px 10px; border-radius: 8px; }
