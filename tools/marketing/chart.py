@@ -22,7 +22,7 @@ def series(snap: dict, max_numbers: int = 3, weeks: int = 12) -> list[dict]:
 
 def _fmt(v, unit='') -> str:
     if not isinstance(v, (int, float)):
-        return str(v) + unit  # "<10": God mode never gives small exact counts
+        return str(v) + unit  # "<10": Eagle Eye never gives small exact counts
     v = int(v) if float(v).is_integer() else round(v, 1)
     return f'{v:,}'.replace(',', ' ') + unit
 

@@ -11,7 +11,7 @@ on:
     - cron: '0 6 * * 1'   # Monday 07:00 Algiers
     - cron: '0 10 * * 1'  # 11:00 retry (only if no pack yet)
     - cron: '0 14 * * 1'  # 15:00 last retry: "pack delayed" if the quota is still used up
-    # Monday decision answers (Option B, agreed with God mode): collect the founder's button presses (~20 s each)
+    # Monday decision answers (Option B, agreed with Eagle Eye): collect the founder's button presses (~20 s each)
     - cron: '30 17 * * 1' # Monday 18:30
     - cron: '0 8 * * 2'   # Tuesday 09:00
     - cron: '0 18 * * 2'  # Tuesday 19:00 (presses older than 24 h are dropped by Telegram)
@@ -57,7 +57,7 @@ jobs:
           KAMPUS_SITE_TOKEN: ${{ secrets.KAMPUS_SITE_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
-          # God mode public journey snapshot + decision log (SQL 188+, after the advisor's OK). Missing = skipped.
+          # Eagle Eye public journey snapshot + decision log (SQL 188+, after the advisor's OK). Missing = skipped.
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}  # the 3 journey functions are service_role only
           JOURNEY_KEY: ${{ secrets.JOURNEY_KEY }}

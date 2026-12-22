@@ -122,10 +122,10 @@ the next Monday.
      either a public page (blog/, sitemap.xml) or hidden by `.assetsignore`, that no page or the sitemap links to
      /packs/, and that the agent's `.assetsignore` is the same as kampus-site's.
 
-## 10. ADDED 21 Dec: Building Fhemt (build in public), with God mode
+## 10. ADDED 21 Dec: Building Fhemt (build in public), with Eagle Eye
 
-The founder's idea (advisor OK 21 Dec). God mode will hold a weekly journey snapshot of the numbers and events YOU
-tick as public, plus a decision log. Agreed with the God mode session: its SQL 188+ (built after its Phase 1, after
+The founder's idea (advisor OK 21 Dec). Eagle Eye will hold a weekly journey snapshot of the numbers and events YOU
+tick as public, plus a decision log. Agreed with the Eagle Eye session: its SQL 188+ (built after its Phase 1, after
 the advisor's OK), functions `god_journey_public`, `god_decision_propose`, `god_decision_answer`.
 **Advisor change 21 Dec: these 3 functions are service_role ONLY** (the public app keys cannot run them). The agent
 calls them with the EXISTING GitHub secret `SUPABASE_SECRET_KEY` (the same one the brain nightly job uses; sent only
@@ -143,12 +143,12 @@ When the snapshot exists, the weekly pack ALSO has:
 - **A monthly investor update** (first Monday of the month): English, 1 page (growth, learning results, key
   decisions, next month, honest challenges), in `packs/INVESTOR_UPDATE_<month>.md`. A draft: you edit it and send it.
 - **Monday decision questions**: the AI proposes 2-3 questions with 2-3 options from your public numbers. Each comes
-  as a Telegram message with buttons. Your press goes only into God mode's decision log; nothing in the app changes.
+  as a Telegram message with buttons. Your press goes only into Eagle Eye's decision log; nothing in the app changes.
   The agent collects presses on Monday 18:30, Tuesday 09:00 and Tuesday 19:00 (Telegram forgets presses after 24 h,
   so answer by Tuesday evening). A press that could not be saved is kept and tried again at the next collection.
 
 Safety: the agent keeps only the agreed fields of the snapshot (anything else is thrown away before the AI sees it).
 The rule checker also rejects security details, internal costs and learning-engine internals, and any number that
 is not one of your public numbers. One more secret later: `JOURNEY_KEY` (steps in FOUNDER_STEPS.md, step E, only
-when God mode says its part is live). AI calls: about 8 a week (9 on the first Monday of a month).
+when Eagle Eye says its part is live). AI calls: about 8 a week (9 on the first Monday of a month).
 Tests: 75 pass after the advisor review (18 for this part: public-only fields, "<10", off switch, chart, page, rules, buttons, answers).
