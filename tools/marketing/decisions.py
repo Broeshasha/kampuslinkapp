@@ -2,7 +2,7 @@
 
 send_questions(): each question is ONE private Telegram message to the founder with inline buttons,
                   callback_data "gdq:<id>:<option index>". The AI only proposes; a button changes nothing in the app.
-collect():        the workflow polls the bot's getUpdates a few times Monday-Tuesday. Only button presses from
+collect():        the shared update reader (bot_updates.py, run by the daily posting job) polls getUpdates. Only button presses from
                   FOUNDER_CHAT_ID with data "gdq:..." are forwarded to God mode (god_decision_answer). Each press is
                   acknowledged and the message is edited to "Recorded: <option>". Other updates are only acknowledged
                   (Telegram keeps updates 24 h; this bot has no webhook and no other reader).
@@ -13,6 +13,8 @@ import json
 import os
 import re
 import urllib.request
+
+import bot_updates as U
 
 DATA = re.compile(r'^gdq:([A-Za-z0-9_\-]{1,40}):([0-2])$')
 
@@ -52,48 +54,34 @@ def send_questions(bot: Bot, questions: list[dict], ids: list[str], week: int) -
     return sent
 
 
+def answer_handler(bot: Bot, god):
+    """Route "gdq" of the shared update reader: forward one press to God mode's decision log."""
+    def handle(cq: dict) -> str:
+        m = DATA.match(cq.get('data') or '')
+        if not m:
+            return U.IGNORE
+        qid, opt = m.group(1), int(m.group(2))
+        try:
+            ok = god.answer(qid, opt, int(bot.chat))
+        except Exception:
+            ok = False
+        if not ok:  # kept in Telegram's queue: the next run tries again
+            return U.RETRY
+        bot.call('answerCallbackQuery', {'callback_query_id': cq.get('id'), 'text': 'Recorded'})
+        msg = cq.get('message') or {}
+        if msg.get('message_id'):
+            label = ''
+            for row in ((msg.get('reply_markup') or {}).get('inline_keyboard') or []):
+                for b in row:
+                    if b.get('callback_data') == cq.get('data'):
+                        label = b.get('text', '')
+            bot.call('editMessageText', {'chat_id': bot.chat, 'message_id': msg['message_id'],
+                                         'text': (msg.get('text') or '')[:3000] + f'\n\n✅ Recorded: {label}'})
+        return U.DONE
+    return handle
+
+
 def collect(bot: Bot, god, max_rounds: int = 5) -> dict:
-    """Forward the founder's button presses to God mode. Returns counts. Never loops more than max_rounds pages."""
-    out = {'recorded': 0, 'ignored': 0, 'failed': 0, 'note': ''}
-    offset = None
-    for _ in range(max_rounds):
-        body = {'timeout': 0, 'allowed_updates': ['callback_query']}
-        if offset is not None:
-            body['offset'] = offset
-        r = bot.call('getUpdates', body)
-        if not r.get('ok'):
-            out['note'] = 'a webhook is set on the bot (409)' if r.get('code') == 409 else f'getUpdates failed ({r.get("error")})'
-            return out
-        ups = r.get('result') or []
-        if not ups or out['failed']:
-            break
-        for u in ups:
-            offset = u['update_id'] + 1
-            cq = u.get('callback_query') or {}
-            m = DATA.match(cq.get('data') or '')
-            if not m or str((cq.get('from') or {}).get('id')) != bot.chat:
-                out['ignored'] += 1
-                continue
-            qid, opt = m.group(1), int(m.group(2))
-            try:
-                ok = god.answer(qid, opt, int(bot.chat))
-            except Exception:
-                ok = False
-            if not ok:  # keep this press in Telegram's queue: the next poll tries again (until Telegram drops it, 24 h)
-                out['failed'] += 1
-                offset = u['update_id']
-                break
-            out['recorded'] += 1
-            bot.call('answerCallbackQuery', {'callback_query_id': cq.get('id'), 'text': 'Recorded'})
-            msg = cq.get('message') or {}
-            if msg.get('message_id'):
-                label = ''
-                for row in ((msg.get('reply_markup') or {}).get('inline_keyboard') or []):
-                    for b in row:
-                        if b.get('callback_data') == cq.get('data'):
-                            label = b.get('text', '')
-                bot.call('editMessageText', {'chat_id': bot.chat, 'message_id': msg['message_id'],
-                                             'text': (msg.get('text') or '')[:3000] + f'\n\n✅ Recorded: {label}'})
-    if offset is not None:
-        bot.call('getUpdates', {'offset': offset, 'timeout': 0})  # acknowledge the last page
-    return out
+    """Decision answers only (kept for the weekly job's tests). The daily posting job reads ALL routes at once."""
+    r = U.read(bot, {'gdq': answer_handler(bot, god)}, max_rounds)
+    return {'recorded': r['done'], 'ignored': r['ignored'], 'failed': r['retry'], 'note': r['note']}

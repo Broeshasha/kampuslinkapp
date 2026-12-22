@@ -1,0 +1,82 @@
+name: Daily posting assistant
+
+# Sends the founder ready-to-post videos on Telegram (tools/marketing/posting.py). It NEVER posts to any platform.
+# Slot runs, 30 min before each slot (Algiers = UTC+1):
+#   12:30 for 13:00 (quick_guess) | 18:00 for 18:30 (toon) | 20:30 for 21:00 (comedy)
+#   They run only when the repo variable POSTING_LIVE is 'true' (Settings > Secrets and variables > Actions >
+#   Variables). Until then the slot jobs are skipped and cost nothing.
+# Button collector runs: 09:00 and 23:30. They read the bot's buttons and commands (/ready, /hold, /status) AND the
+#   Monday decision answers: this workflow is the ONLY reader of the bot's updates (bot_updates.py).
+# PUBLIC REPO: the log shows counts and lane names only (no video name, no caption); secrets are never printed.
+# About 20-40 s a run (billed 1 min): 2 runs a day = ~60 min a month; live (5 a day) = ~150 min a month.
+on:
+  schedule:
+    - cron: '30 11 * * *'  # 12:30 Algiers -> 13:00 slot
+    - cron: '0 17 * * *'   # 18:00 Algiers -> 18:30 slot
+    - cron: '30 19 * * *'  # 20:30 Algiers -> 21:00 slot
+    - cron: '0 8 * * *'    # 09:00 Algiers: buttons + commands + decision answers only
+    - cron: '30 22 * * *'  # 23:30 Algiers: same (Telegram keeps updates 24 h; the longest gap is 13 h)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: read the manifest, choose, send nothing, save nothing (log shows counts only)'
+        type: boolean
+        default: true
+      collect_only:
+        description: 'Only read buttons and commands (no new video)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: fhemt-bot-updates   # never two readers of the bot's updates at once
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read  # alert.py --once-per-day reads this job's earlier runs
+
+jobs:
+  run:
+    if: >-
+      github.event_name == 'workflow_dispatch' || vars.POSTING_LIVE == 'true' ||
+      github.event.schedule == '0 8 * * *' || github.event.schedule == '30 22 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/marketing
+            tools/autopilot
+
+      - name: Tests (posting assistant)
+        run: cd tools/marketing && python3 -m unittest test_posting
+
+      - name: Run
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VIDEO_R2_KEY_ID: ${{ secrets.VIDEO_R2_KEY_ID }}     # read-only, bucket fhemt-video-masters only
+          VIDEO_R2_SECRET: ${{ secrets.VIDEO_R2_SECRET }}
+          STATE_R2_KEY_ID: ${{ secrets.STATE_R2_KEY_ID }}     # read & write, bucket fhemt-social-state only
+          STATE_R2_SECRET: ${{ secrets.STATE_R2_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}           # Monday decision answers (God mode)
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          JOURNEY_KEY: ${{ secrets.JOURNEY_KEY }}
+          COLLECT: ${{ inputs.collect_only == true || github.event.schedule == '0 8 * * *' || github.event.schedule == '30 22 * * *' }}
+          DRY: ${{ inputs.dry_run == true }}
+        run: |
+          set -eu
+          flags=""
+          [ "$COLLECT" = "true" ] && flags="$flags --collect-only"
+          [ "$DRY" = "true" ] && flags="$flags --dry-run"
+          python3 tools/marketing/posting.py $flags | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Tell the founder (one line a day at most)
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/autopilot/alert.py --once-per-day "The daily posting assistant failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Nothing was posted anywhere. Tell Claude."
