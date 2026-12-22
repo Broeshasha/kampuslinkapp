@@ -194,3 +194,39 @@ class PlaybookRules(unittest.TestCase):
         self.assertNotIn('bac_style_missing', codes(ar, 'article'))
         self.assertIn('real_bac_claim', codes(article(kind='bac_style', intro='Voici le sujet officiel du bac 2024.'),
                                               'article'))
+
+
+class AdvisorPackReview(unittest.TestCase):
+    """Advisor review of the first pack (22 Dec): French "tu", no real session, every mistake has its fix."""
+
+    def test_french_vous_is_flagged(self):
+        for t in ('Apprenez à reconnaître la méthode.', 'pour vous aider à vous entraîner', 'Lisez votre sujet'):
+            self.assertIn('french_vous', codes(article(intro=t), 'article'), t)
+        self.assertNotIn('french_vous', codes(article(intro='Apprends à reconnaître la méthode, lis ton sujet.'),
+                                              'article'))
+        # "vous" is only checked in French items
+        self.assertNotIn('french_vous', codes({'text': 'Vous is French for you.', 'sources': SRC}, 'linkedin'))
+
+    def test_real_session_is_flagged(self):
+        for t in ('Énoncé (dans le style du bac, session spéciale 2017) : compare.', 'Sujet du bac 2019, exercice 1',
+                  'Voici la session 2017.', 'تمرين من بكالوريا 2017', 'موضوع دورة جوان 2019'):
+            self.assertIn('real_bac_claim', codes(article(intro=t), 'article'), t)
+        ok = 'Cette compétence est tombée au bac entre 2008 et 2026. Exercice dans le style du bac, écrit par Fhemt.'
+        self.assertNotIn('real_bac_claim', codes(article(intro=ok), 'article'))
+
+    def test_mistake_needs_its_fix(self):
+        sec = {'heading': 'أخطاء شائعة وكيفية تجنبها', 'bullets': [
+            'وضع سهم متصل عند قيمة مستثناة. والتصحيح هو وضع ‖.',
+            'عدّ أسهم الجدول خطأ بنسيان أن ‖ تفصل الجدول.']}
+        found = [p for p in R.check_item(article(sections=article()['sections'] + [sec]), 'article', ctx())
+                 if p['code'] == 'mistake_without_fix']
+        self.assertEqual(len(found), 1)
+        self.assertIn('عدّ أسهم', found[0]['detail'])
+        fr = {'heading': 'Erreurs fréquentes', 'bullets': ['Oublier ‖. Correction : mets ‖ et deux limites.']}
+        self.assertNotIn('mistake_without_fix', codes(article(sections=article()['sections'] + [fr]), 'article'))
+
+    def test_wrong_math_step_is_flagged_in_an_article(self):
+        if not R.mathcheck.HAVE_SYMPY:
+            self.skipTest('sympy not installed')
+        bad = {'heading': 'Exemple', 'steps': ["f(x) = x² + 1 donc f(2) = 4 + 1 = 6"]}
+        self.assertIn('math_step_mismatch', codes(article(sections=article()['sections'] + [bad]), 'article'))
