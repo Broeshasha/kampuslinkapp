@@ -1,7 +1,14 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
-Updated: 21 Dec 2026 (early morning). Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
+Updated: 22 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- 22 Dec: GOD MODE RENAMED "EAGLE EYE" for humans (SQL names god_* and routes /founder/god unchanged; no SQL).
+  Branch commit 073a5dd: app title + Me menu "Eagle Eye (founder)", guide EAGLE_EYE_GUIDE.md, reports; test/god 37/37,
+  screens_god 11/11 redone. Open PRs to main, NOT merged, each waits for the founder's OK:
+  #8 ops/eagle-eye-nightly = ONLY god_daily.yml + tools/god (02:50 UTC daily numbers); #9 marketing texts (Eagle Eye);
+  #10 feat/eagle-eye-web = standalone eagle/ page for eagle.kampus-link.com (Cloudflare Pages fhemt-eagle, deploy.py,
+  tests 8/8 + UI 13/13, screens_eagle/). Worktree C:\kampuslink-eagle. NOT deployed yet: founder does wrangler login,
+  Supabase redirect URL, custom domain, Zero Trust Access (eagle/README.md).
 - 21 Dec (evening): GOD MODE Phase 1 + 1.5 built (side session), NOTHING live. App: /founder/god (+ /founder/god/journey),
   lib/data/god, lib/features/god, app_seen counters (ship in +21). SQL 184-189 tested locally (1.4.0 + 74 old functions
   identical), NOT run: advisor bundle docs/claude/ADVISOR_BUNDLE_GOD_MODE.md. Daily job tools/god + god_daily.yml (main only).

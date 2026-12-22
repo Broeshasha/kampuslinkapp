@@ -2,7 +2,9 @@
 
 Eagle Eye is one page that shows all of Fhemt. You use it to decide fast.
 - Phone: Me > Founder tools > **Eagle Eye (founder)**.
-- Laptop: kampus-link.com, sign in with your admin account, then open `/#/founder/god`. The web gets it after the next merge to main.
+- Laptop (best): **https://eagle.kampus-link.com** (its own small page, not the app). Cloudflare first asks your e-mail and a code,
+  then **Sign in with Google** with your admin account. Setup steps: `eagle/README.md` on branch feat/eagle-eye-web (PR #10).
+- The app's web version (kampus-link.com/#/founder/god) comes with +21 only.
 
 Only accounts with `profiles.is_admin = true` can open it. The server checks again on every call: a student or a signed-out phone gets "not_admin" and sees nothing.
 
