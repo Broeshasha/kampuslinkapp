@@ -5,7 +5,8 @@ Updated: 22 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEE
 - 22 Dec: GOD MODE RENAMED "EAGLE EYE" for humans (SQL names god_* and routes /founder/god unchanged; no SQL).
   Branch commit 073a5dd: app title + Me menu "Eagle Eye (founder)", guide EAGLE_EYE_GUIDE.md, reports; test/god 37/37,
   screens_god 11/11 redone. Open PRs to main, NOT merged, each waits for the founder's OK:
-  #8 ops/eagle-eye-nightly = ONLY god_daily.yml + tools/god (02:50 UTC daily numbers); #9 marketing texts (Eagle Eye);
+  #8 ops/eagle-eye-nightly = ONLY god_daily.yml + tools/god: MERGED 22 Dec (founder OK) + YAML fix #11 MERGED;
+  dry run OK on main (secrets work, 0 days saved, first night computes 33 days). Runs 02:50 UTC. #9 marketing texts (Eagle Eye);
   #10 feat/eagle-eye-web = standalone eagle/ page for eagle.kampus-link.com (Cloudflare Pages fhemt-eagle, deploy.py,
   tests 8/8 + UI 13/13, screens_eagle/). Worktree C:\kampuslink-eagle. NOT deployed yet: founder does wrangler login,
   Supabase redirect URL, custom domain, Zero Trust Access (eagle/README.md).
