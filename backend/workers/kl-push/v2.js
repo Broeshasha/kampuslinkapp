@@ -7,7 +7,7 @@
 // Supabase stays light: a few batched RPCs per run. All sending, waiting, retrying and text filling on Cloudflare.
 import { planDay, algiersOf, addDays, PLANNER_ID } from './planner.js';
 import { pickTexts, LANGS, CATALOG } from './variants.js';
-import { fcmV3Message, fcmLegacyMessage, realKindForm } from './fcm.js';
+import { fcmV3Message, fcmLegacyMessage, realKindForm, studyTtl } from './fcm.js';
 import { alertText, summaryText, modeLine, dailyProblems, isPaused } from './protect.js';
 import { alertOnce, sendFounder, releaseAlert } from './autopilot.js';
 import { sbSelect } from './sb.js';
@@ -133,6 +133,7 @@ export function expiryOf(send, dueMs, cfg = {}) {
   if (test) return dueMs + (cfg.test_ttl_s || 600) * 1000;
   if (kind === 'nb' && form === 'nb_before') return dueMs + (cfg.nb_minutes_before || 10) * 60_000;
   if (kind === 'nb' && form === 'nb_start') return dueMs + (cfg.nb_start_ttl_s || 300) * 1000;
+  if (kind === 'study') return dueMs + studyTtl(dueMs) * 1000; // until 23:00 Algiers
   if (Number.isInteger(send.ttl_s) && send.ttl_s > 0 && send.ttl_s <= 3600) return dueMs + send.ttl_s * 1000; // SQL 153
   return dueMs + (cfg.ttl_s || 3600) * 1000;
 }
@@ -158,7 +159,7 @@ export function buildSend(send, nowMs, cfg = {}, testPrefix = CATALOG.test_prefi
     items.push({ token: t.t, legacy: false, msg: fcmV3Message(t.t, { ...s, test_prefix: testPrefix?.[l] }, picked.texts[l], picked.variant_id, nowMs) });
   }
   for (const t of legacy) {
-    const msg = test ? null : fcmLegacyMessage(t.t, s, picked.texts[langOf(t)]);
+    const msg = test ? null : fcmLegacyMessage(t.t, s, picked.texts[langOf(t)], nowMs);
     if (msg) items.push({ token: t.t, legacy: true, msg });
   }
   if (!items.length) return { result: { sid: send.sid, status: 'skipped', reason: 'legacy_kind', variant: picked.variant_id } };

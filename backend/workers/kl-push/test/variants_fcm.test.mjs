@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CATALOG, validateCatalog, subjectsText, routeOf, pickTexts, LANGS } from '../variants.js';
-import { fcmV3Message, fcmLegacyMessage, realKindForm, isTemporary } from '../fcm.js';
-import { buildSend } from '../v2.js';
+import { fcmV3Message, fcmLegacyMessage, realKindForm, isTemporary, studyTtl } from '../fcm.js';
+import { buildSend, expiryOf } from '../v2.js';
 
 const noUndefined = (obj) => JSON.stringify(obj, (k, v) => {
   assert.notEqual(v, undefined, `undefined at ${k}`);
@@ -48,10 +48,10 @@ const NOW = Date.parse('2026-12-13T17:00:00Z');
 
 test('payload per kind: channel id *_v3, priority, ttl, collapse key / tag, route, visibility', () => {
   const cases = [
-    [{ kind: 'study', form: 'daily5' }, 'study_v3', 'high', '3600s', 'fh_study', '/daily5', 'PUBLIC'],
-    [{ kind: 'study', form: 'streak', params: { streak: 4 } }, 'study_v3', 'high', '3600s', 'fh_study', '/daily5', 'PUBLIC'],
-    [{ kind: 'study', form: 'comeback' }, 'study_v3', 'high', '3600s', 'fh_study', '/home', 'PUBLIC'],
-    [{ kind: 'study', form: 'comeback_q', params: { n_wrong: 7, question_id: 99 } }, 'study_v3', 'high', '3600s', 'fh_study', '/question/99', 'PUBLIC'],
+    [{ kind: 'study', form: 'daily5' }, 'study_v3', 'high', '18000s', 'fh_study', '/daily5', 'PUBLIC'],
+    [{ kind: 'study', form: 'streak', params: { streak: 4 } }, 'study_v3', 'high', '18000s', 'fh_study', '/daily5', 'PUBLIC'],
+    [{ kind: 'study', form: 'comeback' }, 'study_v3', 'high', '18000s', 'fh_study', '/daily5', 'PUBLIC'],
+    [{ kind: 'study', form: 'comeback_q', params: { n_wrong: 7, question_id: 99 } }, 'study_v3', 'high', '18000s', 'fh_study', '/question/99', 'PUBLIC'],
     [{ kind: 'channels', params: { channels: ['se-maths'] } }, 'channels_v3', 'normal', '3600s', 'fh_channels', '/channels/se-maths', 'PUBLIC'],
     [{ kind: 'channels', params: { channels: ['se-maths', 'se-svt'] } }, 'channels_v3', 'normal', '3600s', 'fh_channels', '/channels', 'PUBLIC'],
     [{ kind: 'nb', form: 'nb_start' }, 'night_battle_v3', 'high', '300s', 'fh_nb', '/nb', 'PUBLIC'],
@@ -97,12 +97,21 @@ test('nb_before lives until the start; test pushes: Test prefix, 600 s, fh_test,
   assert.match(tm.notification.title, /^Test: /);
 });
 
+test('daily reminder: lives until 23:00 Algiers (at least 1 h), every form opens the Daily 5 (or its question)', () => {
+  assert.equal(studyTtl(Date.parse('2026-12-24T17:30:00Z')), 4.5 * 3600); // 18:30 -> 23:00
+  assert.equal(studyTtl(Date.parse('2026-12-24T21:30:00Z')), 3600);       // 22:30 -> 1 h
+  assert.equal(studyTtl(Date.parse('2026-12-24T23:30:00Z')), 22.5 * 3600); // 00:30 Algiers -> 23:00 the same day
+  const due = Date.parse('2026-12-24T17:30:00Z');
+  assert.equal(expiryOf({ kind: 'study', form: 'regular', ttl_s: 3600 }, due), Date.parse('2026-12-24T22:00:00Z'));
+  for (const form of ['daily5', 'streak', 'regular', 'comeback', 'fresh_start']) assert.equal(routeOf({ kind: 'study', form }), '/daily5');
+});
+
 test('legacy 1.4.0 token: comeback only, exactly today\'s format; other kinds never reach it', () => {
   const send = { ...base, kind: 'study', form: 'comeback' };
   const p = pickTexts(send, ['ar']);
-  const m = fcmLegacyMessage('tok', send, p.texts.ar).message;
+  const m = fcmLegacyMessage('tok', send, p.texts.ar, NOW).message;
   assert.deepEqual(m.data, { kind: 'comeback' });
-  assert.deepEqual(m.android, { priority: 'high', ttl: '3600s', notification: { channel_id: 'study_reminders', icon: 'ic_stat_kampuslink', tag: 'kl_study' } });
+  assert.deepEqual(m.android, { priority: 'high', ttl: '18000s', notification: { channel_id: 'study_reminders', icon: 'ic_stat_kampuslink', tag: 'kl_study' } });
   assert.equal(fcmLegacyMessage('tok', { ...base, kind: 'study', form: 'daily5' }, p.texts.ar), null);
   assert.equal(fcmLegacyMessage('tok', { ...base, kind: 'channels' }, p.texts.ar), null);
   const b = buildSend({ ...base, kind: 'channels', params: { channels: ['se-maths'] }, tokens: [{ t: 'OLD', legacy: true, lang: 'ar' }] }, NOW);

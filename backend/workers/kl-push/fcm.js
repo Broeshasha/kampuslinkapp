@@ -1,7 +1,7 @@
 // Notifications V2: FCM HTTP v1 messages (NOTIF_V2_DESIGN.md section 8) + the Google access token + one send.
 // New build (token notif_v = 3): notification + data, channel *_v3, tag/collapse key per kind, data.route for the tap.
 // Legacy token (notif_v null = Play 1.4.0): ONLY study/comeback, exactly today's shape (worker.js fcmMessage):
-// channel study_reminders, tag kl_study, data {kind:'comeback'}, high priority; TTL 1 h (decisions).
+// channel study_reminders, tag kl_study, data {kind:'comeback'}, high priority; study TTL until 23:00 Algiers (founder 24 Dec), others 1 h.
 // All data values are strings. Never a name, a token or a wilaya.
 import { routeOf, formOf } from './variants.js';
 
@@ -20,6 +20,14 @@ export function realKindForm(send) {
   return { kind, form: f || defForm, test: true };
 }
 
+/** Daily reminder (founder 24 Dec): a phone that was offline still gets it until 23:00 Algiers the same evening
+ * (never less than 1 h, e.g. Ramadan late reminders). Algeria = UTC+1 all year, so 23:00 = 22:00 UTC. */
+export const STUDY_UNTIL_MIN = 23 * 60;
+export function studyTtl(nowMs) {
+  const minute = Math.floor(((nowMs + 3600_000) % 86_400_000) / 1000) / 60; // minutes of the Algiers day
+  return Math.max(3600, Math.round((STUDY_UNTIL_MIN - minute) * 60));
+}
+
 function ttlFor(send, kind, form, now) {
   if (send.test) return 600;
   if (kind === 'nb' && form === 'nb_start') return 300;
@@ -27,6 +35,7 @@ function ttlFor(send, kind, form, now) {
     const start = send.nb_start_at ? Date.parse(send.nb_start_at) : send.exact_at ? Date.parse(send.exact_at) + 600_000 : now + 600_000;
     return Math.max(30, Math.min(900, Math.round((start - now) / 1000)));
   }
+  if (kind === 'study') return studyTtl(now);
   if (kind === 'broadcast') {
     const end = Date.parse(send.bc?.ends_at || send.params?.ends_at || '');
     if (Number.isFinite(end)) return Math.max(60, Math.min(3600, Math.round((end - now) / 1000)));
@@ -78,14 +87,14 @@ export function fcmV3Message(token, send, text, variant, now = Date.now()) {
 }
 
 /** Play 1.4.0 (legacy token): study/comeback only, today's format. null for anything else (never sent). */
-export function fcmLegacyMessage(token, send, text) {
+export function fcmLegacyMessage(token, send, text, now = Date.now()) {
   if (send.kind !== 'study' || send.form !== 'comeback') return null;
   return {
     message: {
       token,
       notification: { title: text.title, body: text.body },
       data: { kind: 'comeback' },
-      android: { priority: 'high', ttl: '3600s', notification: { channel_id: 'study_reminders', icon: 'ic_stat_kampuslink', tag: 'kl_study' } },
+      android: { priority: 'high', ttl: `${studyTtl(now)}s`, notification: { channel_id: 'study_reminders', icon: 'ic_stat_kampuslink', tag: 'kl_study' } },
     },
   };
 }

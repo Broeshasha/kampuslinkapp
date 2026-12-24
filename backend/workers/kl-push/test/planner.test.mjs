@@ -84,7 +84,7 @@ test('study minute: chosen time -> average -> default; moved to the next allowed
   assert.equal(studyMinute(student({ study_minute_ema: 1185 }), '2026-12-13', w, null).minute, 1185);
   const d = studyMinute(student(), '2026-12-13', w, null);
   assert.equal(d.source, 'default');
-  assert.ok(d.minute >= 1170 && d.minute < 1180); // 19:30 + varied 0..9
+  assert.ok(d.minute >= 1110 && d.minute < 1120); // 18:30 + varied 0..9
   assert.equal(studyMinute(student({ study_minute: 1315 }), '2026-12-13', w, null).minute, 1304); // 15 min before night
 });
 

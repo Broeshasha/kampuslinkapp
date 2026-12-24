@@ -22,7 +22,7 @@ export const DEFAULTS = {
   ttl_s: 3600,
   ladder_days: [2, 4, 7, 14],
   ladder_max: 4,
-  study_default: { school: '19:30', free: '17:30', ramadan: '22:00' },
+  study_default: { school: '18:30', free: '18:30', ramadan: '22:00' },
   // decisions: school days Sun Mon Wed Thu 17:05-19:00; Tue afternoon, Fri, Sat, holidays 13:00-17:00;
   // Ramadan = ramadan.channel_window (SQL 123, 22:00-23:15) - passed in windows.channels by SQL.
   channels: { school: ['17:05', '19:00'], afternoon: ['13:00', '17:00'], ramadan: ['22:00', '23:15'] },

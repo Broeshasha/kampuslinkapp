@@ -81,9 +81,8 @@ export function routeOf(send) {
   const form = formOf(send);
   switch (send.kind) {
     case 'study':
-      if (form === 'daily5' || form === 'streak') return '/daily5';
       if (form === 'comeback_q' && Number.isInteger(p.question_id)) return `/question/${p.question_id}`;
-      return '/home';
+      return '/daily5'; // every daily reminder opens the Daily 5 directly (founder 24 Dec)
     case 'channels': {
       const ch = Array.isArray(p.channels) ? p.channels : [];
       return ch.length === 1 && CHANNEL_ID.test(ch[0]) ? `/channels/${ch[0]}` : '/channels';
