@@ -106,7 +106,11 @@ void _main() {
         );
       });
       unawaited(
-        initFirebase().then((_) {
+        initFirebase(
+          onLate: () {
+            if (kNotifV2) wireNotifPush(container);
+          },
+        ).then((_) {
           startupTrace.mark('firebase ready');
           if (kNotifV2) {
             // banner while open, taps (also cold start, offline, before
@@ -135,7 +139,7 @@ void _main() {
     startupTrace.mark('runApp');
     unawaited(_startBackend(container));
     unawaited(readInstallReferrer(prefs));
-  }, (error, stack) => appLog.error(error, stack, fatal: true, reason: 'zone'));
+  }, (error, stack) => appLog.error(error, stack, reason: 'zone'));
 }
 
 /// The client is set BEFORE the "starting" flag goes down, so the student

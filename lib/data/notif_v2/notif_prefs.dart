@@ -146,17 +146,18 @@ class NotifPrefsController extends Notifier<NotifPrefs> {
     await flush();
     // a flush started while offline may still have been on its way (the
     // call above then only joined it): one fresh try now
+    if (!ref.mounted) return;
     if (hasPending) await flush();
-    if (hasPending) return;
-    final api = _api();
-    if (api == null) return;
     try {
+      if (!ref.mounted || hasPending) return;
+      final api = _api();
+      if (api == null) return;
       final r = await api.getPrefs();
-      if (r['ok'] == true && !hasPending) _take(r);
+      if (ref.mounted && r['ok'] == true && !hasPending) _take(r);
     } catch (_) {}
   }
 
-  NotifApi? _api() => ref.read(isOnlineProvider) ? ref.read(notifApiProvider) : null;
+  NotifApi? _api() => ref.mounted && ref.read(isOnlineProvider) ? ref.read(notifApiProvider) : null;
 
   void _take(Map<String, dynamic> r) {
     final s = NotifPrefs.fromJson(r);
@@ -167,6 +168,16 @@ class NotifPrefsController extends Notifier<NotifPrefs> {
   Future<void> flush() => _flushing ??= _flush().whenComplete(() => _flushing = null);
 
   Future<void> _flush() async {
+    try {
+      // not while a provider is being built (see syncNotifToken)
+      await Future<void>.value();
+      if (ref.mounted) await _sendPatch();
+    } catch (e, st) {
+      appLog.error(e, st, reason: 'notif prefs flush');
+    }
+  }
+
+  Future<void> _sendPatch() async {
     final api = _api();
     final sent = _patch();
     if (api == null || sent.isEmpty) return;
@@ -176,6 +187,7 @@ class NotifPrefsController extends Notifier<NotifPrefs> {
     } catch (_) {
       return; // offline: the change waits
     }
+    if (!ref.mounted) return;
     final prefs = ref.read(sharedPrefsProvider);
     if (r['ok'] != true && r['error'] == 'signed_out') return;
     // ok, or refused for good (bad_key / bad_value): this patch is done;
@@ -195,7 +207,7 @@ class NotifPrefsController extends Notifier<NotifPrefs> {
     } else {
       appLog.warn('notif prefs refused: ${r['error']}');
     }
-    if (left.isNotEmpty) await _flush();
+    if (left.isNotEmpty) await _sendPatch();
   }
 }
 

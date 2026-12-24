@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform, ValueNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/analytics/analytics.dart';
@@ -145,33 +146,67 @@ bool _firebaseUp() {
 /// with notifications off (notif_perm=false: stats only, never sent to).
 /// Called on start, Firebase ready, sign-in, backend ready, resume, token
 /// refresh, language change, permission change. Never throws.
+///
+/// Crash fix (1.4.1+20, "provider cycle"): this is called from listeners that
+/// can run WHILE [notifApiProvider] is being built (the backend becomes ready
+/// inside that build). Reading it again at that moment throws. So nothing is
+/// read before the current build is over (the microtask below), and every
+/// error stays in here (logged, non-fatal).
 Future<String> syncNotifToken(Ref ref, {bool force = false}) async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return 'not_android';
-  final uid = ref.read(authControllerProvider).userId;
-  final api = ref.read(notifApiProvider);
-  if (uid == null || api == null) return 'not_ready';
-  if (!ref.read(isOnlineProvider) || !_firebaseUp()) return 'not_ready';
-  final prefs = ref.read(sharedPrefsProvider);
-  if (force) await prefs.remove(notifTokenMarkKey);
-  final platform = ref.read(notifPlatformProvider);
   try {
+    await Future<void>.value();
+    if (!ref.mounted) return 'gone';
+    final uid = ref.read(authControllerProvider).userId;
+    final api = ref.read(notifApiProvider);
+    if (uid == null || api == null) return 'not_ready';
+    if (!ref.read(isOnlineProvider) || !_firebaseUp()) return 'not_ready';
+    final prefs = ref.read(sharedPrefsProvider);
+    final platform = ref.read(notifPlatformProvider);
+    final lang = currentNotifLang(ref.read(localeControllerProvider));
+    final build = int.tryParse(ref.read(packageInfoProvider).value?.buildNumber ?? '');
+    if (force) await prefs.remove(notifTokenMarkKey);
     final r = await notifTokenStep(
       prefs: prefs,
       uid: uid,
       getToken: () => FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 10)),
-      lang: currentNotifLang(ref.read(localeControllerProvider)),
+      lang: lang,
       perm: await platform.notificationsAllowed(),
       blocked: await platform.blockedChannels(),
-      build: int.tryParse(ref.read(packageInfoProvider).value?.buildNumber ?? ''),
+      build: build,
       now: DateTime.now(),
       api: api,
     );
     if (r.startsWith('refused')) appLog.warn('notif token: $r');
+    if (r == 'sent' || r == 'same') {
+      _tokenRetries = 0;
+    } else {
+      _retryToken(ref);
+    }
     return r;
+  } on ProviderException catch (e, st) {
+    appLog.error(e, st, reason: 'push token sync');
+    return 'error';
+  } on StateError catch (e, st) {
+    appLog.error(e, st, reason: 'push token sync');
+    return 'error';
   } catch (e) {
+    // weak network, Google not answering: normal, tried again below
     appLog.warn('notif token: ${e.runtimeType}');
+    _retryToken(ref);
     return 'error';
   }
+}
+
+/// A new student may close the app within minutes: a failed upload is tried
+/// again while the app is open (30 s, 1 min, 2 min), not only at next start.
+var _tokenRetries = 0;
+Timer? _tokenRetry;
+void _retryToken(Ref ref) {
+  if (_tokenRetries >= 3 || (_tokenRetry?.isActive ?? false)) return;
+  _tokenRetry = Timer(Duration(seconds: 30 << _tokenRetries++), () {
+    if (ref.mounted) unawaited(syncNotifToken(ref));
+  });
 }
 
 final notifTokenSyncProvider = Provider<Future<String> Function({bool force})>(
@@ -195,6 +230,7 @@ class NotifEvents {
   final NotifApi? Function() _api;
   final DateTime Function() _clock;
   Future<void>? _flushing;
+  Future<void>? _next;
 
   List<Map<String, dynamic>> pending() {
     try {
@@ -234,9 +270,29 @@ class NotifEvents {
   }
 
   /// Sends what waits (50 per call). Offline / error: kept for next time.
-  Future<void> flush() => _flushing ??= _flush().whenComplete(() => _flushing = null);
+  /// Asked while another pass is on its way: one more pass right after it.
+  Future<void> flush() {
+    final running = _flushing;
+    if (running == null) {
+      return _flushing = _flush().whenComplete(() => _flushing = null);
+    }
+    return _next ??= running.then((_) {
+      _next = null;
+      return flush();
+    });
+  }
 
   Future<void> _flush() async {
+    try {
+      // not while a provider is being built (see syncNotifToken)
+      await Future<void>.value();
+      await _sendAll();
+    } catch (e, st) {
+      appLog.error(e, st, reason: 'notif events flush');
+    }
+  }
+
+  Future<void> _sendAll() async {
     while (true) {
       final api = _api();
       final q = pending();
@@ -257,7 +313,10 @@ class NotifEvents {
 
 final notifEventsProvider = Provider<NotifEvents>((ref) {
   final prefs = ref.watch(sharedPrefsProvider);
-  return NotifEvents(prefs, () => ref.read(isOnlineProvider) ? ref.read(notifApiProvider) : null);
+  return NotifEvents(
+    prefs,
+    () => ref.mounted && ref.read(isOnlineProvider) ? ref.read(notifApiProvider) : null,
+  );
 });
 
 // ------------------------------------------------------------------ tap routing

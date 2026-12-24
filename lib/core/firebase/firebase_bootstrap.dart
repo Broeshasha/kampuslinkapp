@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -44,23 +46,50 @@ const crashCollectionEnabled = !kDebugMode;
 /// Starts Firebase (Android uses google-services.json) and plugs
 /// Crashlytics into the logger. Never blocks start-up for long and never
 /// throws: a failure is logged and the app continues without it.
-Future<void> initFirebase() async {
+/// Slower than [patience] (weak phones): the start goes on, and when
+/// Firebase is ready after all, crash reports are plugged in and [onLate]
+/// runs (push taps, banner, token), instead of being lost until next start.
+Future<void> initFirebase({
+  void Function()? onLate,
+  Duration patience = const Duration(seconds: 5),
+  @visibleForTesting Future<void> Function()? start,
+  @visibleForTesting Future<void> Function()? plug,
+}) async {
   if (kIsWeb) {
     await _initWeb();
     return;
   }
+  final attach = plug ?? _plugCrashlytics;
   try {
-    await Firebase.initializeApp().timeout(const Duration(seconds: 5));
-    final crashlytics = FirebaseCrashlytics.instance;
-    await crashlytics.setCrashlyticsCollectionEnabled(crashCollectionEnabled);
-    await crashlytics.setCustomKey('build', kDebugMode ? 'debug' : 'release');
-    CrashContext.attach(CrashlyticsKeys(crashlytics));
-    // also sends the errors kept since start-up (before Firebase was ready)
-    appLog.attachSink(CrashlyticsSink(crashlytics));
-    appLog.info('firebase: ready, crashlytics ${crashCollectionEnabled ? 'on' : 'off (debug)'}');
+    final ready = start != null ? start() : Firebase.initializeApp().then<void>((_) {});
+    var late = false;
+    await ready.timeout(patience, onTimeout: () => late = true);
+    if (!late) {
+      await attach();
+      return;
+    }
+    appLog.warn('firebase: slow start');
+    unawaited(
+      ready.then((_) async {
+        await attach();
+        onLate?.call();
+      }).catchError((Object error, StackTrace stack) {
+        appLog.error(error, stack, reason: 'firebase late init');
+      }),
+    );
   } catch (error, stack) {
     appLog.error(error, stack, reason: 'firebase init');
   }
+}
+
+Future<void> _plugCrashlytics() async {
+  final crashlytics = FirebaseCrashlytics.instance;
+  await crashlytics.setCrashlyticsCollectionEnabled(crashCollectionEnabled);
+  await crashlytics.setCustomKey('build', kDebugMode ? 'debug' : 'release');
+  CrashContext.attach(CrashlyticsKeys(crashlytics));
+  // also sends the errors kept since start-up (before Firebase was ready)
+  appLog.attachSink(CrashlyticsSink(crashlytics));
+  appLog.info('firebase: ready, crashlytics ${crashCollectionEnabled ? 'on' : 'off (debug)'}');
 }
 
 /// Web: Analytics only (Crashlytics does not exist on web). The Firebase

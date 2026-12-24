@@ -52,7 +52,15 @@ var _openWired = false;
 
 /// Call from widgets: `ref.read(pushTokenSyncProvider)()`.
 final pushTokenSyncProvider = Provider<Future<void> Function()>(
-  (ref) => () => syncPushToken(ref),
+  (ref) => () async {
+    try {
+      // a listener may call this while a provider is being built
+      await Future<void>.value();
+      if (ref.mounted) await syncPushToken(ref);
+    } catch (e, st) {
+      appLog.error(e, st, reason: 'push token sync');
+    }
+  },
 );
 
 Future<void> syncPushToken(Ref ref) async {

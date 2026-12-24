@@ -162,7 +162,7 @@ void main() {
       CrashContext.reset();
     });
 
-    testWidgets('handlers installed: Flutter (non-fatal), platform (fatal); early errors kept until Crashlytics', (t) async {
+    testWidgets('handlers installed: Flutter + platform errors are non-fatal (the app keeps running); early errors kept until Crashlytics', (t) async {
       final oldFlutter = FlutterError.onError;
       final oldPlatform = PlatformDispatcher.instance.onError;
       final oldBuilder = ErrorWidget.builder;
@@ -176,7 +176,7 @@ void main() {
         final sink = _FakeSink();
         appLog.attachSink(sink);
         expect(sink.records.map((r) => '${r.$1}'), ['Bad state: early', 'Bad state: async']);
-        expect(sink.records.map((r) => r.$2), [false, true]);
+        expect(sink.records.map((r) => r.$2), [false, false]);
         FlutterError.onError!(FlutterErrorDetails(exception: StateError('later')));
         expect(sink.records.last.$1.toString(), 'Bad state: later');
       } finally {
