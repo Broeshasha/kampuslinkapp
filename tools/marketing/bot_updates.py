@@ -6,10 +6,10 @@ workflows that use it share the GitHub concurrency group "fhemt-bot-updates" (ne
 
 Checked 22 Dec: no code in kampuslinkapp sets a webhook; kl-push and the channel poster (tools/social) only SEND.
 
-Routes (only updates from FOUNDER_CHAT_ID; everything else is acknowledged and ignored):
+Routes (only the founder, in their own private chat with the bot = FOUNDER_CHAT_ID; everything else is acknowledged and ignored):
   callback data "gdq:..."  -> Monday decision answers (decisions.py, God mode decision log)
   callback data "pv:..."   -> daily posting buttons (posting.py)
-  a message "/command ..." -> posting commands (/ready, /hold, /status, /week)
+  a message "/command ..." -> posting commands (/done, /science-ok, /hold, /status, /report, /week)
 A handler returns DONE (acknowledged), RETRY (kept in Telegram's queue, the next run tries again; reading stops
 there so the order is kept) or IGNORE. A route with no handler in this run (its secrets are missing) = RETRY.
 """
@@ -29,6 +29,12 @@ def route_of(update: dict) -> tuple[str, dict, str]:
         text = (msg.get('text') or '').strip()
         return ('cmd' if text.startswith('/') else ''), msg, str((msg.get('from') or {}).get('id'))
     return '', {}, ''
+
+
+def in_founder_chat(part: dict, who: str, chat: str) -> bool:
+    """Sender AND chat must be the founder's: a command typed in a group with the bot does not count."""
+    c = part.get('chat') or (part.get('message') or {}).get('chat') or {}
+    return who == str(chat) and str(c.get('id', chat)) == str(chat)
 
 
 def read(bot, handlers: dict, max_rounds: int = 5) -> dict:
@@ -52,7 +58,7 @@ def read(bot, handlers: dict, max_rounds: int = 5) -> dict:
             offset = u['update_id'] + 1
             route, part, who = route_of(u)
             fn = handlers.get(route, IGNORE) if route else IGNORE
-            if who != str(bot.chat) or fn == IGNORE:
+            if not in_founder_chat(part, who, bot.chat) or fn == IGNORE:
                 out['ignored'] += 1
                 continue
             if fn is None:
