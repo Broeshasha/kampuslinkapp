@@ -1,9 +1,8 @@
 # HANDOVER: Fhemt social features (Study Buddy, Notes, Following, Desk)
 
 Updated: 24 Dec 2026, night.
-**All 4 phases are written. Everything is OFF. Nothing is on production: no SQL run, no Worker deployed, no bucket, no build.**
-**Next step for the founder: send ADVISOR_SOCIAL_1_BUDDY_200_203.md to the advisor (section 3).**
-**Next step for the engineer: section 1b.**
+**All 4 phases are written. Everything is OFF. Nothing is on production: no SQL run, no social Worker deployed, no build.**
+**Next step for the founder: send the three advisor files, one by one, Buddy first (section 3).**
 
 Where: folder `C:\kampuslink-social`, branch `feat/social-phase1` (all phases in one branch), which contains the final hotfix and its version commit 88bb98e (1.4.1+21).
 Read first: CLAUDE.md, STATE.md, this file. Sections A-D at the end = the Phase 0 study (history; decisions in section 2 win).
@@ -13,21 +12,19 @@ Read first: CLAUDE.md, STATE.md, this file. Sections A-D at the end = the Phase 
 | Part | Code | Tests | Waits for |
 |---|---|---|---|
 | Buddy: SQL 200-203, kl-push, app | done | local pass | advisor, founder runs SQL, deploy kl-push |
-| Notes, Following, reactions, reports, accepted rules: SQL 204-205, 208-209, kl-media, app | done | **must run again** | tests, then advisor, then kl-media |
-| Desk 24 h: SQL 206-207, app | done | **must run again** | same as Notes, + written OK for desk_expiry |
+| Notes, Following, reactions, reports, accepted rules: SQL 204-205, 208-209, kl-media, app | done | local pass | advisor, then kl-media |
+| Desk 24 h: SQL 206-207, app | done | local pass | same as Notes, + written OK for desk_expiry |
 | Legal: 4 pages in kampus-site (PR 8, draft), PLAY_DATA_SAFETY_SOCIAL.md | done | - | advisor reads; founder merges just before opening |
 
 Never done yet, so NOT proven: a real Android build with the new packages, any test on a phone, the camera, the face and
 nudity checks on real photos, a real upload through kl-media, real pushes.
 
-## 1b. To do before the push (written late on 24 Dec, while the +21 release build was running: no test allowed)
+## 1b. Tests on the final text (24 Dec 2026, 23:00)
 
-Changed after the last test run: `social/` keys, accepted rules on the server, SQL order. So run, in this order, one at a time:
-1. kl-media: `node --test test/*.mjs`.
-2. SQL: throw-away Postgres, `bash local_test/run_social.sh <port>`. Expect 20, 14, 25, 6, 15. Then change the status line of the advisor files 2 and 3
-   (regenerate them if the SQL text changed).
-3. `flutter analyze` and the FULL `flutter test`.
-4. Secret scan, push, open ONE pull request for all phases (they share the same files). Never merge it.
+- SQL, local throw-away Postgres 18: 20 (Buddy), 14 (alerts), 25 (Notes), 6 (report a student), 15 (Desk), in the order of section 3, each file run twice and
+  rolled back. Notification tests 152 / 154 / 158 unchanged. SOCIAL_SWITCH_ON / OFF tried on the same local copy.
+- Workers: kl-media 13, kl-push 109.
+- App: see the pull request for the result of the full suite.
 
 ## 2. Decisions (founder + advisor, 24 Dec 2026)
 
@@ -59,8 +56,8 @@ Choices made while building (founder can change them):
 
 **Step 1. SQL to the advisor, phase by phase.** Three files in `C:\kampuslink\docs\claude\`, each with its own order and good answers:
 1. `ADVISOR_SOCIAL_1_BUDDY_200_203.md` (ready)
-2. `ADVISOR_SOCIAL_2_NOTES_204_205_208_209.md` (wait for the engineer's "ready")
-3. `ADVISOR_SOCIAL_3_DESK_206_207.md` (wait for the engineer's "ready")
+2. `ADVISOR_SOCIAL_2_NOTES_204_205_208_209.md` (ready)
+3. `ADVISOR_SOCIAL_3_DESK_206_207.md` (ready)
 
 **Step 2. Run the SQL** (only after the advisor's OK; Supabase > SQL editor > New query > paste one whole file > Run). **This order:**
 
@@ -233,7 +230,7 @@ Founder checks in Cloudflare > R2 (look only, change nothing):
 2. Same page: is the "r2.dev" public address on or off?
 3. kl-live-private and kl-brain-private: no custom domain and r2.dev off.
 
-**Proposal:** one new private bucket (suggested name `kl-social-private`), created by the founder, and one new Worker
+**Proposal (replaced: see section 2, the existing bucket is used):** one new private bucket (suggested name `kl-social-private`), created by the founder, and one new Worker
 `kl-media`. The Worker checks the login and passes the bytes through its R2 binding, for upload and for reading.
 - Not signed R2 links: Cloudflare says they work only on the S3 address, not a custom domain, and can be reused until they
   expire, so they are not "one-time". They would also need new S3 keys. With a binding, **no new secret is expected**.
