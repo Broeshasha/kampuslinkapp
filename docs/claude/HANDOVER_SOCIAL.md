@@ -5,7 +5,7 @@ Updated: 24 Dec 2026, night.
 **Next step for the founder: send ADVISOR_SOCIAL_1_BUDDY_200_203.md to the advisor (section 3).**
 **Next step for the engineer: section 1b.**
 
-Where: folder `C:\kampuslink-social`, branch `feat/social-phase1` (all phases in one branch), which contains the final hotfix 8b37eff.
+Where: folder `C:\kampuslink-social`, branch `feat/social-phase1` (all phases in one branch), which contains the final hotfix and its version commit 88bb98e (1.4.1+21).
 Read first: CLAUDE.md, STATE.md, this file. Sections A-D at the end = the Phase 0 study (history; decisions in section 2 win).
 
 ## 1. State
@@ -26,7 +26,7 @@ Changed after the last test run: `social/` keys, accepted rules on the server, S
 1. kl-media: `node --test test/*.mjs`.
 2. SQL: throw-away Postgres, `bash local_test/run_social.sh <port>`. Expect 20, 14, 25, 6, 15. Then change the status line of the advisor files 2 and 3
    (regenerate them if the SQL text changed).
-3. `git merge` the version commit of `hotfix/1.4.1-21`. Then `flutter analyze` and the FULL `flutter test`.
+3. `flutter analyze` and the FULL `flutter test`.
 4. Secret scan, push, open ONE pull request for all phases (they share the same files). Never merge it.
 
 ## 2. Decisions (founder + advisor, 24 Dec 2026)
