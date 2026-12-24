@@ -28,7 +28,7 @@ begin
   if adm is null then raise exception 'NOTES TEST: needs one admin account'; end if;
   update public.profiles set created_at = now() - interval '30 days' where id = any(s);
   -- these students accepted the rules (T25 tests the refusal)
-  insert into public.kl_social_terms (user_id, version) select x, public._terms_version() from unnest(s) x on conflict do nothing;
+  insert into public.kl_social_terms (user_id, version) select q.id, public._terms_version() from unnest(s) q(id) on conflict do nothing;
   execute $f$create function pg_temp.act(p uuid, p_guest boolean default false) returns void language plpgsql as
     'begin perform set_config(''request.jwt.claims'', case when p is null then '''' else json_build_object(''sub'', p, ''role'', ''authenticated'', ''is_anonymous'', p_guest)::text end, true);
            perform set_config(''request.jwt.claim.sub'', coalesce(p::text, ''''), true); end'$f$;
@@ -355,9 +355,14 @@ begin
      or public.note_begin(y, 'svt', true, one, null, null, true) ->> 'error' <> 'terms' or public.social_terms_accept(n) ->> 'error' <> 'old_version'
      or public.social_terms_accept(null) ->> 'error' <> 'old_version' or exists (select 1 from public.kl_notes where id = y) then
     raise exception 'NOTES TEST T25 FAILED: refused'; end if;
-  if not (public.social_terms_accept(n + 1) ->> 'ok')::boolean or not (public.social_terms_accept(n + 1) ->> 'ok')::boolean
-     or not (public.social_terms() ->> 'accepted')::boolean or not (public.note_begin(y, 'svt', false, one) ->> 'ok')::boolean
-     or (select count(*) from public.kl_social_terms where user_id = s[6] and version = n + 1) <> 1 then raise exception 'NOTES TEST T25 FAILED: accepted'; end if;
+  -- one call per statement: a "stable" function only sees what was written before its statement began
+  r := public.social_terms_accept(n + 1); r2 := public.social_terms_accept(n + 1);
+  if not (r ->> 'ok')::boolean or not (r2 ->> 'ok')::boolean then raise exception 'NOTES TEST T25 FAILED: accept %', r; end if;
+  r := public.social_terms();
+  if not (r ->> 'accepted')::boolean or (select count(*) from public.kl_social_terms where user_id = s[6] and version = n + 1) <> 1 then
+    raise exception 'NOTES TEST T25 FAILED: stored %', r; end if;
+  r := public.note_begin(y, 'svt', false, one);
+  if not (r ->> 'ok')::boolean then raise exception 'NOTES TEST T25 FAILED: note after the yes %', r; end if;
   update public.app_config set value = to_jsonb(n + 2) where key = 'social.terms_version';
   if public.note_set_public(y, true) ->> 'error' <> 'terms' then raise exception 'NOTES TEST T25 FAILED: make public'; end if;
   perform pg_temp.act(null);

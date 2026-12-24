@@ -26,7 +26,7 @@ begin
   select array_agg(distinct speciality_id) into sp from (select speciality_id from public.profiles where speciality_id is not null group by 1 order by count(*) desc limit 2) q;
   update public.profiles set created_at = now() - interval '30 days', speciality_id = case when id = any(s[1:3]) then sp[1] else sp[2] end where id = any(s);
   -- these students accepted the rules (T15 tests the refusal)
-  insert into public.kl_social_terms (user_id, version) select x, public._terms_version() from unnest(s) x on conflict do nothing;
+  insert into public.kl_social_terms (user_id, version) select q.id, public._terms_version() from unnest(s) q(id) on conflict do nothing;
   if exists (select 1 from public.kl_desk_snaps where state = 'live') then update public.kl_desk_snaps set state = 'hidden' where state = 'live'; end if;
   execute $f$create function pg_temp.act(p uuid, p_guest boolean default false) returns void language plpgsql as
     'begin perform set_config(''request.jwt.claims'', case when p is null then '''' else json_build_object(''sub'', p, ''role'', ''authenticated'', ''is_anonymous'', p_guest)::text end, true);
@@ -78,7 +78,7 @@ begin
   execute 'reset role';
   if public.media_claim(s[2], a, h, 1000) ->> 'error' <> 'not_found' then raise exception 'DESK TEST T4 FAILED: another student'; end if;
   r := public.media_claim(s[1], a, h, 1000);
-  if r ->> 'key' !~ ('^desk/' || s[1] || '/[0-9a-f-]{36}\.jpg$') or not (public.media_stored(s[1], a, h) ->> 'ok')::boolean then raise exception 'DESK TEST T4 FAILED: claim'; end if;
+  if r ->> 'key' !~ ('^social/desk/' || s[1] || '/[0-9a-f-]{36}\.jpg$') or not (public.media_stored(s[1], a, h) ->> 'ok')::boolean then raise exception 'DESK TEST T4 FAILED: claim'; end if;
   if public.media_claim(s[1], a, h, 1000) ->> 'error' <> 'used' then raise exception 'DESK TEST T4 FAILED: used twice'; end if;
   r := public.desk_publish(a);
   if not (r ->> 'ok')::boolean or (r ->> 'left_today')::int <> 4 or (r ->> 'expires')::timestamptz <> now() + interval '24 hours'
