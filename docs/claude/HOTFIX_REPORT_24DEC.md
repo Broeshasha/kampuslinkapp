@@ -18,16 +18,23 @@ Branch `hotfix/1.4.1-21`, made from the exact +20 production code. Nothing from 
 | 3 | Firebase slower than 5 s on weak phones | Tapping a reminder opened Home. No banner. Crash reports of that session were lost | Everything is connected when Firebase is ready | Yes |
 | 4 | Home read every joined channel's full file (50 to 80 KB each) at every redraw | Stutter, possible freeze | Read once, again only when it changed | Yes |
 | 5 | Channel page closed while loading | Nothing (error recorded) | Stops cleanly | Yes |
-| 6 | Daily 5 opened from a reminder before the stream was known | A Maths student could get the Science questions | Waits up to 3 s for the stream | No own test |
+| 6 | Daily 5 opened from a reminder before the stream was known | A Maths student could get the Science questions | Waits for the student's profile while it loads (3 s at most) | Yes |
 | 7 | Daily 5 end with full phone storage | Endless loading, "Try again" did nothing | Try again works, answers saved once | Yes |
 | 8 | Home / Back buttons after opening from a notification | Dead button | Goes Home | Yes |
 | 9 | Banner while the app is open | The whole app was rebuilt twice | Only the banner changes | Yes |
-| 10 | Automatic sync, saving answers, lesson opening, week freeze: phone errors not caught | Nothing, or endless loading in a lesson | Caught and logged. The lesson shows Try again | Sync and saving: yes. Lesson and freeze: no own test |
+| 10 | Automatic sync, saving answers, lesson opening, week freeze: phone errors not caught | Nothing, or endless loading in a lesson | Caught and logged. The lesson shows Try again | Sync, saving and lesson: yes. Week freeze: no own test |
 | 11 | No app for a link (mail, Telegram, update button) | Nothing happens | No error. The update button falls back to the Play Store | Yes |
 | 12 | Unexpected async errors were counted as "fatal" although the app kept running | Nothing | Counted as non-fatal. Real crashes are still counted | Yes |
 
 **Note on 12:** after this version the crash-free number in Crashlytics will go up partly because of counting. Look at the
 non-fatal list too.
+
+## Test results
+- Full suite on the hotfix: 1,494 passed, 3 failed. One is the old known failure (onboarding sign-in Back, also on +20). Two came
+  from fix 6 (Daily 5 offline). Fix 6 was corrected, and the affected tests then passed (55 of 55). The full suite was not run
+  again after that small correction.
+- Two tests were skipped in the full run (a sample file was missing in this folder); they ran and passed afterwards.
+- Code check: no errors.
 
 ## Crash 1 and the missing reminders
 The test shows when crash 1 happens: a **weak phone** (the first sync waits 2 s), on a **later opening the same day**. On the
