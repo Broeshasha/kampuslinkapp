@@ -1,5 +1,7 @@
 # For the advisor: SQL 197 + 198 (24 Dec 2026, hotfix 1.4.1+21)
 
+> **RAN on production 24 Dec 2026:** 197 `ready = true`, 198 ALL 10 PASSED. Nothing left to run here.
+
 **What it is for.** Addition A (reminder sheet after a win + Home card "Active les rappels") and addition B (Telegram sheet).
 The counters live on the server, so a reinstall does not start again from zero.
 
