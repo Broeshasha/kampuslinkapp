@@ -15,6 +15,10 @@ Updated: 24 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEE
   (+208-209), then 206-207. Photos open for everyone, in the existing private bucket kl-live-private under social/ (checked:
   no public address). Claude deploys kl-push (social) + kl-media after their SQL; the founder types the kl-media secret.
   Before the switches go ON: legal kampus-site PR 8, Play Data safety, his written OKs for the 2 deletions. Two deletions stay OFF.
+  24 Dec 23:55: draft PR kampuslinkapp/pull/15 (5127f58, base hotfix branch), full suite 1581 pass, 3 skip, 1 old known fail. NEXT: founder
+  sends ADVISOR_SOCIAL_1_BUDDY_200_203.md to the advisor. Online checks red: "test" stops at analyze (17 warnings/infos, 0
+  errors, so the online tests never ran); Cloudflare build of the branch fails, reason not known, look before any merge to main.
+  pubspec there still says +21: set +22 at build time, and social_min_build with it.
 - MARKETING: own session + worktree (daily drafts, LinkedIn, SEO, MARKETING_STATE.md). Telegram is a CHANNEL (app_config.telegram_url).
 - 24 Dec: POSTING ASSISTANT ON. PR #12 + #13 merged, keys OK, TEST video + caption sent to Telegram, POSTING_LIVE = true.
   All 109 videos are still "not ready": founder sends /ready after the native check. Never posts by itself. #9 conflicts, refresh it.
