@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import hmac
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -69,6 +70,26 @@ class Bucket:
             raise R2Error(f'R2 read failed (HTTP {e.code})') from None
         except Exception as e:
             raise R2Error(f'R2 read failed ({type(e).__name__})') from None
+
+    def check(self, key: str) -> str:
+        """'OK' or why the key is refused. Yes/no facts and Cloudflare's own error code only, never a value."""
+        path = self._path(key)
+        req = urllib.request.Request(f'https://{self.host}{path}', headers=self._sign('GET', path, EMPTY_SHA, {}))
+        try:
+            with self.opener(req, timeout=60) as r:
+                r.read()
+            return 'OK'
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return 'OK (no file yet)'
+            m = re.search(rb'<Code>([A-Za-z]{1,40})</Code>', e.read(2000) if e.fp else b'')
+            why = f'HTTP {e.code}' + (f' {m.group(1).decode()}' if m else '')
+        except Exception as e:
+            why = type(e).__name__
+        yn = lambda b: 'yes' if b else 'NO'  # noqa: E731
+        return (f'REFUSED ({why}); key id has the right shape: {yn(re.fullmatch("[0-9a-f]{32}", self.key_id))}; '
+                f'secret has the right shape: {yn(re.fullmatch("[0-9a-f]{64}", self.secret))}; '
+                f'key id is really the account id: {"YES" if self.key_id == self.account else "no"}')
 
     def put(self, key: str, data: bytes, content_type: str = 'application/json') -> None:
         if self.read_only:

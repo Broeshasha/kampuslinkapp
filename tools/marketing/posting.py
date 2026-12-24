@@ -548,6 +548,11 @@ def main(argv=None, env=os.environ) -> int:
         r = D.collect(bot, god) if god.ready else {'recorded': 0, 'note': 'no secrets'}
         print(f"posting: video secrets not set yet - only decision answers read ({r['recorded']} recorded) {r['note']}")
         return 0
+    if a.test_send:
+        v, m = masters.check(cfg['manifest_key']), sb.check(cfg['state_key'])
+        print(f'video key: {v}\nmemory key: {m}')
+        if not (v.startswith('OK') and m.startswith('OK')):
+            return 1
     asst = Assistant(cfg, bot, masters, sb, god=god)
     try:
         log = asst.test_send() if a.test_send else asst.run(a.collect_only, a.week)
