@@ -24,7 +24,7 @@ nudity checks on real photos, a real upload through kl-media, real pushes.
 - SQL, local throw-away Postgres 18: 20 (Buddy), 14 (alerts), 25 (Notes), 6 (report a student), 15 (Desk), in the order of section 3, each file run twice and
   rolled back. Notification tests 152 / 154 / 158 unchanged. SOCIAL_SWITCH_ON / OFF tried on the same local copy.
 - Workers: kl-media 13, kl-push 109.
-- App: see the pull request for the result of the full suite.
+- App: full suite on 4817117 (24 Dec, 23:51): 1,581 passed, 3 skipped, 1 failed (the old onboarding test of section 5). Analyze: 0 errors.
 
 ## 2. Decisions (founder + advisor, 24 Dec 2026)
 
