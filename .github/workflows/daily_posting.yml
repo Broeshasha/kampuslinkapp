@@ -68,7 +68,7 @@ jobs:
           COLLECT: ${{ github.event.schedule == '0 8 * * *' || github.event.schedule == '30 22 * * *' }}
           ACTION: ${{ inputs.action }}
         run: |
-          set -eu
+          set -euo pipefail  # without pipefail, a failure before `| tee` shows as green
           flags=""
           [ "$COLLECT" = "true" ] && flags="$flags --collect-only"
           case "$ACTION" in

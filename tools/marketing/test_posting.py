@@ -455,6 +455,22 @@ class R2Client(unittest.TestCase):
                 sb.get(key)
         self.assertTrue(CFG['state_key'].startswith(CFG['state_prefix']))
 
+    def test_check_says_why_without_values(self):
+        def refuse(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 401, 'x', {}, io.BytesIO(b'<Error><Code>Unauthorized</Code></Error>'))
+        acct = 'a' * 32
+        out = r2.Bucket(acct, acct, 'SECRETVALUE', 'b', opener=refuse).check('social/manifest.json')
+        self.assertIn('HTTP 401 Unauthorized', out)
+        self.assertIn('secret has the right shape: NO', out)
+        self.assertIn('account id: YES', out)
+        self.assertNotIn(acct, out)
+        self.assertNotIn('SECRETVALUE', out)
+
+    def test_workflow_failures_are_red(self):
+        wf = HERE.parents[1] / '.github' / 'workflows' / 'daily_posting.yml'
+        if wf.exists():
+            self.assertIn('pipefail', wf.read_text(encoding='utf-8'))
+
     def test_404_is_none_and_errors_hide_names_and_keys(self):
         def opener(code):
             def f(req, timeout=None):
