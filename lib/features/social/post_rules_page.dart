@@ -71,6 +71,29 @@ class _PostRulesGateState extends ConsumerState<PostRulesGate> {
             child: Text(label, textAlign: TextAlign.center, style: FType.small.copyWith(color: fc.brandText)),
           );
           return Scaffold(
+            // always in sight, also on a small phone with big letters
+            bottomNavigationBar: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, KSpace.lg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: KSpace.sm),
+                        child: Text(
+                          s.error(_error!),
+                          key: const ValueKey('rules-error'),
+                          textAlign: TextAlign.center,
+                          style: FType.small.copyWith(color: fc.danger),
+                        ),
+                      ),
+                    BigButton(key: const ValueKey('rules-yes'), label: s.rulesYes, busy: _asking || _busy, onTap: _yes),
+                  ],
+                ),
+              ),
+            ),
             body: SafeArea(
               child: ListView(
                 key: const ValueKey('post-rules'),
@@ -112,18 +135,6 @@ class _PostRulesGateState extends ConsumerState<PostRulesGate> {
                       link('rules-terms', s.termsLink, _terms),
                     ],
                   ),
-                  const SizedBox(height: KSpace.sm),
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: KSpace.sm),
-                      child: Text(
-                        s.error(_error!),
-                        key: const ValueKey('rules-error'),
-                        textAlign: TextAlign.center,
-                        style: FType.small.copyWith(color: fc.danger),
-                      ),
-                    ),
-                  BigButton(key: const ValueKey('rules-yes'), label: s.rulesYes, busy: _asking || _busy, onTap: _yes),
                 ],
               ),
             ),

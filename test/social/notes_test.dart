@@ -589,8 +589,8 @@ void main() {
         final s = notesServer();
         await pump(t, s, home: home, lang: lang, size: const Size(320, 568), scale: 1.5);
         expect(find.text('CAMERA'), findsNothing);
-        await t.scrollUntilVisible(key('rules-yes'), 200, scrollable: find.byType(Scrollable).first);
-        await t.pumpAndSettle();
+        expect(t.getRect(key('rules-yes')).bottom, lessThanOrEqualTo(568)); // in sight without scrolling
+        await t.scrollUntilVisible(key('rules-terms'), 200, scrollable: find.byType(Scrollable).first);
         await t.tap(key('rules-yes'));
         await t.pumpAndSettle();
         expect(s.of('social_terms_accept').single, {'p_version': 3});
