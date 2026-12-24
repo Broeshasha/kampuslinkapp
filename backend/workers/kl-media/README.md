@@ -3,7 +3,7 @@
 Private bucket `kl-social-private` + this Worker. There is no public link to a photo: every read checks the login and
 asks the database (`media_read`, SQL 204). Private notes are answered to their owner only, never to the admin.
 
-## Founder steps (once, AFTER SQL 200-205 ran)
+## Founder steps (once, AFTER SQL 200-209 ran)
 
 1. Cloudflare dashboard > **R2 Object Storage** > **Create bucket**.
    - Name: `kl-social-private` (exactly). Location: **Automatic**. Storage class: **Standard**. Click **Create bucket**.
@@ -25,6 +25,11 @@ npx wrangler secret put SUPABASE_SECRET_KEY
    Never paste it in a chat.
 
 4. Open `https://kl-media.chidafarai06.workers.dev/health`. It must show `{"ok":true,"bucket":true,"key":true}`.
+
+5. Our own address (many Algerian networks block `workers.dev`): Cloudflare dashboard > **Workers & Pages** > `kl-media` >
+   **Settings** > **Domains & Routes** > **Add** > **Custom domain** > `media.kampus-link.com` > **Add domain**.
+   Wait a few minutes, then open `https://media.kampus-link.com/health`: same answer as in step 4.
+   This is the address of the Worker, NOT of the bucket. The bucket still has no domain.
 
 This adds one cron (03:40 Algiers, file deletion). It does nothing until `app_config.social_file_delete` is true, which
 needs the founder's written OK.

@@ -74,7 +74,13 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
     if (!yes || !mounted) return;
     final ctl = ref.read(buddyProvider.notifier);
     final a = await (block ? ctl.block(b.pair) : ctl.leave(b.pair));
-    if (a.ok) Analytics.log(block ? 'buddy_block' : 'buddy_leave');
+    if (a.ok) {
+      if (block) {
+        Analytics.log('buddy_block');
+      } else {
+        Analytics.log('buddy_leave');
+      }
+    }
     if (!mounted) return;
     setState(() => _pair = null);
     showSocialError(context, a);

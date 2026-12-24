@@ -17,6 +17,12 @@ final reportsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((
   return [for (final i in (a.data['items'] as List? ?? const [])) Map<String, dynamic>.from(i as Map)];
 });
 
+/// Students reported by other students (SQL 208). Who reported is never sent.
+final userReportsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final a = await socialCall(ref.read(socialRpcProvider), 'admin_user_reports_list');
+  return [for (final i in (a.ok ? a.data['users'] as List? ?? const [] : const [])) Map<String, dynamic>.from(i as Map)];
+});
+
 class FounderReportsPage extends ConsumerWidget {
   const FounderReportsPage({super.key});
 
@@ -25,24 +31,95 @@ class FounderReportsPage extends ConsumerWidget {
     final fc = context.fc;
     final v = ref.watch(reportsProvider);
     final items = v.value;
+    final users = ref.watch(userReportsProvider).value ?? const <Map<String, dynamic>>[];
     return FhemtFrame(
       child: Directionality(
         textDirection: TextDirection.ltr,
         child: Scaffold(
           appBar: AppBar(title: const Text('Eagle Eye: Reports')),
           body: RefreshIndicator(
-            onRefresh: () async => ref.invalidate(reportsProvider),
+            onRefresh: () async {
+              ref.invalidate(reportsProvider);
+              ref.invalidate(userReportsProvider);
+            },
             child: ListView(
               padding: const EdgeInsets.all(KSpace.lg),
               children: [
                 if (items == null && v.hasError) const Text('Not available: only the founder account, and only online.'),
                 if (items == null && !v.hasError) const Center(child: CircularProgressIndicator()),
-                if (items != null && items.isEmpty)
+                if (items != null && items.isEmpty && users.isEmpty)
                   Text('Nothing to check.', style: FType.body.copyWith(color: fc.textSoft)),
+                for (final u in users) _UserReport(key: ValueKey('user-${u['u']}'), item: u),
                 for (final i in items ?? const <Map<String, dynamic>>[]) _Report(key: ValueKey('report-${i['id']}'), item: i),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UserReport extends ConsumerStatefulWidget {
+  const _UserReport({super.key, required this.item});
+  final Map<String, dynamic> item;
+
+  @override
+  ConsumerState<_UserReport> createState() => _UserReportState();
+}
+
+class _UserReportState extends ConsumerState<_UserReport> {
+  bool _busy = false;
+
+  Future<void> _decide(String action) async {
+    if (action == 'pause' && !await askYes(context, 'Stop public posting for this student for 14 days?', 'Pause 14 days', no: 'Cancel')) return;
+    if (!mounted) return;
+    setState(() => _busy = true);
+    final a = await socialCall(ref.read(socialRpcProvider), 'admin_user_report_resolve', {'p_user': widget.item['u'], 'p_action': action});
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showNoteLine(context, a.ok ? 'Done.' : 'Not done (${a.error}). Try again.');
+    ref.invalidate(userReportsProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final i = widget.item;
+    final soft = FType.small.copyWith(color: fc.textSoft);
+    return Card(
+      margin: const EdgeInsets.only(bottom: KSpace.lg),
+      child: Padding(
+        padding: const EdgeInsets.all(KSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('student · ${i['reports']} reports', style: FType.bodyStrong.copyWith(color: fc.text)),
+            Text('Reasons: ${(i['reasons'] as List? ?? const []).join(', ')}', style: soft),
+            Text('Nickname: ${i['u']} · photos removed before: ${i['removed_before'] ?? 0}', style: soft),
+            if (i['paused_until'] != null) Text('Already paused.', style: soft),
+            const SizedBox(height: KSpace.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: const ValueKey('user-ignore'),
+                    onPressed: _busy ? null : () => _decide('ignore'),
+                    child: const Text('Ignore'),
+                  ),
+                ),
+                const SizedBox(width: KSpace.md),
+                Expanded(
+                  child: FilledButton(
+                    key: const ValueKey('user-pause'),
+                    style: FhemtColors.mainButton(fc.danger),
+                    onPressed: _busy ? null : () => _decide('pause'),
+                    child: const Text('Pause 14 days'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

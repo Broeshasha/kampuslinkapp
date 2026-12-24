@@ -192,6 +192,8 @@ FakeSocial notesServer() {
       ],
     },
     'admin_report_resolve': <String, dynamic>{'ok': true},
+    'report_user': <String, dynamic>{'ok': true},
+    'admin_user_reports_list': <String, dynamic>{'ok': true, 'users': []},
     'note_begin': (Map<String, dynamic>? p) => <String, dynamic>{
       'ok': true,
       'note': p!['p_note'],
@@ -572,6 +574,21 @@ void main() {
     expect(s.of('report_item').single!['p_reason'], 'name');
     // the other pages are asked only when the student goes there
     expect(media.reads.expand((r) => r).where((i) => (i as Map)['s'] == 'f'), isEmpty);
+  });
+
+  testWidgets('report the student, not the photo: the note stays, the reason goes with the nickname', (t) async {
+    final s = notesServer();
+    await pump(t, s, home: const Scaffold(body: NotesFeedView()));
+    await t.tap(key('note-more'));
+    await t.pumpAndSettle();
+    await t.tap(key('student-report'));
+    await t.pumpAndSettle();
+    expect(key('reason-face'), findsNothing);
+    await t.tap(key('reason-insult'));
+    await t.pumpAndSettle();
+    expect(s.of('report_user').single, {'p_user': 'sara_bac', 'p_reason': 'insult'});
+    expect(s.of('report_item'), isEmpty);
+    expect(key('note-more'), findsWidgets);
   });
 
   testWidgets('switches: no «Suivre» without social_follow or for a guest', (t) async {

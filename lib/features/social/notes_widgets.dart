@@ -308,6 +308,12 @@ Future<bool> showReportOrBlock(BuildContext context, WidgetRef ref, {Note? note,
               onTap: () => Navigator.pop(sheet, 'report'),
             ),
           ListTile(
+            key: const ValueKey('student-report'),
+            leading: Icon(Icons.person_off_outlined, color: fc.danger),
+            title: Text(s.reportStudent(nickname), style: FType.bodyStrong.copyWith(color: fc.danger)),
+            onTap: () => Navigator.pop(sheet, 'student'),
+          ),
+          ListTile(
             key: const ValueKey('note-block'),
             leading: Icon(Icons.block_rounded, color: fc.text),
             title: Text(s.block(nickname), style: FType.bodyStrong.copyWith(color: fc.text)),
@@ -336,6 +342,7 @@ Future<bool> showReportOrBlock(BuildContext context, WidgetRef ref, {Note? note,
           Text(s.whatProblem, style: FType.title.copyWith(color: fc.text)),
           const SizedBox(height: KSpace.sm),
           for (final r in reportReasons)
+            if (act != 'student' || r != 'face')
             ListTile(
               key: ValueKey('reason-$r'),
               title: Text(s.reason(r), style: FType.body.copyWith(color: fc.text)),
@@ -346,6 +353,12 @@ Future<bool> showReportOrBlock(BuildContext context, WidgetRef ref, {Note? note,
     ),
   );
   if (reason == null || !context.mounted) return false;
+  if (act == 'student') {
+    final a = await ref.read(noteActionsProvider).reportStudent(nickname, reason);
+    if (a.ok) unawaited(Analytics.log('social_report'));
+    if (context.mounted) a.ok ? showNoteLine(context, s.reported) : showNoteError(context, a);
+    return false; // nothing leaves the screen; «Bloquer» does that
+  }
   final a = await ref.read(noteActionsProvider).report(deskId == null ? 'note' : 'desk', deskId ?? note!.id, reason);
   if (a.ok) unawaited(Analytics.log('social_report'));
   if (context.mounted) a.ok ? showNoteLine(context, s.reported) : showNoteError(context, a);

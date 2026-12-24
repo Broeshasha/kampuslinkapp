@@ -239,6 +239,8 @@ class NotesStrings {
   // TODO(native-check): "Report or block" / "Report this note" / "Block sara"
   String get more => _t('إبلاغ أو حظر', 'Signaler ou bloquer', 'Report or block');
   String get report => _t('الإبلاغ عن هذا الملخص', 'Signaler cette note', 'Report this note');
+  // TODO(native-check): "Report this student (sara)"
+  String reportStudent(String n) => _t('الإبلاغ عن ${nick(n)}', 'Signaler ${nick(n)}', 'Report ${nick(n)}');
   String block(String n) => _t('حظر ${nick(n)}', 'Bloquer ${nick(n)}', 'Block ${nick(n)}');
   // TODO(native-check): "Block sara? You will not see each other any more."
   String blockAsk(String n) => _t(

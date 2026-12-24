@@ -378,6 +378,9 @@ class NoteActions {
     return a;
   }
 
+  /// The student, not one photo (SQL 208).
+  Future<SocialAnswer> reportStudent(String nickname, String reason) => _call('report_user', {'p_user': nickname, 'p_reason': reason});
+
   Future<SocialAnswer> block(String nickname) async {
     final a = await _call('block_user', {'p_user': nickname});
     if (a.ok) {

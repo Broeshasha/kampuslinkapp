@@ -16,6 +16,7 @@ const hostFallbacks = {
   'channels.kampus-link.com': 'kl-channels.chidafarai06.workers.dev',
   'challenge.kampus-link.com': 'kl-challenge.chidafarai06.workers.dev',
   'push.kampus-link.com': 'kl-push.chidafarai06.workers.dev',
+  'media.kampus-link.com': 'kl-media.chidafarai06.workers.dev',
 };
 
 class HostFallback {

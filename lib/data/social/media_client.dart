@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/auth/auth_controller.dart' show authControllerProvider;
 import '../../core/auth/auth_repository.dart' show authRepositoryProvider;
+import '../../core/net/host_fallback.dart';
 import '../catalog/catalog.dart' show catalogValueProvider;
 import 'photo_prep.dart' show PreparedPhoto;
 
@@ -37,7 +38,8 @@ class PhotoRef {
 typedef MediaPost = Future<(int, Uint8List)> Function(Uri url, Map<String, String> headers, Uint8List body);
 
 Future<(int, Uint8List)> _defaultPost(Uri url, Map<String, String> headers, Uint8List body) async {
-  final r = await http.post(url, headers: headers, body: body).timeout(const Duration(seconds: 40));
+  // sending the same photo twice is safe: same student, same page, same file
+  final r = await HostFallback.send(url, (u) => http.post(u, headers: headers, body: body).timeout(const Duration(seconds: 40)));
   return (r.statusCode, r.bodyBytes);
 }
 
@@ -230,10 +232,11 @@ class MediaClient {
   }
 }
 
-/// app_config.media_url can move the Worker; default = its own address.
+/// app_config.media_url can move the Worker; default = our own domain
+/// (*.workers.dev is often blocked in Algeria), then workers.dev.
 final mediaUrlProvider = Provider<String>((ref) {
   final v = ref.watch(catalogValueProvider.select((c) => c?.config['media_url']));
-  return v is String && v.startsWith('https://') ? v : 'https://kl-media.chidafarai06.workers.dev';
+  return v is String && v.startsWith('https://') ? v : 'https://media.kampus-link.com';
 });
 
 final mediaPostProvider = Provider<MediaPost>((_) => _defaultPost);

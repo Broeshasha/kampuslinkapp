@@ -93,3 +93,11 @@ test('00:10 run: the flames run after the streak close, also when the streak clo
   }
   globalThis.fetch = real;
 });
+
+test('a reported student: one line, a number, no name', async () => {
+  let text = '';
+  const out = await hiddenAlerts({}, async (_e, name) => (name === 'social_alerts_due' ? { alerts: [{ id: 1, kind: 'user', reports: 3 }] } : 1), async (_e, t) => { text = t; return true; });
+  assert.equal(out.sent, true);
+  assert.match(text, /^1 student was reported by 3 others\. Nothing is hidden by itself\. Please check/);
+  assert.doesNotMatch(text, /note|desk/);
+});

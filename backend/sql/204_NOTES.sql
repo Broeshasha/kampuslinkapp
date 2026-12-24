@@ -133,9 +133,9 @@ create table if not exists public.kl_media_deletes (
 );
 create unique index if not exists kl_media_deletes_open on public.kl_media_deletes (file_key) where done_at is null;
 
-create table if not exists public.kl_social_alerts (   -- "a photo was hidden": Telegram text to the founder
+create table if not exists public.kl_social_alerts (   -- "a photo was hidden" / "a student was reported" (208): Telegram text to the founder
   id        bigint generated always as identity primary key,
-  item_kind text not null check (item_kind in ('note', 'desk')),
+  item_kind text not null check (item_kind in ('note', 'desk', 'user')),
   item_id   uuid not null,
   reports   smallint not null,
   at        timestamptz not null default now(),

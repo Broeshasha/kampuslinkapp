@@ -124,10 +124,15 @@ export async function buddyNight(env, rpc) {
 export async function hiddenAlerts(env, rpc, sendFounder) {
   const list = (await rpc(env, 'social_alerts_due', {}))?.alerts || [];
   if (!list.length) return { alerts: 0 };
-  const notes = list.filter((a) => a.kind === 'note').length;
-  const desks = list.length - notes;
+  const count = (kind) => list.filter((a) => a.kind === kind).length;
+  const notes = count('note'), desks = count('desk'), users = count('user');
+  const photos = notes + desks;
   const what = [notes && `${notes} note${notes > 1 ? 's' : ''}`, desks && `${desks} desk photo${desks > 1 ? 's' : ''}`].filter(Boolean).join(' + ');
-  const ok = await sendFounder(env, `${what} hidden after 3 reports. Students cannot see ${list.length > 1 ? 'them' : 'it'} now. Please check: Eagle Eye > Reports\n${REPORTS_URL}`);
+  const lines = [
+    photos && `${what} hidden after 3 reports. Students cannot see ${photos > 1 ? 'them' : 'it'} now.`,
+    users && `${users} student${users > 1 ? 's were' : ' was'} reported by 3 others. Nothing is hidden by itself.`,
+  ].filter(Boolean);
+  const ok = await sendFounder(env, `${lines.join('\n')} Please check: Eagle Eye > Reports\n${REPORTS_URL}`);
   if (ok === null) return { alerts: list.length, skipped: 'no telegram secrets' };
   await rpc(env, 'social_alert_done', { p_ids: list.map((a) => a.id), p_ok: ok === true });
   return { alerts: list.length, sent: ok === true };
