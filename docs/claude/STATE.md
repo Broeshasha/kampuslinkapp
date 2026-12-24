@@ -2,7 +2,10 @@
 Updated: 24 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
-- 24 Dec: POSTING ASSISTANT simplified (PR #12, b4ee6d8, OPEN, 118 tests). Videos: fhemt-video-masters, one new READ-ONLY
+- 24 Dec: PR #12 MERGED (a395bb8, founder asked Claude to merge). Test 1 failed: VIDEO_R2_KEY_ID holds the ACCOUNT ID and
+  VIDEO_R2_SECRET is not a Secret Access Key (founder re-types both); memory key OK. Follow-up PR (pipefail: failures were
+  green; key check) open. POSTING_LIVE not set until the test passes.
+- 24 Dec: POSTING ASSISTANT simplified (PR #12, 118 tests). Videos: fhemt-video-masters, one new READ-ONLY
   key (VIDEO_R2_KEY_ID/SECRET, not in GitHub yet). State: kl-brain-private/social_state/ with the existing BRAIN_R2 key (no
   new bucket, no SQL). Reads the factory's real manifest (109 videos already in R2). New /week, /week 2, test message.
   After the founder merges + adds the key: Claude runs the test message, then sets POSTING_LIVE. #9 then needs a refresh
