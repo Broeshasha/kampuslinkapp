@@ -5,9 +5,13 @@ Updated: 24 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEE
 - 24 Dec: STABILITY HOTFIX on branch hotfix/1.4.1-21 (worktree C:\kampuslink-hotfix, from 27e1c48 = +20, local commits, not
   pushed). NO BUILD until the founder says so. Report + exact steps: docs/claude/HOTFIX_REPORT_24DEC.md. Crash 1 reproduced
   and fixed (weak phone, later opening the same day); crash 2 = "install from Google Play" screen (Kotlin NOT compiled yet).
-  Waiting: founder's Google sign-in (Crashlytics numbers), advisor on ADVISOR_193_195.md (193 = why 76 of 133 had no
-  reminder; 194/195 = default 18:30) and on the kl-push change 69640de (TTL to 23:00, every reminder opens the Daily 5;
-  founder deploys). The hotfix takes 1.4.1+21, so the EAGLE EYE BUILD BECOMES +22 (old notes below still say +21).
+  24 Dec evening, founder + advisor: SQL 196 (check, was 193), 194, 195 RAN (18:30 live); main reason of missing reminders =
+  permission (196 blocked / 112 allowed on +20). Added to +21: A reminder sheet after a win + Home card, B Telegram sheet
+  (lib/data/prompts, lib/features/prompts, SQL 197/198 -> advisor, ADVISOR_197_198.md). kl-push 69640de: OK to deploy, founder
+  runs it; live version to roll back to = b7a9b5bd-57ad-419e-8b0a-196d062cdb45. +21 is built only after a green full suite.
+  Merge nothing until +21 is in production. SOCIAL: go for all phases (side session, HANDOVER_SOCIAL.md), SQL from 200.
+  +22 Eagle Eye: also show prompt_totals (shown / accepted / refused).
+  The hotfix takes 1.4.1+21, so the EAGLE EYE BUILD BECOMES +22 (old notes below still say +21).
 - 24 Dec: POSTING ASSISTANT ON. PR #12 + #13 merged, keys OK, TEST video + caption sent to Telegram, POSTING_LIVE = true.
   All 109 videos are still "not ready": founder sends /ready after the native check. Never posts by itself. #9 conflicts, refresh it.
 - 24 Dec: POSTING ASSISTANT simplified (PR #12, 118 tests). Videos: fhemt-video-masters, one new READ-ONLY

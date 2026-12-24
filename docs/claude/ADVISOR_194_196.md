@@ -1,31 +1,33 @@
-# For the advisor: SQL 193, 194, 195 (24 Dec 2026)
+# For the advisor: SQL 196, 194, 195 (24 Dec 2026)
+
+**All three RAN on production on 24 Dec** (195: ALL 4 PASSED). The check was first called 193; that number was already used, so it is 196 now.
 
 Nothing here has run on production. Tested on a throw-away local Postgres.
 
 | File | What it does | Changes data? |
 |---|---|---|
-| 193 CHECK | Counts why students who joined on 21 Dec have no reminder row on 22 Dec | No, one SELECT |
+| 196 CHECK | Counts why students who joined on 21 Dec have no reminder row on 22 Dec | No, one SELECT |
 | 194 RUN | Default daily reminder time becomes 18:30 (one key in `app_config.notif_v2`) | Yes, one setting |
 | 195 TEST | Checks 194 | No |
 | 194 ROLLBACK | Back to 19:30 (school days) / 17:30 (free days) | Yes, one setting |
 
-**Why 193.** `notif_plan_inputs` (153) only looks at students who have a phone token with `notif_perm` not false. Every
+**Why 196.** `notif_plan_inputs` (153) only looks at students who have a phone token with `notif_perm` not false. Every
 student it looks at gets a row (planned, or skipped with a reason). So "no row" can only mean: no token, notifications not
-allowed, or the token came after the plan. 193 counts each. Totals only: no id, no name, no token.
+allowed, or the token came after the plan. 196 counts each. Totals only: no id, no name, no token.
 
 **194 details.** The founder asked for 18:30 for students who never chose a time. A chosen time and the learned time still
 win. Ramadan stays 22:00. Quiet times are not touched, and 195 checks that 18:30 is allowed on 7 normal days. Students are
 spread over 18:30 to 18:39, as today. On free days this moves the default one hour later (17:30 to 18:30).
 
-**Local results.** 193: 8 made-up students, one or more per reason, all in the right group, run in a read-only session.
+**Local results.** 196: 8 made-up students, one or more per reason, all in the right group, run in a read-only session.
 194: 195 fails before it, passes after it, 194 twice is the same, the rollback works (195 fails again), 194 again passes.
 
-**Order for the founder after your OK.** 193 first (send the table back). Then 194, then 195 (expected: `195 TEST: ALL 4 PASSED`).
+**Order for the founder after your OK.** 196 first (send the table back). Then 194, then 195 (expected: `195 TEST: ALL 4 PASSED`).
 
-## 193_CHECK_NO_REMINDER_ROW.sql
+## 196_CHECK_NO_REMINDER_ROW.sql
 
 ```sql
--- 193_CHECK_NO_REMINDER_ROW.sql - READ ONLY (one SELECT, changes nothing).
+-- 196_CHECK_NO_REMINDER_ROW.sql - READ ONLY (one SELECT, changes nothing).
 -- Question: why did 76 of the 133 students who joined on 21 Dec get NO row in kl_notif_sends on 22 Dec?
 -- The planner (153 notif_plan_inputs) only looks at students with a phone token whose notif_perm is not false, and it
 -- writes a row (planned or skipped + reason) for every student it looks at. So "no row" = no usable token that day.

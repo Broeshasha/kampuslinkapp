@@ -1,13 +1,38 @@
 # Hotfix report, 24 Dec 2026 (for the founder and the advisor)
 
 Branch `hotfix/1.4.1-21`, made from the exact +20 production code. Nothing from Eagle Eye is in it.
-**No app was built. Nothing was deployed. No SQL was run.**
+**No app was built. kl-push is not deployed.** On 24 Dec the founder ran SQL 196 (the check, first called 193), 194 and 195
+(ALL 4 PASSED): the default reminder time 18:30 is live.
 
 ## Not known yet
 - **Crashlytics and Play Console numbers.** Both need the founder's Google sign-in. The order below is my estimate from
   reading the code, not measured users.
-- **Why 76 of 133 students had no reminder.** SQL 193 will answer it (advisor first).
 - **Nothing was tested on a phone or emulator**, because that needs a build. The Android part (point 2) was read, not compiled.
+
+## Why so many students get no reminder: answered (SQL 196, production, 24 Dec)
+| Joined | Got a reminder | Notifications blocked | No phone token |
+|---|---|---|---|
+| 21 Dec | 46 | 71 | 4 |
+| 22 Dec | 39 | 92 | 7 |
+
+All phones on +20: 196 blocked, 112 allowed. So the main reason is the permission, not crash 1. Additions A and B below answer it.
+
+## Addition A: asking at a happy moment
+- After the first Daily 5 (any score), later only after a win (Daily 5 with 4/5 or more, a streak milestone, a Night Battle top 3):
+  "Tu veux un rappel demain à 18:30 ?" [Oui] [Plus tard]. Only "Oui" opens Android's popup. Never at app start.
+- The time shown is the student's own study time if there is one (22:00 in Ramadan). "Oui" also saves it.
+- At most every 3 days and 5 times in all (my choice, no limit was given).
+- When Android refuses to show its popup again: a small Home card "Active les rappels" that opens the phone's page for Fhemt.
+  Every 3 days, 5 times in all, gone when notifications are allowed. Android never says this clearly. The app knows it from a
+  "no" that comes back at once, or from two refusals. So a student who refused before +21 sees the card after one more "Oui".
+- Every app start sends the real permission to the server once.
+- Totals per day (shown / accepted / refused), no student id: SQL 197, `prompt_totals`. The Eagle Eye page shows them in +22.
+
+## Addition B: Telegram
+- "Rejoins la chaîne Fhemt sur Telegram" [Rejoindre] [Plus tard], only after a win. Never on the first day, 3 times in a lifetime,
+  14 days apart, never after "Rejoindre", never the same day as a notification sheet, never two sheets in one session.
+- The link and the switch are on the server: `telegram_url`, `telegram_prompt_on`. Without SQL 197 the sheet never shows.
+- **Check once:** the link must open a *channel* where only the admin can post, not a group (users are minors: no chat).
 
 ## What was fixed
 
@@ -39,8 +64,8 @@ non-fatal list too.
 ## Crash 1 and the missing reminders
 The test shows when crash 1 happens: a **weak phone** (the first sync waits 2 s), on a **later opening the same day**. On the
 first opening of the day another check wakes the server connection earlier, and the error does not happen. So crash 1 is
-probably **not** the main reason why new students had no reminder. More likely: notifications not allowed yet. The app
-only asks for that when a student picks a study time, joins a channel, sends a challenge or taps "Remind me". SQL 193 will confirm or not.
+**not** the main reason why new students had no reminder: it is the permission (numbers above). Until now the app only asked
+when a student picked a study time, joined a channel, sent a challenge or tapped "Remind me".
 
 ## Notifications
 - High priority: already on for study reminders.
@@ -62,13 +87,15 @@ Source: https://support.google.com/googleplay/android-developer/answer/10183279
 - Video loading and pre-download have no time limit. Brain session page: errors after leaving the page (now logged, non-fatal).
 
 ## Steps
-1. **Founder:** sign in to Firebase in the Browser pane, so Claude can read the crash numbers.
-2. **Advisor:** review `ADVISOR_193_195.md` and the kl-push change (commit 69640de).
-3. **Founder:** run 193, send the table back. Then 194, then 195.
-4. **Founder:** deploy kl-push (Claude gives the command after the advisor's OK).
+1. **Founder:** send screenshots of Crashlytics (issues list) and Play Console > Android vitals.
+2. **Advisor:** review `ADVISOR_197_198.md`. **Founder:** then run 197, then 198 (ALL 10 PASSED).
+3. **Founder:** deploy kl-push (advisor said OK). Live version before it, for an exact rollback:
+   `b7a9b5bd-57ad-419e-8b0a-196d062cdb45`.
+4. Check once that the Telegram link opens a channel, not a group.
 5. **Founder:** native check of the Arabic and French text of the new screen (`GetFromPlayActivity.kt`).
 6. **Founder says "build":** Claude builds `1.4.1+21` with the same settings as +20. Eagle Eye then becomes +22.
 7. Play Console > Testing > Internal testing > Create new release > upload > Save > Review > Start rollout.
 8. Phone test: update over +20, open the app twice the same day, open in airplane mode, answer the Daily 5 offline then go
-   online, tap a reminder with the app closed, guest to Google.
+   online, tap a reminder with the app closed, guest to Google. New: finish a Daily 5 with notifications off (reminder sheet), refuse
+   twice (Home card), and on another day finish one with 4/5 or more (Telegram sheet).
 9. If all is OK: the same release > Promote to Production, start at 20 %, look at Crashlytics for one day, then 100 %.
