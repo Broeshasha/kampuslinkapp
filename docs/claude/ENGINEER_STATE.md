@@ -3,6 +3,10 @@
 The previous file of this name was missing from the repo. The newest older copy is `Downloads\engineer state.txt`
 (14 Nov). This file restarts it.
 
+## 24 Dec 2026: stability hotfix (see STATE.md and HOTFIX_REPORT_24DEC.md)
+- Branch hotfix/1.4.1-21 from +20. Fixed: start-up push crash, incomplete shared copy, slow Firebase, closed pages, full
+  storage, dead Back buttons, links, channel feed stutter. Phone test: step 8 of the report. Not built, not deployed.
+
 ## Now: PHASE 1 (PHASE1_PROMPT.txt), Step 1 AUDIT - report written, waiting for the founder
 - Report: docs/claude/STATUS_PHASE1.md. Read-only SQL for the founder: docs/claude/AUDIT_PHASE1.sql.
 - Nothing changed in app / database / Cloudflare.
