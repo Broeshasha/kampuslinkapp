@@ -2,19 +2,20 @@
 Updated: 24 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
-- 24 Dec: STABILITY HOTFIX on branch hotfix/1.4.1-21 (worktree C:\kampuslink-hotfix, from 27e1c48 = +20), PUSHED at 8b37eff,
-  full suite 1513 pass + 1 old known fail. READY TO BUILD, but NO BUILD until the founder says so.
-  SQL 197 + 198 RAN on production 24 Dec (ready, ALL 10 PASSED). kl-push 69640de still NOT deployed (live b7a9b5bd).
-  Social: all 3 phases coded on `feat/social-phase1` (C:\kampuslink-social, local only, flags OFF), SQL 200-209 not run;
-  legal draft = kampus-site PR 8. Latest update: LEAD_UPDATE_24DEC_EVENING.md. Report + exact steps: docs/claude/HOTFIX_REPORT_24DEC.md. Crash 1 reproduced
-  and fixed (weak phone, later opening the same day); crash 2 = "install from Google Play" screen (Kotlin NOT compiled yet).
-  24 Dec evening, founder + advisor: SQL 196 (check, was 193), 194, 195 RAN (18:30 live); main reason of missing reminders =
-  permission (196 blocked / 112 allowed on +20). Added to +21: A reminder sheet after a win + Home card, B Telegram sheet
-  (lib/data/prompts, lib/features/prompts, SQL 197/198 -> advisor, ADVISOR_197_198.md). kl-push 69640de: OK to deploy, founder
-  runs it; live version to roll back to = b7a9b5bd-57ad-419e-8b0a-196d062cdb45. +21 is built only after a green full suite.
-  Merge nothing until +21 is in production. SOCIAL: go for all phases (side session, HANDOVER_SOCIAL.md), SQL from 200.
-  +22 Eagle Eye: also show prompt_totals (shown / accepted / refused).
-  The hotfix takes 1.4.1+21, so the EAGLE EYE BUILD BECOMES +22 (old notes below still say +21).
+- 24 Dec 22:52: **1.4.1+21 BUILT** (hotfix, 88bb98e on hotfix/1.4.1-21, PUSHED): build/releases/kampuslink-1.4.1+21.aab, 92,190,113
+  bytes, upload key SHA1 AF:0A...59:86 OK, versionCode 21, 3 ABIs, no secret inside, same flags as +20. NOT uploaded yet.
+  NEXT (founder): RELEASE_1.4.1_21.md = Internal testing, 5-minute phone test, production 20 %, 100 % after one quiet day.
+  Crash 2 (install from Google Play screen) compiles; it was never seen on a real device, follow it in Crashlytics.
+  Arabic release notes need a native check before production. Merge nothing to main until +21 is in production.
+- 24 Dec 21:21: **kl-push DEPLOYED** (69640de), live d9b62ef2-48e7-427b-bced-5886de8f2080, before b7a9b5bd-57ad-419e-8b0a-196d062cdb45.
+  Rollback only to that exact ID. Its test "broadcast mirror" fails between :00 and :14 of a real hour (test flaw, to fix).
+- SQL 196, 194, 195, 197, 198 RAN on production (198 ALL 10 PASSED). Details: HOTFIX_REPORT_24DEC.md.
+- SOCIAL = the NEXT build, **+22**, on top of the hotfix (Eagle Eye waits: +23 or later; also show prompt_totals there).
+  Worktree C:\kampuslink-social, feat/social-phase1, flags OFF. SQL to the advisor phase by phase: 200-203, then 204-205
+  (+208-209), then 206-207. Photos open for everyone, in the existing private bucket kl-live-private under social/ (checked:
+  no public address). Claude deploys kl-push (social) + kl-media after their SQL; the founder types the kl-media secret.
+  Before the switches go ON: legal kampus-site PR 8, Play Data safety, his written OKs for the 2 deletions. Two deletions stay OFF.
+- MARKETING: own session + worktree (daily drafts, LinkedIn, SEO, MARKETING_STATE.md). Telegram is a CHANNEL (app_config.telegram_url).
 - 24 Dec: POSTING ASSISTANT ON. PR #12 + #13 merged, keys OK, TEST video + caption sent to Telegram, POSTING_LIVE = true.
   All 109 videos are still "not ready": founder sends /ready after the native check. Never posts by itself. #9 conflicts, refresh it.
 - 24 Dec: POSTING ASSISTANT simplified (PR #12, 118 tests). Videos: fhemt-video-masters, one new READ-ONLY

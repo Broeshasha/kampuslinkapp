@@ -6,6 +6,8 @@ The previous file of this name was missing from the repo. The newest older copy 
 ## 24 Dec 2026: stability hotfix (see STATE.md and HOTFIX_REPORT_24DEC.md)
 - Branch hotfix/1.4.1-21 from +20. Fixed: start-up push crash, incomplete shared copy, slow Firebase, closed pages, full
   storage, dead Back buttons, links, channel feed stutter. Phone test: step 8 of the report. Not built, not deployed.
+- Evening: added the reminder sheet after a win + Home card and the Telegram sheet (SQL 197/198 ran). 1.4.1+21 BUILT 22:52
+  (88bb98e), kl-push deployed 21:21. Phone test and Play steps: RELEASE_1.4.1_21.md. Not uploaded yet.
 
 ## Now: PHASE 1 (PHASE1_PROMPT.txt), Step 1 AUDIT - report written, waiting for the founder
 - Report: docs/claude/STATUS_PHASE1.md. Read-only SQL for the founder: docs/claude/AUDIT_PHASE1.sql.

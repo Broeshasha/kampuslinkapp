@@ -100,3 +100,8 @@ Source: https://support.google.com/googleplay/android-developer/answer/10183279
    online, tap a reminder with the app closed, guest to Google. New: finish a Daily 5 with notifications off (reminder sheet), refuse
    twice (Home card), and on another day finish one with 4/5 or more (Telegram sheet).
 9. If all is OK: the same release > Promote to Production, start at 20 %, look at Crashlytics for one day, then 100 %.
+
+## Built (24 Dec 22:52)
+- 1.4.1+21 = 88bb98e. File: build/releases/kampuslink-1.4.1+21.aab. Signature, version code and contents checked.
+- kl-push live = d9b62ef2-48e7-427b-bced-5886de8f2080 (before: b7a9b5bd-57ad-419e-8b0a-196d062cdb45).
+- Steps for the founder: RELEASE_1.4.1_21.md.
