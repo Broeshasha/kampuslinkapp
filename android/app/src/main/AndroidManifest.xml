@@ -44,6 +44,11 @@
                 <data android:scheme="https" android:host="kampus-link.com" android:pathPrefix="/c/"/>
             </intent-filter>
         </activity>
+        <!-- Incomplete shared copy of the app (no libflutter.so): "install Fhemt from Google Play" instead of a crash. -->
+        <activity
+            android:name=".GetFromPlayActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

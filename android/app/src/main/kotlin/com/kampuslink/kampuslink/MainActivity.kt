@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.PowerManager
 import android.os.StatFs
 import android.provider.Settings
@@ -14,6 +15,41 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    // Incomplete copy of the app (shared APK without libflutter.so): Flutter cannot start. A healthy install never
+    // reaches the catch. Any other error is thrown again, so real bugs still reach Crashlytics.
+    private var incompleteInstall = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        try {
+            super.onCreate(savedInstanceState)
+        } catch (e: Throwable) {
+            if (!isMissingNativeCode(e)) throw e
+            incompleteInstall = true
+            startActivity(Intent(this, GetFromPlayActivity::class.java))
+            finish() // finished inside onCreate: Android goes straight to onDestroy
+        }
+    }
+
+    override fun onDestroy() {
+        try {
+            super.onDestroy()
+        } catch (e: Throwable) {
+            if (!incompleteInstall) throw e // the Flutter view was never made
+        }
+    }
+
+    private fun isMissingNativeCode(error: Throwable): Boolean {
+        var e: Throwable? = error
+        var depth = 0
+        while (e != null && depth++ < 10) {
+            if (e is UnsatisfiedLinkError) return true
+            val m = e.message ?: ""
+            if (m.contains("libflutter.so") || m.contains("libapp.so")) return true
+            e = e.cause
+        }
+        return false
+    }
+
     // Reminders (Night Battle / Daily 5): is the app "battery optimised" (Doze / budget phones may hold its alarms
     // and pushes)? Read-only check + opens the app's own settings page (Battery -> Unrestricted, Auto-start on
     // some brands). No REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission: nothing to declare in Play Console.
