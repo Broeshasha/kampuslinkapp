@@ -8,7 +8,7 @@ import '../../core/analytics/analytics.dart';
 import '../../core/config/phase2_flags.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/logging/logger.dart';
-import '../../data/catalog/catalog.dart' show catalogValueProvider;
+import '../../data/catalog/catalog.dart' show catalogProvider;
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
@@ -69,8 +69,10 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     final lang = Localizations.localeOf(context).languageCode;
     // opened by a notification: the student's stream may still be loading
     // (else a Maths student would get the Science questions)
-    for (var i = 0; i < 30 && ref.read(catalogValueProvider)?.me == null; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+    if (ref.read(catalogProvider).isLoading) {
+      try {
+        await ref.read(catalogProvider.future).timeout(const Duration(seconds: 3));
+      } catch (_) {} // unknown: the default set, as before
       if (!mounted) return null;
     }
     return _loadToday(lang);

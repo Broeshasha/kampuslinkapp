@@ -15,11 +15,20 @@ import 'package:kampuslink/data/channels/channels_repository.dart';
 import 'package:kampuslink/data/core_loop/core_loop_repository.dart';
 import 'package:kampuslink/data/core_loop/daily5_progress.dart';
 import 'package:kampuslink/data/core_loop/streak_info.dart';
+import 'package:kampuslink/data/db/app_database.dart' show LessonRow;
+import 'package:kampuslink/data/learning/learning_providers.dart';
+import 'package:kampuslink/data/learning/progress_repository.dart';
+import 'package:kampuslink/data/learning/quiz_repository.dart';
+import 'package:kampuslink/data/lessons/lesson_providers.dart';
+import 'package:kampuslink/data/lessons/lesson_repository.dart';
+import 'package:kampuslink/data/providers.dart' show progressRepositoryProvider;
 import 'package:kampuslink/data/sync/sync_controller.dart';
 import 'package:kampuslink/features/channels/channels_pages.dart';
 import 'package:kampuslink/features/daily5/daily5_page.dart';
+import 'package:kampuslink/features/lesson/lesson_reader_page.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:kampuslink/ui/fhemt/core/core_loop.dart';
+import 'package:kampuslink/ui/states.dart' show ErrorView;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Stability hotfix (24 Dec 2026): pages closed while loading, a phone whose
@@ -37,14 +46,18 @@ class _Sink implements CrashSink {
 class _Repo implements CoreLoopRepository {
   var broken = true;
   var answersSaved = 0, doneSaved = 0;
+  final streams = <String>[];
 
   @override
   String algiersDay() => '2026-12-24';
   @override
-  Future<List<GameQuestion>?> loadDaily5(String stream, String lang) async => [
-    for (var i = 0; i < 5; i++)
-      GameQuestion(question: 'Q$i', options: const ['a', 'b'], correct: 0, questionId: i + 1),
-  ];
+  Future<List<GameQuestion>?> loadDaily5(String stream, String lang) async {
+    streams.add(stream);
+    return [
+      for (var i = 0; i < 5; i++)
+        GameQuestion(question: 'Q$i', options: const ['a', 'b'], correct: 0, questionId: i + 1),
+    ];
+  }
   @override
   Future<void> recordAnswers(
     List<GameQuestion> questions,
@@ -61,6 +74,36 @@ class _Repo implements CoreLoopRepository {
     doneSaved++;
   }
 
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// The catalog as it arrives: nothing at a cold start, then the student's.
+class _Cat extends CatalogController {
+  _Cat(this.loading);
+  final Future<Catalog?> loading;
+  @override
+  Future<Catalog?> build() => loading;
+}
+
+class _Lessons implements LessonRepository {
+  var asked = 0;
+  @override
+  Future<LessonRow?> lesson(int id) async {
+    asked++;
+    throw StateError('database is locked');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Progress implements ProgressRepository {
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Quiz implements QuizRepository {
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -130,7 +173,7 @@ void main() {
       _app(const Daily5Page(), [
         sharedPrefsProvider.overrideWithValue(prefs),
         isOnlineProvider.overrideWithValue(true),
-        catalogValueProvider.overrideWithValue(const Catalog(me: {'bac_stream': 'm'})),
+        catalogProvider.overrideWith(() => _Cat(Future.value(const Catalog(me: {'bac_stream': 'm'})))),
         coreLoopRepositoryProvider.overrideWithValue(repo),
         syncControllerProvider.overrideWith(_Sync.new),
         streakProvider.overrideWith(_Streak.new),
@@ -150,6 +193,52 @@ void main() {
     expect((repo.answersSaved, repo.doneSaved), (1, 1));
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 30));
+  });
+
+  testWidgets('Daily 5 opened by a reminder before the stream is known: waits, never the wrong stream', (t) async {
+    final repo = _Repo();
+    final loading = Completer<Catalog?>();
+    await t.pumpWidget(
+      _app(const Daily5Page(), [
+        sharedPrefsProvider.overrideWithValue(prefs),
+        isOnlineProvider.overrideWithValue(true),
+        catalogProvider.overrideWith(() => _Cat(loading.future)),
+        coreLoopRepositoryProvider.overrideWithValue(repo),
+        syncControllerProvider.overrideWith(_Sync.new),
+        streakProvider.overrideWith(_Streak.new),
+      ]),
+    );
+    await t.pump(const Duration(milliseconds: 500));
+    expect(repo.streams, isEmpty);
+    loading.complete(const Catalog(me: {'bac_stream': 'm'}));
+    await t.pump(const Duration(milliseconds: 200));
+    await t.pump(const Duration(milliseconds: 200));
+    expect(repo.streams, ['m']);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 30));
+  });
+
+  testWidgets('a lesson the phone cannot read: Try again, never an endless spinner', (t) async {
+    final lessons = _Lessons();
+    await t.pumpWidget(
+      _app(const LessonReaderPage(moduleId: 1, lessonId: 1), [
+        sharedPrefsProvider.overrideWithValue(prefs),
+        isOnlineProvider.overrideWithValue(true),
+        lessonRepositoryProvider.overrideWithValue(lessons),
+        progressRepositoryProvider.overrideWithValue(_Progress()),
+        quizRepositoryProvider.overrideWithValue(_Quiz()),
+      ]),
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect(t.takeException(), isNull);
+    expect(find.byType(ErrorView), findsOneWidget);
+    expect(sink.errors.single.fatal, isFalse);
+    t.widget<ErrorView>(find.byType(ErrorView)).onRetry!();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect(lessons.asked, 2);
+    await t.pumpWidget(const SizedBox());
   });
 
   test('automatic sync: a phone error is logged, never thrown', () async {
