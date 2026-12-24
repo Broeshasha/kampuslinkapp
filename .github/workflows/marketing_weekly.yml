@@ -11,10 +11,8 @@ on:
     - cron: '0 6 * * 1'   # Monday 07:00 Algiers
     - cron: '0 10 * * 1'  # 11:00 retry (only if no pack yet)
     - cron: '0 14 * * 1'  # 15:00 last retry: "pack delayed" if the quota is still used up
-    # Monday decision answers (Option B, agreed with God mode): collect the founder's button presses (~20 s each)
-    - cron: '30 17 * * 1' # Monday 18:30
-    - cron: '0 8 * * 2'   # Tuesday 09:00
-    - cron: '0 18 * * 2'  # Tuesday 19:00 (presses older than 24 h are dropped by Telegram)
+    # Monday decision answers: read by the "Daily posting assistant" workflow (the ONLY reader of the bot's updates,
+    # tools/marketing/bot_updates.py), daily at 09:00 and 23:30. This workflow never reads updates.
   workflow_dispatch:
     inputs:
       dry_run:
@@ -61,7 +59,6 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}  # the 3 journey functions are service_role only
           JOURNEY_KEY: ${{ secrets.JOURNEY_KEY }}
-          ANSWERS: ${{ contains(fromJSON('["30 17 * * 1","0 8 * * 2","0 18 * * 2"]'), github.event.schedule) }}
           FINAL: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '0 14 * * 1' }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
           DRY: ${{ inputs.dry_run }}
@@ -69,7 +66,6 @@ jobs:
           REBUILD: ${{ inputs.rebuild }}
         run: |
           set -eu
-          if [ "$ANSWERS" = "true" ]; then python3 tools/marketing/agent.py --collect-answers; exit 0; fi
           flags=""
           [ "$FINAL" = "true" ] && flags="$flags --final"
           [ "$MANUAL" = "true" ] && flags="$flags --manual"

@@ -25,6 +25,20 @@ posts the social texts by hand.
 | `chart.py` | "Building Fhemt - Week N" chart (SVG; PNG with Pillow). |
 | `decisions.py` | Monday decision questions with Telegram buttons; answer polling (`--collect-answers`). |
 
+
+## Daily posting assistant (22 Dec)
+
+`posting.py` + `.github/workflows/daily_posting.yml`. It sends the founder a ready video 30 min before 13:00 / 18:30 /
+21:00 (Algiers) on Telegram, with ✅ Posted · ⏭ Skip · 🔁 Another one buttons. It **never posts anywhere**.
+- Its videos and `social/manifest.json` come from the private bucket `fhemt-video-masters` (read-only key).
+- Its state is `social_state/state.json` in the private bucket `kl-brain-private` (the existing BRAIN_R2 key; the client
+  refuses any object outside `social_state/`).
+- `/week` (or `/week 2`) sends the next 7 days in one go.
+- `r2.py` is a stdlib S3 SigV4 client. Its signature is tested against AWS's published example.
+- `bot_updates.py` is the ONLY reader of the bot's updates. It handles posting buttons, `/ready` `/hold` `/status` `/week`, and
+  the Monday decision answers, which the weekly job no longer reads.
+- The founder's guide, the secrets and the manifest format are in `docs/marketing/POSTING_ASSISTANT.md`.
+
 ## Run it locally (no secrets needed)
 ```
 python -m unittest discover -s tools/marketing -p "test_*.py"

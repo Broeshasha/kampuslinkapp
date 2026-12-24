@@ -107,5 +107,87 @@
   },
   "ai_wait_seconds_max": 60,
   "ai_timeout_seconds": 90,
-  "journey_start": "2026-12-21"
+  "journey_start": "2026-12-21",
+  "posting": {
+    "_note": "Daily posting assistant (posting.py). Times are Algiers. Lanes come from the video manifest.",
+    "masters_bucket": "fhemt-video-masters",
+    "manifest_key": "social/manifest.json",
+    "state_bucket": "kl-brain-private",
+    "state_prefix": "social_state/",
+    "state_key": "social_state/state.json",
+    "week_days": 7,
+    "week_two_a_day": [
+      "1300",
+      "1830"
+    ],
+    "slots": [
+      {
+        "time": "13:00",
+        "code": "1300",
+        "lane": "quick_guess"
+      },
+      {
+        "time": "18:30",
+        "code": "1830",
+        "lane": "toon"
+      },
+      {
+        "time": "21:00",
+        "code": "2100",
+        "lane": "comedy"
+      }
+    ],
+    "post_line": "Post at {time} on TikTok, Instagram Reels, YouTube Shorts, Facebook. Pick a trending sound inside the app when posting.",
+    "extra_hashtags": [
+      "#bac2027",
+      "#باك_2027",
+      "#بكالوريا",
+      "#فهمت",
+      "#الجزائر"
+    ],
+    "max_extra_hashtags": 3,
+    "hashtag_source": "fixed list (Gemini Search grounding is off: its free-tier terms for gemini-2.5-flash could not be confirmed, 22 Dec)",
+    "calendar": [
+      "A1",
+      "B1",
+      "D1",
+      "A2",
+      "C1",
+      "D2",
+      "A10",
+      "E1",
+      "B2",
+      "F1",
+      "A3",
+      "B3",
+      "D3",
+      "A5",
+      "C2",
+      "B4",
+      "D4",
+      "A6",
+      "E2",
+      "C3",
+      "A4",
+      "B5",
+      "D5",
+      "A7",
+      "C4",
+      "B6",
+      "D6",
+      "A8",
+      "E3",
+      "F2",
+      "A9",
+      "B7",
+      "D7",
+      "A11",
+      "C5",
+      "B8",
+      "D8",
+      "A12",
+      "C6",
+      "F3"
+    ]
+  }
 }
