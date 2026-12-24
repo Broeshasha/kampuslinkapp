@@ -20,7 +20,10 @@ class R2Error(Exception):
 
 
 class Bucket:
-    def __init__(self, account: str, key_id: str, secret: str, bucket: str, opener=urllib.request.urlopen, now=None):
+    def __init__(self, account: str, key_id: str, secret: str, bucket: str, opener=urllib.request.urlopen, now=None,
+                 read_only: bool = False, prefix: str = ''):
+        """read_only: put() always refuses. prefix: only objects under it can be read or written (a shared bucket)."""
+        self.read_only, self.prefix = read_only, prefix
         self.account, self.key_id, self.secret, self.bucket = account.strip(), key_id.strip(), secret.strip(), bucket
         self.host = f'{self.account}.r2.cloudflarestorage.com'
         self.opener = opener
@@ -49,6 +52,8 @@ class Bucket:
         return headers
 
     def _path(self, key: str) -> str:
+        if not key.startswith(self.prefix) or '..' in key:
+            raise R2Error('R2: object outside the allowed folder')
         return '/' + urllib.parse.quote(self.bucket) + '/' + urllib.parse.quote(key, safe='/-_.~')
 
     def get(self, key: str) -> bytes | None:
@@ -66,6 +71,8 @@ class Bucket:
             raise R2Error(f'R2 read failed ({type(e).__name__})') from None
 
     def put(self, key: str, data: bytes, content_type: str = 'application/json') -> None:
+        if self.read_only:
+            raise R2Error('R2: this bucket is read only for the assistant')
         path = self._path(key)
         h = self._sign('PUT', path, hashlib.sha256(data).hexdigest(), {'content-type': content_type})
         req = urllib.request.Request(f'https://{self.host}{path}', data=data, headers=h, method='PUT')

@@ -112,8 +112,14 @@
     "_note": "Daily posting assistant (posting.py). Times are Algiers. Lanes come from the video manifest.",
     "masters_bucket": "fhemt-video-masters",
     "manifest_key": "social/manifest.json",
-    "state_bucket": "fhemt-social-state",
-    "state_key": "social/state.json",
+    "state_bucket": "kl-brain-private",
+    "state_prefix": "social_state/",
+    "state_key": "social_state/state.json",
+    "week_days": 7,
+    "week_two_a_day": [
+      "1300",
+      "1830"
+    ],
     "slots": [
       {
         "time": "13:00",

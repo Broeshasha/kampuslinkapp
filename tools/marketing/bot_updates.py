@@ -9,7 +9,7 @@ Checked 22 Dec: no code in kampuslinkapp sets a webhook; kl-push and the channel
 Routes (only updates from FOUNDER_CHAT_ID; everything else is acknowledged and ignored):
   callback data "gdq:..."  -> Monday decision answers (decisions.py, God mode decision log)
   callback data "pv:..."   -> daily posting buttons (posting.py)
-  a message "/command ..." -> posting commands (/ready, /hold, /status)
+  a message "/command ..." -> posting commands (/ready, /hold, /status, /week)
 A handler returns DONE (acknowledged), RETRY (kept in Telegram's queue, the next run tries again; reading stops
 there so the order is kept) or IGNORE. A route with no handler in this run (its secrets are missing) = RETRY.
 """

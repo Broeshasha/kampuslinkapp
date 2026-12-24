@@ -68,12 +68,12 @@ class Bot:
 def make(pages=(), at='2026-12-22T12:30', state=None, man=None, god=None):
     masters = Store({'social/manifest.json': json.dumps(man or manifest()).encode(),
                      **{f'social/{v["id"]}.mp4': b'MP4' for v in (man or manifest())['videos']}})
-    sb = Store({} if state is None else {'social/state.json': json.dumps(state).encode()})
+    sb = Store({} if state is None else {'social_state/state.json': json.dumps(state).encode()})
     bot = Bot(pages)
     videos = []
     asst = P.Assistant(CFG, bot, masters, sb, god=god,
                        video_sender=lambda b, data, name, cap: videos.append((name, data)) or {'ok': True},
-                       now=lambda: dt.datetime.fromisoformat(at).replace(tzinfo=A))
+                       now=lambda: dt.datetime.fromisoformat(at).replace(tzinfo=A), sleep=lambda s: None)
     return asst, bot, masters, sb, videos
 
 
@@ -87,7 +87,7 @@ def say(uid, text, who=42):
 
 
 def state_of(sb):
-    return json.loads(sb.files['social/state.json'].decode())
+    return json.loads(sb.files['social_state/state.json'].decode())
 
 
 class Picking(unittest.TestCase):
@@ -217,7 +217,7 @@ class Commands(unittest.TestCase):
     def run_cmd(self, text, state=None):
         asst, bot, _, sb, _ = make([{'ok': True, 'result': [say(1, text)]}], at='2026-12-22T15:00', state=state)
         asst.run()
-        return bot.sent()[0]['text'], (state_of(sb) if 'social/state.json' in sb.files else None)
+        return bot.sent()[0]['text'], (state_of(sb) if 'social_state/state.json' in sb.files else None)
 
     def test_status(self):
         reply, _ = self.run_cmd('/status')
@@ -240,6 +240,140 @@ class Commands(unittest.TestCase):
         P.apply_command('/ready all', man, st, CFG)
         self.assertNotIn('T-A1', st['ready'])  # posted already
         self.assertEqual(len(st['ready']), 7)
+
+
+def factory(n=30):
+    """The video factory's real format (schema fhemt-social-1), made-up content."""
+    lanes = ('quick_guess', 'toon', 'comedy')
+    return {'schema': 'fhemt-social-1', 'videos': [
+        {'id': f'T-Z{i}' if i % 3 == 1 else f'Q-{i:02d}', 'lane': lanes[i % 3], 'file': f'social/q/{i}.mp4',
+         'caption_ar': f'TEST CAPTION {i}', 'hashtags_base': ['#فهمت', '#test'], 'needs_native_check': True,
+         'ready': True, 'posted_at': None} for i in range(n)]}
+
+
+def make_factory(pages=(), man=None, state=None, at='2026-12-24T15:00'):
+    man = man or factory()
+    asst, bot, masters, sb, vids = make(pages, at=at, state=state)
+    masters.files = {'social/manifest.json': json.dumps(man).encode(), **{v['file']: b'MP4' for v in man['videos']}}
+    return asst, bot, masters, sb, vids
+
+
+class Factory(unittest.TestCase):
+    def test_factory_names_are_understood(self):
+        v = P.videos(factory())[1]
+        self.assertEqual((v['key'], v['caption'], v['script']), ('social/q/1.mp4', 'TEST CAPTION 1', 'Z1'))
+        self.assertIn('#test', P.hashtags(v, CFG))
+
+    def test_ready_all_leaves_held_videos_out(self):
+        man = factory(6)
+        for v in man['videos']:
+            v['ready'] = False
+        man['videos'][0]['hold'] = 'history'
+        st = P.new_state()
+        reply = P.apply_command('/ready all', man, st, CFG)
+        self.assertNotIn('Q-00', st['ready'])
+        self.assertIn('on hold in the video list: Q-00', reply)
+        P.apply_command('/ready Q-00', man, st, CFG)  # the founder can still decide it by name
+        self.assertTrue(st['ready']['Q-00'])
+
+
+class Week(unittest.TestCase):
+    def test_three_a_day_for_seven_days_each_with_its_caption(self):
+        asst, bot, masters, sb, vids = make_factory([{'ok': True, 'result': [say(1, '/week')]}])
+        log = asst.run(collect_only=True)
+        self.assertEqual((len(vids), log['week']), (21, 21))
+        self.assertEqual(len({n for n, _ in vids}), 21)
+        self.assertTrue(vids[0][0].startswith('2026-12-25_1300_'))
+        self.assertTrue(vids[-1][0].startswith('2026-12-31_2100_'))
+        self.assertEqual(sum(b['text'].startswith('TEST CAPTION') for b in bot.sent()), 21)
+        self.assertEqual(masters.puts, [])
+        line = P.public_line(log)
+        self.assertIn('weekly batch 21', line)
+        self.assertNotIn('Q-', line)
+
+    def test_two_a_day(self):
+        asst, _, _, _, vids = make_factory([{'ok': True, 'result': [say(1, '/week 2')]}])
+        asst.run(collect_only=True)
+        self.assertEqual({n.split('_')[1] for n, _ in vids}, {'1300', '1830'})
+        self.assertEqual(len(vids), 14)
+
+    def test_daily_slot_is_quiet_on_planned_days_and_never_repeats(self):
+        asst, _, _, sb, vids = make_factory()
+        asst.run(week=True)
+        a2, _, _, _, v2 = make_factory(state=state_of(sb), at='2026-12-25T12:30')
+        a2.run()
+        self.assertEqual(v2, [])
+        a3, _, _, _, v3 = make_factory(state=state_of(sb), at='2027-01-01T12:30')
+        a3.run()
+        self.assertEqual(len(v3), 1)
+        self.assertNotIn(v3[0][0][:-4], {n.split('_')[2][:-4] for n, _ in vids})
+
+    def test_a_batch_that_stops_halfway_is_finished_without_repeats(self):
+        asst, _, _, sb, vids = make_factory([{'ok': True, 'result': [say(1, '/week')]}])
+        ok = asst.video_sender
+        asst.video_sender = lambda *a: ok(*a) if len(vids) < 5 else {'ok': False, 'error': 'TimeoutError'}
+        log = asst.run(collect_only=True)
+        self.assertEqual(log['updates']['retry'], 1)  # the command stays in Telegram's queue
+        a2, _, _, _, v2 = make_factory([{'ok': True, 'result': [say(1, '/week')]}], state=state_of(sb))
+        a2.run(collect_only=True)
+        self.assertEqual((len(vids), len(v2)), (5, 16))
+        self.assertFalse({n for n, _ in vids} & {n for n, _ in v2})
+
+    def answered(self, act):
+        asst, _, _, sb, _ = make_factory()
+        asst.run(week=True)
+        a2, bot, _, sb2, _ = make_factory([{'ok': True, 'result': [press(1, f'pv:w:{act}:2026-12-25')]}], state=state_of(sb))
+        a2.run(collect_only=True)
+        return state_of(sb2), bot
+
+    def test_all_scheduled_marks_them_posted_and_the_next_week_follows(self):
+        st, _ = self.answered('ok')
+        self.assertEqual((len(st['posted']), st['batch']), (21, None))
+        plan = P.week_plan(factory(60), st, CFG, dt.date(2026, 12, 26))
+        self.assertEqual(plan[0]['day'], '2027-01-01')
+        self.assertFalse({i['id'] for i in plan} & set(st['posted']))
+
+    def test_cancel_puts_them_back(self):
+        st, _ = self.answered('no')
+        self.assertEqual((st['posted'], st['planned'], st['batch']), ({}, {}, None))
+
+    def test_open_batch_is_not_sent_twice(self):
+        asst, _, _, sb, _ = make_factory()
+        asst.run(week=True)
+        a2, bot, _, _, v2 = make_factory(state=state_of(sb))
+        a2.run(week=True)
+        self.assertEqual(v2, [])
+        self.assertIn('still open', bot.sent()[0]['text'])
+
+    def test_only_ready_videos_and_it_says_when_short(self):
+        man = factory(6)
+        man['videos'][0]['ready'] = False
+        asst, bot, _, _, vids = make_factory(man=man)
+        asst.run(week=True)
+        self.assertEqual(len(vids), 5)
+        self.assertIn('Only 5 of 21', bot.sent()[0]['text'])
+
+    def test_rate_limit_waits_once(self):
+        asst, _, _, _, vids = make_factory(man=factory(1))
+        waits, ok, first = [], asst.video_sender, [1]
+        asst.sleep = waits.append
+        asst.video_sender = lambda *a: {'ok': False, 'code': 429} if first and not first.pop() == 0 else ok(*a)
+        asst.run(week=True)
+        self.assertIn(35, waits)
+        self.assertEqual(len(vids), 1)
+
+
+class TestSend(unittest.TestCase):
+    def test_marks_nothing(self):
+        man = factory()
+        for v in man['videos']:
+            v['ready'] = False
+        asst, bot, masters, sb, vids = make_factory(man=man)
+        asst.test_send()
+        self.assertTrue(vids[0][0].startswith('TEST_'))
+        self.assertEqual(state_of(sb), P.new_state())
+        self.assertIn('TEST OK', bot.sent()[-1]['text'])
+        self.assertEqual(masters.puts, [])
 
 
 class SharedReader(unittest.TestCase):
@@ -304,6 +438,22 @@ class R2Client(unittest.TestCase):
         h = b._sign('GET', '/test.txt', r2.EMPTY_SHA, {'range': 'bytes=0-9'})
         self.assertTrue(h['authorization'].endswith(
             'Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41'))
+
+    def test_masters_can_never_be_written_and_state_stays_in_its_folder(self):
+        def never(*a, **k):
+            raise AssertionError('no request may leave')
+        ro = r2.Bucket('a', 'k', 's', 'fhemt-video-masters', opener=never, read_only=True, prefix='social/')
+        with self.assertRaises(r2.R2Error):
+            ro.put('social/x.mp4', b'')
+        with self.assertRaises(r2.R2Error):
+            ro.get('masters/x.mp4')
+        sb = r2.Bucket('a', 'k', 's', 'kl-brain-private', opener=never, prefix='social_state/')
+        for key in ('brain/events/x', 'social_state/../brain/x'):
+            with self.assertRaises(r2.R2Error):
+                sb.put(key, b'')
+            with self.assertRaises(r2.R2Error):
+                sb.get(key)
+        self.assertTrue(CFG['state_key'].startswith(CFG['state_prefix']))
 
     def test_404_is_none_and_errors_hide_names_and_keys(self):
         def opener(code):

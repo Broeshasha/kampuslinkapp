@@ -30,6 +30,7 @@ A posted video is never sent again.
 - `/ready all`: every video not posted yet is ready (after the native check)
 - `/ready T-A1 T-B2`: only these
 - `/hold T-B2`: take a video out of the queue
+- `/week` or `/week 2`: the next 7 days in one go (see below)
 
 When fewer than 7 ready videos are left in total, you get **"Video stock low: N left"** (once a day).
 
@@ -53,70 +54,63 @@ Gemini with Google Search grounding was checked on 22 Dec and is **not used**:
 
 So the fixed list is used. Change it in `tools/marketing/config.json` > `posting` > `extra_hashtags`.
 
-## Why two R2 keys (and a second, small bucket)
+## Where things live (one new key only)
 
-The assistant must **remember** things: what was offered today, what you marked posted, what you set ready or on
-hold. That is the "state" (`social/state.json`). Remembering means **writing**.
+| What | Where | Key |
+| --- | --- | --- |
+| Videos + `social/manifest.json` | existing private bucket `fhemt-video-masters` | **the one new key**, Object Read only: `VIDEO_R2_KEY_ID` / `VIDEO_R2_SECRET` |
+| Memory (posted, ready, weekly plan) | existing private bucket `kl-brain-private`, folder `social_state/` | already in GitHub: `BRAIN_R2_ACCESS_KEY_ID` / `BRAIN_R2_SECRET` |
 
-R2 keys can be limited to a bucket, but not to a folder inside a bucket. Only short-lived "temporary credentials"
-can be limited to a folder, and those need a stronger parent key plus extra code.
+- **No existing key fits the videos.** The brain key was made for `kl-brain-private` only. `CLOUDFLARE_API_TOKEN` can write
+  to several buckets, so it could probably also change or delete masters: the assistant never gets it.
+- **Why the brain bucket for the memory:** it is private, its key already writes there every night, no SQL is needed, and
+  Supabase stays light. The brain job only reads `brain/events/`, and the 60-day clean-up rule covers only `brain/events/`,
+  so neither touches `social_state/`.
+- **Limit to know:** R2 keys are per bucket, not per folder. Our code refuses anything outside `social_state/`, and refuses
+  every write to the masters (both tested), but the brain key itself could reach the rest of the brain bucket.
 
-If the state lived in `fhemt-video-masters`, its key would need Read & Write on the WHOLE masters bucket. A bug or a
-leaked key could then delete or replace the masters.
-
-So the safe design is:
-- `fhemt-video-masters`: key **VIDEO_R2_...** = **Object Read only**. The assistant can never change a master.
-- A new tiny bucket `fhemt-social-state`: key **STATE_R2_...** = **Object Read & Write**, on that bucket only. It
-  holds one small JSON file.
-
-## Your steps (slow, click by click)
+## Your steps
 
 Never paste a key in a chat. You type keys only into GitHub's secret boxes.
 
-### Step 1. Make the small state bucket
-1. https://dash.cloudflare.com > log in > left menu **R2 Object Storage**.
-2. **Create bucket**. Name: `fhemt-social-state` (exactly). Location: Automatic. Storage class: Standard. **Create bucket**.
-3. Do NOT turn on public access, the r2.dev subdomain or a custom domain. It stays private.
+### Step 1. Merge
+https://github.com/Broeshasha/kampuslinkapp/pull/12 > green **Merge pull request** > **Confirm merge**.
 
-### Step 2. Key 1: read only, masters bucket only
-1. Back on the **R2 Object Storage** overview, on the right: **Manage API tokens** (it may be under **{ } API**).
+### Step 2. The one new key (read only)
+1. https://dash.cloudflare.com > left menu **R2 Object Storage** > **Manage API tokens** (it may be under **{ } API**).
 2. **Create API token** (if asked, choose an **Account** token).
 3. Token name: `fhemt-posting-masters-read`.
 4. Permissions: **Object Read only**.
 5. **Apply to specific buckets only** > pick `fhemt-video-masters`.
-6. TTL: **Forever** or 1 year (your choice; if it expires, the assistant sends one failure line a day).
-7. **Create API Token**. Keep the page open. It shows the **Access Key ID** and the **Secret Access Key** only once.
-8. In a second browser tab: https://github.com/Broeshasha/kampuslinkapp/settings/secrets/actions > **New repository secret**.
-   - Name `VIDEO_R2_KEY_ID`, Secret = the Access Key ID > **Add secret**.
-   - **New repository secret** again: Name `VIDEO_R2_SECRET`, Secret = the Secret Access Key > **Add secret**.
-9. Close the Cloudflare page.
+6. TTL: **Forever**. Then **Create API Token**. Keep the page open: the 2 values are shown only once.
+7. In a second tab: https://github.com/Broeshasha/kampuslinkapp/settings/secrets/actions > **New repository secret**:
+   - Name `VIDEO_R2_KEY_ID`, Secret = the **Access Key ID** > **Add secret**.
+   - Again: Name `VIDEO_R2_SECRET`, Secret = the **Secret Access Key** > **Add secret**.
+8. Close the Cloudflare page.
 
-### Step 3. Key 2: read & write, state bucket only
-Same as Step 2, but:
-- Token name: `fhemt-posting-state-rw`
-- Permissions: **Object Read & Write**
-- Bucket: `fhemt-social-state` only
-- GitHub secret names: `STATE_R2_KEY_ID` and `STATE_R2_SECRET`
+### Step 3. Test message
+https://github.com/Broeshasha/kampuslinkapp/actions/workflows/daily_posting.yml > **Run workflow** > choose
+**test message** > green **Run workflow**. Telegram sends one video marked TEST, its caption, then "TEST OK".
+Nothing is marked as posted. A red run = tell Claude.
 
-(`CLOUDFLARE_ACCOUNT_ID`, `TELEGRAM_BOT_TOKEN` and `FOUNDER_CHAT_ID` are already in GitHub. Nothing to add for them.)
+### Step 4. Switch on
+Repo variable `POSTING_LIVE` = `true` (Settings > Secrets and variables > Actions > Variables). To stop: `false`.
 
-### Step 4. The video manifest
-The video factory must write `social/manifest.json` (format below) into `fhemt-video-masters`, next to the videos.
-Until it exists, a run says "the video manifest is not in the private bucket yet" and sends nothing.
+### Step 5. Approve videos (after the native check)
+In the bot chat: `/ready all`, or `/ready Q-01 T-A1` for some only. Every video starts as **not ready**.
+`/ready all` leaves out the videos marked "hold" in the list (2 history questions); you can still approve them by name.
 
-### Step 5. Try it without sending anything (dry run)
-1. https://github.com/Broeshasha/kampuslinkapp/actions > left list **Daily posting assistant** > **Run workflow**.
-2. Leave **Dry run** ticked > green **Run workflow**.
-3. Open the run. The last line says, for example, "DRY RUN, nothing sent or saved. posting: no slot due ...".
-   A red run = tell Claude.
+## The weekly batch
 
-### Step 6. Native check, then switch it on (only when you decide)
-1. In the bot chat: `/status`, then `/ready all` (or `/ready <ids>`) for the videos whose captions passed the
-   native check. The bot answers at the next run (09:00, 12:30, 18:00, 20:30 or 23:30).
-2. https://github.com/Broeshasha/kampuslinkapp/settings/variables/actions > **New repository variable**:
-   Name `POSTING_LIVE`, Value `true` > **Add variable**.
-3. From then on, the 12:30, 18:00 and 20:30 runs send videos.
-   Stop: change `POSTING_LIVE` to `false` (or delete it).
+- `/week`: the next 7 days, 3 videos a day (21). `/week 2`: 2 a day (14: quick_guess and toon).
+- For each video: the video with its day, time and id, then the caption + hashtags alone, ready to copy.
+- Schedule them in TikTok, Meta Business Suite and YouTube Studio, then press:
+  - ✅ **All scheduled**: they never come back. The next `/week` starts after the last planned day.
+  - ↩️ **Cancel the batch**: they all go back in the queue.
+- The daily messages stay off for the planned days, so nothing is posted twice.
+- **Do not want to wait** for the next reading time? Use **Run workflow** (Step 3 link) > **weekly batch**, or
+  **read my buttons and commands now**.
+- If a run stops halfway, `/week` again sends only the missing ones.
 
 ## GitHub minutes
 
@@ -130,33 +124,10 @@ the whole repo), this assistant uses about 150 of them.
 The bigger cost would be the repo's other scheduled jobs. Check them before switching. kl-push starts some jobs
 again and again until they pass.
 
-## The manifest format (contract for the video factory)
+## The manifest format (written by the video factory)
 
-`social/manifest.json` in `fhemt-video-masters`, UTF-8 JSON. The factory writes it; the assistant only reads it.
-
-```json
-{
-  "version": 1,
-  "calendar": ["A1", "B1", "D1"],
-  "videos": [
-    {
-      "id": "T-A1",
-      "script": "A1",
-      "lane": "comedy",
-      "key": "social/T-A1.mp4",
-      "caption": "Darija caption, already native-checked",
-      "hashtags": ["#فهمت", "#Spark"],
-      "ready": false,
-      "posted_at": null
-    }
-  ]
-}
-```
-
-- **id**: letters, digits, `-` or `_`, at most 40 characters.
-- **lane**: `quick_guess`, `toon` or `comedy`.
-- **key**: the video's object name in the bucket. It must be an MP4 under 50 MB (Telegram's limit for a bot upload;
-  the current videos are 1-8 MB).
-- **calendar** is optional. Without it, the script bible's 30-day order in `config.json` is used.
-- **ready** and **posted_at** in the manifest are starting values only. Your `/ready`, `/hold` and ✅ Posted are
-  kept in the state file and win.
+`social/manifest.json` in `fhemt-video-masters` (schema `fhemt-social-1`; uploaded 22 Dec with 109 videos). The assistant
+only reads it. Fields used: `id`, `lane` (`quick_guess`, `toon`, `comedy`), `file`, `caption_ar`, `hashtags_base`, `ready`,
+`posted_at`, `hold`. The older names `key`, `caption`, `hashtags`, `script`, `calendar` also work.
+- Each MP4 must be under 50 MB (Telegram's limit for a bot).
+- Your `/ready`, `/hold` and ✅ are kept in the memory file and win over the manifest.
