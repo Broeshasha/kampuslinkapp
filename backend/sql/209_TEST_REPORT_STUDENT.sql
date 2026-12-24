@@ -9,13 +9,13 @@ begin
     where nullif(p.username, '') is not null and not p.is_admin
       and not exists (select 1 from public.kl_user_reports q where p.id in (q.reported, q.reporter))
       and not exists (select 1 from public.kl_notes q where q.owner = p.id)
-      and not exists (select 1 from public.kl_desk_snaps q where q.owner = p.id)
       and not exists (select 1 from public.kl_social_standing q where q.user_id = p.id)
       and not exists (select 1 from public.blocked_users q where p.id in (q.blocker_id, q.blocked_id)) order by p.id limit 5) z;
   if coalesce(cardinality(s), 0) < 5 then raise exception 'REPORT STUDENT TEST: needs 5 free students'; end if;
   select id into adm from public.profiles where is_admin order by id limit 1;
   if adm is null then raise exception 'REPORT STUDENT TEST: needs one admin account'; end if;
   update public.profiles set created_at = now() - interval '30 days' where id = any(s);
+  insert into public.kl_social_terms (user_id, version) select x, public._terms_version() from unnest(s) x on conflict do nothing;
   execute $f$create function pg_temp.act(p uuid) returns void language plpgsql as
     'begin perform set_config(''request.jwt.claims'', json_build_object(''sub'', p, ''role'', ''authenticated'')::text, true);
            perform set_config(''request.jwt.claim.sub'', p::text, true); end'$f$;

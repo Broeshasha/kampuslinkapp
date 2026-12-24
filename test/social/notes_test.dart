@@ -19,6 +19,7 @@ import 'package:kampuslink/data/social/buddy.dart' show socialNowProvider;
 import 'package:kampuslink/data/social/media_client.dart';
 import 'package:kampuslink/data/social/note_draft.dart';
 import 'package:kampuslink/data/social/notes.dart';
+import 'package:kampuslink/data/social/post_rules.dart';
 import 'package:kampuslink/data/social/photo_prep.dart';
 import 'package:kampuslink/data/social/social_api.dart';
 import 'package:kampuslink/features/social/founder_reports_page.dart';
@@ -194,6 +195,8 @@ FakeSocial notesServer() {
     },
     'admin_report_resolve': <String, dynamic>{'ok': true},
     'report_user': <String, dynamic>{'ok': true},
+    'social_terms': <String, dynamic>{'ok': true, 'version': 3, 'accepted': false},
+    'social_terms_accept': <String, dynamic>{'ok': true, 'version': 3, 'accepted': true},
     'admin_user_reports_list': <String, dynamic>{'ok': true, 'users': []},
     'note_begin': (Map<String, dynamic>? p) => <String, dynamic>{
       'ok': true,
@@ -577,22 +580,64 @@ void main() {
     expect(media.reads.expand((r) => r).where((i) => (i as Map)['s'] == 'f'), isEmpty);
   });
 
-  testWidgets('the rules come before the first photo, once per account; no = back, camera never started', (t) async {
-    for (final lang in ['ar', 'fr', 'en']) {
-      await prefs.clear();
-      final home = const PostRulesGate(child: Text('CAMERA'));
-      await pump(t, notesServer(), home: home, lang: lang, size: const Size(320, 568), scale: 1.5);
-      expect(find.text('CAMERA'), findsNothing);
-      await t.scrollUntilVisible(key('rules-yes'), 200, scrollable: find.byType(Scrollable).first);
+  group('rules before the first photo', () {
+    const home = PostRulesGate(child: Text('CAMERA'));
+
+    testWidgets('once, in 3 languages, small phone; the server writes the yes down', (t) async {
+      for (final lang in ['ar', 'fr', 'en']) {
+        await prefs.clear();
+        final s = notesServer();
+        await pump(t, s, home: home, lang: lang, size: const Size(320, 568), scale: 1.5);
+        expect(find.text('CAMERA'), findsNothing);
+        await t.scrollUntilVisible(key('rules-yes'), 200, scrollable: find.byType(Scrollable).first);
+        await t.pumpAndSettle();
+        await t.tap(key('rules-yes'));
+        await t.pumpAndSettle();
+        expect(s.of('social_terms_accept').single, {'p_version': 3});
+        expect(find.text('CAMERA'), findsOneWidget);
+        final again = notesServer();
+        await pump(t, again, home: home, lang: lang);
+        expect(find.text('CAMERA'), findsOneWidget);
+        expect(again.of('social_terms'), isEmpty);
+      }
+    });
+
+    testWidgets('accepted on another phone = no page', (t) async {
+      final s = notesServer()..answers['social_terms'] = <String, dynamic>{'ok': true, 'version': 3, 'accepted': true};
+      await pump(t, s, home: home);
+      expect(find.text('CAMERA'), findsOneWidget);
+      expect(s.of('social_terms_accept'), isEmpty);
+    });
+
+    testWidgets('offline: a clear line, no camera, and it works later', (t) async {
+      final s = notesServer()..online = false;
+      await pump(t, s, home: home);
+      await t.tap(key('rules-yes'));
       await t.pumpAndSettle();
+      expect(find.text('CAMERA'), findsNothing);
+      expect(key('rules-error'), findsOneWidget);
+      s.online = true;
       await t.tap(key('rules-yes'));
       await t.pumpAndSettle();
       expect(find.text('CAMERA'), findsOneWidget);
-      expect(prefs.getKeys().where((k) => k.startsWith('social_rules_v1:') && k.length > 16), hasLength(1));
-    }
-    final router = File('lib/app/router.dart').readAsStringSync();
-    expect(RegExp(r'PostRulesGate\(child: (Note|Desk)CameraPage\(\)\)').allMatches(router), hasLength(2));
-    expect(RegExp(r'(Note|Desk)CameraPage\(\)').allMatches(router), hasLength(2));
+    });
+
+    test('the server says "terms": the page comes back', () async {
+      await prefs.setBool(postRulesKey('u1'), true);
+      final s = notesServer()..answers['note_set_public'] = <String, dynamic>{'ok': false, 'error': 'terms'};
+      final c = ProviderContainer(overrides: overrides(s));
+      addTearDown(c.dispose);
+      expect(c.read(postRulesProvider), isTrue);
+      final a = await c.read(noteActionsProvider).setPublic(Note.fromJson(noteJson(1)), true);
+      expect(a.error, 'terms');
+      expect(c.read(postRulesProvider), isFalse);
+    });
+
+    test('both cameras are behind the page, everywhere in the router', () {
+      final router = File('lib/app/router.dart').readAsStringSync();
+      expect(RegExp(r'PostRulesGate\(child: (Note|Desk)CameraPage\(\)\)').allMatches(router), hasLength(2));
+      expect(RegExp(r'(Note|Desk)CameraPage\(\)').allMatches(router), hasLength(2));
+    });
   });
 
   testWidgets('report the student, not the photo: the note stays, the reason goes with the nickname', (t) async {

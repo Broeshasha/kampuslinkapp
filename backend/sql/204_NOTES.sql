@@ -2,11 +2,12 @@
 -- Run AFTER 200 and 202.
 --
 -- What it does (only NEW things; no DROP, no row deleted, no function that is live today changed):
---   1) app_config: social_file_delete = false (nothing is ever deleted from Cloudflare until the founder says so in writing).
+--   1) app_config: social.terms_version = 1; social_file_delete = false (nothing is ever deleted from Cloudflare until the founder says so in writing).
 --   2) New tables (RLS on, no policy: students reach them only through functions): kl_notes, kl_note_pages, kl_follows,
---      kl_reactions, kl_reports, kl_social_standing, kl_media_bans, kl_media_deletes, kl_social_alerts.
+--      kl_reactions, kl_reports, kl_social_standing, kl_media_bans, kl_media_deletes, kl_social_alerts, kl_social_terms (who accepted
+--      which version of the rules, and when).
 --   3) Student functions: note_begin, note_publish, note_set_public, note_delete, feed_notes, notes_home, notes_folders,
---      notes_folder, note_open, profile_public, follow_user, react_item, report_item, block_user.
+--      notes_folder, note_open, profile_public, follow_user, react_item, report_item, block_user, social_terms, social_terms_accept.
 --      They never answer an id of a student or a file key, only usernames (public nicknames) and note ids.
 --   4) Admin functions (is_admin() only): admin_reports_list, admin_report_resolve.
 --   5) Server functions (service_role only, for the kl-media and kl-push Workers): media_claim, media_stored, media_read,
@@ -16,10 +17,14 @@
 -- Limits in the database: 1-10 pages, 200 notes per student, 10 public notes a day, public only for accounts of 3 days or
 -- more with a username (no guest), 3 reports = hidden, 2 removed by the admin = public posting paused 14 days, a removed
 -- photo (SHA-256) is refused for everyone.
+-- No first photo without the accepted rules: note_begin (private too), "make public" and desk_begin (206) answer "terms" until the student
+-- accepted the current version. Raising social.terms_version asks everyone again before the next photo.
+-- Photo files: the EXISTING private bucket kl-live-private, only under social/notes/ and social/desk/ (rules on the columns; the Worker
+-- kl-media checks it again). The same bucket holds the Night Battle answers under live/.
 -- A private note is readable by its owner only. No exception, not even the admin.
 -- STOPS (changes nothing) if something it needs is missing. Safe to run twice.
 -- Test: 205_TEST_NOTES.sql. Rollback: 204_ROLLBACK_NOTES.sql (only if the advisor asks).
--- Expected result (last select): tables = 9 | student_functions = 14 | admin_functions = 2 | server_functions = 7 |
+-- Expected result (last select): tables = 10 | student_functions = 16 | admin_functions = 2 | server_functions = 7 |
 --                                file_delete_off = true | ready = true
 
 begin;
@@ -44,7 +49,8 @@ begin
   end if;
 end $chk$;
 
-insert into public.app_config (key, value) values ('social_file_delete', 'false'::jsonb) on conflict (key) do nothing;
+insert into public.app_config (key, value) values ('social_file_delete', 'false'::jsonb), ('social.terms_version', '1'::jsonb)
+on conflict (key) do nothing;
 
 -- 2) tables
 create table if not exists public.kl_notes (
@@ -70,7 +76,7 @@ create table if not exists public.kl_note_pages (
   id         uuid primary key default gen_random_uuid(),        -- also the upload id: works once
   note_id    uuid not null references public.kl_notes(id) on delete cascade,
   position   smallint not null check (position between 1 and 10),
-  file_key   text not null unique,
+  file_key   text not null unique check (file_key ~ '^social/notes/[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$'),
   width      smallint not null check (width between 1 and 1280),
   height     smallint not null check (height between 1 and 1280),
   state      text not null default 'new' check (state in ('new', 'claimed', 'stored')),
@@ -126,7 +132,7 @@ create table if not exists public.kl_media_bans (      -- no student in it: only
 
 create table if not exists public.kl_media_deletes (
   id        bigint generated always as identity primary key,
-  file_key  text not null,                            -- emptied to 'done' after the file is gone
+  file_key  text not null check (file_key = 'done' or file_key ~ '^social/(notes|desk)/[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$'),   -- 'done' = the file is gone
   reason    text not null check (reason in ('deleted', 'removed', 'draft', 'account', 'expired')),
   queued_at timestamptz not null default now(),
   done_at   timestamptz
@@ -143,11 +149,18 @@ create table if not exists public.kl_social_alerts (   -- "a photo was hidden" /
   sent_at   timestamptz
 );
 
+create table if not exists public.kl_social_terms (    -- one row per student and version of the rules: proof of the yes
+  user_id     uuid not null references public.profiles(id) on delete cascade,
+  version     int not null check (version between 1 and 1000),
+  accepted_at timestamptz not null default now(),
+  primary key (user_id, version)
+);
+
 do $rls$
 declare t text;
 begin
   foreach t in array array['kl_notes', 'kl_note_pages', 'kl_follows', 'kl_reactions', 'kl_reports', 'kl_social_standing',
-                           'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts'] loop
+                           'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated', t);
   end loop;
@@ -169,6 +182,40 @@ returns text language sql stable security definer set search_path = public as $f
               when p.created_at > now() - interval '3 days' then 'new_account'
               when exists (select 1 from public.kl_social_standing s where s.user_id = p_user and s.paused_until > now()) then 'paused' end
     from public.profiles p where p.id = p_user
+$f$;
+
+create or replace function public._terms_version()
+returns int language sql stable security definer set search_path = public as $f$
+  select coalesce((select case when jsonb_typeof(value) = 'number' then (value #>> '{}')::numeric::int end
+                     from public.app_config where key = 'social.terms_version'), 1)
+$f$;
+
+create or replace function public._terms_ok(p_user uuid)
+returns boolean language sql stable security definer set search_path = public as $f$
+  select exists (select 1 from public.kl_social_terms where user_id = p_user and version >= public._terms_version())
+$f$;
+
+create or replace function public.social_terms()
+returns jsonb language plpgsql stable security definer set search_path = public as $f$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then return jsonb_build_object('ok', false, 'error', 'signed_out'); end if;
+  if not (public._social_on('social_notes', uid) or public._social_on('social_desk', uid)) then return jsonb_build_object('ok', false, 'error', 'off'); end if;
+  return jsonb_build_object('ok', true, 'version', public._terms_version(), 'accepted', public._terms_ok(uid));
+end
+$f$;
+
+create or replace function public.social_terms_accept(p_version int)
+returns jsonb language plpgsql security definer set search_path = public as $f$
+-- only the current version: a page opened before a change cannot say yes to the new rules
+declare uid uuid := auth.uid();
+begin
+  if uid is null then return jsonb_build_object('ok', false, 'error', 'signed_out'); end if;
+  if not (public._social_on('social_notes', uid) or public._social_on('social_desk', uid)) then return jsonb_build_object('ok', false, 'error', 'off'); end if;
+  if p_version is distinct from public._terms_version() then return jsonb_build_object('ok', false, 'error', 'old_version'); end if;
+  insert into public.kl_social_terms (user_id, version) values (uid, p_version) on conflict (user_id, version) do nothing;
+  return jsonb_build_object('ok', true, 'version', p_version, 'accepted', true);
+end
 $f$;
 
 create or replace function public._note_public_today(p_user uuid)
@@ -243,6 +290,7 @@ begin
   if n.id is not null then
     if n.owner <> uid or n.state <> 'draft' or n.pages <> c then return jsonb_build_object('ok', false, 'error', 'bad_id'); end if;
   else
+    if not public._terms_ok(uid) then return jsonb_build_object('ok', false, 'error', 'terms'); end if;
     if p_public then
       e := case when not coalesce(p_checked, false) then 'not_checked' else public._public_problem(uid) end;
       if e is null and public._note_public_today(uid) >= 10 then e := 'daily_limit'; end if;
@@ -257,7 +305,7 @@ begin
     values (p_note, uid, p_subject, v_ch, p_chapter_no, p_public, coalesce(p_checked, false), c);
     for i in 1..c loop
       insert into public.kl_note_pages (note_id, position, file_key, width, height)
-      values (p_note, i, 'notes/' || uid || '/' || gen_random_uuid() || '.jpg',
+      values (p_note, i, 'social/notes/' || uid || '/' || gen_random_uuid() || '.jpg',
               (p_pages -> (i - 1) ->> 0)::numeric::int, (p_pages -> (i - 1) ->> 1)::numeric::int);
     end loop;
   end if;
@@ -301,7 +349,7 @@ begin
   if n.is_public = p_public then return jsonb_build_object('ok', true, 'public', p_public); end if;
   if n.state = 'hidden' then return jsonb_build_object('ok', false, 'error', 'hidden'); end if;   -- under review: no change
   if p_public then
-    e := case when not n.checked then 'not_checked' else public._public_problem(uid) end;
+    e := case when not public._terms_ok(uid) then 'terms' when not n.checked then 'not_checked' else public._public_problem(uid) end;
     if e is null and n.public_at is null and public._note_public_today(uid) >= 10 then e := 'daily_limit'; end if;
     if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
   end if;
@@ -785,13 +833,14 @@ begin
   foreach f in array array['_note_visible(uuid, uuid, boolean, text)', '_public_problem(uuid)', '_note_public_today(uuid)', '_note_gate()',
       '_social_uid(text)', '_profile_open(uuid, uuid)', '_note_card(public.kl_notes, uuid)', '_note_files_out(uuid, text)',
       '_item_owner(uuid, text, uuid)', '_item_hide(text, uuid)', '_report_items()', '_item_remove(text, uuid)', '_item_restore(text, uuid)',
-      '_social_due_reactions(timestamptz, text)', '_social_due_followers(timestamptz)', '_follow_on_block()', '_note_page_gone()'] loop
+      '_social_due_reactions(timestamptz, text)', '_social_due_followers(timestamptz)', '_follow_on_block()', '_note_page_gone()', '_terms_version()',
+      '_terms_ok(uuid)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
   end loop;
   foreach f in array array['note_begin(uuid, text, boolean, jsonb, text, int, boolean)', 'note_publish(uuid)', 'note_set_public(uuid, boolean)',
       'note_delete(uuid)', 'feed_notes(text, text, jsonb)', 'notes_home()', 'notes_folders(text)', 'notes_folder(text, text, text)',
       'note_open(uuid)', 'profile_public(text)', 'follow_user(text, boolean)', 'react_item(text, uuid, text)',
-      'report_item(text, uuid, text)', 'block_user(text)', 'admin_reports_list()', 'admin_report_resolve(text, uuid, text)'] loop
+      'report_item(text, uuid, text)', 'block_user(text)', 'social_terms()', 'social_terms_accept(int)', 'admin_reports_list()', 'admin_report_resolve(text, uuid, text)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon';
     execute 'grant execute on function public.' || f || ' to authenticated';
   end loop;
@@ -807,14 +856,14 @@ commit;
 with f as (select p.proname, p.oid from pg_proc p where p.pronamespace = 'public'::regnamespace)
 select
   (select count(*) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relrowsecurity and c.relname in ('kl_notes', 'kl_note_pages',
-     'kl_follows', 'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts')) as tables,
+     'kl_follows', 'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms')) as tables,
   (select count(*) from f where proname in ('note_begin', 'note_publish', 'note_set_public', 'note_delete', 'feed_notes', 'notes_home', 'notes_folders',
-     'notes_folder', 'note_open', 'profile_public', 'follow_user', 'react_item', 'report_item', 'block_user')
+     'notes_folder', 'note_open', 'profile_public', 'follow_user', 'react_item', 'report_item', 'block_user', 'social_terms', 'social_terms_accept')
      and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')) as student_functions,
   (select count(*) from f where proname in ('admin_reports_list', 'admin_report_resolve') and not has_function_privilege('anon', oid, 'execute')) as admin_functions,
   (select count(*) from f where proname in ('media_claim', 'media_stored', 'media_read', 'media_delete_due', 'media_deleted', 'social_alerts_due',
      'social_alert_done') and has_function_privilege('service_role', oid, 'execute') and not has_function_privilege('authenticated', oid, 'execute')) as server_functions,
   (select value = 'false'::jsonb from public.app_config where key = 'social_file_delete') as file_delete_off,
   not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('kl_notes', 'kl_note_pages', 'kl_follows',
-     'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts')
+     'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms')
      and (has_table_privilege('authenticated', c.oid, 'select') or has_table_privilege('anon', c.oid, 'select'))) as ready;

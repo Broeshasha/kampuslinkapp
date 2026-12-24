@@ -2,12 +2,14 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { pack, thumbKey, deleteFiles, MAX_PHOTO } from '../worker.js';
+import { readFileSync, readdirSync } from 'node:fs';
 import { checkJpeg } from '../jpeg.js';
+import { okKey, store } from '../store.js';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const PAGE = '22222222-2222-4222-8222-222222222222';
 const NOTE = '33333333-3333-4333-8333-333333333333';
-const KEY = `notes/${ME}/44444444-4444-4444-8444-444444444444.jpg`;
+const KEY = `social/notes/${ME}/44444444-4444-4444-8444-444444444444.jpg`;
 
 /** a tiny JPEG shell: SOI, optional segment, SOF0 with the size, SOS, filler, EOI */
 export function jpeg(w, h, { seg = null, n = 300 } = {}) {
@@ -115,9 +117,9 @@ test('nightly delete: nothing while the switch is off; else both files, then rep
   assert.equal(files.size, 2);
   let n = 0;
   answers.media_delete_due = () => (n++ ? { on: true, files: [] } : { on: true, files: [{ id: 9, key: KEY }, { id: 10, key: '../evil' }] });
-  assert.equal(await deleteFiles(env), 2);
+  assert.equal(await deleteFiles(env), 1);
   assert.equal(files.size, 0);
-  assert.deepEqual(calls.find((c) => c[0] === 'media_deleted')[1], { p_ids: [9, 10] });
+  assert.deepEqual(calls.find((c) => c[0] === 'media_deleted')[1], { p_ids: [9] });
 });
 
 test('CORS: only our site; health says ready without a value', async () => {
@@ -126,4 +128,43 @@ test('CORS: only our site; health says ready without a value', async () => {
   assert.equal(h.headers.get('access-control-allow-origin'), null);
   assert.deepEqual([...pack([])].slice(4), [91, 93]);
   assert.equal(checkJpeg(jpeg(1280, 1280)).ok, true);
+});
+
+const FOREIGN = ['live/schedule.json', 'live/games/2026-12-24.json', `notes/${ME}/${NOTE}.jpg`, `desk/${ME}/${NOTE}.jpg`, `/social/notes/${ME}/${NOTE}.jpg`,
+  `live/social/notes/${ME}/${NOTE}.jpg`, 'social/', 'social/notes/', `social/other/${ME}/${NOTE}.jpg`, `social/notes/../../live/${NOTE}.jpg`,
+  `social/notes/${ME}/${NOTE}.json`, `SOCIAL/notes/${ME}/${NOTE}.jpg`, `social/notes/${ME}/${NOTE}.jpg\n`, '', null, undefined, 7];
+
+test('the bucket holds the Night Battle answers too: every key outside social/ is refused for read, write and delete', async () => {
+  const touched = [];
+  const spy = { MEDIA: { get: async (k) => { touched.push(k); }, put: async (k) => { touched.push(k); }, delete: async (k) => { touched.push(k); } } };
+  for (const k of FOREIGN) {
+    assert.equal(okKey(k), false, String(k));
+    await assert.rejects(store(spy).get(k), /key refused/);
+    await assert.rejects(store(spy).put(k, new Uint8Array(1), {}), /key refused/);
+    await assert.rejects(store(spy).delete([k]), /key refused/);
+    await assert.rejects(store(spy).delete([KEY, k]), /key refused/);       // one wrong key = nothing at all
+  }
+  assert.deepEqual(touched, []);
+  for (const k of [KEY, thumbKey(KEY), KEY.replace('/notes/', '/desk/')]) assert.equal(okKey(k), true);
+});
+
+test('through the Worker: a live/ key from the database is not read, not written, not deleted, not reported as deleted', async () => {
+  files.set('live/games/x.json', jpeg(8, 8));
+  answers.media_read = ['live/games/x.json'];
+  assert.deepEqual((await unpack(await readReq([{ k: 'note', id: NOTE, p: 1, s: 'f' }]))).lens, [0]);
+  answers.media_claim = { ok: true, key: 'live/games/x.json' };
+  assert.equal((await call(`/v1/page/${PAGE}`, { data: body(jpeg(800, 1100), jpeg(400, 550)) })).status, 502);
+  answers.media_delete_due = { on: true, files: [{ id: 1, key: 'live/games/x.json' }] };
+  assert.equal(await deleteFiles(env), 0);
+  assert.deepEqual([...files.keys()], ['live/games/x.json']);
+  assert.deepEqual([...files.get('live/games/x.json')], [...jpeg(8, 8)]);
+  assert.equal(calls.some((c) => c[0] === 'media_deleted' || c[0] === 'media_stored'), false);
+});
+
+test('only store.js touches the bucket', () => {
+  const dir = new URL('../', import.meta.url);
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.js') && x !== 'store.js')) {
+    assert.doesNotMatch(readFileSync(new URL(f, dir), 'utf8'), /MEDIA\s*(\.|\[)/, f);
+  }
+  assert.match(readFileSync(new URL('wrangler.toml', dir), 'utf8'), /bucket_name = "kl-live-private"/);
 });

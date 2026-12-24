@@ -11,10 +11,11 @@ keep_vars = true   # a deploy never removes values set in the dashboard
 [vars]
 SB_URL = "https://fumhbixyhdflfkweabir.supabase.co"   # project URL, not a secret (the app has it too)
 
-# R2: a PRIVATE bucket. No custom domain, r2.dev address OFF. The founder creates it (README.md).
+# R2: the EXISTING private bucket (founder, 24 Dec 2026), no custom domain, r2.dev address OFF. kl-media works under social/ ONLY
+# (store.js refuses every other key); live/ in the same bucket = the Night Battle answers (kl-live, kl-push).
 [[r2_buckets]]
 binding = "MEDIA"
-bucket_name = "kl-social-private"
+bucket_name = "kl-live-private"
 
 # Once a night (03:40 Algiers): deletes the files of the delete list. The database answers an EMPTY list until
 # app_config.social_file_delete is true (founder's written OK).

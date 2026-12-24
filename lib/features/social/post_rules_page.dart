@@ -5,17 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
-import '../../core/auth/auth_controller.dart' show authControllerProvider;
-import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/theme/tokens.dart';
 import '../../core/util/open_link.dart';
+import '../../data/social/post_rules.dart';
 import '../../ui/fhemt/notes_strings.dart';
 import '../../ui/fhemt/tokens.dart';
 import '../daily5/fhemt_frame.dart';
 import 'buddy_widgets.dart' show BigButton;
-
-/// One yes per account. Change v1 when the rules change in an important way.
-String postRulesKey(String uid) => 'social_rules_v1:$uid';
 
 /// Google Play: a student accepts the rules BEFORE the first photo, note or
 /// desk, public or private. Shown once, before the camera even starts.
@@ -31,16 +27,37 @@ class _PostRulesGateState extends ConsumerState<PostRulesGate> {
   static final _terms = Uri.parse('https://kampus-link.com/terms.html');
   static final _guidelines = Uri.parse('https://kampus-link.com/community-guidelines.html');
 
-  Future<void> _yes(String key) async {
-    await ref.read(sharedPrefsProvider).setBool(key, true);
-    unawaited(Analytics.log('social_rules_ok'));
-    if (mounted) setState(() {});
+  /// Asking the server if this student already said yes (a new phone).
+  bool _asking = true, _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(postRulesProvider)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted) await ref.read(postRulesProvider.notifier).ask();
+      if (mounted) setState(() => _asking = false);
+    });
+  }
+
+  Future<void> _yes() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final a = await ref.read(postRulesProvider.notifier).accept();
+    if (a.ok) unawaited(Analytics.log('social_rules_ok'));
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = a.error;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final key = postRulesKey(ref.watch(authControllerProvider.select((a) => a.userId)) ?? '');
-    if (ref.watch(sharedPrefsProvider).getBool(key) ?? false) return widget.child;
+    if (ref.watch(postRulesProvider)) return widget.child;
     return FhemtFrame(
       phone: true,
       child: Builder(
@@ -96,7 +113,17 @@ class _PostRulesGateState extends ConsumerState<PostRulesGate> {
                     ],
                   ),
                   const SizedBox(height: KSpace.sm),
-                  BigButton(key: const ValueKey('rules-yes'), label: s.rulesYes, onTap: () => _yes(key)),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: KSpace.sm),
+                      child: Text(
+                        s.error(_error!),
+                        key: const ValueKey('rules-error'),
+                        textAlign: TextAlign.center,
+                        style: FType.small.copyWith(color: fc.danger),
+                      ),
+                    ),
+                  BigButton(key: const ValueKey('rules-yes'), label: s.rulesYes, busy: _asking || _busy, onTap: _yes),
                 ],
               ),
             ),

@@ -1,6 +1,6 @@
 -- 205_TEST_NOTES.sql - run AFTER 204 (any time of day). Changes nothing: it ends with an error on purpose, so every test
 -- note, follow, reaction and report is rolled back. Uses 6 students with a username, no phone, no block and no buddy.
--- Expected last line: "NOTES TEST: ALL 24 PASSED (rolled back on purpose)".
+-- Expected last line: "NOTES TEST: ALL 25 PASSED (rolled back on purpose)".
 do $t$
 declare
   s uuid[]; adm uuid; u text[]; r jsonb; r2 jsonb; v_ok int := 0; i int; n int; k text; t text; x jsonb; nx jsonb; seen text[] := '{}';
@@ -27,6 +27,8 @@ begin
   select id into adm from public.profiles where is_admin order by id limit 1;
   if adm is null then raise exception 'NOTES TEST: needs one admin account'; end if;
   update public.profiles set created_at = now() - interval '30 days' where id = any(s);
+  -- these students accepted the rules (T25 tests the refusal)
+  insert into public.kl_social_terms (user_id, version) select x, public._terms_version() from unnest(s) x on conflict do nothing;
   execute $f$create function pg_temp.act(p uuid, p_guest boolean default false) returns void language plpgsql as
     'begin perform set_config(''request.jwt.claims'', case when p is null then '''' else json_build_object(''sub'', p, ''role'', ''authenticated'', ''is_anonymous'', p_guest)::text end, true);
            perform set_config(''request.jwt.claim.sub'', coalesce(p::text, ''''), true); end'$f$;
@@ -53,7 +55,7 @@ begin
   v_ok := v_ok + 1;
 
   -- T2: nobody reads a table directly, and students cannot call the Worker functions
-  foreach k in array array['kl_notes', 'kl_note_pages', 'kl_follows', 'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts'] loop
+  foreach k in array array['kl_notes', 'kl_note_pages', 'kl_follows', 'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms'] loop
     if has_table_privilege('authenticated', 'public.' || k, 'select, insert, update, delete') or has_table_privilege('anon', 'public.' || k, 'select') then
       raise exception 'NOTES TEST T2 FAILED: %', k; end if;
   end loop;
@@ -103,7 +105,7 @@ begin
   if public.media_claim(s[2], pg, h1, 1000) ->> 'error' <> 'not_found' or public.media_claim(s[1], pg, 'xx', 1000) ->> 'error' <> 'bad_input'
      or public.media_claim(s[1], pg, h1, 900000) ->> 'error' <> 'bad_input' then raise exception 'NOTES TEST T6 FAILED: refused'; end if;
   r := public.media_claim(s[1], pg, h2, 1000); r := public.media_claim(s[1], pg, h1, 1000);
-  if r ->> 'key' not like 'notes/' || s[1] || '/%.jpg' or (public.media_stored(s[1], pg, h2) ->> 'ok')::boolean or (public.media_stored(s[2], pg, h1) ->> 'ok')::boolean
+  if r ->> 'key' not like 'social/notes/' || s[1] || '/%.jpg' or (public.media_stored(s[1], pg, h2) ->> 'ok')::boolean or (public.media_stored(s[2], pg, h1) ->> 'ok')::boolean
      or not (public.media_stored(s[1], pg, h1) ->> 'ok')::boolean or public.media_claim(s[1], pg, h2, 1000) ->> 'error' <> 'used' then
     raise exception 'NOTES TEST T6 FAILED: %', r; end if;
   v_ok := v_ok + 1;
@@ -341,7 +343,29 @@ begin
   -- T24: an account that is deleted: its notes go with it and all its photo files are in the delete list
   select count(*) into n from public.kl_note_pages g join public.kl_notes q on q.id = g.note_id where q.owner = s[5] and g.state <> 'new';
   delete from public.kl_notes where owner = s[5];                     -- what the existing account cascade does (rolled back)
-  if n < 1 or (select count(*) from public.kl_media_deletes where reason = 'account' and file_key like 'notes/' || s[5] || '/%') <> n then raise exception 'NOTES TEST T24 FAILED: %', n; end if;
+  if n < 1 or (select count(*) from public.kl_media_deletes where reason = 'account' and file_key like 'social/notes/' || s[5] || '/%') <> n then raise exception 'NOTES TEST T24 FAILED: %', n; end if;
+  v_ok := v_ok + 1;
+
+  -- T25: no photo without the accepted rules. A new version of the rules = asked again, private notes too; a yes to the old version is refused.
+  --      Files only under social/ (the same bucket holds the Night Battle answers).
+  n := public._terms_version(); y := gen_random_uuid();
+  update public.app_config set value = to_jsonb(n + 1) where key = 'social.terms_version';
+  perform pg_temp.act(s[6]);
+  if (public.social_terms() ->> 'accepted')::boolean or public.note_begin(y, 'svt', false, one) ->> 'error' <> 'terms'
+     or public.note_begin(y, 'svt', true, one, null, null, true) ->> 'error' <> 'terms' or public.social_terms_accept(n) ->> 'error' <> 'old_version'
+     or public.social_terms_accept(null) ->> 'error' <> 'old_version' or exists (select 1 from public.kl_notes where id = y) then
+    raise exception 'NOTES TEST T25 FAILED: refused'; end if;
+  if not (public.social_terms_accept(n + 1) ->> 'ok')::boolean or not (public.social_terms_accept(n + 1) ->> 'ok')::boolean
+     or not (public.social_terms() ->> 'accepted')::boolean or not (public.note_begin(y, 'svt', false, one) ->> 'ok')::boolean
+     or (select count(*) from public.kl_social_terms where user_id = s[6] and version = n + 1) <> 1 then raise exception 'NOTES TEST T25 FAILED: accepted'; end if;
+  update public.app_config set value = to_jsonb(n + 2) where key = 'social.terms_version';
+  if public.note_set_public(y, true) ->> 'error' <> 'terms' then raise exception 'NOTES TEST T25 FAILED: make public'; end if;
+  perform pg_temp.act(null);
+  if public.social_terms() ->> 'error' <> 'signed_out' or public.social_terms_accept(n + 2) ->> 'error' <> 'signed_out' then raise exception 'NOTES TEST T25 FAILED: signed out'; end if;
+  foreach k in array array['live/games/x.json', 'notes/a.jpg', 'social/notes/../../live/x.jpg'] loop
+    begin insert into public.kl_media_deletes (file_key, reason) values (k, 'deleted'); raise exception 'NOTES TEST T25 FAILED: key %', k;
+    exception when check_violation then null; end;
+  end loop;
   v_ok := v_ok + 1;
 
   raise exception 'NOTES TEST: ALL % PASSED (rolled back on purpose)', v_ok;

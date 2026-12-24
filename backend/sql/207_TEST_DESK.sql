@@ -1,6 +1,6 @@
 -- 207_TEST_DESK.sql - run AFTER 206 (any time of day). Changes nothing: it ends with an error on purpose, so every test desk,
 -- follow, reaction and report is rolled back. Uses 6 students with a username, no phone, no block and no buddy.
--- Expected last line: "DESK TEST: ALL 14 PASSED (rolled back on purpose)".
+-- Expected last line: "DESK TEST: ALL 15 PASSED (rolled back on purpose)".
 do $t$
 declare
   s uuid[]; adm uuid; u text[]; r jsonb; v_ok int := 0; i int; k text; h text := repeat('c3', 32);
@@ -25,6 +25,8 @@ begin
   -- two streams that exist: 1, 2, 3 in the first; 4, 5, 6 in the second
   select array_agg(distinct speciality_id) into sp from (select speciality_id from public.profiles where speciality_id is not null group by 1 order by count(*) desc limit 2) q;
   update public.profiles set created_at = now() - interval '30 days', speciality_id = case when id = any(s[1:3]) then sp[1] else sp[2] end where id = any(s);
+  -- these students accepted the rules (T15 tests the refusal)
+  insert into public.kl_social_terms (user_id, version) select x, public._terms_version() from unnest(s) x on conflict do nothing;
   if exists (select 1 from public.kl_desk_snaps where state = 'live') then update public.kl_desk_snaps set state = 'hidden' where state = 'live'; end if;
   execute $f$create function pg_temp.act(p uuid, p_guest boolean default false) returns void language plpgsql as
     'begin perform set_config(''request.jwt.claims'', case when p is null then '''' else json_build_object(''sub'', p, ''role'', ''authenticated'', ''is_anonymous'', p_guest)::text end, true);
@@ -119,7 +121,7 @@ begin
   for i in 1..4 loop if pg_temp.mk(s[1], gen_random_uuid()) <> 'ok' then raise exception 'DESK TEST T8 FAILED: %', i; end if; end loop;
   if not (public.desk_delete(a) ->> 'ok')::boolean or pg_temp.mk(s[1], gen_random_uuid()) <> 'daily_limit' then raise exception 'DESK TEST T8 FAILED: sixth'; end if;
   if public.media_read(s[1], jsonb_build_array(jsonb_build_object('k', 'desk', 'id', a, 'p', 1))) -> 0 <> 'null'::jsonb
-     or not exists (select 1 from public.kl_media_deletes where reason = 'deleted' and file_key like 'desk/' || s[1] || '/%') then raise exception 'DESK TEST T8 FAILED: deleted'; end if;
+     or not exists (select 1 from public.kl_media_deletes where reason = 'deleted' and file_key like 'social/desk/' || s[1] || '/%') then raise exception 'DESK TEST T8 FAILED: deleted'; end if;
   v_ok := v_ok + 1;
 
   -- T9: reactions: one per student, a number for the owner, never who
@@ -170,7 +172,21 @@ begin
 
   -- T14: a deleted account: its desk photos are in the delete list
   delete from public.kl_desk_snaps where id = b;                      -- what the existing account cascade does (rolled back)
-  if not exists (select 1 from public.kl_media_deletes where reason = 'account' and file_key like 'desk/' || s[2] || '/%') then raise exception 'DESK TEST T14 FAILED'; end if;
+  if not exists (select 1 from public.kl_media_deletes where reason = 'account' and file_key like 'social/desk/' || s[2] || '/%') then raise exception 'DESK TEST T14 FAILED'; end if;
+  v_ok := v_ok + 1;
+
+  -- T15: no desk without the accepted rules; files only under social/desk/
+  y := gen_random_uuid();
+  update public.app_config set value = to_jsonb(public._terms_version() + 1) where key = 'social.terms_version';
+  update public.kl_social_standing set paused_until = null where user_id = s[6];
+  perform pg_temp.act(s[6]);
+  if public.desk_begin(y, 900, 1200, true) ->> 'error' <> 'terms' then raise exception 'DESK TEST T15 FAILED: refused'; end if;
+  perform public.social_terms_accept(public._terms_version());
+  if public.desk_begin(y, 900, 1200, true) ->> 'error' = 'terms' then raise exception 'DESK TEST T15 FAILED: accepted'; end if;
+  begin
+    insert into public.kl_desk_snaps (id, owner, file_key, width, height) values (gen_random_uuid(), s[6], 'live/games/x.json', 9, 9);
+    raise exception 'DESK TEST T15 FAILED: key';
+  exception when check_violation then null; end;
   v_ok := v_ok + 1;
 
   raise exception 'DESK TEST: ALL % PASSED (rolled back on purpose)', v_ok;

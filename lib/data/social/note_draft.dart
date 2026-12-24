@@ -10,6 +10,7 @@ import '../../ui/fhemt/tokens.dart' show FSubject;
 import 'media_client.dart';
 import 'notes.dart';
 import 'photo_prep.dart';
+import 'post_rules.dart' show noteTerms;
 import 'social_api.dart';
 
 /// The note being made (camera -> «Vérifie ta note» -> sent). Lives in memory
@@ -174,7 +175,7 @@ class NoteDraftController extends Notifier<NoteDraft> {
       'p_chapter_no': d.chapterNo,
       'p_checked': d.checked,
     });
-    if (!begin.ok) return begin;
+    if (!begin.ok) return noteTerms(ref, begin);
     final media = ref.read(mediaClientProvider);
     final ups = (begin.data['uploads'] as List).cast<Map<Object?, Object?>>();
     for (var i = 0; i < d.pages.length; i++) {

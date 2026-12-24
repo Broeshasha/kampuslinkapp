@@ -12,6 +12,7 @@ import 'buddy.dart' show socialNowProvider;
 import 'media_client.dart';
 import 'notes.dart' show Reaction;
 import 'photo_prep.dart' show PreparedPhoto;
+import 'post_rules.dart' show noteTerms;
 import 'social_api.dart';
 
 /// Study Desk (SQL 206): one photo of my desk, 24 hours, back camera only.
@@ -210,7 +211,7 @@ class DeskController extends Notifier<DeskState?> {
       'p_subject': subject?.name,
     });
     // bad_id on a retry = it may be live already (only the answer was lost)
-    if (!begin.ok && begin.error != 'bad_id') return begin;
+    if (!begin.ok && begin.error != 'bad_id') return noteTerms(ref, begin);
     if (begin.ok && begin.data['done'] != true) {
       final e = await ref.read(mediaClientProvider).upload(id, p);
       if (e != null) return SocialAnswer(const {}, e);

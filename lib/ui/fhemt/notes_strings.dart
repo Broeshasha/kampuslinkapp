@@ -346,6 +346,12 @@ class NotesStrings {
     'paused' => _t('النشر العام متوقف مؤقتًا في حسابك.', 'La publication est en pause sur ton compte.', 'Publishing is paused on your account.'),
     'daily_limit' => _t('بلغت حد اليوم. عد غدًا.', "Limite du jour atteinte. Reviens demain.", "Today's limit is reached. Come back tomorrow."),
     'full' => _t('مكتبتك ممتلئة (200 ملخص).', 'Ta bibliothèque est pleine (200 notes).', 'Your library is full (200 notes).'),
+    // TODO(native-check): "Accept the rules first: open the camera again."
+    'terms' => _t(
+      'اقبل القواعد أولًا: افتح الكاميرا من جديد.',
+      "Accepte d'abord les règles : rouvre l'appareil photo.",
+      'Accept the rules first: open the camera again.',
+    ),
     'not_checked' => oldPhone,
     'refused' || 'bad_photo' => refused('shocking'),
     'hidden' => hiddenLine,

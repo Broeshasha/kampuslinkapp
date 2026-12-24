@@ -1,5 +1,6 @@
 -- 208_REPORT_STUDENT.sql  (Social: report a student, not only a photo; Google Play asks for both; HANDOVER_SOCIAL.md)
--- Run AFTER 204 and 206.
+-- Run AFTER 204. It does not need 206 (order: 204, 205, 208, 209, then 206, 207). 206 does not change a function of 208; it only teaches
+--   _profile_open the desk, so after 206 a student whose page is open because of a desk can be reported too.
 --
 -- What it does (only NEW things; no DROP, no row deleted, no older function changed):
 --   1) New table kl_user_reports (RLS on, no policy).
@@ -15,8 +16,8 @@ begin;
 set local lock_timeout = '5s';
 do $chk$
 begin
-  if to_regprocedure('public._profile_open(uuid, uuid)') is null or to_regclass('public.kl_desk_snaps') is null or to_regclass('public.kl_social_alerts') is null then
-    raise exception 'STOP: run 204 and 206 first. Nothing changed.'; end if;
+  if to_regprocedure('public._profile_open(uuid, uuid)') is null or to_regprocedure('public._social_uid(text)') is null or to_regclass('public.kl_social_alerts') is null then
+    raise exception 'STOP: run 204 first. Nothing changed.'; end if;
 end $chk$;
 
 create table if not exists public.kl_user_reports (

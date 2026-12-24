@@ -21,7 +21,7 @@ declare f record;
 begin
   for f in select p.oid::regprocedure as sig from pg_proc p where p.pronamespace = 'public'::regnamespace
              and p.proname in ('note_begin', 'note_publish', 'note_set_public', 'note_delete', 'feed_notes', 'notes_home', 'notes_folders', 'notes_folder',
-               'note_open', 'profile_public', 'follow_user', 'react_item', 'report_item', 'block_user', 'admin_reports_list', 'admin_report_resolve',
+               'note_open', 'profile_public', 'follow_user', 'react_item', 'report_item', 'block_user', 'social_terms', 'social_terms_accept', 'admin_reports_list', 'admin_report_resolve',
                'media_claim', 'media_stored', 'media_read', 'media_delete_due', 'media_deleted', 'social_alerts_due', 'social_alert_done') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
   end loop;
@@ -29,7 +29,7 @@ end $r$;
 commit;
 select (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('note_begin', 'note_publish', 'note_set_public',
           'note_delete', 'feed_notes', 'notes_home', 'notes_folders', 'notes_folder', 'note_open', 'profile_public', 'follow_user', 'react_item',
-          'report_item', 'block_user', 'admin_reports_list', 'admin_report_resolve', 'media_claim', 'media_stored', 'media_read', 'media_delete_due',
+          'report_item', 'block_user', 'social_terms', 'social_terms_accept', 'admin_reports_list', 'admin_report_resolve', 'media_claim', 'media_stored', 'media_read', 'media_delete_due',
           'media_deleted', 'social_alerts_due', 'social_alert_done')
           and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))) as callable,
   (select position('_social_due_reactions' in p.prosrc) = 0 from pg_proc p where p.oid = 'public.social_due(timestamptz)'::regprocedure) as social_due_back;

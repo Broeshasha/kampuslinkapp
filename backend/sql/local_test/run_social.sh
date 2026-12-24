@@ -30,8 +30,8 @@ pair() { # RUN TEST ROLLBACK
 pair 200_BUDDY.sql 201_TEST_BUDDY.sql 200_ROLLBACK_BUDDY.sql
 [ -f 203_TEST_SOCIAL_NOTIF.sql ] && pair 202_SOCIAL_NOTIF.sql 203_TEST_SOCIAL_NOTIF.sql 202_ROLLBACK_SOCIAL_NOTIF.sql
 [ -f 205_TEST_NOTES.sql ] && pair 204_NOTES.sql 205_TEST_NOTES.sql 204_ROLLBACK_NOTES.sql && { echo '   (201 + 203 again after 204:)'; t 201_TEST_BUDDY.sql; t 203_TEST_SOCIAL_NOTIF.sql; }
-[ -f 207_TEST_DESK.sql ] && pair 206_DESK.sql 207_TEST_DESK.sql 206_ROLLBACK_DESK.sql && { echo '   (201, 203, 205 again after 206:)'; t 201_TEST_BUDDY.sql; t 203_TEST_SOCIAL_NOTIF.sql; t 205_TEST_NOTES.sql; }
-[ -f 209_TEST_REPORT_STUDENT.sql ] && pair 208_REPORT_STUDENT.sql 209_TEST_REPORT_STUDENT.sql 208_ROLLBACK_REPORT_STUDENT.sql && { echo '   (205 + 207 again after 208:)'; t 205_TEST_NOTES.sql; t 207_TEST_DESK.sql; }
+[ -f 209_TEST_REPORT_STUDENT.sql ] && pair 208_REPORT_STUDENT.sql 209_TEST_REPORT_STUDENT.sql 208_ROLLBACK_REPORT_STUDENT.sql && { echo '   (205 again after 208:)'; t 205_TEST_NOTES.sql; }
+[ -f 207_TEST_DESK.sql ] && pair 206_DESK.sql 207_TEST_DESK.sql 206_ROLLBACK_DESK.sql && { echo '   (201, 203, 205, 209 again after 206:)'; t 201_TEST_BUDDY.sql; t 203_TEST_SOCIAL_NOTIF.sql; t 205_TEST_NOTES.sql; t 209_TEST_REPORT_STUDENT.sql; }
 echo '== notif tests after (must be the same)'; for f in 152_TEST_NOTIF_V2_SCHEMA_APP 154_TEST_NOTIF_V2_ENGINE 158_TEST_NOTIF_V2_ON; do t $f.sql; done
 [ "$M0" = "$(md5s)" ] && echo 'every old notif/push function: identical text and rights' || echo 'OLD FUNCTIONS CHANGED'
 echo "tables left with test rows (must be 0): $(db -At -c 'select (select count(*) from public.kl_buddy_pairs) + (select count(*) from public.kl_buddy_invites)')"

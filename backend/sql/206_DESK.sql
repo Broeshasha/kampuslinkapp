@@ -13,6 +13,7 @@
 --      For notes they do exactly the same as before (test 205 passes before and after).
 --   5) desk_expiry: written, OFF. While it is false an old desk is only hidden (24 h), its photo file stays. When the founder says
 --      yes in writing: the photo FILE is deleted the night after; the row stays, without its file key. No row is deleted.
+-- Accepted rules (204) are needed before the first desk too. Photo files: private bucket kl-live-private, only under social/desk/.
 -- Limits in the database: 5 desks a day (Algiers day), no guest, a username, an account of 3 days or more, the phone checks done
 -- (Android 8+), not paused; 3 reports = hidden, a removed photo is refused for everyone (same rules as the notes).
 -- STOPS (changes nothing) if something it needs is missing. Safe to run twice.
@@ -25,7 +26,8 @@ set local lock_timeout = '5s';
 do $chk$
 begin
   if to_regprocedure('public.media_read(uuid, jsonb)') is null or to_regprocedure('public._public_problem(uuid)') is null
-     or to_regprocedure('public._item_owner(uuid, text, uuid)') is null or to_regclass('public.kl_buddy_pairs') is null then
+     or to_regprocedure('public._item_owner(uuid, text, uuid)') is null or to_regclass('public.kl_buddy_pairs') is null
+     or to_regprocedure('public._terms_ok(uuid)') is null then
     raise exception 'STOP: run 200, 202 and 204 first. Nothing changed.';
   end if;
 end $chk$;
@@ -39,7 +41,7 @@ create table if not exists public.kl_desk_snaps (
   owner      uuid not null references public.profiles(id) on delete cascade,
   subject    text check (subject in ('svt', 'physics', 'chemistry', 'maths', 'historyGeo', 'philosophy', 'english',
                'arabic', 'french', 'islamic', 'tamazight', 'general')),   -- optional: "En train de reviser <matiere>"
-  file_key   text unique,                             -- null once the file is deleted
+  file_key   text unique check (file_key ~ '^social/desk/[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$'),   -- null once the file is deleted
   width      smallint not null check (width between 1 and 1280),
   height     smallint not null check (height between 1 and 1280),
   sha256     text check (sha256 ~ '^[0-9a-f]{64}$'),
@@ -115,12 +117,12 @@ begin
   if d.id is not null then
     if d.owner <> uid or d.state not in ('new', 'claimed', 'stored') then return jsonb_build_object('ok', false, 'error', 'bad_id'); end if;
   else
-    e := case when not coalesce(p_checked, false) then 'not_checked' else public._public_problem(uid) end;
+    e := case when not public._terms_ok(uid) then 'terms' when not coalesce(p_checked, false) then 'not_checked' else public._public_problem(uid) end;
     if e is null and (public._desk_today(uid) >= 5
        or (select count(*) from public.kl_desk_snaps where owner = uid and created_at > now() - interval '24 hours') >= 20) then e := 'daily_limit'; end if;
     if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
     insert into public.kl_desk_snaps (id, owner, subject, file_key, width, height)
-    values (p_snap, uid, p_subject, 'desk/' || uid || '/' || gen_random_uuid() || '.jpg', p_width, p_height) returning * into d;
+    values (p_snap, uid, p_subject, 'social/desk/' || uid || '/' || gen_random_uuid() || '.jpg', p_width, p_height) returning * into d;
   end if;
   return jsonb_build_object('ok', true, 'upload', d.id, 'done', d.state = 'stored');
 end

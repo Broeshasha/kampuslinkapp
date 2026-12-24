@@ -12,7 +12,10 @@ Child Safety Standards, Data safety, ML Kit disclosure). Menu names in Play Cons
 | App info and performance > **Diagnostics** (ML Kit: speed, errors) | Yes | No | No | Analytics |
 | **Device or other IDs** (ML Kit installation id) | Yes | No | No | Analytics |
 
-- "Processed ephemerally?" -> **No** for photos (they are stored).
+- **Photos, box by box:** Collected = yes. Shared = no. Processed ephemerally = no (they are stored). Required or optional = **optional**.
+  Purpose = **App functionality** only. Not: analytics, advertising, personalization.
+- **Deletion:** the student deletes one photo in the app, or the account in the app or on the web page. The files are really deleted only when
+  `social_file_delete` and `desk_expiry` are ON (founder's written OK), so do that before you send this form.
 - "Shared" = No: Supabase and Cloudflare only work for us, and showing a public photo is the student's own action.
 - Encrypted in transit -> **Yes**. Users can ask for deletion -> **Yes**, https://kampus-link.com/delete-account.html
 - The face and nudity checks run on the phone and the picture does not leave it for them, so nothing to tick for them.
@@ -37,4 +40,4 @@ The guidelines page still has the zero-tolerance words. If Play asks anyway: pag
 contact = the support mailbox.
 
 ## 6. App permissions
-CAMERA is new. No microphone, no storage, no gallery permission. If Play shows one of these, stop and tell the engineer.
+**CAMERA is new** (App content > check that nothing asks for a declaration; the camera is only used when the student takes a photo of notes or of the desk). No microphone, no storage, no gallery permission. If Play shows one of these, stop and tell the engineer.

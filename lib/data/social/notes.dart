@@ -10,6 +10,7 @@ import '../challenge/challenge_repository.dart' show ChallengeChapter, challenge
 import '../profile/study_level.dart' show visibleModuleIdsProvider;
 import '../learning/learning_providers.dart' show serverStatsProvider;
 import 'media_client.dart';
+import 'post_rules.dart' show noteTerms;
 import 'social_api.dart';
 
 /// Study Notes (SQL 204): photos of handwritten notes, 1 to 10 pages, public
@@ -393,7 +394,7 @@ class NoteActions {
   Future<SocialAnswer> setPublic(Note n, bool on) async {
     final a = await _call('note_set_public', {'p_note': n.id, 'p_public': on});
     if (a.ok) ref.read(myNotesVersionProvider.notifier).now();
-    return a;
+    return noteTerms(ref, a);
   }
 
   Future<SocialAnswer> delete(Note n) async {

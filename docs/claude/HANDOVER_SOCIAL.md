@@ -1,8 +1,9 @@
 # HANDOVER: Fhemt social features (Study Buddy, Notes, Following, Desk)
 
-Updated: 24 Dec 2026, late evening.
+Updated: 24 Dec 2026, night.
 **All 4 phases are written. Everything is OFF. Nothing is on production: no SQL run, no Worker deployed, no bucket, no build.**
-**Next step: the founder sends SQL 200-209 to the advisor (section 3).**
+**Next step for the founder: send ADVISOR_SOCIAL_1_BUDDY_200_203.md to the advisor (section 3).**
+**Next step for the engineer: section 1b.**
 
 Where: folder `C:\kampuslink-social`, branch `feat/social-phase1` (all phases in one branch), which contains the final hotfix 8b37eff.
 Read first: CLAUDE.md, STATE.md, this file. Sections A-D at the end = the Phase 0 study (history; decisions in section 2 win).
@@ -12,12 +13,21 @@ Read first: CLAUDE.md, STATE.md, this file. Sections A-D at the end = the Phase 
 | Part | Code | Tests | Waits for |
 |---|---|---|---|
 | Buddy: SQL 200-203, kl-push, app | done | local pass | advisor, founder runs SQL, deploy kl-push |
-| Notes, Following, reactions, reports: SQL 204-205, 208-209, kl-media, app | done | local pass | advisor, bucket + kl-media |
-| Desk 24 h: SQL 206-207, app | done | local pass | same as Notes, + written OK for desk_expiry |
+| Notes, Following, reactions, reports, accepted rules: SQL 204-205, 208-209, kl-media, app | done | **must run again** | tests, then advisor, then kl-media |
+| Desk 24 h: SQL 206-207, app | done | **must run again** | same as Notes, + written OK for desk_expiry |
 | Legal: 4 pages in kampus-site (PR 8, draft), PLAY_DATA_SAFETY_SOCIAL.md | done | - | advisor reads; founder merges just before opening |
 
 Never done yet, so NOT proven: a real Android build with the new packages, any test on a phone, the camera, the face and
 nudity checks on real photos, a real upload through kl-media, real pushes.
+
+## 1b. To do before the push (written late on 24 Dec, while the +21 release build was running: no test allowed)
+
+Changed after the last test run: `social/` keys, accepted rules on the server, SQL order. So run, in this order, one at a time:
+1. kl-media: `node --test test/*.mjs`.
+2. SQL: throw-away Postgres, `bash local_test/run_social.sh <port>`. Expect 20, 14, 25, 6, 15. Then change the status line of the advisor files 2 and 3
+   (regenerate them if the SQL text changed).
+3. `git merge` the version commit of `hotfix/1.4.1-21`. Then `flutter analyze` and the FULL `flutter test`.
+4. Secret scan, push, open ONE pull request for all phases (they share the same files). Never merge it.
 
 ## 2. Decisions (founder + advisor, 24 Dec 2026)
 
@@ -31,22 +41,28 @@ nudity checks on real photos, a real upload through kl-media, real pushes.
 - Android 7: private notes only, no desk (the nudity check needs Android 8). The app minimum does not go up.
 - Deleting photo files is written but OFF, two switches: `social_file_delete` (deleted notes / accounts) and `desk_expiry`
   (desks after 24 h). Each needs the founder's OK in writing.
-- Order of releases: +21 hotfix, +22 Eagle Eye, social after. Merge nothing before +21 is in production.
+- Photos open for everyone at launch, no allowlist. The checks stay as built.
+- Bucket: the EXISTING private `kl-live-private`, only under `social/`. kl-media is the only Worker that touches `social/` and refuses any other key.
+- Order of releases: +21 = hotfix alone, +22 = social on top of it, Eagle Eye waits. Merge nothing before +21 is in production.
 
 Choices made while building (founder can change them):
 - No buddy yet: Home shows one small card "Etudie avec un ami" that can be closed for ever. Guests see nothing.
 - One automatic sheet per session, shared with the reminder and Telegram sheets (`PromptSession`). A flame sheet waits, it is not lost.
 - Social alerts: asked once, all OFF before a yes. New followers push only when show_follower_count is on.
-- Rules page before the first photo, once per account (`post_rules_page.dart`; Google Play asks for it). Kept on the phone: a new phone asks again.
+- Rules page before the first photo, once per account (`post_rules.dart`, `post_rules_page.dart`). The server keeps the yes with the version
+  (`kl_social_terms`, SQL 204) and refuses note_begin, "make public" and desk_begin without it. Raising `social.terms_version` asks everyone again.
 - The day two friends pair does not count for the flame. There is no "unblock" yet.
 - Chapter of a note is picked from the list, never typed. Which desks were seen stays on the phone.
 - There is no address (link) of a photo at all, not even a signed one: every read goes through kl-media with the login.
 
 ## 3. Founder steps, in this order
 
-**Step 1. SQL to the advisor.** Files `C:\kampuslink\docs\claude\ADVISOR_SOCIAL_1..5_*.md`, one by one. Start with ADVISOR_SOCIAL_0_READ_FIRST.md.
+**Step 1. SQL to the advisor, phase by phase.** Three files in `C:\kampuslink\docs\claude\`, each with its own order and good answers:
+1. `ADVISOR_SOCIAL_1_BUDDY_200_203.md` (ready)
+2. `ADVISOR_SOCIAL_2_NOTES_204_205_208_209.md` (wait for the engineer's "ready")
+3. `ADVISOR_SOCIAL_3_DESK_206_207.md` (wait for the engineer's "ready")
 
-**Step 2. Run the SQL** (only after the advisor's OK; Supabase > SQL editor > New query > paste the whole file > Run). One file at a time:
+**Step 2. Run the SQL** (only after the advisor's OK; Supabase > SQL editor > New query > paste one whole file > Run). **This order:**
 
 | Order | File (backend/sql) | Good answer |
 |---|---|---|
@@ -54,12 +70,12 @@ Choices made while building (founder can change them):
 | 2 | 201_TEST_BUDDY.sql | red error, ends "ALL 20 PASSED (rolled back on purpose)" |
 | 3 | 202_SOCIAL_NOTIF.sql | 11, 2, 2, true, true |
 | 4 | 203_TEST_SOCIAL_NOTIF.sql | "ALL 14 PASSED" |
-| 5 | 204_NOTES.sql | 9, 14, 2, 7, true, true |
-| 6 | 205_TEST_NOTES.sql | "ALL 24 PASSED" |
-| 7 | 206_DESK.sql | 4, 4, "all", true, true |
-| 8 | 207_TEST_DESK.sql | "ALL 14 PASSED" |
-| 9 | 208_REPORT_STUDENT.sql | 3, true, true |
-| 10 | 209_TEST_REPORT_STUDENT.sql | "ALL 6 PASSED" |
+| 5 | 204_NOTES.sql | 10, 16, 2, 7, true, true |
+| 6 | 205_TEST_NOTES.sql | "ALL 25 PASSED" |
+| 7 | 208_REPORT_STUDENT.sql | 3, true, true |
+| 8 | 209_TEST_REPORT_STUDENT.sql | "ALL 6 PASSED" |
+| 9 | 206_DESK.sql | 4, 4, "all", true, true |
+| 10 | 207_TEST_DESK.sql | "ALL 15 PASSED" |
 
 Anything else: stop, copy the message, send it. ROLLBACK files: never, unless the advisor asks. If 204 is ever run again, run 206 again after it.
 
@@ -72,19 +88,21 @@ npx wrangler deploy
 ```
 It contains the hotfix version. No new secret, no new cron.
 
-**Step 4. Private bucket + kl-media.** Click by click in `backend/workers/kl-media/README.md`: create the bucket `kl-social-private` (private,
-no domain, r2.dev off), deploy, type the secret, add the address `media.kampus-link.com` to the WORKER, open /health.
+**Step 4. kl-media** (after all SQL): `backend/workers/kl-media/README.md`. No new bucket. Look at the settings of `kl-live-private` (no domain, r2.dev off, no
+rule that deletes files), deploy, the founder types the secret, add the address `media.kampus-link.com` to the WORKER, open /health.
+Steps 3 and 4 are done by the lead session; the founder only types the secret.
 
 **Step 5. Play Console screenshot** of the Android versions of active users (how many are on Android 7).
 
 **Step 6. Written OK, or not,** for each deletion: "social_file_delete" and "desk_expiry". The legal pages promise them, so photos must not
 open to students before both are ON.
 
-**Step 7. The build,** when the founder says so. Before it: `social_min_build` in app_config must equal the REAL build number of the first social
-build (now 23). Too low = older phones get alerts they cannot open.
+**Step 7. The build (+22),** by the lead session, when the full suite is green.
 
-**Step 8. Phone test, founder only** (section 4). **Step 9.** Merge PR 8 (legal), fill Play Data safety (PLAY_DATA_SAFETY_SOCIAL.md), then
-open the switches one at a time: social_buddy, then social_notes + social_follow, then social_desk.
+**Step 8. Phone test, founder only** (section 4).
+
+**Step 9. Opening day,** in this order: legal PR 8 live (text: LEGAL_PR8_FULL_TEXT.md), Data safety filled in (PLAY_DATA_SAFETY_SOCIAL.md), build live on Play,
+`SOCIAL_SWITCH_ON.sql` reviewed by the advisor and run (it also sets `social_min_build`). To close everything at once: `SOCIAL_SWITCH_OFF.sql`.
 
 ## 4. Phone test
 

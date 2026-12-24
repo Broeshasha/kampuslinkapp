@@ -9,6 +9,9 @@ import { userOf } from './auth.js';
 import { corsFetch } from './cors.js';
 import { serviceHeaders, sbSecret } from './sb_key.js';
 import { checkJpeg } from './jpeg.js';
+import { okKey, store, thumbKey } from './store.js';
+
+export { thumbKey };
 
 export const MAX_PHOTO = 700_000;
 export const MAX_THUMB = 90_000;
@@ -25,8 +28,6 @@ async function rpc(env, name, body) {
 }
 
 const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
-export const thumbKey = (key) => key.replace(/\.jpg$/, '_t.jpg');
-const okKey = (key) => typeof key === 'string' && /^(notes|desk)\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(key);
 
 async function upload(req, env, user, page) {
   const len = Number(req.headers.get('content-length') || 0);
@@ -50,7 +51,8 @@ async function upload(req, env, user, page) {
   }
   if (!okKey(claim.key)) throw new Error('bad key');
   const meta = { httpMetadata: { contentType: 'image/jpeg', cacheControl: 'private, no-store' } };
-  await Promise.all([env.MEDIA.put(claim.key, photo, meta), env.MEDIA.put(thumbKey(claim.key), thumb, meta)]);
+  const files = store(env);
+  await Promise.all([files.put(claim.key, photo, meta), files.put(thumbKey(claim.key), thumb, meta)]);
   const done = await rpc(env, 'media_stored', { p_user: user, p_page: page, p_sha256: sha });
   return done?.ok ? { status: 200, body: { ok: true } } : { status: 409, body: { ok: false, error: 'failed' } };
 }
@@ -77,7 +79,7 @@ async function read(req, env, user) {
   const parts = await Promise.all(items.map(async (i, n) => {
     const key = Array.isArray(keys) ? keys[n] : null;
     if (!okKey(key)) return null;
-    const o = await env.MEDIA.get(i.s === 't' ? thumbKey(key) : key);
+    const o = await store(env).get(i.s === 't' ? thumbKey(key) : key);
     return o ? o.arrayBuffer() : null;
   }));
   return { status: 200, bytes: pack(parts) };
@@ -90,10 +92,13 @@ export async function deleteFiles(env) {
     const r = await rpc(env, 'media_delete_due', { p_limit: 400 });
     const files = (r?.on === true ? r.files : []).filter((f) => f && Number.isInteger(f.id));
     if (!files.length) break;
-    const keys = files.filter((f) => okKey(f.key)).flatMap((f) => [f.key, thumbKey(f.key)]);
-    if (keys.length) await env.MEDIA.delete(keys);
-    await rpc(env, 'media_deleted', { p_ids: files.map((f) => f.id) });
-    n += files.length;
+    // a key outside social/ is never deleted and never reported as deleted
+    const good = files.filter((f) => okKey(f.key));
+    if (good.length < files.length) console.error('kl-media delete: keys refused', files.length - good.length);
+    if (!good.length) break;
+    await store(env).delete(good.flatMap((f) => [f.key, thumbKey(f.key)]));
+    await rpc(env, 'media_deleted', { p_ids: good.map((f) => f.id) });
+    n += good.length;
   }
   return n;
 }
