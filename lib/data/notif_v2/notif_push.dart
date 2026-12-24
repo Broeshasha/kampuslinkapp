@@ -165,7 +165,9 @@ Future<String> syncNotifToken(Ref ref, {bool force = false}) async {
     final platform = ref.read(notifPlatformProvider);
     final lang = currentNotifLang(ref.read(localeControllerProvider));
     final build = int.tryParse(ref.read(packageInfoProvider).value?.buildNumber ?? '');
-    if (force) await prefs.remove(notifTokenMarkKey);
+    // 24 Dec 2026: every app start sends the real permission once, whatever
+    // the phone remembers (the server's allowed / blocked numbers stay true)
+    if (force || !_sentThisRun) await prefs.remove(notifTokenMarkKey);
     final r = await notifTokenStep(
       prefs: prefs,
       uid: uid,
@@ -178,6 +180,7 @@ Future<String> syncNotifToken(Ref ref, {bool force = false}) async {
       api: api,
     );
     if (r.startsWith('refused')) appLog.warn('notif token: $r');
+    if (r == 'sent') _sentThisRun = true;
     if (r == 'sent' || r == 'same') {
       _tokenRetries = 0;
     } else {
@@ -201,6 +204,7 @@ Future<String> syncNotifToken(Ref ref, {bool force = false}) async {
 /// A new student may close the app within minutes: a failed upload is tried
 /// again while the app is open (30 s, 1 min, 2 min), not only at next start.
 var _tokenRetries = 0;
+var _sentThisRun = false;
 Timer? _tokenRetry;
 void _retryToken(Ref ref) {
   if (_tokenRetries >= 3 || (_tokenRetry?.isActive ?? false)) return;

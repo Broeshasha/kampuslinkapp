@@ -57,6 +57,7 @@ class HomeV2View extends StatelessWidget {
     this.videoCard,
     this.buddyCard,
     this.deskRow,
+    this.noticeCard,
   });
 
   /// Brain V1 stage 2 (brain on only): today's plan card drawn first, in
@@ -72,6 +73,9 @@ class HomeV2View extends StatelessWidget {
 
   /// Study Desk (switch social_desk): the circles, above everything.
   final Widget? deskRow;
+
+  /// «Turn on reminders» (empty for almost everyone).
+  final Widget? noticeCard;
 
   /// Ranked shelves, top to bottom.
   final List<HomeShelfV2> shelves;
@@ -185,6 +189,7 @@ class HomeV2View extends StatelessWidget {
         else
           const SizedBox(height: KSpace.lg),
         ?buddyCard,
+        ?noticeCard,
         ?videoCard,
       ],
     );

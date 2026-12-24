@@ -15,6 +15,7 @@ import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/data/core_loop/streak_info.dart';
 import 'package:kampuslink/data/notif_v2/notif_channels.dart';
 import 'package:kampuslink/data/notif_v2/notif_push.dart' show isPushRoute;
+import 'package:kampuslink/data/prompts/prompts.dart' show PromptSession;
 import 'package:kampuslink/data/social/buddy.dart';
 import 'package:kampuslink/data/social/social_api.dart';
 import 'package:kampuslink/data/social/social_prefs.dart';
@@ -170,6 +171,7 @@ Finder key(String k) => find.byKey(ValueKey(k));
 
 void main() {
   setUp(() async {
+    PromptSession.reset();
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     platform = FakePlatform();
@@ -278,6 +280,23 @@ void main() {
       Navigator.of(t.element(key('buddy-moment-milestone'))).pop();
       await t.pumpAndSettle();
       expect(server.of('buddy_seen').single, {'p_pair': 'p1', 'p_type': 'milestone', 'p_n': 7});
+      expect(PromptSession.usedAt(DateTime.now()), isTrue); // no reminder / Telegram sheet after it
+    });
+
+    testWidgets('another automatic sheet this session: the moment waits, it is not lost', (t) async {
+      PromptSession.use(DateTime.now());
+      final server = FakeSocial(
+        listJson(
+          buddies: [buddyJson(flame: 7, both: true, studied: true)],
+          moments: [
+            {'type': 'milestone', 'pair': 'p1', 'nickname': 'sara_bac', 'n': 7, 'flame': 7},
+          ],
+        ),
+      );
+      await pump(t, server);
+      expect(key('home-buddy'), findsOneWidget);
+      expect(key('buddy-moment-milestone'), findsNothing);
+      expect(server.of('buddy_seen'), isEmpty);
     });
 
     testWidgets('yesterday from the cache is not shown as today', (t) async {

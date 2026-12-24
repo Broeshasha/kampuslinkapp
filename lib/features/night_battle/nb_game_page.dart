@@ -29,6 +29,7 @@ import 'nb_session.dart';
 import 'nb_widgets.dart';
 import '../../ui/fhemt/leave_guard.dart';
 import '../../ui/fhemt/celebrate.dart' show WinMoment;
+import '../prompts/happy_moment.dart' show maybePromptAfterWin;
 
 /// The live Night Battle game: one question per screen, server clock, round
 /// cards, reveal with % per option, ranks, results. Reconnects by itself and
@@ -85,12 +86,20 @@ class _NbGamePageState extends ConsumerState<NbGamePage> with WidgetsBindingObse
 
   final Map<int, bool> _recapAnswers = {};
   bool _recapShown = false;
+  Timer? _prompt;
 
   void _maybeRecap() {
     if (_recapShown || _session.stage != NbStage.ended || !mounted) return;
     _recapShown = true;
     final keys = _recapAnswers.keys.toList()..sort();
     unawaited(showBrainRecap(context, ref, [for (final k in keys) (null, _recapAnswers[k]!)]));
+    // a top 3 (of more than 3 players) is a happy moment
+    final end = _session.end;
+    if ((end?.me?.rank ?? 99) <= 3 && (end?.n ?? 0) > 3) {
+      _prompt = Timer(const Duration(seconds: 4), () {
+        if (mounted) unawaited(maybePromptAfterWin(context, ref, happy: true));
+      });
+    }
   }
 
   @override
@@ -101,6 +110,7 @@ class _NbGamePageState extends ConsumerState<NbGamePage> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _prompt?.cancel();
     _session.removeListener(_maybeRecap);
     _session.dispose();
     super.dispose();

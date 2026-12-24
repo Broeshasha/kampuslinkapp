@@ -67,6 +67,27 @@ class NotifStrings {
     'Notifications are off for Fhemt. You can turn them on in Settings.',
   );
 
+  // ------------------------------------------------ happy-moment sheets + Home card (24 Dec 2026)
+  // TODO(native-check): every Arabic line of this block
+  String tomorrowAsk(String time) => _t(
+    'هل تريد تذكيرًا غدًا على الساعة $time؟',
+    'Tu veux un rappel demain à $time ?',
+    'Want a reminder tomorrow at $time?',
+  );
+  String get yes => _t('نعم', 'Oui', 'Yes');
+  String get offCardTitle => _t('فعّل التذكيرات', 'Active les rappels', 'Turn on reminders');
+  String get offCardSub => _t(
+    'الإشعارات متوقفة في إعدادات هاتفك.',
+    'Les notifications sont coupées sur ton téléphone.',
+    'Notifications are off on your phone.',
+  );
+  String get telegramAsk => _t(
+    'انضم إلى قناة فهمت على تيليغرام',
+    'Rejoins la chaîne Fhemt sur Telegram',
+    'Join the Fhemt channel on Telegram',
+  );
+  String get join => _t('انضم', 'Rejoindre', 'Join');
+
   // ------------------------------------------------ battery help (once)
   String get batteryTitle => _t('لكي تصلك الإشعارات', 'Pour recevoir les notifications', 'So notifications reach you');
   String get batteryIntro => _t(

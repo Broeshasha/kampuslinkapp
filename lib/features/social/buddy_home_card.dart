@@ -8,6 +8,7 @@ import '../../core/analytics/analytics.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/theme/tokens.dart';
 import '../../data/core_loop/streak_info.dart' show streakProvider;
+import '../../data/prompts/prompts.dart' show PromptSession;
 import '../../data/social/buddy.dart';
 import '../../ui/fhemt/buddy_strings.dart';
 import '../../ui/fhemt/tokens.dart';
@@ -29,7 +30,7 @@ Buddy? homeBuddy(List<Buddy> all) {
 }
 
 /// Home, under the plan (switch social_buddy): ONE card. It also shows the
-/// waiting moments (one sheet per visit) and asks the server again when the
+/// waiting moments (one automatic sheet per session) and asks the server again when the
 /// app comes back or today's study is done.
 class BuddyHomeCard extends ConsumerStatefulWidget {
   const BuddyHomeCard({super.key});
@@ -71,7 +72,11 @@ class _BuddyHomeCardState extends ConsumerState<BuddyHomeCard> with WidgetsBindi
     if (_sheet || !v.fresh || m == null) return;
     _sheet = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (mounted && _onTop) {
+      // one automatic sheet per session, shared with the reminder and
+      // Telegram sheets (happy_moment.dart). It waits, it is not lost.
+      final now = DateTime.now();
+      if (mounted && _onTop && !PromptSession.usedAt(now)) {
+        PromptSession.use(now);
         final ctl = ref.read(buddyProvider.notifier);
         await showBuddyMoment(context, m);
         await ctl.seen(m);

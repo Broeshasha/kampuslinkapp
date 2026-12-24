@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
 import '../../core/theme/tokens.dart';
+import '../../data/prompts/prompts.dart' show PromptSession;
 import '../../data/social/buddy.dart';
 import '../../data/social/social_api.dart';
 import '../../data/social/social_prefs.dart';
@@ -280,7 +281,9 @@ Future<void> askBuddyAlerts(BuildContext context, WidgetRef ref) async {
   await ctl.refresh();
   if (!context.mounted) return;
   final p = ref.read(socialPrefsProvider);
-  if (!p.loaded || p.asked) return;
+  final now = DateTime.now();
+  if (!p.loaded || p.asked || PromptSession.usedAt(now)) return; // one automatic sheet per session
+  PromptSession.use(now);
   final yes = await showSocialSheet<bool>(context, const _AskAlerts());
   if (yes == null || !context.mounted) return; // closed: asked again another time
   Analytics.log('buddy_alerts', {'on': yes ? 1 : 0});

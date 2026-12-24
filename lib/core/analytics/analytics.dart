@@ -37,6 +37,7 @@ class Analytics {
     'push_open',
     // Notifications V2: the permission sheet at a moment (reason + answer codes)
     'notif_ask',
+    'prompt',
     // Founder dashboard (18 Nov): funnel, features, quality. Codes/numbers only.
     'onboarding_step',
     // 1.5.0 onboarding (no ids, no names)

@@ -8,6 +8,7 @@ import '../../core/analytics/analytics.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../data/notif_v2/notif_channels.dart';
 import '../../data/notif_v2/notif_push.dart';
+import '../../data/prompts/prompts.dart';
 import '../../data/reminders/phone_power.dart';
 import '../../ui/responsive.dart';
 import '../reminders/notif_permission.dart';
@@ -69,6 +70,40 @@ bool needsBatteryHelp(String brand) {
   return batteryHelpBrands.any(b.contains);
 }
 
+enum NotifRequest {
+  allowed,
+
+  /// Android's popup was shown and refused (it may show once more)
+  refused,
+
+  /// Android does not show its popup any more: only the settings page helps
+  blocked,
+}
+
+/// Android's own popup, and what it means. Android never says "I will not
+/// show it again": it then answers no at once, without a popup. So a no
+/// within half a second, or a second real no (Android 11+), = blocked.
+Future<NotifRequest> requestNotifCounted(
+  Prompts prompts,
+  SharedPreferences prefs,
+  NotifPermission p, {
+  Duration instant = const Duration(milliseconds: 500),
+}) async {
+  final clock = Stopwatch()..start();
+  if (await p.request()) {
+    await prompts.setBlocked(false);
+    return NotifRequest.allowed;
+  }
+  if (clock.elapsed < instant) {
+    await prompts.setBlocked(true);
+    return NotifRequest.blocked;
+  }
+  final n = (prefs.getInt(Prompts.denialsKey) ?? 0) + 1;
+  await prefs.setInt(Prompts.denialsKey, n);
+  if (n >= 2) await prompts.setBlocked(true); // from now on: the Home card
+  return NotifRequest.refused;
+}
+
 /// The ask at a moment of value. true = notifications allowed now. Refused
 /// or "Not now" = false (the caller keeps its switch OFF, like before).
 /// Afterwards: the token is re-registered (permission may have changed) and
@@ -84,6 +119,7 @@ Future<bool> askNotifAtMoment(
   final prefs = ref.read(sharedPrefsProvider);
   final power = ref.read(phonePowerProvider);
   final syncToken = ref.read(notifTokenSyncProvider);
+  final prompts = ref.read(promptsProvider);
   final s = NotifStrings.of(context);
   final asks = prefs.getInt(notifAskCountKey) ?? 0;
   final at = prefs.getInt(notifAskAtKey);
@@ -98,6 +134,10 @@ Future<bool> askNotifAtMoment(
   if (step == NotifAskStep.sheetThenSystem) {
     await prefs.setInt(notifAskCountKey, asks + 1);
     await prefs.setInt(notifAskAtKey, DateTime.now().millisecondsSinceEpoch);
+    if (!context.mounted) return false;
+    // one sheet per session; no Telegram sheet the same day
+    PromptSession.use(DateTime.now());
+    await prompts.noteNotifSheet();
     if (!context.mounted) return false;
     final yes = await showFSheet<bool>(
       context: context,
@@ -117,7 +157,7 @@ Future<bool> askNotifAtMoment(
       'reason': reason.name,
       'answer': yes == true ? 'allow' : 'not_now',
     });
-    ok = yes == true && await p.request();
+    ok = yes == true && await requestNotifCounted(prompts, prefs, p) == NotifRequest.allowed;
   } else if (step == NotifAskStep.settings && context.mounted) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
@@ -199,13 +239,16 @@ class NotifReasonSheet extends StatelessWidget {
   const NotifReasonSheet({
     super.key,
     required this.title,
-    required this.why,
+    this.why,
+    this.icon = Icons.notifications_active_outlined,
     required this.allow,
     required this.notNow,
     required this.onAnswer,
   });
 
-  final String title, why, allow, notNow;
+  final String title, allow, notNow;
+  final String? why;
+  final IconData icon;
   final void Function(bool) onAnswer;
 
   @override
@@ -218,15 +261,17 @@ class NotifReasonSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.notifications_active_outlined, size: 36),
+            Icon(icon, size: 36),
             const SizedBox(height: 8),
             Text(
               title,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 8),
-            Text(why, textAlign: TextAlign.center),
+            if (why != null) ...[
+              const SizedBox(height: 8),
+              Text(why!, textAlign: TextAlign.center),
+            ],
             const SizedBox(height: 16),
             FilledButton(
               key: const ValueKey('notif-allow'),

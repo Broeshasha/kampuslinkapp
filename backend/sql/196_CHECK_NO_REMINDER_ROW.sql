@@ -1,4 +1,4 @@
--- 193_CHECK_NO_REMINDER_ROW.sql - READ ONLY (one SELECT, changes nothing).
+-- 196_CHECK_NO_REMINDER_ROW.sql - READ ONLY (one SELECT, changes nothing).
 -- Question: why did 76 of the 133 students who joined on 21 Dec get NO row in kl_notif_sends on 22 Dec?
 -- The planner (153 notif_plan_inputs) only looks at students with a phone token whose notif_perm is not false, and it
 -- writes a row (planned or skipped + reason) for every student it looks at. So "no row" = no usable token that day.
