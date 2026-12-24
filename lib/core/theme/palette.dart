@@ -109,6 +109,12 @@ abstract final class FPalette {
   static const gold = Color(0xFFFFC94A);
   static const goldPale = Color(0xFFFFE3A3);
 
+  // ------------------------------------------------- yellow note folders
+  static const folderBack = Color(0xFFE9A916);
+  static const folderFront = Color(0xFFFFC83D);
+  static const folderEdge = Color(0xFFFFDA6B);
+  static const folderPaper = Color(0xFFEEF1F6);
+
   // ------------------------------------------------- streak flame tiers
   /// Flame colour by best milestone (3, 7, 14, 30, 50, 66 days).
   static const flame3 = Color(0xFFFFA62B);

@@ -58,6 +58,8 @@ import '../../ui/responsive.dart';
 import 'offline_prep_sheet.dart';
 import '../../data/sync/offline_prep.dart' show offlinePrepProvider;
 import '../../ui/fhemt/games_strings.dart';
+import '../social/notes_pages.dart' show NotesProfileSection;
+import '../social/buddy_profile_section.dart';
 import '../../core/device/data_saver.dart' show dataSaverProvider, dataSaverChoiceProvider;
 
 /// Where feedback goes. Change it here only.
@@ -134,6 +136,8 @@ class ProfilePage extends ConsumerWidget {
         const GuestSaveCard(),
         const _StreakCard(),
         const DivisionCard(),
+        const BuddyProfileSection(), // switch social_buddy
+        const NotesProfileSection(), // switch social_notes
         const _ThisWeek(),
         const _BacJourney(),
         const _Library(),

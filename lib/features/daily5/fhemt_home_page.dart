@@ -66,6 +66,12 @@ import '../profile/profile_page.dart' show DivisionCard, shownAvatarProvider;
 import '../reminders/reminder_slot_prompt.dart' show changeReminderSlot;
 import 'fhemt_frame.dart';
 import '../../ui/responsive.dart';
+import '../../data/social/buddy.dart' show buddyOnProvider, buddyProvider;
+import '../../data/social/notes.dart' show notesHomeProvider, notesOnProvider;
+import '../social/buddy_home_card.dart';
+import '../../data/social/desk.dart' show deskOnProvider, deskProvider;
+import '../social/desk_circles.dart';
+import '../social/notes_pages.dart' show NotesHomeShelf;
 
 /// Week strip labels, Monday first (the server's week: freezes, surprise).
 List<String> weekLabelsMonFirst(String lang) => switch (lang) {
@@ -660,6 +666,10 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                 onRefresh: () => Future.wait([
                   ref.read(streakProvider.notifier).refresh(),
                   ref.read(homeProvider.notifier).refresh(lang: lang),
+                  if (ref.read(buddyOnProvider))
+                    ref.read(buddyProvider.notifier).refresh(force: true),
+                  if (ref.read(deskOnProvider)) ref.read(deskProvider.notifier).refresh(force: true),
+                  if (ref.read(notesOnProvider)) ref.refresh(notesHomeProvider.future).then((_) {}, onError: (_) {}),
                 ]),
                 entrance:
                     DateTime.now().difference(_shownAt) <
@@ -708,6 +718,15 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                     ? const BrainPlanCard()
                     : null,
                 videoCard: const HomeVideoCard(),
+                deskRow: ref.watch(deskOnProvider) ? const DeskCircles() : null, // switch social_desk
+                buddyCard: ref.watch(buddyOnProvider) || ref.watch(notesOnProvider)
+                    ? Column(
+                        children: [
+                          if (ref.watch(buddyOnProvider)) const BuddyHomeCard(),
+                          const NotesHomeShelf(), // switch social_notes
+                        ],
+                      )
+                    : null,
                 embeds: {
                   'nb': ?_nbCard(),
                   'league': const DivisionCard(),

@@ -55,6 +55,8 @@ class HomeV2View extends StatelessWidget {
     this.onScroll,
     this.planCard,
     this.videoCard,
+    this.buddyCard,
+    this.deskRow,
   });
 
   /// Brain V1 stage 2 (brain on only): today's plan card drawn first, in
@@ -64,6 +66,12 @@ class HomeV2View extends StatelessWidget {
   /// Videos (phase D): one recommended video under the plan / hero card
   /// (the widget itself is empty until the catalog has videos).
   final Widget? videoCard;
+
+  /// Study Buddy (switch social_buddy): the common flame, under the plan.
+  final Widget? buddyCard;
+
+  /// Study Desk (switch social_desk): the circles, above everything.
+  final Widget? deskRow;
 
   /// Ranked shelves, top to bottom.
   final List<HomeShelfV2> shelves;
@@ -141,6 +149,7 @@ class HomeV2View extends StatelessWidget {
           avatarId: avatarId,
           onAvatar: onAvatar,
         ),
+        ?deskRow,
         if ((load == FLoad.offline || load == FLoad.error) &&
             shelves.isNotEmpty)
           Padding(
@@ -175,6 +184,7 @@ class HomeV2View extends StatelessWidget {
           )
         else
           const SizedBox(height: KSpace.lg),
+        ?buddyCard,
         ?videoCard,
       ],
     );

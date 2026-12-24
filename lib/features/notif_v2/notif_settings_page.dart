@@ -8,6 +8,7 @@ import '../../data/notif_v2/notif_channels.dart';
 import '../../data/notif_v2/notif_prefs.dart';
 import '../../ui/max_width.dart';
 import '../reminders/notif_permission.dart';
+import '../social/social_alert_switches.dart';
 import 'notif_strings.dart';
 
 /// Me > Settings row (replaces the old «Study reminders» row in this build).
@@ -108,6 +109,8 @@ class _NotifSettingsPageState extends ConsumerState<NotifSettingsPage> {
                 value: p.get(c.pref),
                 onChanged: (v) => ctl.setSwitch(c.pref, v),
               ),
+            // social features on for this student only (else nothing)
+            const SocialAlertSwitches(),
             const Divider(),
             SwitchListTile(
               key: const ValueKey('notif-pause-week'),

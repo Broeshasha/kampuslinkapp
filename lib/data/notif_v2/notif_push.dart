@@ -324,7 +324,7 @@ final notifEventsProvider = Provider<NotifEvents>((ref) {
 final _code = RegExp(r'^/c/[A-Za-z0-9]{6}$');
 final _channel = RegExp(r'^/channels(/[a-z0-9-]{2,40})?$');
 final _question = RegExp(r'^/question/[1-9][0-9]{0,9}$');
-const _plain = {'/daily5', '/nb', '/play', '/modules', '/profile', '/reels', '/profile/notifications'};
+const _plain = {'/buddies', '/notes/mine', '/daily5', '/nb', '/play', '/modules', '/profile', '/reels', '/profile/notifications'};
 
 /// A route a push may open (fcm.js routeOf + the founder's broadcast routes,
 /// same characters as kl-home appRoute). Home = null (the app just opens).

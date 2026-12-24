@@ -31,6 +31,11 @@ class Phase2Flags {
     this.gameModes = false,
     this.smartTimers = false,
     this.botPersonality = false,
+    this.socialBuddy = false,
+    this.socialNotes = false,
+    this.socialDesk = false,
+    this.socialFollow = false,
+    this.showFollowerCount = false,
   });
 
   factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
@@ -57,6 +62,11 @@ class Phase2Flags {
       gameModes: onUnlessOff('p2_game_modes'),
       smartTimers: onUnlessOff('p2_smart_timers'),
       botPersonality: onUnlessOff('p2_bot_personality'),
+      socialBuddy: on('social_buddy'),
+      socialNotes: on('social_notes'),
+      socialDesk: on('social_desk'),
+      socialFollow: on('social_follow'),
+      showFollowerCount: on('show_follower_count'),
     );
   }
 
@@ -100,6 +110,13 @@ class Phase2Flags {
   /// Games D: the bot's short lines, reactions and the «quiet bot» setting.
   /// Off = the bot is only its label and its score.
   final bool botPersonality;
+
+  /// Social (docs/claude/HANDOVER_SOCIAL.md): Study Buddy, Study Notes,
+  /// Study Desk, Following. The server checks the same switches again.
+  final bool socialBuddy, socialNotes, socialDesk, socialFollow;
+
+  /// The number of followers may be shown (never who they are).
+  final bool showFollowerCount;
 }
 
 /// true, or a list that contains [userId] or its fingerprint

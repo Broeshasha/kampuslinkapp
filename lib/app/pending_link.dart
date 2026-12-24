@@ -11,6 +11,11 @@ final _challenge = RegExp(r'^/c/[A-Za-z0-9]{6}$');
 
 bool isChallengeLink(String location) => _challenge.hasMatch(location);
 
+final _buddy = RegExp(r'^/b/[A-Za-z0-9]{6}$');
+
+/// A Study Buddy invitation (kampus-link.com/b/CODE).
+bool isBuddyLink(String location) => _buddy.hasMatch(location);
+
 /// Called with the link [takePendingLink] hands out (Notifications V2: the
 /// router clears the tapped push's target saved in the prefs).
 void Function(String link)? onPendingLinkTaken;
@@ -20,13 +25,14 @@ void Function(String link)? onPendingLinkTaken;
 String? takePendingLink() {
   final v = pendingLink.value;
   pendingLink.value = null;
-  final ok = v != null && (isChallengeLink(v) || isPushRoute(v));
+  final ok = v != null && (isChallengeLink(v) || isBuddyLink(v) || isPushRoute(v));
   if (ok) onPendingLinkTaken?.call(v);
   return ok ? v : null;
 }
 
-/// Play install referrer "challenge=ABCD23" -> "/c/ABCD23" (null = none).
+/// Play install referrer "challenge=ABCD23" -> "/c/ABCD23", "buddy=ABCD23"
+/// -> "/b/ABCD23" (null = none).
 String? linkFromReferrer(String? referrer) {
-  final m = RegExp(r'(?:^|&)challenge=([A-Za-z0-9]{6})(?:&|$)').firstMatch(referrer ?? '');
-  return m == null ? null : '/c/${m.group(1)!.toUpperCase()}';
+  final m = RegExp(r'(?:^|&)(challenge|buddy)=([A-Za-z0-9]{6})(?:&|$)').firstMatch(referrer ?? '');
+  return m == null ? null : '/${m.group(1) == 'buddy' ? 'b' : 'c'}/${m.group(2)!.toUpperCase()}';
 }
