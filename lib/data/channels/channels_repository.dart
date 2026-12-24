@@ -78,7 +78,7 @@ class ChannelsRepository {
       final text = utf8.decode(r.bodyBytes);
       final v = jsonDecode(text);
       if (v is! Map<String, dynamic>) throw const FormatException('channels');
-      await prefs.setString(key, text);
+      if (prefs.getString(key) != text) await prefs.setString(key, text);
       return v;
     } catch (_) {
       final saved = prefs.getString(key);

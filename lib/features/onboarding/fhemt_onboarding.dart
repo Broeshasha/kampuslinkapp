@@ -233,14 +233,17 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
       _you = you;
       _botScore = botScore;
     });
-    await repo.recordAnswers(_questions, answers, source: BrainSource.game);
+    // a full / busy phone storage must not keep a new student off the result
+    await guard(() => repo.recordAnswers(_questions, answers, source: BrainSource.game));
     if (!_recorded) {
       _recorded = true; // one first match per student (the server keeps one)
-      await repo.recordFirstMatch(
-        stream: _stream,
-        score: you,
-        botScore: botScore,
-        seconds: _clock.elapsed.inSeconds,
+      await guard(
+        () => repo.recordFirstMatch(
+          stream: _stream,
+          score: you,
+          botScore: botScore,
+          seconds: _clock.elapsed.inSeconds,
+        ),
       );
     }
     Analytics.log('first_match_finished', {

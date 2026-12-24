@@ -28,6 +28,7 @@ import 'challenge_share.dart';
 import '../../ui/responsive.dart';
 import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
 import '../notif_v2/notif_ask.dart';
+import '../../core/errors/background.dart';
 import '../../core/logging/logger.dart';
 import '../../ui/states.dart';
 import '../../ui/fhemt/celebrate.dart' show WinMoment;
@@ -230,10 +231,11 @@ class _ChallengeCreatePageState extends ConsumerState<ChallengeCreatePage> {
         if (answers[i] == games[i].correct) 1,
     ].length;
     // the answers count like any other (streak, review)
-    unawaited(
+    inBackground(
       ref
           .read(coreLoopRepositoryProvider)
           .recordAnswers(games, answers, source: BrainSource.challenge),
+      'challenge answers',
     );
     // Brain V1 stage 2: one kind recap line (brain on only; score unchanged)
     unawaited(showBrainRecap(context, ref, [
@@ -810,10 +812,11 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
       for (var i = 0; i < answers.length && i < qs.length; i++)
         if (answers[i] == qs[i].correct) 1,
     ].length;
-    unawaited(
+    inBackground(
       ref
           .read(coreLoopRepositoryProvider)
           .recordAnswers(qs, answers, source: BrainSource.challenge),
+      'challenge answers',
     );
     unawaited(showBrainRecap(context, ref, [
       for (var i = 0; i < answers.length && i < qs.length; i++) (qs[i].questionId, answers[i] == qs[i].correct),

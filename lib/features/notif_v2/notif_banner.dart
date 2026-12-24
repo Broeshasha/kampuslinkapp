@@ -61,15 +61,20 @@ class _NotifBannerHostState extends ConsumerState<NotifBannerHost> {
 
   @override
   Widget build(BuildContext context) {
+    // always the same Stack: showing / hiding the banner must not rebuild
+    // the whole app under it
     final b = _shown;
-    if (b == null) return widget.child;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [widget.child, if (b != null) _banner(context, b)],
+    );
+  }
+
+  Widget _banner(BuildContext context, NotifBannerData b) {
     final s = NotifStrings.of(context);
     final theme = Theme.of(context);
     final route = notifRouteFrom(b.data);
-    return Stack(
-      children: [
-        widget.child,
-        Positioned(
+    return Positioned(
           top: 0,
           left: 0,
           right: 0,
@@ -120,8 +125,6 @@ class _NotifBannerHostState extends ConsumerState<NotifBannerHost> {
               ),
             ),
           ),
-        ),
-      ],
-    );
+        );
   }
 }

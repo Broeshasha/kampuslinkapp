@@ -13,6 +13,7 @@ import '../../ui/fhemt/channels/channel_feed_list.dart' show FeedReadMark;
 import '../../ui/fhemt/channels/channel_screens.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/models.dart';
+import '../../ui/back_or_home.dart';
 import '../../ui/responsive.dart';
 import '../../ui/states.dart';
 import '../daily5/fhemt_frame.dart';
@@ -225,9 +226,13 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
   }
 
   Future<void> _refresh() async {
-    await _repo.flush();
-    final index = await _repo.index();
-    final posts = await _repo.feed(widget.channelId);
+    // read once: the student may close the page while the network answers
+    final repo = _repo;
+    await repo.flush();
+    if (!mounted) return;
+    final index = await repo.index();
+    if (!mounted) return;
+    final posts = await repo.feed(widget.channelId);
     if (!mounted) return;
     setState(() {
       _info = index?.firstWhere(
@@ -242,7 +247,7 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
     });
     if (posts == null) return;
     _reads.feedChanged();
-    final counts = await _repo.counts(widget.channelId, [
+    final counts = await repo.counts(widget.channelId, [
       for (final p in posts) '${p['id']}',
     ]);
     if (!mounted) return;
@@ -288,7 +293,7 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
             posts: posts,
             now: DateTime.now(),
             load: _load,
-            onBack: () => Navigator.of(context).maybePop(),
+            onBack: () => backOrHome(context),
             onRetry: _refresh,
             openMark: _openMark,
             onSeen: (p) => unawaited(
@@ -297,7 +302,7 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
             onBell: (on) => ref.read(myChannelsProvider.notifier).setPush(id, on),
             onLeave: () {
               ref.read(myChannelsProvider.notifier).leave(id);
-              Navigator.of(context).maybePop();
+              backOrHome(context);
             },
             onReact: (p, e) => _act(p, 'react', e),
             onReply: (p, k) => _act(p, 'reply', k),

@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/theme/tokens.dart';
+import '../core/util/open_link.dart';
 import '../l10n/app_localizations.dart';
 
 const privacyUrl = 'https://site.kampus-link.com/privacy';
 const termsUrl = 'https://site.kampus-link.com/terms';
 
 Future<void> openLegalPage(String url) =>
-    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    openLink(Uri.parse(url));
 
 /// "By continuing, you accept..." + Terms / Privacy buttons (sign-in step).
 class LegalLinksLine extends StatelessWidget {

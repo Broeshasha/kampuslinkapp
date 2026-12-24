@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/app_failure.dart';
 import '../../core/errors/result.dart';
+import '../../core/logging/logger.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
@@ -100,6 +102,7 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
 
   LessonRow? _next;
   String? _resumeId;
+  AppFailure? _failure;
   String? _contentLang;
 
   /// B13 (A-06): the block on screen changes at every scroll stop; only the
@@ -120,7 +123,23 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
     _load();
   }
 
+  /// A damaged or locked lesson on the phone: words + Try again, never an
+  /// endless spinner.
   Future<void> _load() async {
+    try {
+      await _open();
+    } catch (error, stack) {
+      appLog.error(error, stack, reason: 'open lesson ${widget.lessonId}');
+      if (mounted) setState(() => _failure = UnknownFailure(error));
+    }
+  }
+
+  void _retry() {
+    setState(() => _failure = null);
+    unawaited(_load());
+  }
+
+  Future<void> _open() async {
     final row = await _lessons.lesson(widget.lessonId);
     final position = await _lessons.readingPosition(widget.lessonId);
     final next = row == null ? null : await _lessons.nextLesson(row);
@@ -268,6 +287,13 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final row = _row;
+    final failure = _failure;
+    if (failure != null && row == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: ErrorView(failure: failure, onRetry: _retry),
+      );
+    }
     if (_loading) return const Scaffold(body: LoadingView());
     if (row == null) {
       return Scaffold(

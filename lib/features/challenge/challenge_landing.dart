@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/tokens.dart';
+import '../../core/util/open_link.dart';
 import '../../data/challenge/challenge_repository.dart' show challengeWorkerUrl;
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/models.dart' show asMap;
@@ -106,7 +106,7 @@ class _ChallengeLandingPageState extends State<ChallengeLandingPage> {
                           ],
                           const SizedBox(height: KSpace.xl),
                           FilledButton.icon(
-                            onPressed: () => launchUrl(playUrlFor(widget.code)),
+                            onPressed: () => openLink(playUrlFor(widget.code)),
                             icon: const Icon(Icons.shop_rounded),
                             label: Text(s.openChallenge),
                           ),

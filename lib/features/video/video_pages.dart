@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/background.dart';
+
 import '../../brain/plan_core.dart' show questionP;
 import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
@@ -331,11 +333,11 @@ class _VideoPracticePageState extends ConsumerState<VideoPracticePage> {
     _clock.stop();
     _answered++;
     if (correct) _right++;
-    unawaited(ref.read(outboxRepositoryProvider).enqueue('answer', {
+    inBackground(ref.read(outboxRepositoryProvider).enqueue('answer', {
       'question_id': q.id,
       'choice': _chosen ?? -1,
       'at': DateTime.now().toUtc().toIso8601String(),
-    }));
+    }), 'video answer');
     unawaited(ref.read(brainProvider).answer(BrainAnswer(
       correct: correct,
       source: BrainSource.free,

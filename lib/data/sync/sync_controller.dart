@@ -402,29 +402,15 @@ class SyncController extends Notifier<SyncState> {
   /// [auto]: resume / timer / network back (B04 throttle). Pull-to-refresh,
   /// sign-in, Retry, semester and language changes are never throttled.
   Future<void> syncNow({bool force = false, bool auto = false}) async {
-    // data saver on mobile data (polish 8): automatic passes only send what
-    // the phone has to send; lesson downloads wait for Wi-Fi or a tap
-    if (auto && !force && !state.running &&
-        await SavingData.now(ref.read(dataSaverProvider))) {
-      await _flushOnly();
-      return;
-    }
     if (auto && !force && !state.running) {
-      final now = DateTime.now();
-      if (!autoPassDue(
-        now: now,
-        lastPass: _lastPassAt,
-        serverFailures: _serverFailures,
-      )) {
-        if (autoFlushDue(
-          now: now,
-          lastPass: _lastPassAt,
-          serverFailures: _serverFailures,
-        )) {
-          await _flushOnly();
-        }
+      try {
+        if (!await _autoPassNow()) return;
+      } catch (error, stack) {
+        // storage full, database busy...: the next automatic pass tries again
+        appLog.error(error, stack, reason: 'auto sync');
         return;
       }
+      if (!ref.mounted) return;
     }
     try {
       await _syncNow(force: force);
@@ -441,6 +427,32 @@ class SyncController extends Notifier<SyncState> {
       _pendingForce = false;
       await syncNow(force: true);
     }
+  }
+
+  /// true = an automatic full pass is due; false = only unsent answers went.
+  Future<bool> _autoPassNow() async {
+    // data saver on mobile data (polish 8): automatic passes only send what
+    // the phone has to send; lesson downloads wait for Wi-Fi or a tap
+    if (await SavingData.now(ref.read(dataSaverProvider))) {
+      await _flushOnly();
+      return false;
+    }
+    final now = DateTime.now();
+    if (autoPassDue(
+      now: now,
+      lastPass: _lastPassAt,
+      serverFailures: _serverFailures,
+    )) {
+      return true;
+    }
+    if (autoFlushDue(
+      now: now,
+      lastPass: _lastPassAt,
+      serverFailures: _serverFailures,
+    )) {
+      await _flushOnly();
+    }
+    return false;
   }
 
   /// app_open (file 46): me + wallet + catalog in one call. A server

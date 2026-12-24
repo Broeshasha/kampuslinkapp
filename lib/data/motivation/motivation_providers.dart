@@ -68,11 +68,13 @@ void _autoWeekFreeze(Ref ref, MissionStatus m) {
     _freezeTried.remove(monday);
     return;
   }
+  // read before the wait: this provider may be rebuilt meanwhile
+  final walletNow = ref.read(walletControllerProvider.notifier);
   unawaited(() async {
     final r = await guard(() => api.useWeekFreeze(monday));
     if (r case Ok(:final value)) {
       if (value['used'] == true) Analytics.log('week_freeze_used');
-      await ref.read(walletControllerProvider.notifier).refresh();
+      await guard(walletNow.refresh);
     }
   }());
 }

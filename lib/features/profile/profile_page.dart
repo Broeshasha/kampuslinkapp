@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_repository.dart';
 import '../../core/config/founder.dart';
@@ -22,6 +21,7 @@ import '../../core/logging/logger.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_mode_controller.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/util/open_link.dart';
 import '../../data/catalog/catalog.dart'
     show isBacProvider, isUniversityProvider;
 import '../../data/core_loop/streak_info.dart' show streakProvider;
@@ -1382,7 +1382,7 @@ class _AboutGroup extends ConsumerWidget {
           title: l10n.sendFeedback,
           subtitle: feedbackEmail,
           trailing: open,
-          onTap: () => launchUrl(
+          onTap: () => openLink(
             Uri(
               scheme: 'mailto',
               path: feedbackEmail,
@@ -1397,9 +1397,8 @@ class _AboutGroup extends ConsumerWidget {
           title: 'Telegram',
           subtitle: '@$feedbackTelegram',
           trailing: open,
-          onTap: () => launchUrl(
+          onTap: () => openLink(
             Uri.parse('https://t.me/$feedbackTelegram'),
-            mode: LaunchMode.externalApplication,
           ),
         ),
         _Row(

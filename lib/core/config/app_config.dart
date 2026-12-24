@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/catalog/catalog.dart';
 import '../../data/sync/sync_controller.dart';
@@ -12,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/states.dart';
 import '../l10n/locale_controller.dart';
 import '../logging/logger.dart';
+import '../util/open_link.dart';
 import '../supabase/supabase_bootstrap.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
@@ -148,7 +148,10 @@ Future<void> openUpdate(WidgetRef ref) async {
     ref.read(packageInfoProvider).value,
   );
   if (url.isEmpty) return;
-  await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  if (await openLink(Uri.parse(url))) return;
+  // no app for that link: the Play Store itself
+  final id = ref.read(packageInfoProvider).value?.packageName ?? '';
+  if (id.isNotEmpty) await openLink(Uri.parse('market://details?id=$id'));
 }
 
 /// "New version available": build < latest_build (not blocking), hidden

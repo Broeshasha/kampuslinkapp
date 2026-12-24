@@ -26,6 +26,7 @@ import '../home/quick_question_card.dart';
 import '../video/video_pages.dart' show WatchWhyButton;
 import 'brain_strings.dart';
 import '../../core/errors/failure_mapper.dart';
+import '../../core/errors/background.dart';
 import '../../core/logging/logger.dart';
 import '../../ui/states.dart';
 
@@ -330,11 +331,11 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
       }
     }
     // stored like any answer (server streak, review) + the picker's rating
-    unawaited(ref.read(outboxRepositoryProvider).enqueue('answer', {
+    inBackground(ref.read(outboxRepositoryProvider).enqueue('answer', {
       'question_id': q.id,
       'choice': chosen ?? -1,
       'at': DateTime.now().toUtc().toIso8601String(),
-    }));
+    }), 'brain answer');
     if (skill != null && run.ctx.states[skill] != null) {
       unawaited(ref.read(brainProvider).planAnswer(
         moduleId: run.moduleId,
@@ -364,7 +365,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     if (pk.group == 'learn') _newLearned++; // a new card of the learn block
     final id = itemNumber(pk.item);
     if (id != null) {
-      unawaited(ref.read(progressRepositoryProvider).reviewCard(id, correct: knew, timeMs: ms, source: BrainSource.plan));
+      inBackground(ref.read(progressRepositoryProvider).reviewCard(id, correct: knew, timeMs: ms, source: BrainSource.plan), 'brain card');
     }
     _restNote = null;
     await _advance();

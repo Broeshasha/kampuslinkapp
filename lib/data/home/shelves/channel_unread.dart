@@ -95,14 +95,24 @@ class LocalChannelUnreadSource implements ChannelUnreadSource {
     return out;
   }
 
+  /// The last feeds read: Home asks at every redraw and a feed is 50-80 KB of
+  /// JSON (weak phones stuttered). Same saved text = same posts.
+  static final _read = <String, (String, List<Map<String, dynamic>>)>{};
+
   /// The posts of [id]'s feed file as saved on the phone (any time).
   static List<Map<String, dynamic>> cachedPosts(
     SharedPreferences prefs,
     String id,
   ) {
     try {
-      final v = jsonDecode(prefs.getString(feedKey(id)) ?? '{}');
-      return v is Map ? asMaps(v['posts']) : const [];
+      final raw = prefs.getString(feedKey(id)) ?? '{}';
+      final seen = _read[id];
+      if (seen != null && seen.$1 == raw) return seen.$2;
+      final v = jsonDecode(raw);
+      final posts = v is Map ? asMaps(v['posts']) : const <Map<String, dynamic>>[];
+      if (_read.length >= 12) _read.clear();
+      _read[id] = (raw, posts);
+      return posts;
     } catch (_) {
       return const [];
     }

@@ -7,12 +7,15 @@ import 'package:go_router/go_router.dart';
 import '../../core/analytics/analytics.dart';
 import '../../core/config/phase2_flags.dart';
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
+import '../../core/logging/logger.dart';
+import '../../data/catalog/catalog.dart' show catalogValueProvider;
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
 import '../../data/sync/sync_controller.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
+import '../../ui/back_or_home.dart';
 import '../../ui/states.dart' show LoadingView;
 import '../../data/unlock/unlock_stages.dart';
 import '../reminders/reminder_slot_prompt.dart';
@@ -42,6 +45,8 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
   final _clock = Stopwatch();
   bool _surprise = false;
   bool _finishing = false;
+  bool _answersSaved = false; // a retry never saves the same answers twice
+  bool _doneSaved = false;
 
   String get _stream => ref.read(bacStreamProvider) ?? 'se';
 
@@ -60,9 +65,20 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
   /// Loads today's 5 (from the phone when saved; else one download).
   /// (crash fix: the page may be closed while it loads; ref is only used
   /// while mounted)
-  Future<List<GameQuestion>?> _start() => ref
+  Future<List<GameQuestion>?> _start() async {
+    final lang = Localizations.localeOf(context).languageCode;
+    // opened by a notification: the student's stream may still be loading
+    // (else a Maths student would get the Science questions)
+    for (var i = 0; i < 30 && ref.read(catalogValueProvider)?.me == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (!mounted) return null;
+    }
+    return _loadToday(lang);
+  }
+
+  Future<List<GameQuestion>?> _loadToday(String lang) => ref
         .read(coreLoopRepositoryProvider)
-        .loadDaily5(_stream, Localizations.localeOf(context).languageCode)
+        .loadDaily5(_stream, lang)
         .then((qs) {
           if (qs != null &&
               mounted &&
@@ -87,7 +103,7 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
   }
 
   Future<void> _finish(List<GameQuestion> qs, List<int> answers) async {
-    if (_finishing) return;
+    if (_finishing || !mounted) return;
     _finishing = true;
     _clock.stop();
     // everything from ref BEFORE the first await: the student may leave
@@ -100,13 +116,24 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
       for (var i = 0; i < answers.length && i < qs.length; i++)
         if (answers[i] == qs[i].correct) 1,
     ].length;
-    await repo.recordAnswers(qs, answers);
-    await repo.recordDaily5Done(
-      stream: stream,
-      score: score,
-      seconds: _clock.elapsed.inSeconds,
-    );
-    await progress.finish(score);
+    try {
+      if (!_answersSaved) await repo.recordAnswers(qs, answers);
+      _answersSaved = true;
+      if (!_doneSaved) {
+        await repo.recordDaily5Done(
+          stream: stream,
+          score: score,
+          seconds: _clock.elapsed.inSeconds,
+        );
+      }
+      _doneSaved = true;
+      await progress.finish(score);
+    } catch (error, stack) {
+      // phone storage full / busy: "Try again" must work
+      appLog.error(error, stack, reason: 'daily5 finish');
+      _finishing = false;
+      return;
+    }
     unawaited(unlock.daily5Done()); // job 7
     Analytics.log('daily5_finished', {'score': score});
     // send now when online; the streak (flame, surprise freeze) follows
@@ -162,7 +189,7 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     streakBefore: _streakBefore(),
     surprise: _surprise,
     reminderSet: remindersOn(ref),
-    onHome: () => Navigator.of(context).maybePop(),
+    onHome: () => backOrHome(context),
     onChallenge: ref.watch(phase2FlagsProvider).challenge && ref.watch(unlockProvider).has(3)
         ? () => context.push('/challenge/new')
         : null,
@@ -254,7 +281,7 @@ class _Unavailable extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           OutlinedButton(
-            onPressed: () => Navigator.of(context).maybePop(),
+            onPressed: () => backOrHome(context),
             child: Text(FhemtStrings.of(context).backHome),
           ),
         ],

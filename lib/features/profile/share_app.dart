@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/util/open_link.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../ui/responsive.dart';
@@ -67,7 +68,7 @@ class ShareAppTile extends StatelessWidget {
                 title: Text(t.label),
                 onTap: () async {
                   Navigator.of(sheet).pop();
-                  await launchUrl(t.uri, mode: LaunchMode.externalApplication);
+                  await openLink(t.uri);
                 },
               ),
             ListTile(

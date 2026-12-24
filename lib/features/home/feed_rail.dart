@@ -1,10 +1,10 @@
 import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/util/open_link.dart';
 import '../../l10n/app_localizations.dart';
 import '../profile/share_app.dart';
 import '../../ui/fhemt/haptics.dart';
@@ -247,7 +247,7 @@ Future<void> showShareSheet(BuildContext context, String text) {
               title: Text(t.label),
               onTap: () async {
                 Navigator.of(sheet).pop();
-                await launchUrl(t.uri, mode: LaunchMode.externalApplication);
+                await openLink(t.uri);
               },
             ),
           ListTile(
