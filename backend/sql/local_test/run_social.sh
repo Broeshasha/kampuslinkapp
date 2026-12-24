@@ -29,6 +29,7 @@ pair() { # RUN TEST ROLLBACK
   echo "== $1"; t "$2"; run "$1"; run "$1"; t "$2"; t "$2"; run "$3"; run "$3"; echo '   (must fail:)'; t "$2"; run "$1"; t "$2"; }
 pair 200_BUDDY.sql 201_TEST_BUDDY.sql 200_ROLLBACK_BUDDY.sql
 [ -f 203_TEST_SOCIAL_NOTIF.sql ] && pair 202_SOCIAL_NOTIF.sql 203_TEST_SOCIAL_NOTIF.sql 202_ROLLBACK_SOCIAL_NOTIF.sql
+[ -f 205_TEST_NOTES.sql ] && pair 204_NOTES.sql 205_TEST_NOTES.sql 204_ROLLBACK_NOTES.sql && { echo '   (201 + 203 again after 204:)'; t 201_TEST_BUDDY.sql; t 203_TEST_SOCIAL_NOTIF.sql; }
 echo '== notif tests after (must be the same)'; for f in 152_TEST_NOTIF_V2_SCHEMA_APP 154_TEST_NOTIF_V2_ENGINE 158_TEST_NOTIF_V2_ON; do t $f.sql; done
 [ "$M0" = "$(md5s)" ] && echo 'every old notif/push function: identical text and rights' || echo 'OLD FUNCTIONS CHANGED'
 echo "tables left with test rows (must be 0): $(db -At -c 'select (select count(*) from public.kl_buddy_pairs) + (select count(*) from public.kl_buddy_invites)')"
