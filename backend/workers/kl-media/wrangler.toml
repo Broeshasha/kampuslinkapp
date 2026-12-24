@@ -1,0 +1,25 @@
+# Worker kl-media: the student photos (Study Notes, Study Desk). HANDOVER_SOCIAL.md, README.md.
+# Every read checks the login AND the database rule (private = owner only). There is no public link to a photo, ever.
+# Secret (never in this file; the founder types it: npx wrangler secret put SUPABASE_SECRET_KEY): the server key, as kl-push.
+name = "kl-media"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+keep_vars = true   # a deploy never removes values set in the dashboard
+
+[vars]
+SB_URL = "https://fumhbixyhdflfkweabir.supabase.co"   # project URL, not a secret (the app has it too)
+
+# R2: a PRIVATE bucket. No custom domain, r2.dev address OFF. The founder creates it (README.md).
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "kl-social-private"
+
+# Once a night (03:40 Algiers): deletes the files of the delete list. The database answers an EMPTY list until
+# app_config.social_file_delete is true (founder's written OK).
+[triggers]
+crons = ["40 2 * * *"]
+
+[observability]
+enabled = true

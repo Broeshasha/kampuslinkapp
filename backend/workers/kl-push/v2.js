@@ -12,7 +12,7 @@ import { alertText, summaryText, modeLine, dailyProblems, isPaused } from './pro
 import { alertOnce, sendFounder, releaseAlert } from './autopilot.js';
 import { sbSelect } from './sb.js';
 import { reportArgs } from './outbox.js';
-import { socialStep, buddyNight } from './social.js';
+import { socialStep, buddyNight, hiddenAlerts } from './social.js';
 import { planDay as brainPlanDay, plannerMode, hintMap, planDiff, addDiff, brainSummaryLine, brainNightLine } from './brain_planner.js';
 
 export const MODES = ['off', 'shadow', 'on'];
@@ -351,6 +351,8 @@ export async function v2Tick(env, conf, deps) {
 
   // social alerts (SQL 202): opt-in, outside the budget; SQL answers nothing while the social switches are off
   if (conf.mode === 'on') await step('social', () => socialStep(env, rpc, box, conf, nowMs, reportArgs));
+  // photos hidden after 3 reports (SQL 204): a private line to the founder, every 15 min, whatever the mode
+  if (minute % 15 < 5) await step('social_alerts', () => hiddenAlerts(env, rpc, sendFounder));
   // second chance for the buddy night job (first run: 00:10 with the streak close); a closed day changes nothing
   if (!off && minute >= 30 && minute < 35) await step('buddy_night', () => buddyNight(env, rpc));
 

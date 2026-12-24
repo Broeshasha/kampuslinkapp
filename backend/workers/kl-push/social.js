@@ -6,6 +6,7 @@ import { BRAND_COLOR } from './fcm.js';
 
 export const SOCIAL_KINDS = ['buddy_nudge', 'buddy_reminder_20h', 'desk_reaction', 'note_reaction', 'new_followers'];
 export const SOCIAL_CHANNEL = 'social_v3';
+export const REPORTS_URL = 'https://kampus-link.com/founder/god/reports'; // opens only for the admin account
 const LANGS = ['ar', 'fr', 'en'];
 
 // Founder's words (24 Dec 2026). native: ar needs a native check.
@@ -20,8 +21,34 @@ export const SOCIAL_TEXTS = {
     b: { fr: "Ton buddy a révisé aujourd'hui. Une petite session ?", en: 'Your buddy studied today. A short session?',
       ar: 'رفيق دراستك راجع اليوم. ما رأيك في حصة قصيرة؟' },
   },
+  // bundled, max 1 per 2 h: a number, never a name. b1 = exactly one student
+  note_reaction: {
+    route: '/notes/mine', tag: 'fh_note_reaction',
+    b: { fr: '{n} élèves ont réagi à ta note', en: '{n} students reacted to your note', ar: '{n} من التلاميذ تفاعلوا مع ملخصك' },
+    b1: { fr: 'Un élève a réagi à ta note', en: 'A student reacted to your note', ar: 'تلميذ تفاعل مع ملخصك' },
+  },
+  desk_reaction: {
+    route: '/home', tag: 'fh_desk_reaction',
+    b: { fr: '{n} élèves ont réagi à ton bureau', en: '{n} students reacted to your desk', ar: '{n} من التلاميذ تفاعلوا مع مكتبك' },
+    b1: { fr: 'Un élève a réagi à ton bureau', en: 'A student reacted to your desk', ar: 'تلميذ تفاعل مع مكتبك' },
+  },
+  // 18:00, max 1 a day
+  new_followers: {
+    route: '/profile', tag: 'fh_followers',
+    b: { fr: '{n} nouveaux abonnés', en: '{n} new followers', ar: '{n} متابعين جدد' },
+    b1: { fr: '1 nouvel abonné', en: '1 new follower', ar: 'متابع جديد واحد' },
+  },
 };
 const TITLE = { fr: 'Fhemt', en: 'Fhemt', ar: 'فهمت' };
+
+const countOf = (send) => { const n = Number(send?.params?.n); return Number.isInteger(n) && n > 0 && n < 100000 ? n : 0; };
+/** The text in one language, or null (a text with a number, but no number came). */
+export function socialText(send, lang) {
+  const t = SOCIAL_TEXTS[send.kind];
+  if (!t.b1) return t.b[lang];
+  const n = countOf(send);
+  return n === 0 ? null : n === 1 ? t.b1[lang] : t.b[lang].replace('{n}', String(n));
+}
 
 /** The FCM message for one phone. */
 export function socialMessage(token, send, lang) {
@@ -29,7 +56,7 @@ export function socialMessage(token, send, lang) {
   return {
     message: {
       token,
-      notification: { title: TITLE[lang], body: t.b[lang] },
+      notification: { title: TITLE[lang], body: socialText(send, lang) },
       data: { v: '3', kind: send.kind, form: String(send.form || ''), sid: String(send.sid ?? ''), route: t.route, var: `${send.kind}.1`, day: String(send.day || '') },
       android: {
         priority: 'high', ttl: '3600s', collapse_key: t.tag,
@@ -44,7 +71,7 @@ export function socialMessage(token, send, lang) {
 /** One social_due send -> {send: Outbox hand-over} or {result: report now}. */
 export function buildSocialSend(send, nowMs) {
   const skip = (reason) => ({ result: { sid: send.sid, status: 'skipped', reason } });
-  if (!SOCIAL_TEXTS[send.kind]) return skip('no_variant');
+  if (!SOCIAL_TEXTS[send.kind] || socialText(send, 'fr') === null) return skip('no_variant');
   const tokens = (Array.isArray(send.tokens) ? send.tokens : []).filter((t) => t && typeof t.t === 'string' && !t.legacy);
   if (!tokens.length) return skip('no_token');
   const langOf = (t) => (LANGS.includes(t.lang) ? t.lang : LANGS.includes(send.lang) ? send.lang : 'fr');
@@ -90,4 +117,18 @@ export async function buddyNight(env, rpc) {
     console.error('kl-push buddy night', String(e).slice(0, 200));
     return { pairs, error: String(e).slice(0, 80) };
   }
+}
+
+/** A photo was hidden after 3 reports -> one private Telegram line to the founder: TEXT + the Eagle Eye page only.
+ * Never the photo, never a student's name or id. Tried again every 15 min until Telegram takes it (max 20 times). */
+export async function hiddenAlerts(env, rpc, sendFounder) {
+  const list = (await rpc(env, 'social_alerts_due', {}))?.alerts || [];
+  if (!list.length) return { alerts: 0 };
+  const notes = list.filter((a) => a.kind === 'note').length;
+  const desks = list.length - notes;
+  const what = [notes && `${notes} note${notes > 1 ? 's' : ''}`, desks && `${desks} desk photo${desks > 1 ? 's' : ''}`].filter(Boolean).join(' + ');
+  const ok = await sendFounder(env, `${what} hidden after 3 reports. Students cannot see ${list.length > 1 ? 'them' : 'it'} now. Please check: Eagle Eye > Reports\n${REPORTS_URL}`);
+  if (ok === null) return { alerts: list.length, skipped: 'no telegram secrets' };
+  await rpc(env, 'social_alert_done', { p_ids: list.map((a) => a.id), p_ok: ok === true });
+  return { alerts: list.length, sent: ok === true };
 }
