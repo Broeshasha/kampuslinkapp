@@ -2,8 +2,8 @@
 Updated: 24 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
-- 24 Dec: STABILITY HOTFIX on branch hotfix/1.4.1-21 (worktree C:\kampuslink-hotfix, from 27e1c48 = +20, local commits, not
-  pushed). NO BUILD until the founder says so. Report + exact steps: docs/claude/HOTFIX_REPORT_24DEC.md. Crash 1 reproduced
+- 24 Dec: STABILITY HOTFIX on branch hotfix/1.4.1-21 (worktree C:\kampuslink-hotfix, from 27e1c48 = +20), PUSHED at 8b37eff,
+  full suite 1513 pass + 1 old known fail. READY TO BUILD, but NO BUILD until the founder says so. Report + exact steps: docs/claude/HOTFIX_REPORT_24DEC.md. Crash 1 reproduced
   and fixed (weak phone, later opening the same day); crash 2 = "install from Google Play" screen (Kotlin NOT compiled yet).
   24 Dec evening, founder + advisor: SQL 196 (check, was 193), 194, 195 RAN (18:30 live); main reason of missing reminders =
   permission (196 blocked / 112 allowed on +20). Added to +21: A reminder sheet after a win + Home card, B Telegram sheet

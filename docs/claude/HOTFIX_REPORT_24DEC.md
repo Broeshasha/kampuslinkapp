@@ -54,12 +54,13 @@ All phones on +20: 196 blocked, 112 allowed. So the main reason is the permissio
 **Note on 12:** after this version the crash-free number in Crashlytics will go up partly because of counting. Look at the
 non-fatal list too.
 
-## Test results
-- Full suite on the hotfix: 1,494 passed, 3 failed. One is the old known failure (onboarding sign-in Back, also on +20). Two came
-  from fix 6 (Daily 5 offline). Fix 6 was corrected, and the affected tests then passed (55 of 55). The full suite was not run
-  again after that small correction.
-- Two tests were skipped in the full run (a sample file was missing in this folder); they ran and passed afterwards.
-- Code check: no errors.
+## Test results (final code, commit 8b37eff, pushed)
+- Full suite with additions A and B: **1,513 passed, 1 failed, 1 skipped**. The failure is the old known one (onboarding sign-in
+  Back, also on +20). The skipped test needs a content folder that is not set here.
+- Code check: no errors. 2 small warnings (unused code).
+- kl-push: 99 of 99. SQL 198: 10 of 10 on a local copy.
+- Secret scan of every commit before the push: nothing found.
+- **Still not tested: the Android part of crash 2**, and anything on a real phone. That needs the build.
 
 ## Crash 1 and the missing reminders
 The test shows when crash 1 happens: a **weak phone** (the first sync waits 2 s), on a **later opening the same day**. On the
