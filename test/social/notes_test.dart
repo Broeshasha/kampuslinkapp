@@ -27,6 +27,7 @@ import 'package:kampuslink/features/social/note_check_page.dart';
 import 'package:kampuslink/features/social/note_gallery.dart';
 import 'package:kampuslink/features/social/notes_feed.dart';
 import 'package:kampuslink/features/social/notes_pages.dart';
+import 'package:kampuslink/features/social/post_rules_page.dart';
 import 'package:kampuslink/features/social/photo_camera.dart';
 import 'package:kampuslink/ui/fhemt/theme.dart';
 import 'package:kampuslink/ui/fhemt/tokens.dart';
@@ -574,6 +575,24 @@ void main() {
     expect(s.of('report_item').single!['p_reason'], 'name');
     // the other pages are asked only when the student goes there
     expect(media.reads.expand((r) => r).where((i) => (i as Map)['s'] == 'f'), isEmpty);
+  });
+
+  testWidgets('the rules come before the first photo, once per account; no = back, camera never started', (t) async {
+    for (final lang in ['ar', 'fr', 'en']) {
+      await prefs.clear();
+      final home = const PostRulesGate(child: Text('CAMERA'));
+      await pump(t, notesServer(), home: home, lang: lang, size: const Size(320, 568), scale: 1.5);
+      expect(find.text('CAMERA'), findsNothing);
+      await t.scrollUntilVisible(key('rules-yes'), 200, scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
+      await t.tap(key('rules-yes'));
+      await t.pumpAndSettle();
+      expect(find.text('CAMERA'), findsOneWidget);
+      expect(prefs.getKeys().where((k) => k.startsWith('social_rules_v1:') && k.length > 16), hasLength(1));
+    }
+    final router = File('lib/app/router.dart').readAsStringSync();
+    expect(RegExp(r'PostRulesGate\(child: (Note|Desk)CameraPage\(\)\)').allMatches(router), hasLength(2));
+    expect(RegExp(r'(Note|Desk)CameraPage\(\)').allMatches(router), hasLength(2));
   });
 
   testWidgets('report the student, not the photo: the note stays, the reason goes with the nickname', (t) async {

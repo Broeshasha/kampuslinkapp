@@ -1,12 +1,123 @@
 # HANDOVER: Fhemt social features (Study Buddy, Notes, Following, Desk)
 
-Updated: 24 Dec 2026. **Phase 0 (checks + plan) is done. Nothing is built.** No code, no SQL, no bucket, no build.
-**Next step: the founder answers section 5 and says "go Phase 1".** Then start at section 6, Phase 1.
+Updated: 24 Dec 2026, late evening.
+**All 4 phases are written. Everything is OFF. Nothing is on production: no SQL run, no Worker deployed, no bucket, no build.**
+**Next step: the founder sends SQL 200-209 to the advisor (section 3).**
 
-Read first: CLAUDE.md, STATE.md, HOTFIX_REPORT_24DEC.md (all but CLAUDE.md in docs/claude/), then this file.
-Everything here was read from the repo at 7111f53. Production was not queried and Cloudflare was not opened.
+Where: folder `C:\kampuslink-social`, branch `feat/social-phase1` (all phases in one branch), which contains the final hotfix 8b37eff.
+Read first: CLAUDE.md, STATE.md, this file. Sections A-D at the end = the Phase 0 study (history; decisions in section 2 win).
 
-## 1. The product in short (founder spec, 24 Dec 2026)
+## 1. State
+
+| Part | Code | Tests | Waits for |
+|---|---|---|---|
+| Buddy: SQL 200-203, kl-push, app | done | local pass | advisor, founder runs SQL, deploy kl-push |
+| Notes, Following, reactions, reports: SQL 204-205, 208-209, kl-media, app | done | local pass | advisor, bucket + kl-media |
+| Desk 24 h: SQL 206-207, app | done | local pass | same as Notes, + written OK for desk_expiry |
+| Legal: 4 pages in kampus-site (PR 8, draft), PLAY_DATA_SAFETY_SOCIAL.md | done | - | advisor reads; founder merges just before opening |
+
+Never done yet, so NOT proven: a real Android build with the new packages, any test on a phone, the camera, the face and
+nudity checks on real photos, a real upload through kl-media, real pushes.
+
+## 2. Decisions (founder + advisor, 24 Dec 2026)
+
+- Buddy "studied" = `_buddy_studied`: Daily 5, 1 lesson, 5 answers, 5 cards or 1 Night Battle. Live streak_rule = 'any'; the personal
+  streak is not changed. Codes FH-XXXXXX, max 10 wrong tries a day.
+- The CHECK rule on kl_notif_sends.kind may be swapped (202 does it in one transaction).
+- Public notes: everyone sees them, order followed > same stream > others. Desks: `social.desk_scope` = 'all' now, or 'stream' / 'auto'.
+  Never "suggest a person", never user search. The Brain's home_ranker can reorder desk_stories later (hook only).
+- No review before posting. Protection = checks on the phone + reports + limits.
+- Notes: camera or gallery (Android photo picker, no storage permission), 1-10 pages. Desk: back camera ONLY (a test fails otherwise).
+- Android 7: private notes only, no desk (the nudity check needs Android 8). The app minimum does not go up.
+- Deleting photo files is written but OFF, two switches: `social_file_delete` (deleted notes / accounts) and `desk_expiry`
+  (desks after 24 h). Each needs the founder's OK in writing.
+- Order of releases: +21 hotfix, +22 Eagle Eye, social after. Merge nothing before +21 is in production.
+
+Choices made while building (founder can change them):
+- No buddy yet: Home shows one small card "Etudie avec un ami" that can be closed for ever. Guests see nothing.
+- One automatic sheet per session, shared with the reminder and Telegram sheets (`PromptSession`). A flame sheet waits, it is not lost.
+- Social alerts: asked once, all OFF before a yes. New followers push only when show_follower_count is on.
+- Rules page before the first photo, once per account (`post_rules_page.dart`; Google Play asks for it). Kept on the phone: a new phone asks again.
+- The day two friends pair does not count for the flame. There is no "unblock" yet.
+- Chapter of a note is picked from the list, never typed. Which desks were seen stays on the phone.
+- There is no address (link) of a photo at all, not even a signed one: every read goes through kl-media with the login.
+
+## 3. Founder steps, in this order
+
+**Step 1. SQL to the advisor.** Files `C:\kampuslink\docs\claude\ADVISOR_SOCIAL_1..5_*.md`, one by one. Start with ADVISOR_SOCIAL_0_READ_FIRST.md.
+
+**Step 2. Run the SQL** (only after the advisor's OK; Supabase > SQL editor > New query > paste the whole file > Run). One file at a time:
+
+| Order | File (backend/sql) | Good answer |
+|---|---|---|
+| 1 | 200_BUDDY.sql | 6, 8, true, true, true |
+| 2 | 201_TEST_BUDDY.sql | red error, ends "ALL 20 PASSED (rolled back on purpose)" |
+| 3 | 202_SOCIAL_NOTIF.sql | 11, 2, 2, true, true |
+| 4 | 203_TEST_SOCIAL_NOTIF.sql | "ALL 14 PASSED" |
+| 5 | 204_NOTES.sql | 9, 14, 2, 7, true, true |
+| 6 | 205_TEST_NOTES.sql | "ALL 24 PASSED" |
+| 7 | 206_DESK.sql | 4, 4, "all", true, true |
+| 8 | 207_TEST_DESK.sql | "ALL 14 PASSED" |
+| 9 | 208_REPORT_STUDENT.sql | 3, true, true |
+| 10 | 209_TEST_REPORT_STUDENT.sql | "ALL 6 PASSED" |
+
+Anything else: stop, copy the message, send it. ROLLBACK files: never, unless the advisor asks. If 204 is ever run again, run 206 again after it.
+
+**Step 3. Deploy kl-push.** First the hotfix version from the hotfix folder (its own notes). Later, AFTER step 2, this one:
+```powershell
+cd C:\kampuslink-social\backend\workers\kl-push
+```
+```powershell
+npx wrangler deploy
+```
+It contains the hotfix version. No new secret, no new cron.
+
+**Step 4. Private bucket + kl-media.** Click by click in `backend/workers/kl-media/README.md`: create the bucket `kl-social-private` (private,
+no domain, r2.dev off), deploy, type the secret, add the address `media.kampus-link.com` to the WORKER, open /health.
+
+**Step 5. Play Console screenshot** of the Android versions of active users (how many are on Android 7).
+
+**Step 6. Written OK, or not,** for each deletion: "social_file_delete" and "desk_expiry". The legal pages promise them, so photos must not
+open to students before both are ON.
+
+**Step 7. The build,** when the founder says so. Before it: `social_min_build` in app_config must equal the REAL build number of the first social
+build (now 23). Too low = older phones get alerts they cannot open.
+
+**Step 8. Phone test, founder only** (section 4). **Step 9.** Merge PR 8 (legal), fill Play Data safety (PLAY_DATA_SAFETY_SOCIAL.md), then
+open the switches one at a time: social_buddy, then social_notes + social_follow, then social_desk.
+
+## 4. Phone test
+
+app_config switches take `false`, `true` (everyone) or `["sha256:..."]` (only these accounts, same fingerprint as the other founder switches).
+1. All switches false: the app looks exactly like before.
+2. Buddy (two phones or two accounts): code, accept, both study, next day flame = 1. "Encourager" gives a notification without a name.
+3. Notes: rules page first; camera; gallery; a photo with a face is refused; public / private; second account never sees the private one.
+4. Report from 3 accounts: the note disappears, one Telegram line, Restore / Remove on `/founder/god/reports`.
+5. Desk: only the back camera, no gallery button, circle on Home, gone after 24 h.
+6. Old phone with Android 7 if possible: private notes only, no desk.
+
+## 5. For the next engineer
+
+- App: `lib/data/social/`, `lib/features/social/`, `lib/ui/fhemt/{buddy,notes}_strings.dart`. Switches in `core/config/phase2_flags.dart`.
+- Tests: `test/social/`, `test_screens/social_*`. SQL: start a throw-away Postgres, then `bash local_test/run_social.sh <port>` in backend/sql.
+  Workers: `node --test test/*.mjs` in kl-push and kl-media.
+- **First real build:** check Gradle / manifest merge (camera, ML Kit, LiteRT), that RECORD_AUDIO and storage permissions are absent, and the size: about
+  +22 MB for the nudity model and +7 MB for the face model.
+- Eagle Eye lives on `feat/phase2-design`. When both are together, add a "Reports" link in it to `/founder/god/reports`.
+- Friend link `/b/CODE` needs a web page and assetlinks, so a merge to main. Typing the code works without it.
+- Requests (estimate, not measured): about 13 a day per active student; 1,000 active = 13 % of the free Cloudflare plan. The numbers are in the README of kl-media.
+- Known test failure, older than this work: `test/onboarding_test.dart` "the sign-in link opens the sign-in screen, Back returns".
+- All Arabic strings: `TODO(native-check)`. A native speaker must read them before opening.
+- Design canvas slug: `de051bba-e99d-48fe-853b-aa72a795d74c`.
+
+## 6. Not built (on purpose)
+Unblock, a list of blocked students, video, comments, user search, follower lists, "people you may know".
+
+---
+
+# History: Phase 0 study (24 Dec 2026, at 7111f53). SQL numbers and open questions there are out of date.
+
+## A. The product in short (founder spec, 24 Dec 2026)
 
 Rules for all of it: users are minors. No chat, comments, DMs, user search or "people you may know". No names on the
 lock screen. No wilaya next to a username. No money or prizes. No guilt, fear or bac-countdown words. Texts in
@@ -59,7 +170,7 @@ the advisor and runs it himself. No DROP or row delete on production; the only p
 until he approves in writing. Public repo: no keys, no student data. Cloudflare: never "Rollback to previous version",
 only an exact version ID. STOP at each phase end.
 
-## 2. The four checks
+## B. The four checks of Phase 0
 
 ### Check 1: what counts as "studied" for the personal streak
 
@@ -159,7 +270,7 @@ Sources (24 Dec 2026):
   https://developers.cloudflare.com/workers/platform/limits/ (these three through search summaries, pages not opened)
 - https://support.google.com/googleplay/android-developer/answer/9876937 (Play rules, search summary)
 
-## 3. Contradictions in the spec, with my recommendation
+## C. Contradictions found in the spec
 
 1. **Build number.** The hotfix takes 1.4.1+21 and Eagle Eye moved to +22. -> Social = +22 or later: the next free number on
    the day the founder says "build".
@@ -184,7 +295,7 @@ Sources (24 Dec 2026):
 13. **Quiet hours.** The app's rule is stricter (school hours, around Maghrib, Ramadan). -> Use both: existing rule + 22:00-08:00.
     A 20:00 reminder that falls in a quiet moment waits for the next allowed minute, 21:30 at the latest.
 
-## 4. Risks
+## D. Risks
 
 - **Offline study.** A student studies offline and syncs next morning: the night job would break the flame wrongly.
   -> The job re-checks the last 2 days and repairs the flame. "S'est éteinte" is shown only once the day is final.
@@ -205,65 +316,3 @@ Sources (24 Dec 2026):
   accept screen and before the first public note.
 - **Tone.** "Ton buddy a étudié, à toi ?" and "La flamme s'est éteinte" can feel like pressure. -> Q6.
 - **Reviewing photos** is daily human work. If nobody can do it, do not open public notes.
-
-## 5. Questions for the founder
-
-Before Phase 1:
-- **Q0.** Say "go Phase 1"?
-- **Q2.** What counts for the buddy flame? Recommended: Daily 5, 1 lesson, 5 answers, 5 cards, or 1 Night Battle.
-- **Q4.** Codes of 6 characters (FH-XXXXXX) instead of 4? Recommended: yes.
-- **Q6.** Softer words? Recommended: "Ton buddy a révisé aujourd'hui. Une petite session ?" and "Nouvelle flamme à allumer".
-- **Read-only check:** the live value of `streak_rule` (one SELECT, through the advisor).
-
-Before Phase 2:
-- **Q1.** May students see photos of students they do not know? Recommended: public notes from the same stream = yes;
-  desks = only buddies and people I follow; never suggest a person.
-- **Q3.** Who looks at photos? Recommended: a student's first public note waits for OK in Eagle Eye; later ones appear at once.
-- **Q5.** Allow file deletion when a student deletes a note or an account? Recommended: yes.
-- Founder creates the private bucket (steps will be given then) and does the check 2 look.
-
-Before Phase 3: written OK for the 24 h delete job. If Q1 = buddies and followed only, the "my stream" circles go away.
-
-## 6. Plan
-
-Own worktree and branch per phase, from a base that contains the hotfix. Next free SQL number: **196**; check again on the
-day, in ALL worktrees. SQL names below are proposals.
-
-### Phase 1: Study Buddy (no photos)
-1. SQL: `196_BUDDY.sql` + `196_ROLLBACK_BUDDY.sql` + `197_TEST_BUDDY.sql`.
-   - Tables: kl_buddy_invites, kl_buddy_pairs, kl_buddy_days, kl_buddy_nudges (RLS on, no direct access).
-   - Functions: buddy_create_invite, buddy_preview(code), buddy_accept, buddy_nudge, buddy_leave, buddy_list, block_user,
-     `_buddy_studied`, `buddy_nightly` (server only).
-   - Tests: 48 h, 1 use, 3 a day, 3 buddies (also two accepts at once), no pairing with self, blocked or guest, flame / rest /
-     break / late sync / pause day, nudge once, a stranger reads nothing.
-2. SQL: `198_SOCIAL_NOTIF.sql` + `198_ROLLBACK_SOCIAL_NOTIF.sql` + `199_TEST_SOCIAL_NOTIF.sql`: new pref columns and
-   functions, wider kind list, build filter, 1.4.0 and +20 functions proven unchanged. Flags added as false.
-   **STOP: advisor, then the founder runs them.**
-3. kl-push: new `social.js` (night job, nudge, 20:00 reminder), `variants.js`, `fcm.js`, tests. Founder deploys.
-4. App: `lib/data/social/` (repository, models, prefs), `lib/features/buddy/` (card, page, invite sheet, accept screen, moment
-   sheets), `lib/ui/fhemt/social_strings.dart`. Changes: `phase2_flags.dart`, `fhemt_home_page.dart`, `home_v2_view.dart`,
-   `profile_page.dart`, `router.dart`, `notif_channels.dart`, `notif_settings_page.dart`, `notif_push.dart`.
-5. Tests: unit, flags-off goldens identical, new goldens in 3 languages, colour test. PR, flag off. **STOP.**
-
-### Phase 2: Notes, Following, reactions, reports
-1. SQL: kl_notes, kl_follows, kl_reactions, kl_reports, kl_social_alert_queue, upload ids, file-delete queue, last note choice;
-   feed_notes, profile_public, follower_count, report_item, admin_reports_list, admin_report_resolve. **STOP.**
-2. Founder creates the private bucket. **STOP.** Then `backend/workers/kl-media/` with tests (private note refused to others,
-   blocked refused, hidden refused, one upload per id, size limit). Founder deploys.
-3. App: `lib/features/notes/` (camera, Vérifie, feed, folders, library), Reels | Notes switch in the Reels tab, Home shelf,
-   Suivre, block and report. Reaction bundling in kl-push. Reports page in `lib/features/god/`.
-4. Test that fails on image_picker, file pickers or the front camera. PR. **STOP.**
-
-### Phase 3: Study Desk
-SQL kl_desk_snaps, desk_stories, 5 a day. Circles, viewer, Bureau 24 h camera mode. desk_expiry built and OFF. PR. **STOP.**
-
-### Phase 4: Legal (repo kampus-site, PR, never merge)
-Terms, privacy, community guidelines, Play Data safety checklist. May be written earlier; must be live before photos open.
-
-## 7. Not checked
-- The live streak_rule, the live text of the functions, and the Cloudflare settings (repo only).
-- No package was installed or tested on a phone.
-- Google Play rules were read as search summaries: read the real pages in Phase 4.
-
-## 8. Log
-- 24 Dec 2026: Phase 0 done. This file written, not committed. Waiting for the founder.

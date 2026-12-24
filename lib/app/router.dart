@@ -67,6 +67,7 @@ import '../features/social/note_check_page.dart';
 import '../features/social/notes_feed.dart' show ReelsNotesTab;
 import '../features/social/notes_pages.dart';
 import '../features/social/buddy_pages.dart';
+import '../features/social/post_rules_page.dart';
 import 'app_shell.dart';
 import 'shell_tabs.dart';
 import 'pending_link.dart';
@@ -246,7 +247,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // Study Notes (switch social_notes; off = Home, like before)
       for (final (path, page) in <(String, Widget Function(GoRouterState))>[
-        ('/notes/new', (_) => const NoteCameraPage()),
+        ('/notes/new', (_) => const PostRulesGate(child: NoteCameraPage())),
         ('/notes/check', (_) => const NoteCheckPage()),
         ('/notes/mine', (_) => const MyNotesPage()),
         (
@@ -279,7 +280,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/desk/new',
         redirect: (_, _) => ref.read(deskOnProvider) ? null : '/home',
-        builder: (_, _) => const DeskCameraPage(),
+        builder: (_, _) => const PostRulesGate(child: DeskCameraPage()),
       ),
       GoRoute(
         path: '/desk',

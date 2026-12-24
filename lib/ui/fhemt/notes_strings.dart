@@ -18,6 +18,30 @@ class NotesStrings {
   };
   static String nick(String n) => BuddyStrings.nick(n);
 
+  // ------------------------------------------------------------ rules (once)
+  // TODO(native-check): "Before your first photo"
+  String get rulesTitle => _t('قبل أول صورة لك', 'Avant ta première photo', 'Before your first photo');
+  // TODO(native-check): "Only your own notes and your own desk."
+  String get ruleMine => _t('ملخصاتك أنت ومكتبك أنت فقط.', 'Seulement tes notes et ton bureau.', 'Only your own notes and your own desk.');
+  // TODO(native-check): "No face, no name, no phone number, no school name."
+  String get ruleNoFace => _t(
+    'لا وجه، لا اسم، لا رقم هاتف، لا اسم مؤسسة.',
+    "Pas de visage, pas de nom, pas de numéro, pas de nom d'école.",
+    'No face, no name, no phone number, no school name.',
+  );
+  // TODO(native-check): "Nothing shocking, no insults."
+  String get ruleKind => _t('لا شيء صادم، ولا إهانات.', "Rien de choquant, pas d'insultes.", 'Nothing shocking, no insults.');
+  // TODO(native-check): "A photo that breaks the rules is removed. After 2 removed photos, public posting is paused for 14 days."
+  String get ruleRemoved => _t(
+    'كل صورة تخالف القواعد تُحذف. بعد حذف صورتين، يتوقف النشر العام 14 يومًا.',
+    'Une photo qui ne respecte pas les règles est retirée. Après 2 photos retirées, la publication publique est en pause 14 jours.',
+    'A photo that breaks the rules is removed. After 2 removed photos, public posting is paused for 14 days.',
+  );
+  // TODO(native-check): "Community rules" / "Terms of use" / "I accept the rules and the terms"
+  String get guidelinesLink => _t('قواعد المجتمع', 'Règles de la communauté', 'Community rules');
+  String get termsLink => _t('شروط الاستخدام', "Conditions d'utilisation", 'Terms of use');
+  String get rulesYes => _t('أقبل القواعد والشروط', "J'accepte les règles et les conditions", 'I accept the rules and the terms');
+
   // ------------------------------------------------------------ camera
   // TODO(native-check): "Note" (a photo of handwritten notes)
   String get note => _t('ملخص', 'Note', 'Note');

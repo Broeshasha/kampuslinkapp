@@ -69,7 +69,7 @@ class Analytics {
     'note_refused',
     'note_reaction',
     'social_follow',
-    'social_report',
+    'social_report', 'social_rules_ok',
     'social_block',
     // guest mode (no ids)
     'guest_created',
