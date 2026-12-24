@@ -61,6 +61,7 @@ import '../night_battle/nb_home_card.dart';
 import '../night_battle/nb_models.dart' show algiersTime;
 import '../night_battle/nb_repository.dart' show nbTonightProvider;
 import '../play/resume_bar.dart' show openResume, resumeLevel;
+import '../prompts/happy_moment.dart' show NotifOffCard, maybePromptAfterWin;
 import '../profile/profile_button.dart' show openProfile;
 import '../profile/profile_page.dart' show DivisionCard, shownAvatarProvider;
 import '../reminders/reminder_slot_prompt.dart' show changeReminderSlot;
@@ -217,6 +218,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
         await streak.celebrated(x);
       }
       _celebrating = false;
+      if (mounted) await maybePromptAfterWin(context, ref, happy: true);
     });
   }
 
@@ -708,6 +710,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                     ? const BrainPlanCard()
                     : null,
                 videoCard: const HomeVideoCard(),
+                noticeCard: const NotifOffCard(),
                 embeds: {
                   'nb': ?_nbCard(),
                   'league': const DivisionCard(),

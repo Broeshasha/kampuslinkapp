@@ -20,6 +20,7 @@ import '../../ui/states.dart' show LoadingView;
 import '../../data/unlock/unlock_stages.dart';
 import '../reminders/reminder_slot_prompt.dart';
 import '../brain/brain_daily5.dart';
+import '../prompts/happy_moment.dart' show maybePromptAfterWin;
 import 'fhemt_frame.dart';
 import '../cases/report_sheet.dart' show reportPlayedItem;
 import '../../ui/fhemt/leave_guard.dart';
@@ -47,6 +48,13 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
   bool _finishing = false;
   bool _answersSaved = false; // a retry never saves the same answers twice
   bool _doneSaved = false;
+  Timer? _prompt;
+
+  @override
+  void dispose() {
+    _prompt?.cancel();
+    super.dispose();
+  }
 
   String get _stream => ref.read(bacStreamProvider) ?? 'se';
 
@@ -140,7 +148,12 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     Analytics.log('daily5_finished', {'score': score});
     // send now when online; the streak (flame, surprise freeze) follows
     unawaited(_syncThenStreak());
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // the win first, then at most one small sheet (reminder / Telegram)
+    _prompt = Timer(const Duration(milliseconds: 1800), () {
+      if (mounted) unawaited(maybePromptAfterWin(context, ref, happy: score >= 4));
+    });
   }
 
   /// Runs after the page may be gone (the student taps Home at once):

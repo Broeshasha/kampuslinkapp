@@ -55,6 +55,7 @@ class HomeV2View extends StatelessWidget {
     this.onScroll,
     this.planCard,
     this.videoCard,
+    this.noticeCard,
   });
 
   /// Brain V1 stage 2 (brain on only): today's plan card drawn first, in
@@ -64,6 +65,9 @@ class HomeV2View extends StatelessWidget {
   /// Videos (phase D): one recommended video under the plan / hero card
   /// (the widget itself is empty until the catalog has videos).
   final Widget? videoCard;
+
+  /// «Turn on reminders» (empty for almost everyone).
+  final Widget? noticeCard;
 
   /// Ranked shelves, top to bottom.
   final List<HomeShelfV2> shelves;
@@ -175,6 +179,7 @@ class HomeV2View extends StatelessWidget {
           )
         else
           const SizedBox(height: KSpace.lg),
+        ?noticeCard,
         ?videoCard,
       ],
     );
