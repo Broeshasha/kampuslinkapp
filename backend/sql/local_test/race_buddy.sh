@@ -4,7 +4,7 @@
 P="C:/Program Files/PostgreSQL/18/bin/psql.exe"; PORT=${1:?port}
 q() { "$P" -p "$PORT" -U postgres -h localhost -X -q -At -d tsoc "$@" 2>&1; }
 id() { printf '00000000-0000-0000-0000-0000000000%02d' "$1"; }
-q -c "update app_config set value='true' where key='social_buddy'; update kl_buddy_pairs set ended_at=now(), end_reason='left' where ended_at is null; update kl_buddy_tries set n=0;" 
+q -c "update app_config set value='true' where key='social_buddy'; update kl_buddy_pairs set ended_at=now(), end_reason='left' where ended_at is null; update kl_buddy_tries set n=0;"
 L=(A B C D E F G H); TAG=$(q -c "select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ', 1+floor(random()*24)::int, 1), '') from generate_series(1,5)")
 for i in 0 1 2 3 4 5 6 7; do q -c "insert into kl_buddy_invites(code,owner,day,expires_at) values ('FH-$TAG${L[$i]}','$(id 1)','2020-01-01',now()+interval '1 hour')"; done
 acc() { q -c "select set_config('request.jwt.claims','{\"sub\":\"$(id $1)\"}',false); select set_config('request.jwt.claim.sub','$(id $1)',false); select public.buddy_accept('$2')" | tail -1; }

@@ -177,6 +177,11 @@ begin
   r := public.buddy_list();
   if not (select (e ->> 'can_nudge')::boolean from jsonb_array_elements(r -> 'buddies') e where e ->> 'pair' = p1::text)
      or position(s[2]::text in r::text) > 0 or position(s[1]::text in r::text) > 0 then raise exception 'BUDDY TEST T17 FAILED: %', r; end if;
+  -- "this week": 7 days, today marked, nothing said about the days to come
+  if jsonb_array_length(r #> '{buddies,0,week}') <> 7
+     or r #> '{buddies,0,week}' ->> (extract(isodow from today)::int - 1) <> 'today'
+     or exists (select 1 from jsonb_array_elements_text(r #> '{buddies,0,week}') with ordinality w(dd, nr)
+                 where w.nr > extract(isodow from today) and w.dd <> '') then raise exception 'BUDDY TEST T17 FAILED: week %', r; end if;
   if not (public.buddy_nudge(p1) ->> 'ok')::boolean or public.buddy_nudge(p1) ->> 'error' <> 'already_nudged' then
     raise exception 'BUDDY TEST T17 FAILED: nudge'; end if;
   perform set_config('request.jwt.claims', json_build_object('sub', s[2], 'role', 'authenticated')::text, true);
@@ -197,6 +202,7 @@ begin
   perform set_config('request.jwt.claim.sub', s[2]::text, true);
   r := public.buddy_list();
   if not exists (select 1 from public.kl_streak_pause_days where day = today) then
+    if r #> '{buddies,0,week}' ->> (extract(isodow from today)::int - 1) <> 'both' then raise exception 'BUDDY TEST T18 FAILED: week %', r; end if;
     if r #>> '{moments,0,type}' <> 'milestone' or (r #>> '{moments,0,n}')::int <> 7 or (r #>> '{buddies,0,flame}')::int <> 7 then
       raise exception 'BUDDY TEST T18 FAILED: %', r; end if;
     perform public.buddy_seen(p1, 'milestone', 7);

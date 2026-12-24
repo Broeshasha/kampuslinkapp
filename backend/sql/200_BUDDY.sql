@@ -307,7 +307,14 @@ begin
       'buddy_studied', bs, 'both_today', v_both,
       'rest_used', exists (select 1 from public.kl_buddy_days d where d.pair_id = r.id and d.result = 'rest'
                             and d.day >= date_trunc('week', today::timestamp)::date),
-      'can_nudge', mine and not bs and not nud, 'nudged', nud);
+      'can_nudge', mine and not bs and not nud, 'nudged', nud,
+      -- this week, Monday first: both | one | none | rest | pause | today | "" (not started, or still to come)
+      'week', (select jsonb_agg(case
+                 when g.x = today then case when v_both then 'both' else 'today' end
+                 when d.result = 'kept' then 'both' when d.result in ('rest', 'pause') then d.result
+                 when d.a_studied or d.b_studied then 'one' when d.day is not null then 'none' else '' end order by g.x)
+               from (select date_trunc('week', today::timestamp)::date + i as x from generate_series(0, 6) i) g
+               left join public.kl_buddy_days d on d.pair_id = r.id and d.day = g.x and g.x < today));
     m := (select max(x) from unnest(array[7, 14, 30, 50, 66]) x where x <= f);
     if m is not null and m > r.seen_m and not chk then
       mo := mo || jsonb_build_object('type', 'milestone', 'pair', r.id, 'nickname', r.username, 'n', m, 'flame', f);
@@ -340,7 +347,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'not_found');
   end if;
   insert into public.kl_buddy_seen as s (pair_id, user_id, kept_on, broken_on, milestone)
-  values (p_pair, uid, case when p_type in ('kept', 'milestone') then today end, 
+  values (p_pair, uid, case when p_type in ('kept', 'milestone') then today end,
           case when p_type = 'broken' then (select max(d.day) from public.kl_buddy_days d join public.kl_buddy_pairs q on q.id = d.pair_id
                  where d.pair_id = p_pair and d.result = 'broken' and d.day <= q.closed_through - 2) end,
           case when p_type = 'milestone' then p_n else 0 end)
