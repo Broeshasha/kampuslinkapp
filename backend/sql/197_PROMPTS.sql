@@ -1,0 +1,197 @@
+-- 197_PROMPTS.sql (hotfix 1.4.1+21, 24 Dec 2026) - the "remind me tomorrow?" sheet and the Telegram channel sheet.
+-- NEW things only. No existing table, function, switch or row is changed. Builds up to +20 never call any of this.
+-- Adds:
+--   1) kl_prompts        one row per student and prompt kind (max 3 rows each): how often it was shown, the last day, joined or
+--                        not. On the server, so a reinstall does not start again from zero.
+--   2) kl_prompt_daily   totals per day and kind (shown / accepted / refused). No student id, no personal data.
+--   3) prompt_claim(kind)          the app asks "may I show this now?". Says yes only inside the rules and counts it at once.
+--   4) prompt_answer(kind, answer) accepted | refused, at most one answer per time shown.
+--   5) prompt_totals(days)         admin only: the totals, for Eagle Eye.
+--   6) app_config telegram_prompt_on (true) and telegram_url. Only added if missing: a value you changed is kept.
+-- Rules:
+--   notif_sheet  max 5 times, 3+ days apart, not on a day the Telegram sheet was shown
+--   notif_card   max 5 times, 3+ days apart (stays visible that whole day), Home card for a student who blocked notifications
+--   telegram     never on the student's first day, max 3 times in a lifetime, 14+ days apart, never after "Rejoindre", never on
+--                a day the notification sheet was shown, only while telegram_prompt_on = true
+-- Safe to run twice. Test: 198_TEST_PROMPTS.sql. Rollback: 197_ROLLBACK_PROMPTS.sql (deletes nothing).
+-- Expected result (last select): tables = 2 | rls_on = true | students_can_read = false | students_can_call = true |
+--   anon_can_call = false | telegram_on = true | ready = true
+
+begin;
+
+do $chk$
+begin
+  if to_regprocedure('public.is_admin()') is null or to_regprocedure('public.algiers_today()') is null
+     or to_regclass('public.profiles') is null or to_regclass('public.app_config') is null then
+    raise exception 'STOP: is_admin(), algiers_today(), profiles or app_config is missing. Nothing changed.';
+  end if;
+  if (to_regclass('public.kl_prompts') is not null and not exists (select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'kl_prompts' and column_name = 'last_day'))
+     or (to_regclass('public.kl_prompt_daily') is not null and not exists (select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'kl_prompt_daily' and column_name = 'refused')) then
+    raise exception 'STOP: a prompt table already exists with another shape. Nothing changed.';
+  end if;
+end $chk$;
+
+create table if not exists public.kl_prompts (
+  user_id  uuid not null references public.profiles(id) on delete cascade,
+  kind     text not null check (kind in ('notif_sheet', 'notif_card', 'telegram')),
+  shown    smallint not null default 0 check (shown between 0 and 1000),
+  answered smallint not null default 0 check (answered between 0 and shown),
+  last_day date,
+  accepted boolean not null default false,
+  primary key (user_id, kind)
+);
+
+create table if not exists public.kl_prompt_daily (
+  day      date not null,
+  kind     text not null check (kind in ('notif_sheet', 'notif_card', 'telegram')),
+  shown    integer not null default 0,
+  accepted integer not null default 0,
+  refused  integer not null default 0,
+  primary key (day, kind)
+);
+
+do $g$
+declare t text;
+begin
+  foreach t in array array['kl_prompts', 'kl_prompt_daily'] loop
+    execute format('alter table public.%I enable row level security', t);       -- no policy: functions only
+    execute format('revoke all on table public.%I from public, anon, authenticated', t);
+    if exists (select 1 from pg_roles where rolname = 'service_role') then
+      execute format('grant all on table public.%I to service_role', t);
+    end if;
+  end loop;
+end $g$;
+
+insert into public.app_config (key, value) values
+  ('telegram_prompt_on', 'true'::jsonb),
+  ('telegram_url', to_jsonb('https://t.me/+UoUea0pHfGA3ZTM0'::text))
+on conflict (key) do nothing;
+
+create or replace function public.prompt_claim(p_kind text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $f$
+-- 197: may this prompt be shown now? show = true is counted at once (two phones, a double tap: only one yes).
+declare
+  uid uuid := auth.uid();
+  v_today date := public.algiers_today();
+  v_first date;
+  v_max int;
+  v_gap int;
+  v_url text;
+  r public.kl_prompts;
+begin
+  if uid is null then return jsonb_build_object('ok', false, 'error', 'signed_out'); end if;
+  if p_kind is null or p_kind not in ('notif_sheet', 'notif_card', 'telegram') then
+    return jsonb_build_object('ok', false, 'error', 'bad_kind');
+  end if;
+  -- one claim at a time per student (the lock also makes the same-day rule between the two sheets safe)
+  select (p.created_at at time zone 'Africa/Algiers')::date into v_first from public.profiles p where p.id = uid;
+  if not found then return jsonb_build_object('ok', false, 'error', 'no_profile'); end if;
+  perform pg_advisory_xact_lock(hashtextextended('kl_prompts:' || uid::text, 0));
+
+  if p_kind = 'telegram' then
+    v_max := 3; v_gap := 14;
+    if not exists (select 1 from public.app_config c where c.key = 'telegram_prompt_on' and c.value = 'true'::jsonb) then
+      return jsonb_build_object('ok', true, 'show', false, 'why', 'off');
+    end if;
+    select c.value #>> '{}' into v_url from public.app_config c where c.key = 'telegram_url';
+    if v_url is null or v_url !~ '^https://t\.me/[A-Za-z0-9_+/-]{3,80}$' then
+      return jsonb_build_object('ok', true, 'show', false, 'why', 'no_url');
+    end if;
+    if v_first is null or v_first >= v_today then
+      return jsonb_build_object('ok', true, 'show', false, 'why', 'first_day');
+    end if;
+  else
+    v_max := 5; v_gap := 3;
+  end if;
+
+  select * into r from public.kl_prompts k where k.user_id = uid and k.kind = p_kind;
+  if found then
+    if p_kind = 'telegram' and r.accepted then
+      return jsonb_build_object('ok', true, 'show', false, 'why', 'joined');
+    end if;
+    if p_kind = 'notif_card' and r.last_day = v_today and r.answered < r.shown then
+      return jsonb_build_object('ok', true, 'show', true);        -- the same card, still on Home today: not counted again
+    end if;
+    if r.shown >= v_max then return jsonb_build_object('ok', true, 'show', false, 'why', 'max'); end if;
+    if r.last_day > v_today - v_gap then return jsonb_build_object('ok', true, 'show', false, 'why', 'too_soon'); end if;
+  end if;
+  -- never the two sheets on the same day
+  if p_kind <> 'notif_card' and exists (select 1 from public.kl_prompts k where k.user_id = uid and k.last_day = v_today
+       and k.kind = case p_kind when 'telegram' then 'notif_sheet' else 'telegram' end) then
+    return jsonb_build_object('ok', true, 'show', false, 'why', 'other_today');
+  end if;
+
+  insert into public.kl_prompts as k (user_id, kind, shown, last_day) values (uid, p_kind, 1, v_today)
+  on conflict (user_id, kind) do update set shown = k.shown + 1, last_day = v_today;
+  insert into public.kl_prompt_daily as d (day, kind, shown) values (v_today, p_kind, 1)
+  on conflict (day, kind) do update set shown = d.shown + 1;
+  return jsonb_strip_nulls(jsonb_build_object('ok', true, 'show', true, 'url', v_url));
+end
+$f$;
+
+create or replace function public.prompt_answer(p_kind text, p_answer text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $f$
+-- 197: the student's answer; at most one per time shown, so the totals cannot be inflated.
+declare
+  uid uuid := auth.uid();
+  v_yes boolean := p_answer = 'accepted';
+begin
+  if uid is null then return jsonb_build_object('ok', false, 'error', 'signed_out'); end if;
+  if p_answer is null or p_answer not in ('accepted', 'refused') then
+    return jsonb_build_object('ok', false, 'error', 'bad_answer');
+  end if;
+  update public.kl_prompts k set answered = k.answered + 1, accepted = k.accepted or v_yes
+   where k.user_id = uid and k.kind = p_kind and k.answered < k.shown;
+  if not found then return jsonb_build_object('ok', false, 'error', 'not_shown'); end if;
+  insert into public.kl_prompt_daily as d (day, kind, accepted, refused)
+  values (public.algiers_today(), p_kind, v_yes::int, (not v_yes)::int)
+  on conflict (day, kind) do update set accepted = d.accepted + excluded.accepted, refused = d.refused + excluded.refused;
+  return jsonb_build_object('ok', true);
+end
+$f$;
+
+create or replace function public.prompt_totals(p_days integer default 14)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $f$
+-- 197: admin only (Eagle Eye). Totals per day and kind, newest first.
+begin
+  if not coalesce(public.is_admin(), false) then return jsonb_build_object('ok', false, 'error', 'not_admin'); end if;
+  return jsonb_build_object('ok', true, 'days', coalesce((
+    select jsonb_agg(jsonb_build_object('day', d.day, 'kind', d.kind, 'shown', d.shown, 'accepted', d.accepted,
+                                        'refused', d.refused) order by d.day desc, d.kind)
+      from public.kl_prompt_daily d
+     where d.day > public.algiers_today() - least(greatest(coalesce(p_days, 14), 1), 90)), '[]'::jsonb));
+end
+$f$;
+
+revoke all on function public.prompt_claim(text), public.prompt_answer(text, text), public.prompt_totals(integer) from public, anon;
+grant execute on function public.prompt_claim(text), public.prompt_answer(text, text), public.prompt_totals(integer) to authenticated;
+
+commit;
+
+select x.*, (x.tables = 2 and x.rls_on and not x.students_can_read and x.students_can_call and not x.anon_can_call) as ready
+  from (select
+    (select count(*) from pg_tables where schemaname = 'public' and tablename in ('kl_prompts', 'kl_prompt_daily')) as tables,
+    (select bool_and(relrowsecurity) from pg_class where oid in ('public.kl_prompts'::regclass, 'public.kl_prompt_daily'::regclass)) as rls_on,
+    (has_table_privilege('authenticated', 'public.kl_prompts', 'select')
+      or has_table_privilege('authenticated', 'public.kl_prompt_daily', 'select')) as students_can_read,
+    (has_function_privilege('authenticated', 'public.prompt_claim(text)', 'execute')
+      and has_function_privilege('authenticated', 'public.prompt_answer(text, text)', 'execute')) as students_can_call,
+    (has_function_privilege('anon', 'public.prompt_claim(text)', 'execute')
+      or has_function_privilege('anon', 'public.prompt_answer(text, text)', 'execute')
+      or has_function_privilege('anon', 'public.prompt_totals(integer)', 'execute')) as anon_can_call,
+    (select value = 'true'::jsonb from public.app_config where key = 'telegram_prompt_on') as telegram_on) x;
