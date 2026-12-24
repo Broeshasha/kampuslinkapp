@@ -910,3 +910,10 @@ public.reports (people/chat) by mistake: fixed before any run. Privacy draft kam
 ## 22 Dec - God mode renamed Eagle Eye + standalone page (history)
 Human texts renamed (god_* SQL/routes kept). PRs to main: #8 nightly job alone, #9 marketing texts, #10 eagle/ static
 dashboard for eagle.kampus-link.com (Cloudflare Pages + Access). No SQL, no deploy, no build.
+
+## 24 Dec - Posting assistant with one new key (history)
+- 24 Dec: POSTING ASSISTANT simplified (PR #12, b4ee6d8, OPEN, 118 tests). Videos: fhemt-video-masters, one new READ-ONLY
+  key (VIDEO_R2_KEY_ID/SECRET, not in GitHub yet). State: kl-brain-private/social_state/ with the existing BRAIN_R2 key (no
+  new bucket, no SQL). Reads the factory's real manifest (109 videos already in R2). New /week, /week 2, test message.
+  After the founder merges + adds the key: Claude runs the test message, then sets POSTING_LIVE. #9 then needs a refresh
+  (conflicts with #12). Founder approves videos with /ready after the native check.

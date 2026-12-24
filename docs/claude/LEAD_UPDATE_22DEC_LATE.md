@@ -73,11 +73,8 @@ No SQL was written or run today. Build +21 is not built, and +20 is still not in
    4. In Zero Trust > Access, add a Self-hosted app for `eagle.kampus-link.com`: Allow > your email > one-time PIN.
    5. Tell Claude. Claude checks that pages.dev gives 403 and eagle asks for the email code.
 3. **Posting assistant** (after #12 is merged; steps in `docs/marketing/POSTING_ASSISTANT.md`):
-   - Make the R2 bucket `fhemt-social-state`.
-   - Make 2 R2 tokens (video read-only; state read+write).
-   - Put 4 GitHub secrets: VIDEO_R2_KEY_ID / SECRET and STATE_R2_KEY_ID / SECRET. Type them yourself, never in chat.
-   - Then set the variable `POSTING_LIVE`.
-   - It does nothing until the video factory writes `social/manifest.json`. That repo is ON HOLD.
+   - **Changed 24 Dec:** no new bucket. ONE read-only R2 key for `fhemt-video-masters` (VIDEO_R2_KEY_ID / VIDEO_R2_SECRET).
+   - The 109 videos and the manifest are already in R2. Claude then runs the test and sets `POSTING_LIVE`.
 4. **Firebase key check** (2 min, see 3b).
 5. **Mondays:** read the weekly pack PR, get the Arabic/French checked, then merge or close it.
 6. **Later:**

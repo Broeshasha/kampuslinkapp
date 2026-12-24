@@ -1,7 +1,12 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
-Updated: 22 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
+Updated: 24 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- 24 Dec: POSTING ASSISTANT simplified (PR #12, b4ee6d8, OPEN, 118 tests). Videos: fhemt-video-masters, one new READ-ONLY
+  key (VIDEO_R2_KEY_ID/SECRET, not in GitHub yet). State: kl-brain-private/social_state/ with the existing BRAIN_R2 key (no
+  new bucket, no SQL). Reads the factory's real manifest (109 videos already in R2). New /week, /week 2, test message.
+  After the founder merges + adds the key: Claude runs the test message, then sets POSTING_LIVE. #9 then needs a refresh
+  (conflicts with #12). Founder approves videos with /ready after the native check.
 - 22 Dec: GOD MODE RENAMED "EAGLE EYE" for humans (SQL names god_* and routes /founder/god unchanged; no SQL).
   Branch commit 073a5dd: app title + Me menu "Eagle Eye (founder)", guide EAGLE_EYE_GUIDE.md, reports; test/god 37/37,
   screens_god 11/11 redone. Open PRs to main, NOT merged, each waits for the founder's OK:
