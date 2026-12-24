@@ -12,6 +12,7 @@ import { alertText, summaryText, modeLine, dailyProblems, isPaused } from './pro
 import { alertOnce, sendFounder, releaseAlert } from './autopilot.js';
 import { sbSelect } from './sb.js';
 import { reportArgs } from './outbox.js';
+import { socialStep, buddyNight } from './social.js';
 import { planDay as brainPlanDay, plannerMode, hintMap, planDiff, addDiff, brainSummaryLine, brainNightLine } from './brain_planner.js';
 
 export const MODES = ['off', 'shadow', 'on'];
@@ -347,6 +348,11 @@ export async function v2Tick(env, conf, deps) {
     }
     return { due: list.length, handed: hand.length, reported: results.length };
   });
+
+  // social alerts (SQL 202): opt-in, outside the budget; SQL answers nothing while the social switches are off
+  if (conf.mode === 'on') await step('social', () => socialStep(env, rpc, box, conf, nowMs, reportArgs));
+  // second chance for the buddy night job (first run: 00:10 with the streak close); a closed day changes nothing
+  if (!off && minute >= 30 && minute < 35) await step('buddy_night', () => buddyNight(env, rpc));
 
   // 08:00 Algiers: the plain-English summary of yesterday + the daily checks (alerts only when wrong).
   // Every mode (health check 19 Dec, advisor OK): in off / shadow the summary says so and adds the old reminder

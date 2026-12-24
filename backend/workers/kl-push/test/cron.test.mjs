@@ -49,7 +49,7 @@ test('Firebase refuses: result says why, token kept', async () => {
   assert.equal(calls.some((c) => c.url.endsWith('/push_dead_tokens')), false);
 });
 
-test('nightly cron: only the streak close runs, no push', async () => {
+test('nightly cron: only the streak close and then the buddy flames (SQL 200) run, no push', async () => {
   // the earlier tests start the autopilot in the background (no ctx.waitUntil here): let it finish first,
   // else its calls (hourly checks, depending on the clock) land in this test's fetch
   await new Promise((r) => setTimeout(r, 200));
@@ -60,7 +60,7 @@ test('nightly cron: only the streak close runs, no push', async () => {
     throw new Error('unexpected ' + url);
   };
   await worker.scheduled({ cron: '10 23 * * *' }, env, {});
-  assert.deepEqual(calls, ['https://sb.test/rest/v1/rpc/streak_close_day']);
+  assert.deepEqual(calls, ['https://sb.test/rest/v1/rpc/streak_close_day', 'https://sb.test/rest/v1/rpc/buddy_nightly']);
 });
 
 test('nightly cron: a server error makes the run fail', async () => {

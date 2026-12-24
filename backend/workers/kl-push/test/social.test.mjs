@@ -1,0 +1,70 @@
+// Social alerts: texts, message shape, the 5-min step and the night job.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SOCIAL_TEXTS, buildSocialSend, socialStep, buddyNight } from '../social.js';
+import { reportArgs } from '../outbox.js';
+import worker, { CLOSE_CRON } from '../worker.js';
+
+const NOW = Date.parse('2026-12-24T19:05:00Z');
+const send = (x = {}) => ({ sid: 7, u: '00000000-0000-0000-0000-000000000001', kind: 'buddy_nudge', form: 'nudge', day: '2026-12-24',
+  lang: 'fr', tokens: [{ t: 'tok-aaaaaaaaaaaaaaaaaaaa', legacy: false, lang: 'ar' }, { t: 'tok-bbbbbbbbbbbbbbbbbbbb', legacy: false, lang: null }], ...x });
+
+test('every text exists in 3 languages, short, no placeholder', () => {
+  for (const [k, t] of Object.entries(SOCIAL_TEXTS)) for (const l of ['ar', 'fr', 'en']) {
+    assert.ok(t.b[l] && t.b[l].length <= 140 && !/[{}]/.test(t.b[l]), `${k}.${l}`);
+  }
+  assert.equal(SOCIAL_TEXTS.buddy_reminder_20h.b.fr, "Ton buddy a révisé aujourd'hui. Une petite session ?"); // founder's words
+});
+
+test('message: channel social_v3, route /buddies, phone language, nothing about a person', () => {
+  const { send: s } = buildSocialSend(send(), NOW);
+  assert.equal(s.items.length, 2);
+  const [a, b] = s.items.map((i) => i.msg.message);
+  assert.equal(a.notification.title, 'فهمت');
+  assert.equal(b.notification.body, "Ton buddy t'attend");
+  assert.equal(b.android.notification.channel_id, 'social_v3');
+  assert.equal(b.android.notification.visibility, 'PRIVATE');
+  assert.equal(b.data.route, '/buddies');
+  assert.ok(Object.values(b.data).every((v) => typeof v === 'string'));
+  assert.ok(!JSON.stringify(b).includes('00000000-0000'));
+  assert.equal(s.exp_ms - NOW, 3600_000);
+});
+
+test('old-app phones and unknown kinds are never sent to', () => {
+  assert.equal(buildSocialSend(send({ tokens: [{ t: 'tok-cccccccccccccccccccc', legacy: true }] }), NOW).result.reason, 'no_token');
+  assert.equal(buildSocialSend(send({ kind: 'study' }), NOW).result.reason, 'no_variant');
+});
+
+test('step: hands over to the Outbox, reports what it cannot send', async () => {
+  const calls = [];
+  const rpc = async (_e, name, body) => { calls.push([name, body]); return name === 'social_due' ? { mode: 'on', sends: [send(), send({ sid: 8, tokens: [] })] } : { ok: true }; };
+  let handed = null;
+  const r = await socialStep({}, rpc, { enqueue: async (s) => { handed = s; } }, { cfg: {}, paused: {} }, NOW, reportArgs);
+  assert.deepEqual(r, { due: 2, handed: 1 });
+  assert.equal(handed[0].sid, 7);
+  assert.equal(calls[1][1].p_results.results[0].sid, 8);
+});
+
+test('night job: pages until done, quiet before the SQL, never throws', async () => {
+  let n = 0;
+  assert.deepEqual(await buddyNight({}, async () => ({ ok: true, pairs: 500, more: ++n < 3 })), { pairs: 1500 });
+  assert.equal((await buddyNight({}, async () => { throw new Error('buddy_nightly 404 {}'); })).skipped, 'sql not installed');
+  assert.ok((await buddyNight({}, async () => { throw new Error('buddy_nightly 500 x'); })).error);
+});
+
+test('00:10 run: the flames run after the streak close, also when the streak close fails', async () => {
+  const real = globalThis.fetch;
+  for (const broken of [false, true]) {
+    const names = [];
+    globalThis.fetch = async (url) => {
+      const name = String(url).split('/').pop();
+      names.push(name);
+      if (name === 'streak_close_day' && broken) return new Response('x', { status: 500 });
+      return Response.json({ ok: true, pairs: 0, more: false });
+    };
+    const run = worker.scheduled({ cron: CLOSE_CRON }, { SB_URL: 'https://x.test', SUPABASE_SECRET_KEY: 'test' });
+    if (broken) await assert.rejects(run); else await run;
+    assert.deepEqual(names, ['streak_close_day', 'buddy_nightly']);
+  }
+  globalThis.fetch = real;
+});
