@@ -7,7 +7,7 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 preview_urls = false
 # Our own address (workers.dev is often blocked in Algeria). The address of the WORKER; the bucket never gets one. Founder OK 25 Dec 2026.
-routes = [{ pattern = "media.kampus-link.com", custom_domain = true }]
+routes = [{ pattern = "photos.kampus-link.com", custom_domain = true }]
 keep_vars = true   # a deploy never removes values set in the dashboard
 
 [vars]

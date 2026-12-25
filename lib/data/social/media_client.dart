@@ -248,7 +248,7 @@ class MediaClient {
 /// (*.workers.dev is often blocked in Algeria), then workers.dev.
 final mediaUrlProvider = Provider<String>((ref) {
   final v = ref.watch(catalogValueProvider.select((c) => c?.config['media_url']));
-  return v is String && v.startsWith('https://') ? v : 'https://media.kampus-link.com';
+  return v is String && v.startsWith('https://') ? v : 'https://photos.kampus-link.com';
 });
 
 final mediaPostProvider = Provider<MediaPost>((_) => _defaultPost);

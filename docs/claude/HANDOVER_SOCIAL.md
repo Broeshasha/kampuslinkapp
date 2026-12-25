@@ -127,13 +127,13 @@ Next deploy (25 Dec, evening): commit babfd96, the push when a waited stream ope
 Rollback = that exact ID only: `npx wrangler rollback 6bf16b05-fad5-4b20-9226-f56c82be634a --config wrangler.toml` in backend/workers/kl-push. (`22fa6efc-...` is one version older: it has no cost line.)
 
 **Step 4. kl-media** (after 210; deploy commit 3093850 or later). **Private notes do not work without it: every photo goes up and comes back through it.** What +22 needs:
-the bucket binding, the secret, and the address `media.kampus-link.com` (the app calls this one). The AI is not used while only private notes are open. How: `backend/workers/kl-media/README.md`. No new bucket. Look at the settings of `kl-live-private` (no domain, r2.dev off, no
-rule that deletes files), deploy **with `--config wrangler.toml`**, the founder types the secret, add the address `media.kampus-link.com` to the WORKER, open /health (it also starts the 15-minute round).
+the bucket binding, the secret, and the address `photos.kampus-link.com` (the app calls this one). The AI is not used while only private notes are open. How: `backend/workers/kl-media/README.md`. No new bucket. Look at the settings of `kl-live-private` (no domain, r2.dev off, no
+rule that deletes files), deploy **with `--config wrangler.toml`**, the founder types the secret, add the address `photos.kampus-link.com` to the WORKER, open /health (it also starts the 15-minute round).
 Steps 3 and 4 are done by the lead session; the founder only types the secret.
 
 DONE 25 Dec 21:35 (first deploy, so no version before it): kl-media `6cc3c784-1b77-4a8d-a4c1-da914146c34d`, from this branch. Bucket checked before: r2.dev off, no domain,
 only the default multipart rule. Rollback later = an exact ID only. OPEN: the secret (founder), then `/health`.
-`media.kampus-link.com` ALREADY has a DNS record that we did not make (error 1014 = it points at an address Cloudflare refuses). Founder OK to replace it (25 Dec, 22:10). wrangler.toml has the custom domain; a deploy without a keyboard gets 409, so the founder runs the deploy in his window and answers y. The first secret he typed was EMPTY (`key:false`).
+Address = `photos.kampus-link.com` (founder, 25 Dec 22:30). `media.kampus-link.com` has an old DNS record that is not ours: left alone. Secret typed (41 characters), `/health` says key:true.
 kl-push live since 25 Dec: `8d87db0a-f273-4db4-95cc-d0dc4b1fdc2a`.
 
 **Step 5.** (gone: the Android 7 question does not matter any more)

@@ -76,8 +76,8 @@ npx wrangler secret put SUPABASE_SECRET_KEY --config wrangler.toml
    `{"ok":true,"bucket":true,"key":true,"ai":true,"round":true}`. This call also starts the 15-minute round.
 
 5. Our own address (many Algerian networks block `workers.dev`): Cloudflare dashboard > **Workers & Pages** > `kl-media` >
-   **Settings** > **Domains & Routes** > **Add** > **Custom domain** > `media.kampus-link.com` > **Add domain**.
-   Wait a few minutes, then open `https://media.kampus-link.com/health`: same answer as in step 4.
+   **Settings** > **Domains & Routes** > **Add** > **Custom domain** > `photos.kampus-link.com` > **Add domain**.
+   Wait a few minutes, then open `https://photos.kampus-link.com/health`: same answer as in step 4.
    This is the address of the Worker, NOT of the bucket. The bucket must never get a domain.
 
 No cron: the free account already uses its 5 crons. The round is an alarm of the Durable Object. Once a night (after 03:40 Algiers) it also
