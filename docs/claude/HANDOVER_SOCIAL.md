@@ -1,8 +1,9 @@
 # HANDOVER: Fhemt social features (Study Buddy, Notes, Following, Desk)
 
-Updated: 24 Dec 2026, night.
-**All 4 phases are written. Everything is OFF. Nothing is on production: no SQL run, no social Worker deployed, no build.**
-**Next step for the founder: send the three advisor files, one by one, Buddy first (section 3).**
+Updated: 25 Dec 2026.
+**All 4 phases are written. Everything is OFF. On production: SQL 200-203 (ran 25 Dec) and kl-push with the social part. kl-media is not deployed, no build.**
+**New on 25 Dec: the photo check moved from the phone to kl-media (Workers AI). No model in the app any more.**
+**Next step: advisor file 2 (Notes), then file 3 (Desk), see section 3.**
 
 Where: folder `C:\kampuslink-social`, branch `feat/social-phase1` (all phases in one branch), which contains the final hotfix and its version commit 88bb98e (1.4.1+21).
 Read first: CLAUDE.md, STATE.md, this file. Sections A-D at the end = the Phase 0 study (history; decisions in section 2 win).
@@ -11,20 +12,31 @@ Read first: CLAUDE.md, STATE.md, this file. Sections A-D at the end = the Phase 
 
 | Part | Code | Tests | Waits for |
 |---|---|---|---|
-| Buddy: SQL 200-203, kl-push, app | done | local pass | advisor, founder runs SQL, deploy kl-push |
-| Notes, Following, reactions, reports, accepted rules: SQL 204-205, 208-209, kl-media, app | done | local pass | advisor, then kl-media |
-| Desk 24 h: SQL 206-207, app | done | local pass | same as Notes, + written OK for desk_expiry |
-| Legal: 4 pages in kampus-site (PR 8, draft), PLAY_DATA_SAFETY_SOCIAL.md | done | - | advisor reads; founder merges just before opening |
+| Buddy: SQL 200-203, kl-push, app | done | local pass | nothing: SQL ran on production 25 Dec |
+| Notes, Following, reactions, reports, rules, photo check: SQL 204-205, 208-209, kl-media, app | done | local pass | advisor file 2, then deploy kl-media |
+| Desk 24 h: SQL 206-207, app | done | local pass | advisor file 3, + written OK for desk_expiry |
+| Legal: 4 pages x 3 languages in kampus-site (PR 8, draft), PLAY_DATA_SAFETY_SOCIAL.md | done | - | native reader for Arabic, both deletions ON, then merge just before opening |
 
-Never done yet, so NOT proven: a real Android build with the new packages, any test on a phone, the camera, the face and
-nudity checks on real photos, a real upload through kl-media, real pushes.
+Never done yet, so NOT proven: a real Android build with the camera packages, any test on a phone, the camera, a real upload through kl-media, the photo check on
+REAL student handwriting (only 41 harmless test pictures, mostly drawn by us), nudity detection (never measured: we do not make such pictures), real pushes.
 
-## 1b. Tests on the final text (24 Dec 2026, 23:00)
+## 1a. The photo check (25 Dec 2026)
 
-- SQL, local throw-away Postgres 18: 20 (Buddy), 14 (alerts), 25 (Notes), 6 (report a student), 15 (Desk), in the order of section 3, each file run twice and
-  rolled back. Notification tests 152 / 154 / 158 unchanged. SOCIAL_SWITCH_ON / OFF tried on the same local copy.
-- Workers: kl-media 13, kl-push 109.
-- App: full suite on 4817117 (24 Dec, 23:51): 1,581 passed, 3 skipped, 1 failed (the old onboarding test of section 5). Analyze: 0 errors.
+- Phone: only makes the photo small (1280 px) and removes EXIF / place. `google_mlkit_face_detection` and `nsfw_detector_flutter` are gone.
+- Order: post > SQL says "pending" (others see nothing) > app calls kl-media `/v1/check/<id>` > Workers AI > SQL `media_check_done` > `_item_checked` makes it public
+  only when EVERY page is clean. A table rule refuses anything else. No answer = still pending; kl-media tries again every 15 minutes.
+- Private notes are never checked. Private -> public = checked at that moment.
+- Refused: "Cette photo ne peut pas etre publiee. Garde-la en prive ?" with the page number. The note is already saved, private. "Modifier" goes back to the bad page.
+- Model, thresholds, measured costs: `backend/workers/kl-media/README.md`. About 6.5 neurons a photo, about 1,370 photos a day (stop at 9,000 neurons).
+- **For the daily report:** `media_check_report()` (service role) -> `{limit, waiting, oldest_waiting_min, today:{day, neurons, calls, clean, blocked, errors, stopped}, yesterday:{...}}`.
+- The free Cloudflare account has no cron left (5 of 5): kl-media uses a Durable Object alarm (`Ticker`). `/health` starts it.
+
+## 1b. Tests on the final text (25 Dec 2026)
+
+- SQL, local throw-away Postgres 18: 20 (Buddy), 14 (alerts), 34 (Notes), 6 (report a student), 17 (Desk), in the order of section 3. Notification tests 152 / 154 / 158 unchanged.
+- Workers: kl-media 26, kl-push 109.
+- App: full suite on 03798fe (25 Dec): 1,586 passed, 3 skipped, 1 failed = the old onboarding test. Cause found: the red warning strip of DEBUG builds lay over the Back
+  button (never in a release). Test fixed after that run. Analyze: 0 problems. The Cloudflare web build is green again (`tflite_flutter`, part of the nudity package, cannot be built for the web).
 
 ## 2. Decisions (founder + advisor, 24 Dec 2026)
 
@@ -33,12 +45,12 @@ nudity checks on real photos, a real upload through kl-media, real pushes.
 - The CHECK rule on kl_notif_sends.kind may be swapped (202 does it in one transaction).
 - Public notes: everyone sees them, order followed > same stream > others. Desks: `social.desk_scope` = 'all' now, or 'stream' / 'auto'.
   Never "suggest a person", never user search. The Brain's home_ranker can reorder desk_stories later (hook only).
-- No review before posting. Protection = checks on the phone + reports + limits.
+- No human review before posting. Protection = automatic check on the server + reports + limits.
 - Notes: camera or gallery (Android photo picker, no storage permission), 1-10 pages. Desk: back camera ONLY (a test fails otherwise).
-- Android 7: private notes only, no desk (the nudity check needs Android 8). The app minimum does not go up.
+- No Android 7 limit any more (it existed only because of the nudity package): notes and desk work on every phone the app supports.
 - Deleting photo files is written but OFF, two switches: `social_file_delete` (deleted notes / accounts) and `desk_expiry`
   (desks after 24 h). Each needs the founder's OK in writing.
-- Photos open for everyone at launch, no allowlist. The checks stay as built.
+- Photos open for everyone at launch, no allowlist. 
 - Bucket: the EXISTING private `kl-live-private`, only under `social/`. kl-media is the only Worker that touches `social/` and refuses any other key.
 - Order of releases: +21 = hotfix alone, +22 = social on top of it, Eagle Eye waits. Merge nothing before +21 is in production.
 
@@ -54,12 +66,12 @@ Choices made while building (founder can change them):
 
 ## 3. Founder steps, in this order
 
-**Step 1. SQL to the advisor, phase by phase.** Three files in `C:\kampuslink\docs\claude\`, each with its own order and good answers:
-1. `ADVISOR_SOCIAL_1_BUDDY_200_203.md` (ready)
-2. `ADVISOR_SOCIAL_2_NOTES_204_205_208_209.md` (ready)
-3. `ADVISOR_SOCIAL_3_DESK_206_207.md` (ready)
+**Step 1. SQL to the advisor.** Files in `C:\kampuslink\docs\claude\`, each with its own order and good answers:
+1. ~~`ADVISOR_SOCIAL_1_BUDDY_200_203.md`~~ done, ran on 25 Dec
+2. `ADVISOR_SOCIAL_2_NOTES_204_205_208_209.md` (ready, 25 Dec text)
+3. `ADVISOR_SOCIAL_3_DESK_206_207.md` (ready, 25 Dec text)
 
-**Step 2. Run the SQL** (only after the advisor's OK; Supabase > SQL editor > New query > paste one whole file > Run). **This order:**
+**Step 2. Run the SQL** (only after the advisor's OK; Supabase > SQL editor > New query > paste one whole file > Run). **This order (1 to 4 are done):**
 
 | Order | File (backend/sql) | Good answer |
 |---|---|---|
@@ -67,29 +79,22 @@ Choices made while building (founder can change them):
 | 2 | 201_TEST_BUDDY.sql | red error, ends "ALL 20 PASSED (rolled back on purpose)" |
 | 3 | 202_SOCIAL_NOTIF.sql | 11, 2, 2, true, true |
 | 4 | 203_TEST_SOCIAL_NOTIF.sql | "ALL 14 PASSED" |
-| 5 | 204_NOTES.sql | 10, 16, 2, 7, true, true |
-| 6 | 205_TEST_NOTES.sql | "ALL 25 PASSED" |
+| 5 | 204_NOTES.sql | 12, 16, 2, 10, true, true |
+| 6 | 205_TEST_NOTES.sql | "ALL 34 PASSED" |
 | 7 | 208_REPORT_STUDENT.sql | 3, true, true |
 | 8 | 209_TEST_REPORT_STUDENT.sql | "ALL 6 PASSED" |
-| 9 | 206_DESK.sql | 4, 4, "all", true, true |
-| 10 | 207_TEST_DESK.sql | "ALL 15 PASSED" |
+| 9 | 206_DESK.sql | 4, 4, 2, "all", true, true |
+| 10 | 207_TEST_DESK.sql | "ALL 17 PASSED" |
 
 Anything else: stop, copy the message, send it. ROLLBACK files: never, unless the advisor asks. If 204 is ever run again, run 206 again after it.
 
-**Step 3. Deploy kl-push.** First the hotfix version from the hotfix folder (its own notes). Later, AFTER step 2, this one:
-```powershell
-cd C:\kampuslink-social\backend\workers\kl-push
-```
-```powershell
-npx wrangler deploy --config wrangler.toml
-```
-It contains the hotfix version. No new secret, no new cron.
+**Step 3. kl-push:** deployed by the lead session on 25 Dec from 5127f58.
 
 **Step 4. kl-media** (after all SQL): `backend/workers/kl-media/README.md`. No new bucket. Look at the settings of `kl-live-private` (no domain, r2.dev off, no
-rule that deletes files), deploy, the founder types the secret, add the address `media.kampus-link.com` to the WORKER, open /health.
+rule that deletes files), deploy **with `--config wrangler.toml`**, the founder types the secret, add the address `media.kampus-link.com` to the WORKER, open /health (it also starts the 15-minute round).
 Steps 3 and 4 are done by the lead session; the founder only types the secret.
 
-**Step 5. Play Console screenshot** of the Android versions of active users (how many are on Android 7).
+**Step 5.** (gone: the Android 7 question does not matter any more)
 
 **Step 6. Written OK, or not,** for each deletion: "social_file_delete" and "desk_expiry". The legal pages promise them, so photos must not
 open to students before both are ON.
@@ -106,22 +111,21 @@ open to students before both are ON.
 app_config switches take `false`, `true` (everyone) or `["sha256:..."]` (only these accounts, same fingerprint as the other founder switches).
 1. All switches false: the app looks exactly like before.
 2. Buddy (two phones or two accounts): code, accept, both study, next day flame = 1. "Encourager" gives a notification without a name.
-3. Notes: rules page first; camera; gallery; a photo with a face is refused; public / private; second account never sees the private one.
+3. Notes: rules page first; camera; gallery; a public photo with a fake phone number is refused with the page number; the same photo is fine as private; public / private; second account never sees the private one.
 4. Report from 3 accounts: the note disappears, one Telegram line, Restore / Remove on `/founder/god/reports`.
 5. Desk: only the back camera, no gallery button, circle on Home, gone after 24 h.
-6. Old phone with Android 7 if possible: private notes only, no desk.
+6. Airplane mode just after "Publier": the note says "En verification" and becomes public later by itself.
 
 ## 5. For the next engineer
 
 - App: `lib/data/social/`, `lib/features/social/`, `lib/ui/fhemt/{buddy,notes}_strings.dart`. Switches in `core/config/phase2_flags.dart`.
 - Tests: `test/social/`, `test_screens/social_*`. SQL: start a throw-away Postgres, then `bash local_test/run_social.sh <port>` in backend/sql.
   Workers: `node --test test/*.mjs` in kl-push and kl-media.
-- **First real build:** check Gradle / manifest merge (camera, ML Kit, LiteRT), that RECORD_AUDIO and storage permissions are absent, and the size: about
-  +22 MB for the nudity model and +7 MB for the face model.
+- **First real build:** check Gradle / manifest merge (camera, image picker, image compress), that RECORD_AUDIO and storage permissions are absent, and the size (the two models, about 29 MB,
+  are gone).
 - Eagle Eye lives on `feat/phase2-design`. When both are together, add a "Reports" link in it to `/founder/god/reports`.
 - Friend link `/b/CODE` needs a web page and assetlinks, so a merge to main. Typing the code works without it.
 - Requests (estimate, not measured): about 13 a day per active student; 1,000 active = 13 % of the free Cloudflare plan. The numbers are in the README of kl-media.
-- Known test failure, older than this work: `test/onboarding_test.dart` "the sign-in link opens the sign-in screen, Back returns".
 - All Arabic strings: `TODO(native-check)`. A native speaker must read them before opening.
 - Design canvas slug: `de051bba-e99d-48fe-853b-aa72a795d74c`.
 
