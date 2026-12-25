@@ -926,3 +926,8 @@ dashboard for eagle.kampus-link.com (Cloudflare Pages + Access). No SQL, no depl
   new bucket, no SQL). Reads the factory's real manifest (109 videos already in R2). New /week, /week 2, test message.
   After the founder merges + adds the key: Claude runs the test message, then sets POSTING_LIVE. #9 then needs a refresh
   (conflicts with #12). Founder approves videos with /ready after the native check.
+
+## 25 Dec (evening) - Everything live order (history)
+Answer order changed on live questions (V1 + 6 V2 modules), technology uploaded (hidden until 227), GE upload, brain mistake table moved,
+Supabase cost line in kl-push (6bf16b05), SQL 225-230 written, GE button in +22. Details: STATE.md. Phone test: open a Physics SE quiz on +21
+after a sync: the right answer is no longer mostly the first ones.

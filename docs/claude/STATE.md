@@ -2,21 +2,35 @@
 Updated: 25 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- **25 Dec 18:00 "EVERYTHING LIVE" ORDER (no more teacher sign-offs). State:**
+  - percent = 100: builds 18-21 ALREADY get all 15 V2 modules from Supabase. Stays ON. (Old line "V2 only with +22" was wrong.) 218 test still to run.
+  - RE-ORDER of live options (content repo: tools/reorder_live.py, reorder_run.sh = V1 + CDN, reorder_run_v2.sh = V2 + brain ladder.json, reorder_brain.py).
+    Logs + sent payloads: C:/kampuslink-content/_cdn_out/_reorder (run.log, run_v2.log, sent/ = needed to undo). V2 done: 3004 3006 3008 3009 3013 3015.
+    V2 left (they have reworded texts, one revision bump each): 3001 3002 3003 3005 3007 3011 3012 3014 3020, after SQL 225:
+    `TEXTS=1 bash tools/reorder_run_v2.sh <ids>`; V1 the same with `TEXTS=1 bash tools/reorder_run_next.sh <ids>`. Env KAMPUS_SUPABASE_URL needed.
+    11 V1 M chemistry questions stay in the old order (live text differs from our file). Then run daily5.yml.
+  - TECHNOLOGY 3016-3019 uploaded + live state; hidden until SQL 227. Pupil's name removed.
+  - GE 3021-3024 = OLD format, normal importer (tools/import_run.py ge ...), log _cdn_out/_import/write_ge.log; then cdn_publish. Opens with +22 (SQL 229).
+  - SQL 225-230 written, tested, NOT run: ADVISOR_SQL_225_230_25DEC.md (225 texts, 227 technology + names, 229 GE only on +22 day).
+  - M maths: only sec_5_8_003 is a note; sec_8_1_003 / sec_9_3_005 are official definitions there: never delete.
+  - COST: kl-push 6bf16b05 live (before 22fa6efc; rollback: `wrangler rollback 22fa6efc-eeb7-41c4-b793-326a57dc0c23` in C:/kampuslink-social/backend/workers/kl-push).
+    Hourly server network counter -> line in the 08:00 Telegram report from 27 Dec, alert above 70 % of SUPABASE_EGRESS_GB (default 5 = Free plan).
+    First look: 5.2 GB in 32 days, about 163 MB a day (all traffic, a little more than the bill). Plan size: ASK the founder.
+  - Laptop -> Cloudflare: NODE_OPTIONS="--dns-result-order=ipv4first --network-family-autoselection-attempt-timeout=5000" makes wrangler work (not tail).
+  - +22 app: shuffle, clips, V2 CDN, technology option, Play review, GE button = committed + pushed (cf19fc8). TM and GE have no brain files yet.
 - 25 Dec 15:00: **+21 IS LIVE** (founder uploaded + tested). PRs may go to main one by one. Next order: +22 = shuffle -> lesson clips -> Buddy + private notes.
-- 25 Dec evening: SQL 213-222 WRITTEN + tested locally, NOT run: docs/claude/ADVISOR_SQL_ALL_25DEC.md (a-g: 212, 210/211, TM tech 213/214, GE hidden 215/216,
-  V2 CDN 217/218, option order 219/220, build 22 counters 221/222). Test script backend/sql/local_test/run_213.sh. V2 for students starts with +22 (older builds
-  cannot read V2 from the CDN). Option re-order of LIVE questions only after 219 (server grades by option number).
-- +22 also: Google Play in-app review after a win (switch review_prompt_on OFF, SQL 223/224 tested locally, NOT run; part h of the advisor file).
+- 25 Dec evening: SQL 213-222 WRITTEN + tested locally, RAN 25 Dec 17:00 (218 open): docs/claude/ADVISOR_SQL_ALL_25DEC.md (a-g: 212, 210/211, TM tech 213/214, GE hidden 215/216,
+  V2 CDN 217/218, option order 219/220, build 22 counters 221/222). Test script backend/sql/local_test/run_213.sh. Older builds read V2 from Supabase, +22 from the CDN. Option re-order of LIVE questions only after 219 (server grades by option number).
+- +22 also: Google Play in-app review after a win (switch review_prompt_on OFF, SQL 223/224 RAN; part h of the advisor file).
 - Clips: +20/+21 show a 'needs a newer app' card for unknown blocks -> clips are NOT in lesson files; separate lesson-clips/placements.json read by +22 only.
 - GE reform cancelled: decision 36 of 9 Sept 2026, signed scan on education.gov.dz (recorded in GE_STATE.md). Ids 3021-3024 confirmed.
-- Running (subagents, 25 Dec evening): content shuffler + clip placer (kampuslink-content), app shuffle + clips + V2 CDN + tech option (kampuslink-social).
 - 25 Dec 09:00 FOUNDER ORDER: +22 = Buddy + PRIVATE notes ON; public notes, following, desk PARKED (OFF). SQL 204, 205, 208, 209 RAN + passed.
   Social session does it: SQL 210/211, app switch social_notes_public, legal PR 8 trimmed. 206/207 text confirmed unchanged (founder may run them).
   DONE 25 Dec (6086107, PR 15 draft): app switch social_notes_public OFF; SQL 210/211 written, NOT run (ADVISOR_SOCIAL_4_PRIVATE_NOTES_210_211.md).
   Legal: site PR 8 = Buddy + private notes only; site PR 10 = the full text for later. Both drafts.
   Before +22 opens: advisor OK + run 210, 211 -> deploy kl-media (founder types the secret) + media.kampus-link.com -> build +22 -> phone test ->
   written OK for social_file_delete -> legal PR 8 live + Data safety -> SOCIAL_SWITCH_ON.sql (advisor reviews it). After 210 never run 205 / 209 again.
-- 25 Dec: CONTENT: 19 modules dry-run 0 errors. TM technology 3016-3019 finished, never uploaded; 15 V2 modules = testers only (percent 0).
+- 25 Dec: CONTENT: 19 modules dry-run 0 errors. TM technology 3016-3019 finished, never uploaded; (15 V2 modules: live for all since percent = 100.)
   Report ADVISOR_CONTENT_UPLOAD_25DEC.md, NO upload before the advisor's OK. BRAIN_HEALTH_25DEC.md. Both wait for SQL 212 (read only, tested).
   Found: Brain session, placement, Challenge, video question do not shuffle options (fix for +22); nightly job starts 6 h 30 late (GitHub).
 - 25 Dec 03:50: SOCIAL CODE COMPLETE for +22 (563898e, PR 15 draft). Photo check on the server (kl-media, not deployed): about 1,370 photos/day free.
