@@ -553,6 +553,9 @@ Future<void> main() async {
         sharedPrefsProvider.overrideWithValue(prefs),
         isSignedInProvider.overrideWithValue(true),
         connectivityProvider.overrideWith((ref) => Stream.value(false)),
+        // else the real placement file replaces the sample one after the
+        // first lesson (runs 51837941015 and 51839559958)
+        clipPlacementsFetchProvider.overrideWithValue(() async => null),
         lessonClipsOnProvider.overrideWith((ref) => ref.watch(_switch)),
         clipFilesProvider.overrideWithValue(_files),
         clipAutoDataProvider.overrideWithValue(() async => _wifi.value),
