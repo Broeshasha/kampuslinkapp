@@ -42,7 +42,12 @@ class ContentV2Cdn {
       };
     }();
     // a failed read is asked again next time
-    f.then((_) {}, onError: (_) => _manifests.remove(path)).ignore();
+    f.then<void>(
+      (_) {},
+      onError: (Object _) {
+        _manifests.remove(path);
+      },
+    ).ignore();
     return f;
   }
 
