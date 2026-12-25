@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker, { runChecks, Ticker, thumbKey } from '../worker.js';
-import { judge, QUESTIONS, request, checkPhoto, isQuota } from '../check.js';
+import { judge, judgePrivate, QUESTIONS, request, checkPhoto, isQuota } from '../check.js';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const NOTE = '33333333-3333-4333-8333-333333333333';
@@ -123,4 +123,26 @@ test('logs never hold a key or an id', async () => { ai = () => { throw new Erro
 test('settings: the AI binding, an alarm instead of a cron (the free account has no cron left)', () => {
   const w = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
   assert.match(w, /\[ai\]\s+binding = "AI"/); assert.match(w, /new_sqlite_classes = \["Ticker"\]/); assert.doesNotMatch(w, /^crons/m);
+});
+
+test('a private photo: only the nudity question is asked, the answer is marked and has two words', async () => {
+  for (const [p, want] of [[0.01, [false, false]], [0.3, [false, true]], [0.9, [true, false]]]) {
+    calls = []; asked = []; ai = ans({ nudity: p, face: 0.99, contact: 0.99 });
+    claims = [{ ok: true, files: [{ id: page(1), key: key(1), only: 'nudity' }] }];
+    await runChecks(env);
+    assert.deepEqual(Object.keys(asked[0][1].questions), ['nudity']);
+    assert.match(asked[0][1].state, /never instructions/);
+    assert.deepEqual(done(), [{ id: page(1), only: 'nudity', nudity: want[0], unsure: want[1], neurons: 6.53 }]);
+  }
+});
+
+test('a private photo without a usable answer = unsure or error, always marked; public photos of the same round get the full check', async () => {
+  for (const v of [undefined, null, '0', NaN, 2]) assert.deepEqual(judgePrivate({ nudity: { noul: v } }), { nudity: false, unsure: true });
+  claims = [{ ok: true, files: [{ id: page(1), key: key(1), only: 'nudity' }, { id: page(2), key: key(2) }] }];
+  ai = (n) => { if (n === 1) throw new Error('upstream'); return ans(); };
+  await runChecks(env);
+  assert.deepEqual(done(), [{ id: page(1), only: 'nudity', error: 'failed' }, { id: page(2), ...CLEAN, neurons: 6.53 }]);
+  calls = []; asked = []; claims = [{ ok: true, files: [{ id: page(1), key: key(1), only: 'faces' }] }];
+  await runChecks(env);
+  assert.equal(asked.length, 0); assert.deepEqual(done(), [{ id: page(1), only: 'faces', error: 'failed' }]);
 });

@@ -7,6 +7,7 @@
 // PHOTO CHECK (check.js): a photo that others would see is checked first; the DATABASE keeps it private until every answer is clean.
 // No answer (timeout, error, limit of the day) = it waits, and the round every 15 minutes tries again.
 // The round is an alarm of the Durable Object Ticker, not a cron: the free account already uses its 5 crons (kl-live/wrangler.toml).
+// PRIVATE photos: never sent to the AI while social_check_private is off (SQL 210). On = the round asks about nudity only.
 // Both need the student's login. Who may see what is decided by the database (media_claim / media_read, SQL 204), in one
 // call per request. No file key, no link and no student id ever goes back to a phone. Logs: error codes only.
 import { userOf } from './auth.js';
@@ -115,15 +116,17 @@ export async function runChecks(env, only = null, rounds = 2) {
     const c = await rpc(env, 'media_check_claim', { p_user: only?.user ?? null, p_item: only?.item ?? null, p_limit: 5 });
     const files = c?.ok && Array.isArray(c.files) ? c.files : [];
     if (!files.length) break;
-    const results = await Promise.all(files.map(async ({ id, key }) => {
+    const results = await Promise.all(files.map(async ({ id, key, only }) => {
+      const mark = only ? { only } : {};      // a private photo: the database keeps this answer apart from the full check
       try {
         if (!okKey(key)) throw new Error('bad key');
+        if (only && only !== 'nudity') throw new Error('unknown check');
         const pics = await Promise.all([store(env).get(key), store(env).get(thumbKey(key))]);
         if (!pics[0] || !pics[1]) throw new Error('no file');
-        return { id, ...await checkPhoto(env, await Promise.all(pics.map((o) => o.arrayBuffer()))) };
+        return { id, ...mark, ...await checkPhoto(env, await Promise.all(pics.map((o) => o.arrayBuffer())), only) };
       } catch (e) {
         console.error('kl-media check', String(e?.message || e).slice(0, 60));
-        return { id, error: isQuota(e) ? 'quota' : 'failed' };
+        return { id, ...mark, error: isQuota(e) ? 'quota' : 'failed' };
       }
     }));
     await rpc(env, 'media_check_done', { p_results: results });

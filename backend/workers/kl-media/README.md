@@ -18,7 +18,11 @@ Before other students can see a photo, `check.js` asks Workers AI about it. The 
 a note or desk stays invisible until every photo has a clean answer from this Worker; a table rule refuses anything else.
 - The student posts > the app calls `POST /v1/check/<id>` > answer in about a second. Bad or unsure = never shown.
 - No answer (timeout, error, daily limit) = "en verification"; the round every 15 minutes tries again, with longer pauses.
-- Private notes are never sent to the AI.
+- **Private notes are never sent to the AI while `social_check_private` is off (the state for +22).** The switch is ready (SQL 210, founder
+  decision B): on = the 15-minute round also asks about private photos, ONE question (nudity). The answer is written in `kl_private_checks`,
+  nothing else happens: the student keeps the photo and is not told, nobody else sees it, nothing is sent or deleted. Turn it on only after this
+  version of the Worker is deployed. An older version would pay for all questions and the database would ignore the answers.
+  The price of the one-question check was not measured; it cannot be more than the full check (about 6.5 neurons).
 - **Model: `@cf/cloudflare/clef-flash`** (Cloudflare, licence Apache-2.0, runs at Cloudflare, "zero data retention", not used for training).
   It is a decision model: it gives a probability per question and never writes text, so nothing has to be parsed and a sentence in the photo
   cannot write the answer. One question also looks for such sentences.
