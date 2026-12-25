@@ -286,9 +286,9 @@ FSubject subjectForModule(int moduleId) => switch (moduleId) {
   3001 || 3011 => FSubject.svt,
   3002 || 3012 => FSubject.physics,
   3003 || 3013 => FSubject.chemistry,
-  3004 || 3014 => FSubject.maths,
+  3004 || 3014 || 3015 || 3023 => FSubject.maths, // SE, M, TM, GE
   3005 => FSubject.historyGeo,
-  3006 => FSubject.philosophy,
+  3006 || 3020 => FSubject.philosophy, // SE, TM + GE
   3007 => FSubject.english,
   // language subjects (SQL 109): their own colour + icon, not «general»
   3008 => FSubject.arabic,

@@ -624,6 +624,12 @@ class FhemtStrings {
     'Bac · Techniques mathématiques',
     'Bac · Technical mathematics',
   );
+  // "Bac · Management and economics" (GE, official name شعبة تسيير واقتصاد)
+  String get streamGE => _t(
+    'بكالوريا · تسيير واقتصاد',
+    'Bac · Gestion et économie',
+    'Bac · Management and economics',
+  );
   // "Other streams · soon" (Management-Economics, Letters-Philosophy, Foreign languages)
   String get otherStreams => _t(
     'شعب أخرى · قريبًا',

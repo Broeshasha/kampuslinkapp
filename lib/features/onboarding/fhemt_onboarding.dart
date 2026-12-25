@@ -309,6 +309,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
     final Widget body = switch (_step) {
       _Step.stream => StreamPickView(
         soon: _soonStreams(),
+        geOpen: geIsOpen(_offers?.bacStreams),
         onOtherStreams: _openOtherStreams,
         onLanguage: (code) =>
             ref.read(localeControllerProvider.notifier).setLanguage(code),
@@ -418,6 +419,10 @@ Set<String> soonStreams(List<BacStream>? streams) {
       if (!open.contains(id)) id,
   };
 }
+
+/// GE gets its own button when the server opens it (SQL 229).
+bool geIsOpen(List<BacStream>? streams) =>
+    (streams ?? const []).any((s) => s.code == 'GE' && s.active);
 
 /// Streams our lessons do not cover yet (different bac papers): shown only
 /// as "Not open yet · Notify me".

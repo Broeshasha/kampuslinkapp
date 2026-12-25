@@ -1504,6 +1504,7 @@ class StreamPickView extends StatelessWidget {
     this.onPick,
     this.onLanguage,
     this.soon = const {},
+    this.geOpen = false,
     this.onOtherStreams,
   });
 
@@ -1517,6 +1518,9 @@ class StreamPickView extends StatelessWidget {
 
   /// Stream ids shown but not open yet ("Soon"), e.g. {'m'}.
   final Set<String> soon;
+
+  /// Management and economics (GE) is open: a fourth button.
+  final bool geOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -1637,6 +1641,16 @@ class StreamPickView extends StatelessWidget {
                       FSubject.physics.color,
                       nameWidth(box.maxWidth),
                     ),
+                    // only once the server has opened it (SQL 229); until then
+                    // it is in "other streams" with "Notify me"
+                    if (geOpen)
+                      option(
+                        'ge',
+                        s.streamGE,
+                        Icons.trending_up_rounded,
+                        FSubject.historyGeo.color,
+                        nameWidth(box.maxWidth),
+                      ),
                     // University = FROZEN (founder, Dec 2026): bac only.
                     TextButton(
                       onPressed: onOtherStreams,

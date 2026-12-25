@@ -22,7 +22,9 @@ import 'package:flutter/foundation.dart' show compute;
 /// Everything here is only called while the brain switch is on.
 
 /// The CDN folder of a module's subject (`v2/brain/<subject>/...`). null = none.
-String? brainSubjectOf(int moduleId) => switch (subjectForModule(moduleId)) {
+/// The brain files cover the SE + M modules and the languages; TM (3015-3020)
+/// and GE (3021-3024) have none yet.
+String? brainSubjectOf(int moduleId) => moduleId >= 3015 && moduleId <= 3024 ? null : switch (subjectForModule(moduleId)) {
   FSubject.maths => 'math',
   FSubject.physics => 'phy',
   FSubject.chemistry => 'chem',
