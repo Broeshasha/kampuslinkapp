@@ -70,7 +70,7 @@ void main() {
       const LessonView(
         blocks: [
           {'id': 'u', 'type': 'hologram', 'content': 'Not for this app'},
-          {'id': 'p', 'type': 'paragraph', 'text': 'Still readable'},
+          {'id': 'p', 'type': 'paragraph', 'content': 'Still readable'},
         ],
         language: 'en',
       ),

@@ -186,9 +186,9 @@ void main() {
       ],
     });
     final g = c(['w3', 'w1', 'w2'], [2, 0, 1], 0).questions('ar').single;
-    expect((g.options, g.correct, g.optionOrder), (['w3', 'w1', 'w2'], 0, [2, 0, 1]));
+    expect('${g.options} ${g.correct} ${g.optionOrder}', '[w3, w1, w2] 0 [2, 0, 1]');
     final l = c(['C', 'A', 'B'], [2, 0, 1], 0).questions('ar').single;
-    expect((l.options, l.correct, l.optionOrder), (['A', 'B', 'C'], 2, [0, 1, 2]));
+    expect('${l.options} ${l.correct} ${l.optionOrder}', '[A, B, C] 2 [0, 1, 2]');
   });
 
   testWidgets('video question: shuffled, stable, original index sent', (t) async {

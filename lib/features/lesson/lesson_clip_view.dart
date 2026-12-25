@@ -207,10 +207,11 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
     // the lesson's own route and the ones around it (tabs, dialogs)
     _routes.clear();
     BuildContext? at = context;
-    while (at != null && _routes.length < 4) {
+    while (at != null) {
       final r = ModalRoute.of(at);
       if (r != null) _routes.add(r);
-      at = Navigator.maybeOf(at)?.context;
+      // not Navigator.of: from a navigator's own context it answers itself
+      at = at.findAncestorStateOfType<NavigatorState>()?.context;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
   }

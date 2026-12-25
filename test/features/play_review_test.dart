@@ -87,7 +87,7 @@ void main() {
       online = true;
       play.there = false;
       expect(await review().ask(() => true), isFalse);
-      expect((calls, play.asked), (isEmpty, 0));
+      expect('$calls ${play.asked}', '[] 0');
     });
 
     test('the server says no, or fails: silent, no retry the same day', () async {
@@ -145,7 +145,7 @@ void main() {
 
     test('left the result screen: not claimed', () async {
       expect(await review().ask(() => false), isFalse);
-      expect((calls, play.asked), (isEmpty, 0));
+      expect('$calls ${play.asked}', '[] 0');
     });
 
     test('a win', () {
@@ -184,7 +184,7 @@ void main() {
       await t.pumpWidget(app(result()));
       await t.tap(find.text('win'));
       await t.pump(const Duration(milliseconds: 1400));
-      expect((calls, play.asked), (isEmpty, 0));
+      expect('$calls ${play.asked}', '[] 0');
       await t.pump(const Duration(milliseconds: 200));
       await t.pump();
       expect(play.asked, 1);
@@ -202,14 +202,14 @@ void main() {
         open(t.element(find.text('win')));
         await t.pump(const Duration(seconds: 2));
         await t.pump();
-        expect((calls, play.asked), (isEmpty, 0));
+        expect('$calls ${play.asked}', '[] 0');
         await t.pumpWidget(const SizedBox());
       }
       await t.pumpWidget(app(result()));
       await t.tap(find.text('win'));
       await t.pumpWidget(app(const Text('Home')));
       await t.pump(const Duration(seconds: 2));
-      expect((calls, play.asked), (isEmpty, 0));
+      expect('$calls ${play.asked}', '[] 0');
     });
 
     testWidgets('the settings row opens the Play page, never the rating sheet', (t) async {

@@ -292,7 +292,7 @@ void main() {
           'title': 'Lesson',
           'summary': 's',
           'blocks': [
-            for (var i = 0; i < blocks; i++) {'id': 'b$i', 'type': 'paragraph', 'text': 'Block $i ${'word ' * 60}'},
+            for (var i = 0; i < blocks; i++) {'id': 'b$i', 'type': 'paragraph', 'content': 'Block $i ${'word ' * 60}'},
           ],
         },
       };

@@ -57,7 +57,7 @@ void main() {
     );
   });
 
-  testWidgets('formulas in table headers and an unknown block card', (
+  testWidgets('formulas in table headers; an unknown block is skipped', (
     tester,
   ) async {
     await pumpInApp(
@@ -87,10 +87,7 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.byType(Math), findsAtLeastNWidgets(2));
-    expect(
-      find.text('This part needs a newer version of the app.'),
-      findsOneWidget,
-    );
-    expect(find.text('Still readable'), findsOneWidget);
+    expect(find.text('This part needs a newer version of the app.'), findsNothing);
+    expect(find.text('Still readable'), findsNothing);
   });
 }

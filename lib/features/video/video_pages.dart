@@ -293,6 +293,8 @@ class _VideoPracticePageState extends ConsumerState<VideoPracticePage> {
   }
 
   Future<void> _load() async {
+    await null; // the language is read after initState
+    if (!mounted) return;
     List<int> ids;
     try {
       ids = widget.idsOverride ??

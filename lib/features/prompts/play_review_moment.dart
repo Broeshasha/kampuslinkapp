@@ -36,9 +36,10 @@ bool _calm(BuildContext context) {
   if (life != null && life != AppLifecycleState.resumed) return false;
   if (!TickerMode.valuesOf(context).enabled) return false;
   BuildContext? at = context;
-  for (var i = 0; at != null && i < 5; i++) {
+  while (at != null) {
     if (!(ModalRoute.of(at)?.isCurrent ?? true)) return false;
-    at = Navigator.maybeOf(at)?.context;
+    // not Navigator.of: from a navigator's own context it answers itself
+    at = at.findAncestorStateOfType<NavigatorState>()?.context;
   }
   return true;
 }

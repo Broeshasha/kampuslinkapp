@@ -15,6 +15,10 @@ List<int> optionOrder(int questionId, String seed, int count, {List<String>? opt
   for (final c in '$seed:$questionId'.codeUnits) {
     x = (x * 31 + c) % 2147483647;
   }
+  // neighbours (question 3001, 3002...) must not get look-alike orders
+  for (var k = 0; k < 3; k++) {
+    x = ((x ^ (x >> 13)) * 48271 + 11) % 2147483647;
+  }
   if (x == 0) x = 1;
   for (var i = count - 1; i > 0; i--) {
     x = (x * 48271) % 2147483647;
