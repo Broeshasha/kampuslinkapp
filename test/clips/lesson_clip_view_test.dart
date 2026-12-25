@@ -233,13 +233,50 @@ void main() {
             await t.pump(const Duration(milliseconds: 50));
             expect(_Player.all.length, 1);
             expect(_Player.live, 1);
-            // the one that was playing goes on only while it is seen
-            if (s.pixels > 300) expect(playing(0), isFalse);
+            expect(playing(0), isFalse); // and none is being played
           }
         }
       }
       expect(files.fetched.where((f) => f.contains('.mp4')).length, fetched);
       await settle(t);
+    });
+
+    testWidgets('a playing clip stands still while the list moves, then goes on from the same place', (t) async {
+      final s = await six(t);
+      final p = _Player.all.single;
+      expect(playing(0), isTrue);
+      unawaited(s.animateTo(40, duration: const Duration(seconds: 1), curve: Curves.linear));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      for (var i = 0; i < 18; i++) {
+        expect(playing(0), isFalse);
+        expect(find.byType(VideoPlayer), findsOneWidget); // its last picture
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await t.pump(const Duration(milliseconds: 100));
+      expect(playing(0), isFalse); // still for less than 250 ms
+      await t.pump(const Duration(milliseconds: 300));
+      expect(playing(0), isTrue);
+      expect((p.seeks, _Player.all.length), (0, 1));
+      expect(events.where((e) => e.startsWith('C0')), ['C0 shown', 'C0 played']); // counted once
+    });
+
+    testWidgets('paused by the student: scrolling does not start it again', (t) async {
+      final s = await six(t);
+      await t.tap(box('C0'));
+      await settle(t);
+      s.jumpTo(20);
+      await settle(t);
+      expect(playing(0), isFalse);
+      // and a pause while the list moves is the student's too
+      await t.tap(box('C0'));
+      await settle(t);
+      expect(playing(0), isTrue);
+      s.jumpTo(0);
+      await t.pump(const Duration(milliseconds: 50));
+      await t.tap(box('C0'));
+      await settle(t);
+      expect(playing(0), isFalse);
     });
 
     testWidgets('it starts when the list has been still for 250 ms, not before', (t) async {

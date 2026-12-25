@@ -13,6 +13,7 @@ on:
     paths:
       - '.github/workflows/clips-phone-test.yml'
       - 'integration_test/clips_phone.dart'
+      - 'lib/features/lesson/lesson_clip_view.dart'
       - 'tools/phone_test/**'
 
 permissions:
