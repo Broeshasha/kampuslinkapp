@@ -2,6 +2,13 @@
 Updated: 25 Dec 2026 evening. Branch: feat/phase2-design (local commits not pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- **25 Dec 21:20, order of 21:05:**
+  - 231 (corrected) + 232 (8/8), 233 + 234 (9/9) RAN. kl-push DEPLOYED: live 8d87db0a-f273-4db4-95cc-d0dc4b1fdc2a, before 6bf16b05-fad5-4b20-9226-f56c82be634a
+    (rollback ONLY to that ID; 22fa6efc is older and has no cost line). stream_open_due answers, 5 waits (GE LP LE), 0 sends while closed.
+  - LESSON FIXES: V2 all 49 texts LIVE. V1 (55 texts, practice included) runs: content _cdn_out/_fix/run_v1.sh, each subject must say "published". Then check version = cdn_version.
+  - Texts of 225 for V1 3004 3005 3006 3007 3008 3014: DONE and published.
+  - +22: RELEASE_1.4.2_22.md (build steps, phone test). Not green yet: Flutter tests + clips on 2 GB phone run on 4855d42. kl-media not deployed (bucket check running, then
+    deploy, secret by the founder, media.kampus-link.com). The .env in C:/kampuslink-social is a TEST copy: copy the real one before a build. Version still 1.4.1+21 in pubspec.
 - **25 Dec 21:30, order of 20:40 (advisor + founder):**
   - 227 + 228 RAN + passed: technology visible for TM. 231 ran; 232 stopped at T6: production HAS a version trigger on learn_practice (trg_bump_sets_version,
     also slides + exam papers), version +2. 231 corrected (raises only if no trigger did): ADVISOR_SQL_231_232_CORRECTED.md, 8/8 with and without the trigger. NOT run yet.
