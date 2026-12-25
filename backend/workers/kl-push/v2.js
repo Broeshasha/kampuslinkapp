@@ -12,6 +12,8 @@ import { alertText, summaryText, modeLine, dailyProblems, isPaused } from './pro
 import { alertOnce, sendFounder, releaseAlert } from './autopilot.js';
 import { sbSelect } from './sb.js';
 import { reportArgs } from './outbox.js';
+import { sbSecret } from './sb_key.js';
+import { costStep, costOf, costLine, costAlert, planGbOf } from './cost.js';
 import { socialStep, buddyNight, hiddenAlerts } from './social.js';
 import { planDay as brainPlanDay, plannerMode, hintMap, planDiff, addDiff, brainSummaryLine, brainNightLine } from './brain_planner.js';
 
@@ -356,6 +358,9 @@ export async function v2Tick(env, conf, deps) {
   // second chance for the buddy night job (first run: 00:10 with the streak close); a closed day changes nothing
   if (!off && minute >= 30 && minute < 35) await step('buddy_night', () => buddyNight(env, rpc));
 
+  // Supabase data out: one reading an hour (cost.js), whatever the mode
+  if (box && minute % 60 < 5) await step('cost', () => costStep(env, box, day, (...a) => fetch(...a), sbSecret(env)));
+
   // 08:00 Algiers: the plain-English summary of yesterday + the daily checks (alerts only when wrong).
   // Every mode (health check 19 Dec, advisor OK): in off / shadow the summary says so and adds the old reminder
   // system's numbers. Window 08:00-08:59: a failed Telegram send is retried at the next run (SQL 181); the Outbox
@@ -370,7 +375,9 @@ export async function v2Tick(env, conf, deps) {
       const brainLine = box ? brainSummaryLine(await box.get(`brain_plan:${y}`)) : null;
       // stage 4: one line about last night's brain job (SQL 171); missing function / no fresh run = no line
       const night = brainNightLine(await rpc(env, 'brain_nightly_summary', { p_last: 1 }).catch(() => null), [day, y]);
-      const text = [summaryText(s), modeLine(conf.mode, legacy), brainLine, night].filter(Boolean).join('\n');
+      const planGb = planGbOf(env);
+      const cost = box ? costOf(await box.get('egress').catch(() => null), y, planGb) : null;
+      const text = [summaryText(s), modeLine(conf.mode, legacy), brainLine, night, costLine(cost, planGb)].filter(Boolean).join('\n');
       const key = `notif_summary:${day}`;
       let result = 'already sent';
       if ((await rpc(env, 'autopilot_alert_once', { p_key: key, p_text: text, p_fixed: false }).catch(() => false)) === true) {
@@ -382,6 +389,7 @@ export async function v2Tick(env, conf, deps) {
         result = 'sent';
       }
       for (const p of dailyProblems(s, day, prev)) await alertOnce(env, rpc, p.key, p.text);
+      if (costAlert(cost, planGb)) await alertOnce(env, rpc, 'supabase_egress_high', costAlert(cost, planGb));
       const errs = box ? await box.get(`errors:${y}`) : null;
       if (errs && errs.n >= 3) await alertOnce(env, rpc, 'notif_worker_errors', alertText('worker_errors', { n: errs.n, what: errs.what.join(', ') }));
       if (box) await box.set(`summary_done:${day}`, true);
