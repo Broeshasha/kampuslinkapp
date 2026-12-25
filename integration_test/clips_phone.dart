@@ -145,7 +145,21 @@ Future<bool> _until(bool Function() ok, {int seconds = 15}) async {
 // ---------------------------------------------------------------- the app
 final _nav = GlobalKey<NavigatorState>();
 final _wifi = ValueNotifier(true);
-final _clipsOn = ValueNotifier(true);
+var _clipsNow = true;
+
+/// The switch, turned like the server would: by a provider the app watches.
+class _Switch extends Notifier<bool> {
+  @override
+  bool build() => true;
+  void set(bool on) => state = on;
+}
+
+final _switch = NotifierProvider<_Switch, bool>(_Switch.new);
+
+void _turnClips(bool on) {
+  _clipsNow = on;
+  ProviderScope.containerOf(_nav.currentContext!, listen: false).read(_switch.notifier).set(on);
+}
 const _blocks = 36;
 const _after = [3, 16, 29];
 
@@ -222,7 +236,7 @@ ScrollPosition? _position() {
 Future<ScrollPosition> _openLesson(int n) async {
   unawaited(_nav.currentState!.push(
     MaterialPageRoute<void>(builder: (_) => LessonReaderPage(moduleId: 3001, lessonId: 900000 + n))));
-  final want = _clipsOn.value ? 3 : 0;
+  final want = _clipsNow ? 3 : 0;
   // built to the end: the scroll length does not change any more
   if (!await _until(() => (_position()?.maxScrollExtent ?? 0) > 1000 && _seen().length == want)) {
     throw StateError('lesson $n did not open (${_seen().length} clips, ${_position()?.maxScrollExtent})');
@@ -269,7 +283,7 @@ Map<String, Object?> _stats(List<FrameTiming> all) {
 /// Down and up twice at a reading-fast speed (700 px/s), never standing
 /// still: only then the frames with and without clips can be compared.
 Future<List<FrameTiming>> _scroll(int n, {required bool clips}) async {
-  _clipsOn.value = clips;
+  _turnClips(clips);
   await _sleep(300);
   final p = await _openLesson(n);
   final got = _timings = <FrameTiming>[];
@@ -309,7 +323,7 @@ Future<void> _partFrames() async {
 
 // ----------------------------------------------------------- the players
 Future<void> _partPlayers() async {
-  _clipsOn.value = true;
+  _turnClips(true);
   await _sleep(300);
   _Counted.most = 0;
   final p = await _openLesson(2);
@@ -394,7 +408,7 @@ Future<Map<String, dynamic>> _memory(String label) async {
 }
 
 Future<List<Map<String, dynamic>>> _tenLessons({required bool clips}) async {
-  _clipsOn.value = clips;
+  _turnClips(clips);
   await _sleep(300);
   final out = <Map<String, dynamic>>[];
   for (var n = 1; n <= 10; n++) {
@@ -440,7 +454,7 @@ Future<void> _partMemory() async {
 Future<void> _partMobileData() async {
   await _files.clear();
   _wifi.value = false;
-  _clipsOn.value = true;
+  _turnClips(true);
   await _sleep(300);
   _videoBytes = _posterBytes = _videos = 0;
   final opened = _Counted.created;
@@ -539,12 +553,7 @@ Future<void> main() async {
         sharedPrefsProvider.overrideWithValue(prefs),
         isSignedInProvider.overrideWithValue(true),
         connectivityProvider.overrideWith((ref) => Stream.value(false)),
-        lessonClipsOnProvider.overrideWith((ref) {
-          void again() => ref.invalidateSelf();
-          _clipsOn.addListener(again);
-          ref.onDispose(() => _clipsOn.removeListener(again));
-          return _clipsOn.value;
-        }),
+        lessonClipsOnProvider.overrideWith((ref) => ref.watch(_switch)),
         clipFilesProvider.overrideWithValue(_files),
         clipAutoDataProvider.overrideWithValue(() async => _wifi.value),
         clipControllerFactoryProvider.overrideWithValue(_Counted.new),
