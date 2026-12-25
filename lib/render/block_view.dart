@@ -157,46 +157,16 @@ class BlockView extends StatelessWidget {
       'table' => TableBlock(block: block, style: style),
       'figure' => FigureBlock(block: block, style: style),
       'code' => CodeBlock.fromBlock(block, style),
-      _ => _unknown(type, rich, content.isEmpty),
+      _ => _unknown(type),
     };
   }
 
-  /// Never a crash: a neutral "needs a newer app" card, with the block's
-  /// text when it has one.
-  Widget _unknown(String type, Widget Function() rich, bool empty) {
+  /// A block type this app does not know: skipped, no card (+22). Logged once.
+  Widget _unknown(String type) {
     if (_loggedUnknown.add(type)) {
-      appLog.warn('renderer: unknown block type "$type" (neutral card)');
+      appLog.warn('renderer: unknown block type "$type" (skipped)');
     }
-    final kc = style.kc;
-    return Container(
-      padding: const EdgeInsets.all(KSpace.md),
-      decoration: BoxDecoration(
-        color: kc.surfaceRaised,
-        borderRadius: BorderRadius.circular(KRadius.chip),
-        border: Border.all(color: kc.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.extension_outlined, size: 18, color: kc.textSecondary),
-              const SizedBox(width: KSpace.sm),
-              Expanded(
-                child: Text(
-                  style.labels.contentNotSupported,
-                  style: TextStyle(
-                    color: kc.textSecondary,
-                    fontSize: 13 * style.scale,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (!empty) ...[const SizedBox(height: KSpace.sm), rich()],
-        ],
-      ),
-    );
+    return const SizedBox.shrink();
   }
 }
 

@@ -931,5 +931,17 @@
       }
     }
   },
-  "examCorrectNow": "Correct my answers"
+  "examCorrectNow": "Correct my answers",
+  "clipLabel": "Short clip, no sound",
+  "clipPlay": "Play",
+  "clipPause": "Pause",
+  "clipReplay": "Replay",
+  "techOptionTitle": "Choose your technology option",
+  "techOptionBody": "You will see the lessons of your option. You can change it later in your profile.",
+  "techOptionLabel": "Technology option",
+  "techOptionFailed": "Not saved. Check your connection and try again.",
+  "techCivil": "Civil engineering",
+  "techElectrical": "Electrical engineering",
+  "techMechanical": "Mechanical engineering",
+  "techProcess": "Process engineering"
 }

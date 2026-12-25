@@ -1486,4 +1486,42 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get examCorrectNow => 'صحّح إجاباتي';
+
+  @override
+  String get clipLabel => 'مقطع قصير بلا صوت';
+
+  @override
+  String get clipPlay => 'تشغيل';
+
+  @override
+  String get clipPause => 'إيقاف مؤقت';
+
+  @override
+  String get clipReplay => 'إعادة';
+
+  @override
+  String get techOptionTitle => 'اختر خيارك في التكنولوجيا';
+
+  @override
+  String get techOptionBody =>
+      'سنعرض لك دروس خيارك فقط. يمكنك تغييره لاحقًا من ملفك.';
+
+  @override
+  String get techOptionLabel => 'خيار التكنولوجيا';
+
+  @override
+  String get techOptionFailed =>
+      'لم يُحفظ الاختيار. تحقّق من الإنترنت وحاول مرة أخرى.';
+
+  @override
+  String get techCivil => 'الهندسة المدنية';
+
+  @override
+  String get techElectrical => 'الهندسة الكهربائية';
+
+  @override
+  String get techMechanical => 'الهندسة الميكانيكية';
+
+  @override
+  String get techProcess => 'هندسة الطرائق';
 }

@@ -44,6 +44,10 @@ import '../../data/catalog/catalog.dart' show isBacProvider;
 import '../../ui/fhemt/games/episode_widgets.dart' show TestYourselfButton;
 import '../../ui/responsive.dart';
 import '../home/study_activity.dart';
+import '../../data/clips/clip_counts.dart';
+import '../../data/clips/clip_providers.dart';
+import '../../data/clips/lesson_clips.dart';
+import 'lesson_clip_view.dart';
 
 /// The lesson reader: header, blocks, resume (MASTER_PLAN 7.7), text size,
 /// lesson language, "Mark as done" -> next lesson. Works fully offline.
@@ -67,6 +71,11 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
   late final ProgressRepository _progress;
   late final QuizRepository _quiz;
   late final AppLifecycleListener _life;
+  late final ClipCounts _clipCounts;
+
+  /// Lesson clips (switch lesson_clips), read before the lesson is drawn:
+  /// nothing is added to an open lesson.
+  ClipPlacements _placements = ClipPlacements.none;
   Timer? _debounce;
 
   bool _loading = true;
@@ -119,6 +128,7 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
     _lessons = ref.read(lessonRepositoryProvider);
     _progress = ref.read(progressRepositoryProvider);
     _quiz = ref.read(quizRepositoryProvider);
+    _clipCounts = ref.read(clipCountsProvider);
     _life = AppLifecycleListener(onHide: _flush, onPause: _flush);
     _load();
   }
@@ -145,10 +155,14 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
     final next = row == null ? null : await _lessons.nextLesson(row);
     final questions = await _quiz.questionCount(widget.lessonId);
     final i18n = row == null ? null : await decodeLessonI18n(row.i18nJson);
+    final clips = ref.read(lessonClipsProvider);
+    final placements = await clips.saved();
     if (!mounted) return;
+    unawaited(clips.refresh()); // for the next lesson
     setState(() {
       _row = row;
       _i18n = i18n;
+      _placements = placements;
       _next = next;
       _questions = questions;
       _resumeId = position?.blockId;
@@ -218,6 +232,7 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
     final unlock = ref.read(unlockProvider.notifier); // before the await
     final resume = ref.read(resumeProvider.notifier);
     await guard(() => _progress.completeLesson(row.id));
+    _clipCounts.finished(row.id);
     unawaited(resume.finished(_resumeItem(''))); // gone from the resume bar
     unawaited(unlock.studied()); // job 7
     if (mounted) setState(() => _celebrations++);
@@ -276,6 +291,28 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
     super.dispose();
   }
 
+  Widget? _clipsAfter(Map<String, List<ClipPlace>> clips, Object? blockId) {
+    final here = clips['$blockId'];
+    if (here == null) return null;
+    final id = widget.lessonId;
+    return Column(
+      key: ValueKey('clips-$blockId'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, p) in here.indexed) ...[
+          if (i > 0) const SizedBox(height: KSpace.md),
+          LessonClipView(
+            key: ValueKey(p.clip.videoFile),
+            clip: p.clip,
+            onShown: () => _clipCounts.shown(id, p.clip.id, p.qRefs),
+            onPlayed: () => _clipCounts.played(p.clip.id),
+            onReplayed: () => _clipCounts.replayed(p.clip.id),
+          ),
+        ],
+      ],
+    );
+  }
+
   String _languageName(AppLocalizations l10n, String code) => switch (code) {
     'ar' => l10n.languageNameAr,
     'fr' => l10n.languageNameFr,
@@ -304,6 +341,7 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
     final uiLang = Localizations.localeOf(context).languageCode;
     final content = _contentFor(row, _i18n, _contentLang ?? uiLang);
     final blocks = content.blocks;
+    final clips = clipsOfLesson(_placements, content);
     final step = ref.watch(readerScaleStepProvider);
     // Content V2 (testers): a V2 lesson whose V1 lesson is done shows done
     final v2 = isV2LocalModule(row.moduleId);
@@ -384,6 +422,9 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
               scale: readerScale(step),
               initialBlockId: _resumeId,
               onPosition: _onPosition,
+              // drawn after their block, never a block: positions, resume
+              // and progress stay the lesson's own
+              afterBlock: clips.isEmpty ? null : (_, i) => _clipsAfter(clips, blocks[i]['id']),
               onBlockLongPress: (blockId) => showReportMistake(
                 context,
                 ref,

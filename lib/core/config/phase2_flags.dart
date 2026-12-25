@@ -37,6 +37,7 @@ class Phase2Flags {
     this.socialDesk = false,
     this.socialFollow = false,
     this.showFollowerCount = false,
+    this.lessonClips = false,
   });
 
   factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
@@ -69,6 +70,7 @@ class Phase2Flags {
       socialDesk: on('social_desk'),
       socialFollow: on('social_follow'),
       showFollowerCount: on('show_follower_count'),
+      lessonClips: on('lesson_clips'),
     );
   }
 
@@ -123,6 +125,10 @@ class Phase2Flags {
 
   /// The number of followers may be shown (never who they are).
   final bool showFollowerCount;
+
+  /// Silent micro-clips inside lessons (lib/data/clips). Off = no request
+  /// and nothing on screen.
+  final bool lessonClips;
 }
 
 /// true, or a list that contains [userId] or its fingerprint

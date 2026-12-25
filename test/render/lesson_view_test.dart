@@ -62,19 +62,21 @@ void main() {
     expect(find.text('O2 broken'), findsOneWidget);
   });
 
-  testWidgets('unknown block types show their text and never crash', (
+  testWidgets('unknown block types are skipped: no card, never a crash', (
     tester,
   ) async {
     await pumpInApp(
       tester,
       const LessonView(
         blocks: [
-          {'id': 'u', 'type': 'hologram', 'content': 'Still readable'},
+          {'id': 'u', 'type': 'hologram', 'content': 'Not for this app'},
+          {'id': 'p', 'type': 'paragraph', 'text': 'Still readable'},
         ],
         language: 'en',
       ),
     );
     expect(tester.takeException(), isNull);
+    expect(find.text('Not for this app'), findsNothing);
     expect(find.text('Still readable'), findsOneWidget);
   });
 

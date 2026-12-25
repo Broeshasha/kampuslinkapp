@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../brain/brain_service.dart';
+import '../clips/clip_counts.dart';
 import '../db/app_database.dart';
 import '../lessons/figures.dart';
 import '../lessons/lesson_content.dart';
@@ -55,6 +56,7 @@ class QuizRepository {
     this._progress, {
     DateTime Function()? now,
     this.brain,
+    this.clips,
   }) : _now = now ?? DateTime.now;
 
   final AppDatabase _db;
@@ -65,6 +67,9 @@ class QuizRepository {
   /// Brain V1 (off = not used at all): the answer event + Elo, and the
   /// missed-skill rule instead of the whole-lesson reset.
   final Brain? brain;
+
+  /// Lesson clips: per-clip totals (null or no clip seen = nothing).
+  final ClipCounts Function()? clips;
 
   Future<int> questionCount(int lessonId) async {
     final rows = await (_db.select(
@@ -241,6 +246,7 @@ class QuizRepository {
         }
         return correct;
       });
+    await _countForClips(lessonId, question.id, correct);
     if (b != null && brainOn) {
       // after the answer is saved: never delays or breaks the quiz
       await b.answer(
@@ -256,8 +262,26 @@ class QuizRepository {
     return correct;
   }
 
+  /// The clip totals know questions by their name in the lesson file
+  /// ("q_001"), kept on the phone for Content V2 lessons only.
+  Future<void> _countForClips(int lessonId, int questionId, bool correct) async {
+    try {
+      final c = clips?.call();
+      if (c == null || !c.hasSeen(lessonId)) return;
+      final row = await (_db.select(
+        _db.keyValues,
+      )..where((t) => t.name.equals('meta:$lessonId'))).getSingleOrNull();
+      if (jsonDecode(row?.value ?? 'null') case {'q': final Map q}) {
+        if (q['$questionId'] case {'ref': final String ref}) c.answered(lessonId, ref, right: correct);
+      }
+    } catch (_) {} // a counter never breaks the quiz
+  }
+
   /// Quiz finished: lesson done with its score (0-100), progress cleared.
   Future<void> finish(int lessonId, int score) async {
+    try {
+      clips?.call().finished(lessonId);
+    } catch (_) {}
     await _progress.completeLesson(lessonId, score: score);
     await (_db.delete(
       _db.keyValues,

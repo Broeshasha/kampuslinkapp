@@ -1505,4 +1505,42 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get examCorrectNow => 'Corriger mes réponses';
+
+  @override
+  String get clipLabel => 'Petit clip sans son';
+
+  @override
+  String get clipPlay => 'Lire';
+
+  @override
+  String get clipPause => 'Pause';
+
+  @override
+  String get clipReplay => 'Revoir';
+
+  @override
+  String get techOptionTitle => 'Choisis ton option de technologie';
+
+  @override
+  String get techOptionBody =>
+      'Tu verras les leçons de ton option. Tu peux la changer plus tard dans ton profil.';
+
+  @override
+  String get techOptionLabel => 'Option de technologie';
+
+  @override
+  String get techOptionFailed =>
+      'Choix non enregistré. Vérifie ta connexion et réessaie.';
+
+  @override
+  String get techCivil => 'Génie civil';
+
+  @override
+  String get techElectrical => 'Génie électrique';
+
+  @override
+  String get techMechanical => 'Génie mécanique';
+
+  @override
+  String get techProcess => 'Génie des procédés';
 }

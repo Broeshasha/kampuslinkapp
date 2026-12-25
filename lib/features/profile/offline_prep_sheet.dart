@@ -48,6 +48,7 @@ class OfflinePrepText {
   String part(String key) => switch (key) {
     'lessons' => _t('الدروس', 'Leçons', 'Lessons'),
     'v2' => _t('الفصول الجديدة', 'Nouveaux chapitres', 'New chapters'),
+    'clips' => _t('المقاطع القصيرة', 'Petits clips', 'Short clips'),
     'brain' => _t('ملفات المراجعة', 'Fichiers de révision', 'Review files'),
     'games' => _t('الألعاب', 'Jeux', 'Games'),
     'daily5' => _t('تحدي الأسبوع', 'Défi de la semaine', 'Daily challenge week'),

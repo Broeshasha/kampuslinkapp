@@ -1,0 +1,494 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:video_player/video_player.dart';
+
+import '../../core/device/data_saver.dart';
+import '../../core/logging/logger.dart';
+import '../../core/theme/tokens.dart';
+import '../../data/clips/clip_files.dart';
+import '../../data/clips/clip_providers.dart';
+import '../../data/clips/lesson_clips.dart';
+import '../../data/content/content_source.dart' show cdnBaseUrl;
+import '../../data/sync/download_stats.dart' show formatBytes;
+import '../../l10n/app_localizations.dart';
+import '../../ui/fhemt/look.dart';
+import '../../ui/fhemt/tokens.dart';
+
+/// A player for a file on the phone (or, on the web, an address).
+/// Tests replace it.
+typedef ClipControllerFactory = VideoPlayerController Function(String pathOrUrl);
+
+final clipControllerFactoryProvider = Provider<ClipControllerFactory>(
+  (ref) => (pathOrUrl) => pathOrUrl.startsWith('https://')
+      ? VideoPlayerController.networkUrl(
+          Uri.parse(pathOrUrl),
+          videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+        )
+      : clipFileController(pathOrUrl),
+);
+
+/// Who holds the one player.
+abstract interface class ClipOwner {
+  /// It is on screen and playing (or starting).
+  bool get clipActive;
+
+  /// Another clip took the player.
+  void clipTaken();
+}
+
+/// ONE video controller for all lesson clips (2 GB phones): a new clip gets
+/// a player only after the last one is disposed.
+class ClipStage extends ChangeNotifier {
+  ClipOwner? _owner;
+  VideoPlayerController? _c;
+  Future<void> _closing = Future<void>.value();
+
+  /// [force]: the student tapped this clip. Otherwise a playing clip keeps
+  /// the player.
+  bool claim(ClipOwner o, {bool force = false}) {
+    final old = _owner;
+    if (identical(old, o)) return true;
+    if (old != null && old.clipActive && !force) return false;
+    _drop();
+    _owner = o;
+    old?.clipTaken();
+    return true;
+  }
+
+  /// null = cannot play, or another clip took over meanwhile.
+  Future<VideoPlayerController?> open(ClipOwner o, VideoPlayerController Function() make) async {
+    await _closing;
+    if (!identical(_owner, o) || _c != null) return null;
+    VideoPlayerController? c;
+    try {
+      c = _c = make();
+      await c.initialize().timeout(const Duration(seconds: 15));
+      if (!identical(_c, c)) return null; // dropped while starting
+      await c.setVolume(0);
+      return identical(_c, c) ? c : null;
+    } catch (e) {
+      appLog.info('lesson clip: ${e.runtimeType}');
+      if (c != null && identical(_c, c)) _drop();
+      return null;
+    }
+  }
+
+  void release(ClipOwner o) {
+    if (!identical(_owner, o)) return;
+    _drop();
+    _owner = null;
+    notifyListeners();
+  }
+
+  /// The owner stopped playing: another visible clip may start.
+  void idle() => notifyListeners();
+
+  void _drop() {
+    final c = _c;
+    _c = null;
+    if (c == null) return;
+    final before = _closing;
+    _closing = () async {
+      await before;
+      try {
+        await c.dispose().timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }();
+  }
+}
+
+final clipStageProvider = Provider<ClipStage>((ref) {
+  final s = ClipStage();
+  ref.onDispose(s.dispose);
+  return s;
+});
+
+/// One silent micro-clip in a lesson. The poster first, always at the same
+/// size (nothing jumps); on Wi-Fi, or when it is already on the phone, it
+/// plays by itself in a loop while at least 60 % of it is on screen. Mobile
+/// data and "reduce motion": the poster, and the clip on a tap. Whatever
+/// fails, the poster stays.
+class LessonClipView extends ConsumerStatefulWidget {
+  const LessonClipView({super.key, required this.clip, this.onShown, this.onPlayed, this.onReplayed});
+
+  final LessonClip clip;
+
+  /// Each at most once per opening of the lesson, except replays.
+  final VoidCallback? onShown, onPlayed, onReplayed;
+
+  static const visibleEnough = 0.6;
+  static const aspect = 16 / 9;
+
+  @override
+  ConsumerState<LessonClipView> createState() => _LessonClipViewState();
+}
+
+class _LessonClipViewState extends ConsumerState<LessonClipView> implements ClipOwner {
+  late final ClipStage _stage = ref.read(clipStageProvider);
+  late final AppLifecycleListener _life;
+  Timer? _poll;
+  ScrollPosition? _position;
+  final _routes = <ModalRoute<Object?>>[];
+
+  Uint8List? _poster;
+  bool _posterAsked = false;
+  VideoPlayerController? _c;
+
+  double _fraction = 0;
+  bool _foreground = true;
+  bool _ticking = true;
+  bool _still = false;
+
+  /// The student's own choice: a tap starts it on any network, a second tap
+  /// pauses it until the next one.
+  bool _tapped = false, _paused = false;
+  bool _starting = false, _failed = false, _playing = false;
+  bool _shownSent = false, _playedSent = false;
+
+  /// May start by itself (file on the phone, or Wi-Fi); null = not asked.
+  bool? _auto;
+  bool _asking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(
+      onHide: () => _setForeground(false),
+      onPause: () => _setForeground(false),
+      onShow: () => _setForeground(true),
+      onResume: () => _setForeground(true),
+    );
+    _stage.addListener(_evaluate);
+    _startPoll();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  /// Pictures above can load, a sheet can open over the lesson: a scroll
+  /// listener alone does not see it.
+  void _startPoll() => _poll ??= Timer.periodic(const Duration(milliseconds: 400), (_) => _measure());
+
+  void _setForeground(bool on) {
+    _foreground = on;
+    if (on) {
+      _startPoll();
+    } else {
+      _poll?.cancel();
+      _poll = null;
+    }
+    _evaluate();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = FhemtLook.of(context).reduceMotion;
+    _ticking = TickerMode.valuesOf(context).enabled;
+    final p = Scrollable.maybeOf(context)?.position;
+    if (!identical(p, _position)) {
+      _position?.removeListener(_measure);
+      _position = p?..addListener(_measure);
+    }
+    // the lesson's own route and the ones around it (tabs, dialogs)
+    _routes.clear();
+    BuildContext? at = context;
+    while (at != null && _routes.length < 4) {
+      final r = ModalRoute.of(at);
+      if (r != null) _routes.add(r);
+      at = Navigator.maybeOf(at)?.context;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  @override
+  void didUpdateWidget(LessonClipView old) {
+    super.didUpdateWidget(old);
+    if (old.clip.videoFile == widget.clip.videoFile) return;
+    _letGo();
+    _poster = null;
+    _posterAsked = _tapped = _paused = _failed = false;
+    _auto = null;
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _life.dispose();
+    _position?.removeListener(_measure);
+    _stage.removeListener(_evaluate);
+    _c = null;
+    _playing = false;
+    _stage.release(this);
+    super.dispose();
+  }
+
+  // ------------------------------------------------------------ on screen?
+
+  void _measure() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return;
+    final viewport = Scrollable.maybeOf(context)?.context.findRenderObject();
+    final Rect view;
+    if (viewport is RenderBox && viewport.hasSize && viewport.attached) {
+      view = viewport.localToGlobal(Offset.zero) & viewport.size;
+    } else {
+      view = Offset.zero & MediaQuery.sizeOf(context);
+    }
+    final me = box.localToGlobal(Offset.zero) & box.size;
+    final seen = me.intersect(view);
+    _fraction = me.height <= 0 || seen.height <= 0 || seen.width <= 0 ? 0 : seen.height / me.height;
+    // the poster is ready a little before it comes into view
+    if (me.top < view.bottom + view.height && me.bottom > view.top - view.height) _askPoster();
+    _evaluate();
+  }
+
+  bool get _onScreen =>
+      _fraction >= LessonClipView.visibleEnough && _foreground && _ticking && _routes.every((r) => r.isCurrent);
+
+  @override
+  bool get clipActive => _playing || _starting;
+
+  @override
+  void clipTaken() {
+    _c = null;
+    _playing = false;
+    _starting = false;
+    if (mounted) setState(() {});
+  }
+
+  void _evaluate() {
+    if (!mounted) return;
+    final on = _onScreen;
+    if (on && !_shownSent) {
+      _shownSent = true;
+      widget.onShown?.call();
+    }
+    if (!on || _paused) {
+      _stop();
+      // well out of view: the player's memory goes back
+      if (_fraction == 0 || !_foreground) _letGo();
+      return;
+    }
+    if (_playing || _starting || _failed) return;
+    if (_tapped) {
+      unawaited(_start());
+    } else if (_auto == true && !_still) {
+      unawaited(_start());
+    } else if (_auto == null && !_still) {
+      unawaited(_askAuto());
+    }
+  }
+
+  Future<void> _askAuto() async {
+    if (_asking) return;
+    _asking = true;
+    var auto = false;
+    try {
+      auto = await ref.read(clipFilesProvider).savedVideo(widget.clip) != null ||
+          await ref.read(clipAutoDataProvider)();
+    } catch (_) {}
+    _asking = false;
+    if (!mounted) return;
+    _auto = auto;
+    if (auto) _evaluate();
+  }
+
+  Future<void> _askPoster({bool force = false}) async {
+    if (_poster != null || (_posterAsked && !force)) return;
+    _posterAsked = true;
+    final clip = widget.clip;
+    final files = ref.read(clipFilesProvider);
+    final saver = ref.read(dataSaverProvider);
+    try {
+      var bytes = await files.savedPoster(clip);
+      // data saver on mobile data: nothing is fetched before a tap
+      if (bytes == null && (force || !await SavingData.now(saver))) bytes = await files.poster(clip);
+      if (mounted && bytes != null && identical(clip, widget.clip)) setState(() => _poster = bytes);
+    } catch (_) {}
+  }
+
+  // ------------------------------------------------------------ the player
+
+  Future<void> _start() async {
+    final c = _c;
+    if (c != null) {
+      _play(c);
+      return;
+    }
+    if (!_stage.claim(this, force: _tapped)) return;
+    setState(() => _starting = true);
+    final clip = widget.clip;
+    VideoPlayerController? made;
+    try {
+      final path = kIsWeb ? '$cdnBaseUrl${clip.videoUrl}' : await ref.read(clipFilesProvider).video(clip);
+      if (!mounted || !identical(clip, widget.clip)) return;
+      if (path != null) {
+        final factory = ref.read(clipControllerFactoryProvider);
+        made = await _stage.open(this, () => factory(path));
+      }
+    } catch (e) {
+      appLog.info('lesson clip ${clip.id}: ${e.runtimeType}');
+    }
+    if (!mounted || !identical(clip, widget.clip) || !_starting) return;
+    if (made == null) {
+      // the poster stays; a tap tries again
+      _stage.release(this);
+      setState(() {
+        _starting = false;
+        _failed = true;
+        _tapped = false;
+      });
+      return;
+    }
+    _c = made;
+    unawaited(made.setLooping(!_still).catchError((_) {}));
+    setState(() => _starting = false);
+    if (_onScreen && !_paused) _play(made);
+  }
+
+  void _play(VideoPlayerController c) {
+    unawaited(c.play().catchError((_) {}));
+    if (!_playedSent) {
+      _playedSent = true;
+      widget.onPlayed?.call();
+    }
+    setState(() => _playing = true);
+  }
+
+  void _stop() {
+    if (!_playing) return;
+    final c = _c;
+    if (c != null) unawaited(c.pause().catchError((_) {}));
+    setState(() => _playing = false);
+    _stage.idle();
+  }
+
+  void _letGo() {
+    if (_c == null && !_starting) return;
+    _c = null;
+    _starting = false;
+    _stage.release(this);
+    if (mounted) setState(() {});
+  }
+
+  void _tap() {
+    if (_starting) return;
+    final ended = _still && _playing && (_c?.value.isCompleted ?? false);
+    if (_playing && !ended) {
+      _paused = true;
+      _stop();
+      return;
+    }
+    // play, or see it again from the start
+    if (_playedSent) widget.onReplayed?.call();
+    _tapped = true;
+    _paused = false;
+    _failed = false;
+    _playing = false;
+    unawaited(_askPoster(force: true));
+    final c = _c;
+    if (c != null) unawaited(c.seekTo(Duration.zero).catchError((_) {}));
+    setState(() {});
+    _measure();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final l10n = AppLocalizations.of(context);
+    final c = _c;
+    final poster = _poster;
+    final clip = widget.clip;
+    final action = _playing ? l10n.clipPause : (_playedSent ? l10n.clipReplay : l10n.clipPlay);
+    // a first tap that costs mobile data says how much
+    final size = !_playedSent && !_starting && _auto == false && clip.bytes > 0 ? formatBytes(clip.bytes) : null;
+    return Semantics(
+      button: true,
+      container: true,
+      excludeSemantics: true,
+      onTap: _tap,
+      label: [l10n.clipLabel, ...clip.labelsAr].join('، '),
+      hint: action,
+      child: GestureDetector(
+        key: ValueKey('clip-${clip.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: _tap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(KRadius.card),
+          child: AspectRatio(
+            aspectRatio: LessonClipView.aspect,
+            child: LayoutBuilder(
+              builder: (context, box) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(color: fc.surfaceSunken),
+                  if (poster != null)
+                    Image.memory(
+                      poster,
+                      key: const ValueKey('clip-poster'),
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                      cacheWidth: (box.maxWidth * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, 1280),
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  if (c != null && c.value.isInitialized)
+                    FittedBox(
+                      child: SizedBox(
+                        width: c.value.size.width > 0 ? c.value.size.width : 1280,
+                        height: c.value.size.height > 0 ? c.value.size.height : 720,
+                        child: VideoPlayer(c),
+                      ),
+                    ),
+                  PositionedDirectional(
+                    end: KSpace.sm,
+                    bottom: KSpace.sm,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: FPalette.shade.withValues(alpha: _playing ? 0.35 : 0.6),
+                        borderRadius: BorderRadius.circular(FRadius.pill),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_starting)
+                              const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: FPalette.white),
+                              )
+                            else
+                              Icon(
+                                _playing
+                                    ? Icons.pause_rounded
+                                    : (_playedSent ? Icons.replay_rounded : Icons.play_arrow_rounded),
+                                size: 20,
+                                color: FPalette.white,
+                              ),
+                            if (size != null) ...[
+                              const SizedBox(width: 4),
+                              Text(
+                                size,
+                                textDirection: TextDirection.ltr,
+                                style: const TextStyle(color: FPalette.white, fontSize: 12),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
