@@ -1,0 +1,43 @@
+name: Screen checks
+
+# Every student screen at 12 sizes, 3 text sizes, ar / fr / en: no layout
+# overflow. Too heavy for the laptop. Pictures are drawn but not kept.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/**']
+    paths:
+      - '.github/workflows/screen-checks.yml'
+      - 'test_screens/responsive_test.dart'
+      - 'test_screens/onboarding_flow_test.dart'
+      - 'lib/ui/fhemt/core/core_loop.dart'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screen-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    # Windows: the tests use a Windows font for the emojis
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.0
+          cache: true
+      - shell: bash
+        run: |
+          echo "SUPABASE_URL=https://example.invalid" > .env
+          echo "SUPABASE_ANON_KEY=test" >> .env
+      - run: flutter pub get
+      - name: No overflow on any screen
+        run: flutter test test_screens/responsive_test.dart --reporter expanded
+      - name: Onboarding, step by step
+        if: always()
+        run: flutter test test_screens/onboarding_flow_test.dart --update-goldens --reporter expanded
