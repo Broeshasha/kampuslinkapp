@@ -2,6 +2,13 @@
 Updated: 25 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- 25 Dec 15:00: **+21 IS LIVE** (founder uploaded + tested). PRs may go to main one by one. Next order: +22 = shuffle -> lesson clips -> Buddy + private notes.
+- 25 Dec evening: SQL 213-222 WRITTEN + tested locally, NOT run: docs/claude/ADVISOR_SQL_ALL_25DEC.md (a-g: 212, 210/211, TM tech 213/214, GE hidden 215/216,
+  V2 CDN 217/218, option order 219/220, build 22 counters 221/222). Test script backend/sql/local_test/run_213.sh. V2 for students starts with +22 (older builds
+  cannot read V2 from the CDN). Option re-order of LIVE questions only after 219 (server grades by option number).
+- Clips: +20/+21 show a 'needs a newer app' card for unknown blocks -> clips are NOT in lesson files; separate lesson-clips/placements.json read by +22 only.
+- GE reform cancelled: decision 36 of 9 Sept 2026, signed scan on education.gov.dz (recorded in GE_STATE.md). Ids 3021-3024 confirmed.
+- Running (subagents, 25 Dec evening): content shuffler + clip placer (kampuslink-content), app shuffle + clips + V2 CDN + tech option (kampuslink-social).
 - 25 Dec 09:00 FOUNDER ORDER: +22 = Buddy + PRIVATE notes ON; public notes, following, desk PARKED (OFF). SQL 204, 205, 208, 209 RAN + passed.
   Social session does it: SQL 210/211, app switch social_notes_public, legal PR 8 trimmed. 206/207 text confirmed unchanged (founder may run them).
   DONE 25 Dec (6086107, PR 15 draft): app switch social_notes_public OFF; SQL 210/211 written, NOT run (ADVISOR_SOCIAL_4_PRIVATE_NOTES_210_211.md).
