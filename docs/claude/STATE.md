@@ -2,6 +2,11 @@
 Updated: 25 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- 25 Dec 09:00 FOUNDER ORDER: +22 = Buddy + PRIVATE notes ON; public notes, following, desk PARKED (OFF). SQL 204, 205, 208, 209 RAN + passed.
+  Social session does it: SQL 210/211, app switch social_notes_public, legal PR 8 trimmed. 206/207 text confirmed unchanged (founder may run them).
+- 25 Dec: CONTENT: 19 modules dry-run 0 errors. TM technology 3016-3019 finished, never uploaded; 15 V2 modules = testers only (percent 0).
+  Report ADVISOR_CONTENT_UPLOAD_25DEC.md, NO upload before the advisor's OK. BRAIN_HEALTH_25DEC.md. Both wait for SQL 212 (read only, tested).
+  Found: Brain session, placement, Challenge, video question do not shuffle options (fix for +22); nightly job starts 6 h 30 late (GitHub).
 - 25 Dec 03:50: SOCIAL CODE COMPLETE for +22 (563898e, PR 15 draft). Photo check on the server (kl-media, not deployed): about 1,370 photos/day free.
   Two photo packages gone from the app. Full suite on 03798fe: 1,586 pass, 1 old onboarding fail (test fixed after). SQL 204-209 NOT run: advisor files
   part 2 (Notes, question 10 = what to do with nude photos) then part 3 (Desk). Legal site PR 8 = EN/FR/AR done, draft, waits for the 2 deletion OKs + Arabic reader.
