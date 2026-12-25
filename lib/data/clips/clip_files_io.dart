@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/connectivity/net_health.dart';
+import '../../core/device/device_net.dart' show readFreeBytes;
 import '../../core/logging/logger.dart';
 import '../content/content_source.dart' show cdnBaseUrl;
 import 'lesson_clips.dart';
@@ -16,14 +17,17 @@ typedef ClipFetch = Future<Uint8List?> Function(String url, int maxBytes);
 /// Clips and posters in the app's support folder `lesson_clips/`, one file
 /// per clip AND version (`SVT-C01_1a2b3c4d.mp4`). A clip is always fetched
 /// whole (~0.6 MB) and played from the file: the loop costs no more data and
-/// it plays offline afterwards. Least recently used clips go first when the
-/// folder is over [cap].
+/// it plays offline afterwards. Over the cap, the clips used longest ago go
+/// first; the small posters go only when no clip is left to delete.
 class ClipFiles {
-  ClipFiles({ClipFetch? fetch, Future<Directory> Function()? folder})
+  /// [cap] and [freeBytes]: tests only.
+  ClipFiles({ClipFetch? fetch, Future<Directory> Function()? folder, int? cap, Future<int?> Function()? freeBytes})
     : _fetch = fetch ?? _httpFetch,
-      _folder = folder ?? _defaultFolder;
+      _folder = folder ?? _defaultFolder,
+      _cap = cap,
+      _free = freeBytes ?? readFreeBytes;
 
-  static const capBytes = 150 * 1024 * 1024;
+  static const capBytes = 100 * 1024 * 1024;
   static const capBytesSmall = 60 * 1024 * 1024;
 
   /// 60 MB on a nearly full phone (less than 1 GB free).
@@ -32,6 +36,8 @@ class ClipFiles {
 
   final ClipFetch _fetch;
   final Future<Directory> Function() _folder;
+  final int? _cap;
+  final Future<int?> Function() _free;
   final _running = <String, Future<File?>>{};
 
   static Future<Directory> _defaultFolder() async =>
@@ -95,8 +101,16 @@ class ClipFiles {
     final had = await savedVideo(c);
     if (had != null) return had;
     final f = await _get(c.videoFile, c.videoUrl, maxClipBytes);
-    if (f != null) unawaited(trim(keep: {c.videoFile, c.posterFile}));
+    if (f != null) unawaited(_trimToCap({c.videoFile, c.posterFile}));
     return f?.path;
+  }
+
+  Future<void> _trimToCap(Set<String> keep) async {
+    int? free;
+    try {
+      free = await _free();
+    } catch (_) {}
+    await trim(max: _cap ?? capFor(free), keep: keep);
   }
 
   Future<Uint8List?> poster(LessonClip c) async {
@@ -108,45 +122,31 @@ class ClipFiles {
   }
 
   static const _posterGuess = 50 * 1024;
-  static const _clipGuess = 700 * 1024;
 
-  /// What saving [clips] would still download (never more than the cap).
-  Future<int> missingBytes(Iterable<LessonClip> clips) async {
+  /// What saving the posters of [clips] would still download.
+  Future<int> missingPosterBytes(Iterable<LessonClip> clips) async {
     var n = 0;
     for (final c in clips) {
-      if (await _saved(c.videoFile) == null) n += c.bytes > 0 ? c.bytes : _clipGuess;
       if (await _saved(c.posterFile) == null) n += _posterGuess;
     }
-    return n > capBytes ? capBytes : n;
+    return n;
   }
 
-  /// Saves posters and clips for offline until the cap is reached (what is
-  /// already there stays). false = something could not be fetched.
-  Future<bool> saveAll(Iterable<LessonClip> clips, {bool Function()? stop, int? freeBytes}) async {
-    final cap = capFor(freeBytes);
+  /// Saves the POSTERS for offline, never the clips: those are kept only
+  /// once they were watched. false = something could not be fetched.
+  Future<bool> savePosters(Iterable<LessonClip> clips, {bool Function()? stop}) async {
     var ok = true;
     var misses = 0;
-    var size = await sizeBytes();
     for (final c in clips) {
       if (stop?.call() ?? false) return ok;
-      if (await _saved(c.videoFile) != null && await _saved(c.posterFile) != null) continue;
-      final need = c.bytes > 0 ? c.bytes : _clipGuess;
-      if (size + need > cap) {
-        // room is made only from clips nobody asked for this time
-        await trim(max: cap - need, keep: {for (final k in clips) ...[k.videoFile, k.posterFile]});
-        size = await sizeBytes();
-        if (size + need > cap) return ok; // full: the rest shows online
-      }
-      final poster = await _get(c.posterFile, c.posterUrl, maxPosterBytes);
-      final video = await _get(c.videoFile, c.videoUrl, maxClipBytes);
-      size += (await poster?.length() ?? 0) + (await video?.length() ?? 0);
-      if (poster == null || video == null) {
+      if (await _get(c.posterFile, c.posterUrl, maxPosterBytes) == null) {
         ok = false;
         if (++misses >= 5) return false; // the line is dead: try later
       } else {
         misses = 0;
       }
     }
+    await _trimToCap(const {});
     return ok;
   }
 
@@ -177,12 +177,16 @@ class ClipFiles {
     return n;
   }
 
-  /// Least recently used first, never [keep].
+  /// Clips used longest ago first, then posters; never [keep].
   Future<void> trim({int max = capBytes, Set<String> keep = const {}}) async {
     try {
       final files = [for (final f in await _all()) (f, await f.stat())];
       var total = files.fold<int>(0, (s, e) => s + e.$2.size);
-      files.sort((a, b) => a.$2.modified.compareTo(b.$2.modified));
+      int kind(File f) => _name(f).contains('.mp4') ? 0 : 1;
+      files.sort((a, b) {
+        final k = kind(a.$1).compareTo(kind(b.$1));
+        return k != 0 ? k : a.$2.modified.compareTo(b.$2.modified);
+      });
       for (final (f, st) in files) {
         if (total <= max) break;
         if (keep.contains(_name(f))) continue;

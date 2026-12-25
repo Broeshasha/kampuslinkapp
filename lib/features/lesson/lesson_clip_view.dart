@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -146,8 +145,10 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
   ScrollPosition? _position;
   final _routes = <ModalRoute<Object?>>[];
 
-  Uint8List? _poster;
-  bool _posterAsked = false;
+  /// Decoded at the size on screen; only while the clip is near the screen.
+  ImageProvider? _poster;
+  int _posterWidth = 640;
+  bool _posterAsked = false, _near = false;
   VideoPlayerController? _c;
 
   double _fraction = 0;
@@ -221,8 +222,8 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
     super.didUpdateWidget(old);
     if (old.clip.videoFile == widget.clip.videoFile) return;
     _letGo();
-    _poster = null;
-    _posterAsked = _tapped = _paused = _failed = false;
+    _dropPoster();
+    _tapped = _paused = _failed = false;
     _auto = null;
   }
 
@@ -232,6 +233,7 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
     _life.dispose();
     _position?.removeListener(_measure);
     _stage.removeListener(_evaluate);
+    _dropPoster();
     _c = null;
     _playing = false;
     _stage.release(this);
@@ -254,9 +256,25 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
     final me = box.localToGlobal(Offset.zero) & box.size;
     final seen = me.intersect(view);
     _fraction = me.height <= 0 || seen.height <= 0 || seen.width <= 0 ? 0 : seen.height / me.height;
-    // the poster is ready a little before it comes into view
-    if (me.top < view.bottom + view.height && me.bottom > view.top - view.height) _askPoster();
+    // the poster is ready a little before it comes into view, and its memory
+    // goes back when the student is two screens away
+    bool within(double screens) =>
+        me.top < view.bottom + view.height * screens && me.bottom > view.top - view.height * screens;
+    _near = within(2);
+    _posterWidth = (me.width * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, 1280);
+    if (within(1)) {
+      _askPoster();
+    } else if (!_near && _posterAsked) {
+      _poster == null ? _posterAsked = false : setState(_dropPoster);
+    }
     _evaluate();
+  }
+
+  void _dropPoster() {
+    final p = _poster;
+    _poster = null;
+    _posterAsked = false;
+    if (p != null) unawaited(p.evict().then((_) {}, onError: (_) {})); // out of Flutter's image cache too
   }
 
   bool get _onScreen =>
@@ -289,7 +307,11 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
     if (_playing || _starting || _failed) return;
     if (_tapped) {
       unawaited(_start());
-    } else if (_auto == true && !_still) {
+      return;
+    }
+    // flying past: nothing is downloaded or opened (the poll looks again)
+    if (Scrollable.recommendDeferredLoadingForContext(context)) return;
+    if (_auto == true && !_still) {
       unawaited(_start());
     } else if (_auto == null && !_still) {
       unawaited(_askAuto());
@@ -315,12 +337,20 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
     _posterAsked = true;
     final clip = widget.clip;
     final files = ref.read(clipFilesProvider);
-    final saver = ref.read(dataSaverProvider);
+    // only the student's own choice: the lite look of cheap phones turns the
+    // saver on by default, and a ~50 KB poster must still show there
+    final saver = ref.read(dataSaverChoiceProvider) ?? false;
     try {
       var bytes = await files.savedPoster(clip);
       // data saver on mobile data: nothing is fetched before a tap
       if (bytes == null && (force || !await SavingData.now(saver))) bytes = await files.poster(clip);
-      if (mounted && bytes != null && identical(clip, widget.clip)) setState(() => _poster = bytes);
+      if (!mounted || bytes == null || !identical(clip, widget.clip)) return;
+      if (!_near && !force) {
+        _posterAsked = false; // scrolled away meanwhile
+        return;
+      }
+      final image = ResizeImage(MemoryImage(bytes), width: _posterWidth);
+      setState(() => _poster = image);
     } catch (_) {}
   }
 
@@ -434,70 +464,67 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
           borderRadius: BorderRadius.circular(KRadius.card),
           child: AspectRatio(
             aspectRatio: LessonClipView.aspect,
-            child: LayoutBuilder(
-              builder: (context, box) => Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(color: fc.surfaceSunken),
-                  if (poster != null)
-                    Image.memory(
-                      poster,
-                      key: const ValueKey('clip-poster'),
-                      fit: BoxFit.contain,
-                      gaplessPlayback: true,
-                      cacheWidth: (box.maxWidth * MediaQuery.devicePixelRatioOf(context)).round().clamp(1, 1280),
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(color: fc.surfaceSunken),
+                if (poster != null)
+                  Image(
+                    image: poster,
+                    key: const ValueKey('clip-poster'),
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                if (c != null && c.value.isInitialized)
+                  FittedBox(
+                    child: SizedBox(
+                      width: c.value.size.width > 0 ? c.value.size.width : 1280,
+                      height: c.value.size.height > 0 ? c.value.size.height : 720,
+                      child: VideoPlayer(c),
                     ),
-                  if (c != null && c.value.isInitialized)
-                    FittedBox(
-                      child: SizedBox(
-                        width: c.value.size.width > 0 ? c.value.size.width : 1280,
-                        height: c.value.size.height > 0 ? c.value.size.height : 720,
-                        child: VideoPlayer(c),
-                      ),
+                  ),
+                PositionedDirectional(
+                  end: KSpace.sm,
+                  bottom: KSpace.sm,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: FPalette.shade.withValues(alpha: _playing ? 0.35 : 0.6),
+                      borderRadius: BorderRadius.circular(FRadius.pill),
                     ),
-                  PositionedDirectional(
-                    end: KSpace.sm,
-                    bottom: KSpace.sm,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: FPalette.shade.withValues(alpha: _playing ? 0.35 : 0.6),
-                        borderRadius: BorderRadius.circular(FRadius.pill),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_starting)
-                              const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: FPalette.white),
-                              )
-                            else
-                              Icon(
-                                _playing
-                                    ? Icons.pause_rounded
-                                    : (_playedSent ? Icons.replay_rounded : Icons.play_arrow_rounded),
-                                size: 20,
-                                color: FPalette.white,
-                              ),
-                            if (size != null) ...[
-                              const SizedBox(width: 4),
-                              Text(
-                                size,
-                                textDirection: TextDirection.ltr,
-                                style: const TextStyle(color: FPalette.white, fontSize: 12),
-                              ),
-                            ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_starting)
+                            const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: FPalette.white),
+                            )
+                          else
+                            Icon(
+                              _playing
+                                  ? Icons.pause_rounded
+                                  : (_playedSent ? Icons.replay_rounded : Icons.play_arrow_rounded),
+                              size: 20,
+                              color: FPalette.white,
+                            ),
+                          if (size != null) ...[
+                            const SizedBox(width: 4),
+                            Text(
+                              size,
+                              textDirection: TextDirection.ltr,
+                              style: const TextStyle(color: FPalette.white, fontSize: 12),
+                            ),
                           ],
-                        ),
+                        ],
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

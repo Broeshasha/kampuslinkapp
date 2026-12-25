@@ -66,6 +66,15 @@ void main() {
       expect((c.videoFile, c.posterFile), ('SVT-C01_1a2b3c4d.mp4', 'SVT-C01_1a2b3c4d.jpg'));
     });
 
+    test('clip names: exactly the rule of lesson_clip_totals (SQL 221), or its counts would be lost', () {
+      final sql = RegExp(r'^[A-Z0-9]{2,8}-[A-Z0-9]{1,8}$'); // copied from 221_BUILD22_COUNTERS.sql
+      for (final id in ['SVT-C01', 'MATH-C12', 'PHY-1', 'A1-Z', 'svt-C01', 'SVT_C01', 'S-1', 'SVT', 'SVT-', 'SVT-C01-2', 'ABCDEFGHI-1', 'SVT-123456789', 'SVT-C01\n']) {
+        expect(LessonClip.parse(id, clipJson('x')) != null, sql.hasMatch(id), reason: id);
+      }
+      expect(LessonClip.parse('SVT-C01', clipJson('x')), isNotNull);
+      expect(LessonClip.parse('svt-C01', clipJson('x')), isNull);
+    });
+
     test('an older build, or anything strange = no clip, never an error', () {
       expect(ClipPlacements.parse(placements(min: 23), build: 22).places, isEmpty);
       for (final bad in [
@@ -165,48 +174,79 @@ void main() {
       }
     });
 
-    test('offline: posters + clips of the stored lessons only; old versions go', () async {
+    test('offline: the posters of the stored lessons only, never a clip; old versions go', () async {
       await BundleImporter(db).importLesson(-3001, v2Lesson(900001));
       body = placements(
-        clips: {for (final id in ['A', 'B']) id: clipJson(id)},
-        places: [place('A'), place('B', module: 3009)],
+        clips: {for (final id in ['SVT-A', 'SVT-B']) id: clipJson(id)},
+        places: [place('SVT-A'), place('SVT-B', module: 3009)],
       );
       final c = clips();
-      expect(await c.offlineBytes(), greaterThan(600000));
+      final size = await c.offlineBytes();
+      expect(size, greaterThan(0));
+      expect(size, lessThan(100 * 1024)); // the clip (600 KB) is not in the size shown
       await c.saveOffline();
-      expect(files, ['lesson-clips/svt/A.jpg?v=1a2b3c4d', 'lesson-clips/svt/A.mp4?v=1a2b3c4d']);
+      expect(files, ['lesson-clips/svt/SVT-A.jpg?v=1a2b3c4d']);
       expect(await c.offlineBytes(), 0);
       final a = (await c.saved()).clips.first;
-      line = false; // no internet: from the phone
-      expect(await c.files.video(a), endsWith('A_1a2b3c4d.mp4'));
+      // watched once: kept, and there without internet
+      expect(await c.files.video(a), endsWith('SVT-A_1a2b3c4d.mp4'));
+      line = false;
+      expect(await c.files.video(a), endsWith('SVT-A_1a2b3c4d.mp4'));
       expect(await c.files.poster(a), isNotNull);
-      // a new version of the clip
-      body = placements(clips: {'A': clipJson('A', hash: 'ffff0000')}, places: [place('A')]);
+      // a new version of the clip: another address, and the old files go
+      body = placements(clips: {'SVT-A': clipJson('SVT-A', hash: 'ffff0000')}, places: [place('SVT-A')]);
       await c.refresh(force: true);
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(dir.listSync(), isEmpty);
+      line = true;
+      files.clear();
+      expect(await c.files.video((await c.saved()).clips.first), endsWith('SVT-A_ffff0000.mp4'));
+      expect(files, ['lesson-clips/svt/SVT-A.mp4?v=ffff0000']);
+      await c.files.clear();
+      line = false;
       await expectLater(c.saveOffline(), throwsStateError); // told to the offline sheet
     });
 
-    test('one subject downloaded: its clips on Wi-Fi, nothing on mobile data', () async {
+    test('one subject downloaded: its posters on Wi-Fi, nothing on mobile data', () async {
       await BundleImporter(db).importLesson(3001, v2Lesson(5));
       await clips().refresh();
       await clips().saveWithModule(3001, () async => false);
       expect(files, isEmpty);
       await clips().saveWithModule(3001, () async => true);
-      expect(files.length, 2);
+      expect(files, ['lesson-clips/svt/SVT-C01.jpg?v=1a2b3c4d']);
     });
 
-    test('the folder stays under its limit, oldest first', () async {
+    test('over the limit: the clip used longest ago first, posters last', () async {
       final f = io.ClipFiles(folder: () async => dir);
-      for (final (i, n) in ['old', 'mid', 'new'].indexed) {
+      for (final (i, n) in ['poster.jpg', 'old.mp4', 'mid.mp4', 'new.mp4'].indexed) {
         final x = File('${dir.path}/$n')..writeAsBytesSync(List.filled(100, 1));
         x.setLastModifiedSync(DateTime(2026, 1, 1 + i));
       }
-      await f.trim(max: 200);
-      expect([for (final e in dir.listSync()) e.uri.pathSegments.last]..sort(), ['mid', 'new']);
-      expect(await f.sizeBytes(), 200);
-      expect(io.ClipFiles.capFor(500 * 1024 * 1024), io.ClipFiles.capBytesSmall);
+      List<String> left() => [for (final e in dir.listSync()) e.uri.pathSegments.last]..sort();
+      await f.trim(max: 300);
+      expect(left(), ['mid.mp4', 'new.mp4', 'poster.jpg']);
+      await f.trim(max: 100);
+      expect(left(), ['poster.jpg']);
+      expect(await f.sizeBytes(), 100);
+    });
+
+    test('100 MB, 60 MB on a full phone; applied after every watched clip', () async {
+      expect(io.ClipFiles.capBytes, 100 * 1024 * 1024);
+      expect(io.ClipFiles.capFor(null), io.ClipFiles.capBytes);
+      expect(io.ClipFiles.capFor(500 * 1024 * 1024), 60 * 1024 * 1024);
+      final f = io.ClipFiles(
+        folder: () async => dir, cap: 2500, freeBytes: () async => null, fetch: (_, _) async => Uint8List(1000));
+      final all = [for (final i in [1, 2, 3, 4]) LessonClip.parse('SVT-C0$i', clipJson('SVT-C0$i'))!];
+      for (final (i, c) in all.indexed) {
+        final path = await f.video(c);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(await f.sizeBytes(), lessThanOrEqualTo(2500));
+        File(path!).setLastModifiedSync(DateTime(2026, 1, 1 + i));
+        if (i == 2) await f.savedVideo(all[1]).then((_) => Future<void>.delayed(const Duration(milliseconds: 50)));
+      }
+      // C02 was watched again before C04 came: C03 went, not C02
+      expect([for (final e in dir.listSync()) e.uri.pathSegments.last]..sort(),
+          ['SVT-C02_1a2b3c4d.mp4', 'SVT-C04_1a2b3c4d.mp4']);
     });
   });
 
@@ -224,9 +264,9 @@ void main() {
       c.answered(5, 'q_001', right: true); // before the clip
       c.finished(5);
       expect(c.totals, isEmpty);
-      c.shown(5, 'A', {'q_001', 'q_002'});
-      c.played('A');
-      c.replayed('A');
+      c.shown(5, 'SVT-C01', {'q_001', 'q_002'});
+      c.played('SVT-C01');
+      c.replayed('SVT-C01');
       c.answered(5, 'q_001', right: false);
       c.answered(5, 'q_001', right: true); // not the first answer
       c.answered(5, 'q_002', right: true);
@@ -235,12 +275,12 @@ void main() {
       c.answered(5, null, right: true); // V1: no name on the phone
       c.finished(5);
       c.finished(5);
-      expect(c.totals['A'], {'shown': 1, 'played': 1, 'replayed': 1, 'finished': 1, 'q_total': 2, 'q_right': 1});
+      expect(c.totals['SVT-C01'], {'shown': 1, 'played': 1, 'replayed': 1, 'finished': 1, 'q_total': 2, 'q_right': 1});
     });
 
     test('sent once a day, no student or lesson in it, cleared only after ok', () async {
       final c = ClipCounts(prefs, now: () => now);
-      c.shown(5, 'A', {'q_001'});
+      c.shown(5, 'SVT-C01', {'q_001'});
       Object? answer = StateError('PGRST202');
       final sent = <Map<String, dynamic>>[];
       Future<Object?> rpc(String name, Map<String, dynamic> p) async {
@@ -253,7 +293,7 @@ void main() {
 
       expect(await c.maybeSend(rpc, null), isFalse);
       expect(await c.maybeSend(rpc, 22), isFalse); // no function yet: kept
-      expect(c.totals['A']!['shown'], 1);
+      expect(c.totals['SVT-C01']!['shown'], 1);
       expect(await c.maybeSend(rpc, 22), isFalse);
       expect(sent.length, 1); // not hammered
       now = now.add(const Duration(hours: 7));
@@ -262,11 +302,11 @@ void main() {
       expect(sent.last, {
         'p_build': 22,
         'p_rows': [
-          {'clip': 'A', 'shown': 1, 'played': 0, 'replayed': 0, 'finished': 0, 'q_total': 0, 'q_right': 0},
+          {'clip': 'SVT-C01', 'shown': 1, 'played': 0, 'replayed': 0, 'finished': 0, 'q_total': 0, 'q_right': 0},
         ],
       });
       expect(c.totals, isEmpty);
-      c.shown(5, 'A', {});
+      c.shown(5, 'SVT-C01', {});
       expect(await c.maybeSend(rpc, 22), isFalse); // today is done
       now = now.add(const Duration(days: 1));
       expect(await c.maybeSend(rpc, 22), isTrue);

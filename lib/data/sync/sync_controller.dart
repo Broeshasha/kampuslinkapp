@@ -848,7 +848,7 @@ class SyncController extends Notifier<SyncState> {
         );
       } else {
         Analytics.log('module_download_complete');
-        // the subject was saved on purpose: its clips too, on Wi-Fi only
+        // the subject was saved on purpose: its clip posters too, on Wi-Fi only
         unawaited(ref.read(lessonClipsProvider).saveWithModule(
           moduleId,
           () async => (await readDeviceNet()).metered == false,

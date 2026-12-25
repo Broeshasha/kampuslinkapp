@@ -97,7 +97,7 @@ final offlinePrepStepsProvider = Provider<List<OfflinePrepStep>>((ref) {
         await v2.prepare(m);
       }
     }, estimate: () async => 0),
-    // after the lessons: the clips of what is now on the phone
+    // after the lessons: the clip posters (not the clips) of what is now on the phone
     if (ref.watch(lessonClipsOnProvider))
       OfflinePrepStep(
         'clips',

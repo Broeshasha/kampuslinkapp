@@ -11,7 +11,12 @@ Branch feat/social-phase1. Nothing here is live before the founder's phone test.
    `files.kampus-link.com/lesson-clips/placements.json`, NEVER inside a lesson file (old apps show a card for a block type they
    do not know). Drawn after the block `after`; block list, resume place and progress do not change.
    Wi-Fi: silent, loops while 60 % is visible. Mobile data or "reduce motion": poster, clip on tap. One player at a time.
-   Saved with "Get ready for offline" and with a subject download (Wi-Fi only). Limit 150 MB (60 MB on a full phone).
+   Nothing is in the app itself. A clip is downloaded only when 60 % of it is on screen (not when the lesson opens, not while
+   flying past). A watched clip stays on the phone: limit 100 MB (60 MB on a full phone), used longest ago goes first, posters
+   last. "Get ready for offline" and a subject download (Wi-Fi) save the POSTERS ONLY. The player is thrown away when
+   the clip leaves the screen, another clip starts, the app goes to the background or the lesson closes. Posters are decoded at
+   screen size and leave the memory two screens away. `?v=<hash>` in every address and the hash in every file name.
+   Clip names follow the rule of SQL 221 (`SVT-C01`: capitals and digits, 2-8, dash, 1-8); others are not shown.
    From now on an unknown block type is skipped silently.
 3. **Content V2 from the CDN**: `content_v2_index` -> manifest -> chapter files (sha256 checked). No index = old call. CDN down:
    testers use the database, students keep the stored copy or V1.
@@ -34,14 +39,14 @@ V2 also needs the release flag `--dart-define=FHEMT_CONTENT_V2_RELEASE=true` at 
    shown at the option you tapped.
 2. `lesson_clips` on for the test: open a lesson with a clip on Wi-Fi (plays silently, your music goes on), scroll away (stops),
    tap (pause), tap (from the start). Then mobile data: only the picture and the size, clip on tap. Then "Get ready for
-   offline", airplane mode, open again. Leave in the middle of a lesson and come back: same place.
+   offline", airplane mode, open again: pictures everywhere, only the clips already watched play. Leave in the middle of a lesson and come back: same place.
 3. TM test account: Study shows the sheet once; close it; the row stays; choose; change it in the profile.
 4. Rating: ONLY on an internal testing or internal app sharing build from Play (never shows in debug). Account with 3 study
    days, 5 lessons or sessions, no other prompt that day; not the first win after install. Finish a quiz with 70 %.
    Google may still decide to show nothing: that is normal. Settings link: opens the Play page.
 
 ## New Arabic texts (please check)
-- مقطع قصير بلا صوت / تشغيل / إيقاف مؤقت / إعادة (clip, for screen readers) - المقاطع القصيرة (offline sheet)
+- مقطع قصير بلا صوت / تشغيل / إيقاف مؤقت / إعادة (clip, for screen readers) - صور المقاطع القصيرة (offline sheet: "Pictures of the short clips")
 - اختر خيارك في التكنولوجيا - سنعرض لك دروس خيارك فقط. يمكنك تغييره لاحقًا من ملفك. - خيار التكنولوجيا
 - لم يُحفظ الاختيار. تحقّق من الإنترنت وحاول مرة أخرى.
 - الهندسة المدنية / الهندسة الكهربائية / الهندسة الميكانيكية / هندسة الطرائق

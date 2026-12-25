@@ -85,7 +85,7 @@ Map<String, List<ClipPlace>> clipsOfLesson(ClipPlacements p, LessonContent lesso
   );
 }
 
-/// The placement file on the phone + the clips saved with the lessons.
+/// The placement file on the phone + the posters saved with the lessons.
 class LessonClips {
   LessonClips({
     required this.db,
@@ -192,11 +192,12 @@ class LessonClips {
     }.values.toList();
   }
 
-  /// "Get ready for offline": posters + clips of every stored lesson.
+  /// "Get ready for offline": the posters of every stored lesson
+  /// (a clip is kept on the phone only after it was watched).
   Future<int> offlineBytes() async {
     if (!on()) return 0;
     await refresh();
-    return files.missingBytes(await ofStoredLessons());
+    return files.missingPosterBytes(await ofStoredLessons());
   }
 
   Future<void> saveOffline({bool Function()? stop, int? module}) async {
@@ -204,13 +205,12 @@ class LessonClips {
     await refresh();
     final clips = await ofStoredLessons(module: module);
     if (clips.isEmpty) return;
-    final free = (await readDeviceNet()).freeBytes;
-    if (!await files.saveAll(clips, stop: stop, freeBytes: free)) {
-      throw StateError('some clips were not saved');
+    if (!await files.savePosters(clips, stop: stop)) {
+      throw StateError('some clip posters were not saved');
     }
   }
 
-  /// After the student downloaded one subject: its clips too, on Wi-Fi only.
+  /// After the student downloaded one subject: its clip posters too, on Wi-Fi only.
   Future<void> saveWithModule(int module, Future<bool> Function() wifi) async {
     try {
       if (!on() || !await wifi()) return;

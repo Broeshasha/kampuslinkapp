@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/core/auth/auth_controller.dart' show isSignedInProvider;
 import 'package:kampuslink/core/connectivity/connectivity.dart';
+import 'package:kampuslink/core/device/device_class.dart' show liteLookProvider;
 import 'package:kampuslink/core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/bundle/bundle_importer.dart';
@@ -105,7 +106,8 @@ final _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
 );
 
-LessonClip clip(String id) => LessonClip.parse(id, clipJson(id))!;
+String full(String id) => id.contains('-') ? id : 'SVT-$id';
+LessonClip clip(String id) => LessonClip.parse(full(id), clipJson(full(id)))!;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -130,7 +132,7 @@ void main() {
     onReplayed: () => events.add('$id replayed'),
   );
 
-  Future<void> pump(WidgetTester t, Widget child, {bool still = false, String lang = 'ar'}) async {
+  Future<void> pump(WidgetTester t, Widget child, {bool still = false, bool lite = false, String lang = 'ar'}) async {
     t.view.physicalSize = const Size(320, 640);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -138,6 +140,7 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPrefsProvider.overrideWithValue(prefs),
+          if (lite) liteLookProvider.overrideWithValue(true),
           clipFilesProvider.overrideWithValue(files),
           clipAutoDataProvider.overrideWithValue(() async => wifi),
           clipControllerFactoryProvider.overrideWithValue(_Player.new),
@@ -154,7 +157,7 @@ void main() {
     await settle(t);
   }
 
-  Finder box(String id) => find.byKey(ValueKey('clip-$id'));
+  Finder box(String id) => find.byKey(ValueKey('clip-${full(id)}'));
   bool playing(int i) => _Player.all[i].value.isPlaying;
 
   testWidgets('Wi-Fi: poster, then silent and looping by itself; the size never changes', (t) async {
@@ -164,7 +167,7 @@ void main() {
     expect(size.width / size.height, closeTo(16 / 9, 0.01));
     final p = _Player.all.single;
     expect((p.volume, p.looping, playing(0)), (0, true, true));
-    expect(p.path, '/clips/A_1a2b3c4d.mp4');
+    expect(p.path, '/clips/SVT-A_1a2b3c4d.mp4');
     expect(events, ['A shown', 'A played']);
     expect(t.getSize(box('A')), size);
     expect(t.takeException(), isNull);
@@ -227,7 +230,7 @@ void main() {
     expect(_Player.all.length, 1);
     await t.tap(box('B'));
     await settle(t);
-    expect(_Player.all.last.path, contains('B_'));
+    expect(_Player.all.last.path, contains('SVT-B_'));
     expect(_Player.all.last.value.isPlaying, isTrue);
     expect(_Player.live, 1);
     expect(_Player.most, 1);
@@ -237,7 +240,7 @@ void main() {
     wifi = false;
     await pump(t, ListView(children: [view('A')]));
     expect(_Player.all, isEmpty);
-    expect(files.fetched, ['lesson-clips/svt/A.jpg?v=1a2b3c4d']);
+    expect(files.fetched, ['lesson-clips/svt/SVT-A.jpg?v=1a2b3c4d']);
     expect(find.text('586 KB'), findsOneWidget);
     await t.tap(box('A'));
     await settle(t);
@@ -245,7 +248,40 @@ void main() {
     expect(find.text('586 KB'), findsNothing);
   });
 
-  testWidgets('saved for offline: plays by itself with no internet', (t) async {
+  testWidgets('many clips: only the near posters are in memory, no clip is fetched before it is seen', (t) async {
+    // like the lesson page: everything built at once, nothing recycled
+    await pump(t, SingleChildScrollView(child: Column(children: [
+      for (var i = 0; i < 6; i++) ...[view('C$i'), const SizedBox(height: 1800)],
+    ])));
+    int shown() => find.byKey(const ValueKey('clip-poster'), skipOffstage: false).evaluate().length;
+    final cache = PaintingBinding.instance.imageCache;
+    expect(shown(), 1);
+    expect(files.fetched, ['lesson-clips/svt/SVT-C0.jpg?v=1a2b3c4d', 'lesson-clips/svt/SVT-C0.mp4?v=1a2b3c4d']);
+    final s = t.state<ScrollableState>(find.byType(Scrollable)).position;
+    for (var i = 1; i < 6; i++) {
+      s.jumpTo((1980.0 * i).clamp(0, s.maxScrollExtent));
+      await settle(t);
+      expect(shown(), 1, reason: 'clip $i');
+      expect(cache.liveImageCount + cache.currentSize, lessThanOrEqualTo(2));
+      expect(_Player.live, 1);
+    }
+    s.jumpTo(0);
+    await settle(t);
+    expect(shown(), 1); // back again
+    expect(_Player.most, 1);
+    await t.pumpWidget(const SizedBox());
+    await settle(t);
+    expect(_Player.live, 0); // the lesson is closed
+  });
+
+  testWidgets('a cheap phone (lite look): the poster shows on mobile data too', (t) async {
+    wifi = false;
+    await pump(t, ListView(children: [view('A')]), lite: true);
+    expect(find.byKey(const ValueKey('clip-poster')), findsOneWidget);
+    expect(_Player.all, isEmpty);
+  });
+
+  testWidgets('watched before: plays by itself with no internet', (t) async {
     wifi = false;
     files
       ..offline = true

@@ -15,7 +15,9 @@ const clipPlacementsPath = 'lesson-clips/placements.json';
 const maxClipBytes = 8 * 1024 * 1024;
 const maxPosterBytes = 1024 * 1024;
 
-final _id = RegExp(r'^[A-Za-z0-9_-]{1,40}$');
+/// The same rule as the table lesson_clip_totals (SQL 221), which silently
+/// drops the counts of any other name.
+final _id = RegExp(r'^[A-Z0-9]{2,8}-[A-Z0-9]{1,8}$');
 final _hash = RegExp(r'^[0-9a-fA-F]{4,64}$');
 final _media = RegExp(r'^lesson-clips/[A-Za-z0-9_][A-Za-z0-9_./-]*\.(mp4|jpg|jpeg|webp|png)$');
 
