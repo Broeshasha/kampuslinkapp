@@ -155,10 +155,10 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
     final next = row == null ? null : await _lessons.nextLesson(row);
     final questions = await _quiz.questionCount(widget.lessonId);
     final i18n = row == null ? null : await decodeLessonI18n(row.i18nJson);
-    final clips = ref.read(lessonClipsProvider);
-    final placements = await clips.saved();
+    final clips = mounted && ref.read(lessonClipsOnProvider) ? ref.read(lessonClipsProvider) : null;
+    final placements = await clips?.saved() ?? ClipPlacements.none;
     if (!mounted) return;
-    unawaited(clips.refresh()); // for the next lesson
+    unawaited(clips?.refresh()); // for the next lesson
     setState(() {
       _row = row;
       _i18n = i18n;
