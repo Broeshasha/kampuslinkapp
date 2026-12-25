@@ -123,6 +123,8 @@ Anything else: stop, copy the message, send it. ROLLBACK files: never, unless th
 After 210 do not run 205 and 209 on production again: they test public notes, which are closed now, so they fail (not a fault).
 
 **Step 3. kl-push:** deployed by the lead session on 25 Dec from 5127f58.
+Next deploy (25 Dec, evening): commit babfd96, the push when a waited stream opens (SQL 233). **Live BEFORE it, read from Cloudflare: `6bf16b05-fad5-4b20-9226-f56c82be634a`** (100 %, cost line).
+Rollback = that exact ID only: `npx wrangler rollback 6bf16b05-fad5-4b20-9226-f56c82be634a --config wrangler.toml` in backend/workers/kl-push. (`22fa6efc-...` is one version older: it has no cost line.)
 
 **Step 4. kl-media** (after 210; deploy commit 3093850 or later). **Private notes do not work without it: every photo goes up and comes back through it.** What +22 needs:
 the bucket binding, the secret, and the address `media.kampus-link.com` (the app calls this one). The AI is not used while only private notes are open. How: `backend/workers/kl-media/README.md`. No new bucket. Look at the settings of `kl-live-private` (no domain, r2.dev off, no
