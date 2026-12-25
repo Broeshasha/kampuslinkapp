@@ -3,6 +3,8 @@
 The previous file of this name was missing from the repo. The newest older copy is `Downloads\engineer state.txt`
 (14 Nov). This file restarts it.
 
+## 25 Dec 2026 evening: lesson mistakes, SQL 231/232, GE imported, slim clip manifest (see STATE.md, LESSON_FIXES_25DEC.md)
+
 ## 25 Dec 2026: social SQL part 1 live, server photo checks decided (see STATE.md, PLAN_22.md)
 - SQL 200-203 ran, social kl-push deployed, app PR 14 + site PR 9 merged. Nothing visible for students, no phone test for this step.
 
