@@ -62,6 +62,7 @@ class BacStream {
     this.nameI18n = const {},
     this.active = false,
     this.icon,
+    this.waiting,
   });
 
   factory BacStream.fromMap(Map<String, dynamic> m) => BacStream(
@@ -75,6 +76,7 @@ class BacStream {
     },
     active: m['active'] == true,
     icon: m['icon'] is String ? m['icon'] as String : null,
+    waiting: m['waiting'] is bool ? m['waiting'] as bool : null,
   );
 
   final String code;
@@ -87,6 +89,10 @@ class BacStream {
 
   /// A key of [streamLooks] (SQL 233); missing or unknown = neutral icon.
   final String? icon;
+
+  /// This student asked to be told when it opens (SQL 233); null = a server
+  /// that does not say.
+  final bool? waiting;
 
   String label(String lang) => nameI18n[lang] ?? nameI18n['fr'] ?? (name.isEmpty ? code : name);
 }

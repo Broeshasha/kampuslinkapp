@@ -1574,7 +1574,7 @@ class StreamChoiceTile extends StatelessWidget {
                           style: FType.headline.copyWith(color: open ? fc.text : fc.textSoft),
                         ),
                       ),
-                      if (!open) Text(s.soon, style: FType.caption.copyWith(color: fc.textSoft)),
+                      if (!open) Text(choice.waiting ? '${s.soon} · ${s.notifyMeDone}' : s.soon, style: FType.caption.copyWith(color: fc.textSoft)),
                     ],
                   ),
                 ),
@@ -2090,13 +2090,13 @@ class WholeWordsText extends StatelessWidget {
 typedef OtherStream = ({int id, String label});
 
 /// "Not open yet": the streams the server has not opened. Honest: their bac
-/// papers differ from ours, so they are not open; "Notify me" joins the waitlist (one stream per student).
+/// papers differ from ours, so they are not open; "Notify me" joins the waitlist.
 class OtherStreamsSheet extends StatefulWidget {
   const OtherStreamsSheet({
     super.key,
     required this.streams,
     this.onNotify,
-    this.waitingFor,
+    this.waiting = const {},
   });
 
   final List<OtherStream> streams;
@@ -2104,15 +2104,15 @@ class OtherStreamsSheet extends StatefulWidget {
   /// true = saved. Null = look only.
   final Future<bool> Function(OtherStream stream)? onNotify;
 
-  /// The stream this phone already asked about.
-  final int? waitingFor;
+  /// The streams this student already asked about.
+  final Set<int> waiting;
 
   @override
   State<OtherStreamsSheet> createState() => _OtherStreamsSheetState();
 }
 
 class _OtherStreamsSheetState extends State<OtherStreamsSheet> {
-  late int? _waiting = widget.waitingFor;
+  late final Set<int> _waiting = {...widget.waiting};
   int? _busy;
   bool _failed = false;
 
@@ -2127,7 +2127,7 @@ class _OtherStreamsSheetState extends State<OtherStreamsSheet> {
     if (!mounted) return;
     setState(() {
       _busy = null;
-      if (ok) _waiting = st.id;
+      if (ok) _waiting.add(st.id);
       _failed = !ok;
     });
   }
@@ -2171,7 +2171,7 @@ class _OtherStreamsSheetState extends State<OtherStreamsSheet> {
                         ),
                       ),
                       const SizedBox(width: KSpace.sm),
-                      if (_waiting == st.id)
+                      if (_waiting.contains(st.id))
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [

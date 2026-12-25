@@ -34,7 +34,7 @@ const _names = {
   'XX': ('شعبة جديدة', 'Filière nouvelle', 'New stream', 'rocket_9000'),
 };
 
-Map<String, dynamic> _answer(Set<String> open, {List<String>? order, bool icons = true}) => {
+Map<String, dynamic> _answer(Set<String> open, {List<String>? order, bool icons = true, Set<String>? waiting}) => {
   'bac': {
     'streams': [
       for (final c in order ?? _names.keys)
@@ -45,6 +45,7 @@ Map<String, dynamic> _answer(Set<String> open, {List<String>? order, bool icons 
           'name_i18n': {'ar': _names[c]!.$1, 'fr': _names[c]!.$2, 'en': _names[c]!.$3},
           'active': open.contains(c),
           if (icons) 'icon': _names[c]!.$4,
+          if (waiting != null) 'waiting': waiting.contains(c),
         },
     ],
     'years': [
@@ -255,18 +256,29 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('waits for GE, studies SE meanwhile: still on the waiting list', (t) async {
-    server.answer = _answer({'SE'});
+  testWidgets('waits for GE, studies SE meanwhile: the server keeps it, the app does not ask twice', (t) async {
+    server.answer = _answer({'SE'}, waiting: {});
     await onboarding(t);
+    server.answer = _answer({'SE'}, waiting: {'GE'}); // what it says after the tap
     await tap(t, tile('GE'));
     await tap(t, find.byType(OutlinedButton).at(2)); // M, MTM, GE
     expect(waitlist.joined, [73]);
     Navigator.of(t.element(find.byType(OtherStreamsSheet))).pop();
     await settle(t);
+    expect(find.text('Bientôt · On te prévient'), findsOneWidget);
     await tap(t, tile('SE'));
     await tap(t, find.byType(FilledButton).last);
-    // set_bac_profile empties the list on the server: asked again
-    expect(waitlist.joined, [73, 73]);
+    expect(waitlist.joined, [73]);
+  });
+
+  testWidgets('"waiting" comes from the server, several at once; an open stream shows none', (t) async {
+    server.answer = _answer({'SE', 'M'}, waiting: {'M', 'GE', 'XX'});
+    await onboarding(t); // another phone: nothing remembered here
+    expect(find.text('Bientôt · On te prévient'), findsNWidgets(2));
+    expect(find.text('Bientôt'), findsNWidgets(3));
+    await tap(t, tile('LP'));
+    expect(find.descendant(of: find.byType(OtherStreamsSheet), matching: find.text('On te prévient')), findsNWidgets(2));
+    expect(find.byType(OutlinedButton), findsNWidgets(3));
   });
 
   group('change my stream', () {

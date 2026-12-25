@@ -94,7 +94,7 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
           : streamChoices(
               o.bacStreams,
               Localizations.localeOf(context).languageCode,
-              waitingFor: readWaitlist(ref.watch(sharedPrefsProvider))?.specialityId,
+              waiting: waitingStreams(o.bacStreams, ref.watch(sharedPrefsProvider)),
             ),
       notLoaded: StreamsNotLoaded(offers: offers),
       onLanguage: (code) => ref.read(localeControllerProvider.notifier).setLanguage(code),

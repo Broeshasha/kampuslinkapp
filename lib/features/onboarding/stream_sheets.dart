@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/analytics/analytics.dart';
 import '../../core/errors/app_failure.dart';
@@ -24,10 +25,20 @@ import '../../ui/states.dart';
 import '../daily5/fhemt_frame.dart';
 import 'onboarding_status.dart';
 
+/// The closed streams this student waits for: the server knows; an older one
+/// does not say, then what this phone remembers.
+Set<int> waitingStreams(List<BacStream> streams, SharedPreferences prefs) {
+  final here = readWaitlist(prefs)?.specialityId;
+  return {
+    for (final b in streams)
+      if (b.waiting ?? (b.id == here)) b.id,
+  };
+}
+
 /// The server's streams as the pickers show them: its order, its names.
-List<StreamChoice> streamChoices(List<BacStream> streams, String lang, {int? waitingFor}) => [
+List<StreamChoice> streamChoices(List<BacStream> streams, String lang, {Set<int> waiting = const {}}) => [
   for (final b in streams)
-    (code: b.code, label: b.label(lang), icon: b.icon, open: b.active, waiting: waitingFor != null && b.id == waitingFor),
+    (code: b.code, label: b.label(lang), icon: b.icon, open: b.active, waiting: !b.active && waiting.contains(b.id)),
 ];
 
 /// The student's year on the server ('3AS' when it names none).
@@ -58,26 +69,12 @@ Future<Result<void>> saveBacStream(
       await container.read(studyLevelProvider.notifier).save(year, null, bac: true);
       container.invalidate(catalogProvider);
       container.invalidate(meProvider);
-      await _keepWaiting(container, stream);
+      // studies it now: nothing to wait for. (Waiting for another one goes
+      // on, the server keeps it: SQL 233.)
+      final prefs = container.read(sharedPrefsProvider);
+      if (readWaitlist(prefs)?.specialityId == stream.id) await prefs.remove(waitlistKey);
       return const Ok(null);
   }
-}
-
-/// set_bac_profile empties the student's waiting list on the server. A
-/// student who waits for ANOTHER stream (GE) and studies this one meanwhile
-/// must still be told when it opens: ask again. Best effort.
-Future<void> _keepWaiting(ProviderContainer container, BacStream now) async {
-  final prefs = container.read(sharedPrefsProvider);
-  final entry = readWaitlist(prefs);
-  final id = entry?.specialityId;
-  if (entry == null || id == null) return;
-  if (id == now.id) {
-    await prefs.remove(waitlistKey);
-    return;
-  }
-  final studies = container.read(studiesApiProvider);
-  if (studies == null) return;
-  await guard(() => studies.joinWaitlist(specialityId: id, year: entry.year));
 }
 
 /// "Not open yet": the closed streams, each with «Notify me».
@@ -89,6 +86,7 @@ Future<void> showClosedStreams(BuildContext context, WidgetRef ref, OnboardingOf
   ];
   final prefs = ref.read(sharedPrefsProvider);
   final api = ref.read(studiesApiProvider);
+  final container = ProviderScope.containerOf(context, listen: false);
   Analytics.log('onboarding_other_streams', {'n': streams.length});
   return showFSheet<void>(
     context: context,
@@ -97,7 +95,7 @@ Future<void> showClosedStreams(BuildContext context, WidgetRef ref, OnboardingOf
     builder: (_) => FhemtFrame(
       child: OtherStreamsSheet(
         streams: streams,
-        waitingFor: readWaitlist(prefs)?.specialityId,
+        waiting: waitingStreams(offers.bacStreams, prefs),
         onNotify: (st) async {
           if (api == null) return false;
           final year = bacYearOf(offers);
@@ -110,6 +108,7 @@ Future<void> showClosedStreams(BuildContext context, WidgetRef ref, OnboardingOf
           await prefs.remove(waitlistNotifiedKey);
           unawaited(syncWaitlistCheck(prefs));
           Analytics.log('waitlist_join', {'kind': 'bac'});
+          container.invalidate(onboardingOptionsProvider); // the server's own answer
           return true;
         },
       ),
@@ -183,14 +182,14 @@ class _ChangeStreamSheetState extends ConsumerState<ChangeStreamSheet> {
     final o = offers.value;
     final Widget body;
     if (o != null && o.bacStreams.isNotEmpty) {
-      final waiting = readWaitlist(ref.watch(sharedPrefsProvider))?.specialityId;
+      final waiting = waitingStreams(o.bacStreams, ref.watch(sharedPrefsProvider));
       final current = _picked?.toLowerCase() ?? mine;
       final changed = _picked != null && _picked!.toLowerCase() != mine;
       body = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final c in streamChoices(o.bacStreams, s.lang, waitingFor: waiting))
+          for (final c in streamChoices(o.bacStreams, s.lang, waiting: waiting))
             StreamChoiceTile(
               choice: c,
               selected: c.code.toLowerCase() == current,

@@ -274,7 +274,7 @@ void main() {
           (id: 78, label: 'آداب وفلسفة · Lettres et philosophie'),
           (id: 79, label: 'لغات أجنبية · Langues étrangères'),
         ],
-        waitingFor: 78,
+        waiting: const {78},
         onNotify: (_) async => true,
       ),
     )),
