@@ -16,6 +16,7 @@ import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
 import '../../data/games/games_providers.dart';
+import '../../data/god/app_seen.dart';
 import '../../data/home/home_repository.dart';
 import '../../data/home/shelves/channel_unread.dart';
 import '../../data/home/shelves/home_item_prefs.dart';
@@ -730,6 +731,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                       )
                     : null,
                 noticeCard: const NotifOffCard(),
+                onFirstCard: () => unawaited(AppSeen.bump('home_first')),
                 embeds: {
                   'nb': ?_nbCard(),
                   'league': const DivisionCard(),
