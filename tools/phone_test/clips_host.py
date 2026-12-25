@@ -158,9 +158,10 @@ def run(folder, apk):
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            if self.path == "/done":
+            if self.path in ("/done", "/partial"):
                 result.update(body)
-                done.set()
+                if self.path == "/done":
+                    done.set()
             else:
                 print("phone:", body, flush=True)
             self.answer(200, b"")

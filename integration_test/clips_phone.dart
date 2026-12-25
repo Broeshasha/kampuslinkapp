@@ -103,8 +103,10 @@ Future<Map<String, dynamic>> _cmd(String c) async =>
     jsonDecode(utf8.decode(await _get('cmd/$c'))) as Map<String, dynamic>;
 
 Future<void> _post(String path, Object body) async {
-  final q = await _http.postUrl(Uri.parse('$_host/$path'));
-  q.add(utf8.encode(jsonEncode(body)));
+  final data = utf8.encode(jsonEncode(body));
+  final q = await _http.postUrl(Uri.parse('$_host/$path'))
+    ..contentLength = data.length;
+  q.add(data);
   await (await q.close()).drain<void>();
 }
 
@@ -484,6 +486,8 @@ Future<void> _run() async {
       _wifi.value = true;
       await _sleep(1500);
     }
+    // a later crash does not lose these numbers
+    await _post('partial', {'report': _report, 'checks': _checks});
   }
   _check('never more than one player alive, all parts', _Counted.most == 1, _Counted.most, '1');
   _check('the phone could open every clip', _Counted.failed == 0, '${_Counted.failed} failed of ${_Counted.created}', '0 failed');
@@ -568,6 +572,7 @@ Future<void> main() async {
     await _sleep(500);
     await _run();
   } catch (e, s) {
+    debugPrint('clips test: $e\n$s');
     _check('the test app started', false, '$e ${'$s'.split('\n').take(5).join(' | ')}', 'no error');
     await _post('done', {'report': _report, 'checks': _checks});
   }
