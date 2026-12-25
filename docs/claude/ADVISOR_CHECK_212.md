@@ -12,14 +12,11 @@ A line that says "error" is fine: send it too.
 --   C. notifications of the last 7 days: rules_v1 times against the time the Brain would have used
 --   D. study per day, 21 days: students the Brain knows, and the others (before / after home_ranker)
 --   E. usernames that are the same when capitals are ignored
--- A missing table gives a line "error", never a stop.
+-- One single command, no helper table (25 Dec: the first version needed one and stopped with "_chk does not exist").
+-- A missing table gives a line "error: missing ...".
 -- Result: ONE table (section, item, detail). Send all of it to Claude (copy as JSON).
-begin;
-create temp table _chk (n int generated always as identity, section text, item text, detail text) on commit drop;
-
-do $$
-declare
-  sqls text[] := array[
+with checks as (
+  select c.s, c.i from unnest(array[
   -- A
   $q$select 'A module', m.id::text, jsonb_build_object('name', m.name, 'speciality', m.speciality_id,
       'v1_published', (select count(*) from public.learn_lessons l where l.module_id = m.id and l.v2_state is null and l.status = 'published'),
@@ -100,18 +97,18 @@ declare
   $q$select 'E usernames', 'same name if capitals are ignored', jsonb_build_object('names', count(*), 'accounts', coalesce(sum(x.k), 0))::text
      from (select count(*) k from public.profiles p where p.username is not null group by lower(p.username) having count(*) > 1) x$q$,
   $q$select 'E username rules', i.indexname, i.indexdef from pg_indexes i where i.schemaname = 'public' and i.tablename = 'profiles' and i.indexdef ilike '%username%'$q$
-  ];
-  s text;
-begin
-  foreach s in array sqls loop
-    begin
-      execute 'insert into _chk (section, item, detail) ' || s;
-    exception when others then
-      insert into _chk (section, item, detail) values (left(split_part(s, '''', 2), 40), 'error', left(sqlerrm, 200));
-    end;
-  end loop;
-end $$;
-
-select section, item, detail from _chk order by n;
-commit;
+  ]::text[]) with ordinality c(s, i)),
+ready as (   -- a check runs only if all its tables exist
+  select k.s, k.i, (select string_agg(distinct t.m[1], ', ') from regexp_matches(k.s, 'public\.(\w+)', 'g') t(m) where to_regclass('public.' || t.m[1]) is null) as missing
+    from checks k),
+ran as (
+  select r.i, r.missing, r.s, case when r.missing is null then
+    query_to_xml('select * from (' || r.s || ') z(section, item, detail)', true, false, '') end as x
+    from ready r)
+select f.section, f.item, f.detail from (
+  select r.i, t.n, t.section, t.item, t.detail from ran r, xmltable('/table/row' passing r.x
+         columns n for ordinality, section text path 'section', item text path 'item', detail text path 'detail') t
+  union all
+  select r.i, 1, left(split_part(r.s, '''', 2), 40), 'error', 'missing: ' || r.missing from ran r where r.missing is not null) f
+order by f.i, f.n;
 ```
