@@ -1,0 +1,54 @@
+# Build +22: shuffle, lesson clips, V2 from the CDN, technology option, Play rating (25 Dec 2026)
+
+Branch feat/social-phase1. Nothing here is live before the founder's phone test. No build was made.
+
+## What
+1. **Answer options shuffled** wherever they are shown: Brain session, placement, video question, Challenge (creator),
+   swipe cards, Daily 5 question page, Home question, games. One helper: `lib/data/learning/option_order.dart`. The saved /
+   sent answer is always the ORIGINAL index. True/false pairs and label options (A, B, أ, I, II) keep their order.
+   Challenge friends all see one order, fixed by the Worker (fair); it was already shuffled there.
+2. **Lesson clips**: `lib/data/clips/`, `lib/features/lesson/lesson_clip_view.dart`. Read from
+   `files.kampus-link.com/lesson-clips/placements.json`, NEVER inside a lesson file (old apps show a card for a block type they
+   do not know). Drawn after the block `after`; block list, resume place and progress do not change.
+   Wi-Fi: silent, loops while 60 % is visible. Mobile data or "reduce motion": poster, clip on tap. One player at a time.
+   Saved with "Get ready for offline" and with a subject download (Wi-Fi only). Limit 150 MB (60 MB on a full phone).
+   From now on an unknown block type is skipped silently.
+3. **Content V2 from the CDN**: `content_v2_index` -> manifest -> chapter files (sha256 checked). No index = old call. CDN down:
+   testers use the database, students keep the stored copy or V1.
+4. **TM technology option**: one sheet when a TM student opens Study, a small row until chosen, change in the profile.
+5. **Counter home_first**: a tap on the first Home card (plan, else hero, else first shelf).
+6. **Google Play rating** (`lib/data/prompts/play_review.dart`): Google's own sheet, called 1.5 s after a win when nothing is over
+   the result screen. Wins: lesson quiz or Brain session with 70 % or more, streak milestone, won Challenge. No question, reward
+   or stars text. Reminder / Telegram sheets go first. Profile > settings: plain link to the Play page.
+
+## Switches (app_config, all false when missing)
+| Switch | Opens | SQL |
+|---|---|---|
+| `lesson_clips` | the clips | 221 |
+| `review_prompt_on` | the rating call | 223 |
+
+V2 also needs the release flag `--dart-define=FHEMT_CONTENT_V2_RELEASE=true` at build time, as before.
+
+## Test on the phone
+1. Brain session, placement, a video question, swipe cards: the right answer is not always in the same place; a wrong answer is
+   shown at the option you tapped.
+2. `lesson_clips` on for the test: open a lesson with a clip on Wi-Fi (plays silently, your music goes on), scroll away (stops),
+   tap (pause), tap (from the start). Then mobile data: only the picture and the size, clip on tap. Then "Get ready for
+   offline", airplane mode, open again. Leave in the middle of a lesson and come back: same place.
+3. TM test account: Study shows the sheet once; close it; the row stays; choose; change it in the profile.
+4. Rating: ONLY on an internal testing or internal app sharing build from Play (never shows in debug). Account with 3 study
+   days, 5 lessons or sessions, no other prompt that day; not the first win after install. Finish a quiz with 70 %.
+   Google may still decide to show nothing: that is normal. Settings link: opens the Play page.
+
+## New Arabic texts (please check)
+- مقطع قصير بلا صوت / تشغيل / إيقاف مؤقت / إعادة (clip, for screen readers) - المقاطع القصيرة (offline sheet)
+- اختر خيارك في التكنولوجيا - سنعرض لك دروس خيارك فقط. يمكنك تغييره لاحقًا من ملفك. - خيار التكنولوجيا
+- لم يُحفظ الاختيار. تحقّق من الإنترنت وحاول مرة أخرى.
+- الهندسة المدنية / الهندسة الكهربائية / الهندسة الميكانيكية / هندسة الطرائق
+- قيّم Fhemt على Google Play
+
+## Not proven
+- Nothing was run on a phone: real video playback, memory on a 2 GB phone, Google's sheet, the package in an Android build.
+- No real placements.json, clip, V2 manifest or new server function was used, only fakes in tests.
+- V1 lessons: the phone does not know the question names (`q_001`), so q_total / q_right count for V2 lessons only.
+- The first lesson opened right after the switch goes on can still have no clip (the file is read in the background).

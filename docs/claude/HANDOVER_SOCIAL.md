@@ -172,6 +172,15 @@ app_config switches take `false`, `true` (everyone) or `["sha256:..."]` (only th
 - All Arabic strings: `TODO(native-check)`. A native speaker must read them before opening.
 - Design canvas slug: `de051bba-e99d-48fe-853b-aa72a795d74c`.
 
+## 5b. Google Play rating (+22)
+
+- Switch `review_prompt_on` (default false, SQL 223; test 224). Functions: `review_claim(p_build, p_sessions)` decides,
+  `prompt_answer('review','accepted')` = Google was called, `review_link_tap()` = the settings link.
+- App: `lib/data/prompts/play_review.dart` (rules), `lib/features/prompts/play_review_moment.dart` (after a win).
+  A new sheet of ours must call `PromptSession.use()` or `noteShown()`, else the rating could come the same day.
+- Test only on an internal testing / internal app sharing build: the sheet does not show in debug, and Google may show nothing.
+- Not proven on a phone. Details: `BUILD22_CLIPS_SHUFFLE.md`.
+
 ## 6. Not built (on purpose)
 Unblock, a list of blocked students, video, comments, user search, follower lists, "people you may know".
 
