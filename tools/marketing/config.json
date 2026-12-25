@@ -109,7 +109,7 @@
   "ai_timeout_seconds": 90,
   "journey_start": "2026-12-21",
   "posting": {
-    "_note": "Daily posting assistant (posting.py). Times are Algiers. Lanes come from the video manifest.",
+    "_note": "Daily drafts (posting.py). Times are Algiers (UTC+1). Words: drafts.json.",
     "masters_bucket": "fhemt-video-masters",
     "manifest_key": "social/manifest.json",
     "state_bucket": "kl-brain-private",
@@ -122,22 +122,21 @@
     ],
     "slots": [
       {
+        "draft": "12:30",
         "time": "13:00",
-        "code": "1300",
-        "lane": "quick_guess"
+        "code": "1300"
       },
       {
+        "draft": "18:00",
         "time": "18:30",
-        "code": "1830",
-        "lane": "toon"
+        "code": "1830"
       },
       {
+        "draft": "20:30",
         "time": "21:00",
-        "code": "2100",
-        "lane": "comedy"
+        "code": "2100"
       }
     ],
-    "post_line": "Post at {time} on TikTok, Instagram Reels, YouTube Shorts, Facebook. Pick a trending sound inside the app when posting.",
     "extra_hashtags": [
       "#bac2027",
       "#باك_2027",
@@ -147,47 +146,34 @@
     ],
     "max_extra_hashtags": 3,
     "hashtag_source": "fixed list (Gemini Search grounding is off: its free-tier terms for gemini-2.5-flash could not be confirmed, 22 Dec)",
-    "calendar": [
-      "A1",
-      "B1",
-      "D1",
-      "A2",
-      "C1",
-      "D2",
-      "A10",
-      "E1",
-      "B2",
-      "F1",
-      "A3",
-      "B3",
-      "D3",
-      "A5",
-      "C2",
-      "B4",
-      "D4",
-      "A6",
-      "E2",
-      "C3",
-      "A4",
-      "B5",
-      "D5",
-      "A7",
-      "C4",
-      "B6",
-      "D6",
-      "A8",
-      "E3",
-      "F2",
-      "A9",
-      "B7",
-      "D7",
-      "A11",
-      "C5",
-      "B8",
-      "D8",
-      "A12",
-      "C6",
-      "F3"
-    ]
+    "late_minutes": 145,
+    "platforms": "TikTok, Instagram Reels, YouTube Shorts, Facebook",
+    "fr_hashtags": [
+      "#bac2027",
+      "#Algérie",
+      "#révision",
+      "#Fhemt"
+    ],
+    "subject_fr": {
+      "math": "maths",
+      "svt": "SVT",
+      "phy": "physique",
+      "chem": "chimie",
+      "ar": "arabe",
+      "philo": "philo",
+      "hg": "histoire-géo"
+    },
+    "linkedin": {
+      "weekdays": [
+        1,
+        4
+      ],
+      "from": "09:00",
+      "until": "20:00"
+    },
+    "report": {
+      "from": "21:30",
+      "until": "23:59"
+    }
   }
 }

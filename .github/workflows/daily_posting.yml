@@ -1,21 +1,23 @@
 name: Daily posting assistant
 
-# Sends the founder ready-to-post videos on Telegram (tools/marketing/posting.py). It NEVER posts to any platform.
-# Slot runs, 30 min before each slot (Algiers = UTC+1):
-#   12:30 for 13:00 (quick_guess) | 18:00 for 18:30 (toon) | 20:30 for 21:00 (comedy)
-#   They run only when the repo variable POSTING_LIVE is 'true' (Settings > Secrets and variables > Actions >
-#   Variables). Until then the slot jobs are skipped and cost nothing.
-# Button collector runs: 09:00 and 23:30. They read the bot's buttons and commands (/ready, /hold, /status, /week) AND the
-#   Monday decision answers: this workflow is the ONLY reader of the bot's updates (bot_updates.py).
-# PUBLIC REPO: the log shows counts and lane names only (no video name, no caption); secrets are never printed.
-# About 20-40 s a run (billed 1 min): 2 runs a day = ~60 min a month; live (5 a day) = ~150 min a month.
+# Sends the founder ready-to-post DRAFTS on Telegram (tools/marketing/posting.py). It NEVER posts to any platform.
+#   12:30 / 18:00 / 20:30 Algiers: a video draft | Tuesday + Friday 09:00: a LinkedIn draft | 21:30: the daily report
+#   Buttons and commands (/done, /science-ok, /hold, /status, /report, /week) are read in every run. This workflow is the
+#   ONLY reader of the bot's updates (bot_updates.py): it also takes the Monday decision answers.
+# WHEN IT RUNS. GitHub's own schedule is hours late in this repo (24 Dec: a 09:00 run came at 16:24, the 12:30 run never
+#   came). The job "Telegram daily posts" is started exactly every 15 min from 06:00 to 21:45 by the kl-push worker, so
+#   this job follows it (workflow_run) and is about 1 minute behind. The schedule below is only a spare.
+#   Running often is safe: posting.py decides what is due and saves each send, so nothing is sent twice.
+# Drafts are sent only when the repo variable POSTING_LIVE is 'true' (Settings > Secrets and variables > Actions >
+#   Variables). Any other value: only buttons and commands are read.
+# PUBLIC REPO: the log shows counts only (no video name, no caption); secrets are never printed. Minutes are free while
+#   the repo is public. If it ever becomes private: about 65 short runs a day, so make it run less often first.
 on:
+  workflow_run:
+    workflows: ["Telegram daily posts"]
+    types: [completed]
   schedule:
-    - cron: '30 11 * * *'  # 12:30 Algiers -> 13:00 slot
-    - cron: '0 17 * * *'   # 18:00 Algiers -> 18:30 slot
-    - cron: '30 19 * * *'  # 20:30 Algiers -> 21:00 slot
-    - cron: '0 8 * * *'    # 09:00 Algiers: buttons + commands + decision answers only
-    - cron: '30 22 * * *'  # 23:30 Algiers: same (Telegram keeps updates 24 h; the longest gap is 13 h)
+    - cron: '7,37 8-21 * * *'  # spare, 09:07 to 22:37 Algiers
   workflow_dispatch:
     inputs:
       action:
@@ -24,7 +26,10 @@ on:
         default: 'dry run (sends nothing)'
         options:
           - 'dry run (sends nothing)'
-          - 'test message (one video marked TEST)'
+          - 'one draft now'
+          - 'LinkedIn draft now'
+          - 'daily report now'
+          - 'test message (one draft marked TEST)'
           - 'weekly batch (next 7 days)'
           - 'read my buttons and commands now'
 
@@ -38,9 +43,6 @@ permissions:
 
 jobs:
   run:
-    if: >-
-      github.event_name == 'workflow_dispatch' || vars.POSTING_LIVE == 'true' ||
-      github.event.schedule == '0 8 * * *' || github.event.schedule == '30 22 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 15  # a weekly batch is up to 21 videos + captions (about 2-4 min)
     steps:
@@ -49,6 +51,7 @@ jobs:
           sparse-checkout: |
             tools/marketing
             tools/autopilot
+            .github/workflows
 
       - name: Tests (posting assistant)
         run: cd tools/marketing && python3 -m unittest test_posting
@@ -65,14 +68,17 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}           # Monday decision answers (God mode)
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           JOURNEY_KEY: ${{ secrets.JOURNEY_KEY }}
-          COLLECT: ${{ github.event.schedule == '0 8 * * *' || github.event.schedule == '30 22 * * *' }}
+          LIVE: ${{ vars.POSTING_LIVE }}
           ACTION: ${{ inputs.action }}
         run: |
           set -euo pipefail  # without pipefail, a failure before `| tee` shows as green
           flags=""
-          [ "$COLLECT" = "true" ] && flags="$flags --collect-only"
+          [ "$LIVE" = "true" ] || flags="--collect-only"
           case "$ACTION" in
             'dry run'*) flags="--dry-run" ;;
+            'one draft'*) flags="--draft-now" ;;
+            'LinkedIn'*) flags="--linkedin-now" ;;
+            'daily report'*) flags="--report-now" ;;
             'test message'*) flags="--test-send" ;;
             'weekly batch'*) flags="--week" ;;
             'read my buttons'*) flags="--collect-only" ;;
