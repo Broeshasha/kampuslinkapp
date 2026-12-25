@@ -1,0 +1,94 @@
+name: Clips on a 2 GB phone
+
+# Lesson clips on an Android emulator with 2 GB of memory: frame times,
+# players, memory, mobile data, saved files. A PROFILE build of a test app
+# with sample lessons. No signing key, no secret, no student data, nothing
+# published. The numbers are in the job summary.
+# (The button works once this file is on main; until then: a push that
+# touches the files of this test.)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/**']
+    paths:
+      - '.github/workflows/clips-phone-test.yml'
+      - 'integration_test/clips_phone.dart'
+      - 'tools/phone_test/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clips-phone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Allow the fast emulator (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.0
+          cache: true
+
+      # Files the build wants and git does not have: made-up values, no real key.
+      - name: Placeholder settings
+        run: |
+          echo "SUPABASE_URL=https://example.invalid" > .env
+          echo "SUPABASE_ANON_KEY=test" >> .env
+          cat > android/app/google-services.json <<'J'
+          {"project_info":{"project_number":"1","project_id":"placeholder","storage_bucket":"placeholder.invalid"},
+           "client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.kampuslink.kampuslink"}},
+           "oauth_client":[],"api_key":[{"current_key":"placeholder"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],
+           "configuration_version":"1"}
+          J
+
+      - run: flutter pub get
+
+      - name: Build the test app (profile, debug-signed, never published)
+        run: flutter build apk --profile --target-platform android-x64 -t integration_test/clips_phone.dart
+
+      - name: Sample clips
+        run: |
+          which ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)
+          python3 tools/phone_test/clips_host.py files "$RUNNER_TEMP/clips"
+
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: default
+          arch: x86_64
+          profile: Nexus 4
+          cores: 2
+          ram-size: 2048M
+          # animations stay on: with "remove animations" clips do not start by themselves
+          disable-animations: false
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 tools/phone_test/clips_host.py run "$RUNNER_TEMP/clips" build/app/outputs/flutter-apk/app-profile.apk
+
+      - name: Keep the phone's log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clips-logcat
+          path: clips_logcat.txt
+          retention-days: 7
+          if-no-files-found: ignore
