@@ -6,6 +6,7 @@ Updated: 25 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEE
 - 25 Dec evening: SQL 213-222 WRITTEN + tested locally, NOT run: docs/claude/ADVISOR_SQL_ALL_25DEC.md (a-g: 212, 210/211, TM tech 213/214, GE hidden 215/216,
   V2 CDN 217/218, option order 219/220, build 22 counters 221/222). Test script backend/sql/local_test/run_213.sh. V2 for students starts with +22 (older builds
   cannot read V2 from the CDN). Option re-order of LIVE questions only after 219 (server grades by option number).
+- +22 also: Google Play in-app review after a win (switch review_prompt_on OFF, SQL 223/224 tested locally, NOT run; part h of the advisor file).
 - Clips: +20/+21 show a 'needs a newer app' card for unknown blocks -> clips are NOT in lesson files; separate lesson-clips/placements.json read by +22 only.
 - GE reform cancelled: decision 36 of 9 Sept 2026, signed scan on education.gov.dz (recorded in GE_STATE.md). Ids 3021-3024 confirmed.
 - Running (subagents, 25 Dec evening): content shuffler + clip placer (kampuslink-content), app shuffle + clips + V2 CDN + tech option (kampuslink-social).
