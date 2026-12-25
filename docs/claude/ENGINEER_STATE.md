@@ -933,3 +933,7 @@ dashboard for eagle.kampus-link.com (Cloudflare Pages + Access). No SQL, no depl
 Answer order changed on live questions (V1 + 6 V2 modules), technology uploaded (hidden until 227), GE upload, brain mistake table moved,
 Supabase cost line in kl-push (6bf16b05), SQL 225-230 written, GE button in +22. Details: STATE.md. Phone test: open a Physics SE quiz on +21
 after a sync: the right answer is no longer mostly the first ones.
+
+## 25 Dec (night) - Technology visible, 231 corrected, streams from the server
+227/228 passed on production. 232 found a trigger our files do not have (learn_practice); 231 corrected. SQL 233/234 + kl-push step for "every stream button
+from the server". Phone test: TM account on +21, Study shows technology; after +22: Settings > change my stream lists all 6, closed ones "Bientot".

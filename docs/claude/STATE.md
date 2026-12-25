@@ -2,6 +2,14 @@
 Updated: 25 Dec 2026 evening. Branch: feat/phase2-design (local commits not pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- **25 Dec 21:30, order of 20:40 (advisor + founder):**
+  - 227 + 228 RAN + passed: technology visible for TM. 231 ran; 232 stopped at T6: production HAS a version trigger on learn_practice (trg_bump_sets_version,
+    also slides + exam papers), version +2. 231 corrected (raises only if no trigger did): ADVISOR_SQL_231_232_CORRECTED.md, 8/8 with and without the trigger. NOT run yet.
+  - Until the new 231 runs: blocks / questions / cards only. V1 run in the background: content _cdn_out/_fix/run_v1.sh (3001 3002 3003 3011 3012 3013).
+    Practice fixes wait in _cdn_out/_fix/pay_items_3003.json + pay_items_3013.json.
+  - STREAM BUTTONS FROM THE SERVER: SQL 233/234 (ADVISOR_SQL_233_234_STREAMS.md: icon, kl_stream_waits, one push when a stream opens), 9/9 locally, NOT run.
+    kl-push part = social babfd96, tested, deploy AFTER 233. App part: agent on feat/social-phase1. Codes: SE M MTM GE LP LE.
+  - Clip phone test: GitHub run 51837941015 (earlier runs failed on the test itself, nothing measured).
 - **25 Dec 20:30, order of 18:45 (advisor + founder):**
   - SQL: 218, 225, 226 RAN + passed. 227/228 approved, founder told to run (pupil's name checked live: gone). 231/232 (correct lesson blocks) + fixed 229
     = ADVISOR_SQL_231_232_229_25DEC.md, tested locally, NOT run. 229/230 only on the day build 22 is on Play.
@@ -10,7 +18,7 @@ Updated: 25 Dec 2026 evening. Branch: feat/phase2-design (local commits not push
     V2: `--write v2 <same ids>` together with reorder_run_v2.sh (on hold: Free plan).
   - V1 texts of 225 for 3004 3005 3006 3007 3008 3014: running/ran by itself (see _cdn_out/_reorder/run.log, must end with RUN FINISHED).
   - PHONES GET V1 CORRECTIONS: yes. Triggers raise module_content_versions on lessons, cards, questions; all 12 modules version = cdn_version.
-    Practice problems and lesson slides have NO trigger: 231 raises the version for practice; a slides-only change needs a question/lesson change with it.
+    Practice, slides and exam papers have one too in production (seen 25 Dec, test 232).
   - GE imported (old type, published, stream closed): 3021-3024 = 196 lessons, 1,020 questions, 1,200 cards; CDN log _cdn_out/_import/cdn_302x.log.
   - CLIPS: tools/publish_clips.py (content repo): 480 files with 30-day cache, slim public manifest.json, placements.json for +22. Full manifest private.
     +22 agent works on posters first / 100 MB cap / posters-only offline / 2 GB emulator test in GitHub Actions.
