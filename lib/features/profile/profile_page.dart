@@ -1230,6 +1230,7 @@ class _AppSettings extends ConsumerWidget {
             title: Text(FhemtStrings.of(context).showEverything),
           ),
         const ShareAppTile(),
+        const RateOnPlayTile(),
       ],
     );
   }

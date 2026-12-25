@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../data/profile/tech_option.dart';
+import '../../data/prompts/prompts.dart' show PromptSession;
 import '../../l10n/app_localizations.dart';
 import '../../ui/fhemt/tokens.dart';
 import '../../ui/responsive.dart';
@@ -139,6 +140,7 @@ class _TechOptionStudyRowState extends ConsumerState<TechOptionStudyRow> {
     await c.refresh();
     if (!mounted || !_open || !(ModalRoute.of(context)?.isCurrent ?? true) || !c.mayAsk) return;
     await c.asked();
+    PromptSession.noteShown(); // no Play rating the same day
     if (mounted) await showTechOptionSheet(context);
   }
 

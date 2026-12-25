@@ -38,6 +38,7 @@ class Phase2Flags {
     this.socialFollow = false,
     this.showFollowerCount = false,
     this.lessonClips = false,
+    this.reviewPrompt = false,
   });
 
   factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
@@ -71,6 +72,7 @@ class Phase2Flags {
       socialFollow: on('social_follow'),
       showFollowerCount: on('show_follower_count'),
       lessonClips: on('lesson_clips'),
+      reviewPrompt: on('review_prompt_on'),
     );
   }
 
@@ -129,6 +131,9 @@ class Phase2Flags {
   /// Silent micro-clips inside lessons (lib/data/clips). Off = no request
   /// and nothing on screen.
   final bool lessonClips;
+
+  /// Google Play's rating sheet may be called after a win (SQL 223).
+  final bool reviewPrompt;
 }
 
 /// true, or a list that contains [userId] or its fingerprint

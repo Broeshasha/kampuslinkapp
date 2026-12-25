@@ -1534,4 +1534,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get techProcess => 'Process engineering';
+
+  @override
+  String get rateOnPlay => 'Rate Fhemt on Google Play';
 }

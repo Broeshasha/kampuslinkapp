@@ -8,6 +8,7 @@ import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/logging/logger.dart';
 import '../content/content_v2_study.dart' show contentV2StudyListProvider;
 import '../core_loop/daily5_progress.dart' show bacStreamProvider;
+import '../prompts/prompts.dart' show PromptSession;
 import '../providers.dart' show kampusApiProvider;
 import '../reminders/exact_plan.dart' show algiersDayKey;
 import '../sync/sync_controller.dart';
@@ -101,7 +102,9 @@ class TechOptionController extends Notifier<TechOption> {
 
   /// The sheet may open by itself: still needed, and not twice a day.
   bool get mayAsk =>
-      state.needed && ref.read(sharedPrefsProvider).getString(_askedKey) != algiersDayKey(DateTime.now());
+      state.needed &&
+      ref.read(sharedPrefsProvider).getString(_askedKey) != algiersDayKey(DateTime.now()) &&
+      !PromptSession.reviewOn(ref.read(sharedPrefsProvider), DateTime.now());
 
   Future<void> asked() => ref.read(sharedPrefsProvider).setString(_askedKey, algiersDayKey(DateTime.now()));
 

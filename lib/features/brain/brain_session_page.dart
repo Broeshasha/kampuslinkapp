@@ -24,6 +24,8 @@ import '../assess/exam_pages.dart' show ExamListPage;
 import '../home/flash_card.dart';
 import '../home/quick_question_card.dart';
 import '../video/video_pages.dart' show WatchWhyButton;
+import '../../data/prompts/play_review.dart' show playReviewProvider;
+import '../prompts/play_review_moment.dart';
 import 'brain_strings.dart';
 import '../../core/errors/failure_mapper.dart';
 import '../../core/errors/background.dart';
@@ -470,11 +472,16 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     await _svc.saveRun(run);
     await _svc.savePicks(_allPicks);
     if (!mounted) return;
+    unawaited(ref.read(playReviewProvider).sessionDone());
     setState(() {
       _note = note;
       _calm = calm;
       _show = _Show.done;
     });
+    // the "done" screen is on: a good session may call Google's rating sheet
+    if (!calm && goodScore(_answers.where((a) => a).length, _answers.length)) {
+      unawaited(maybeAskReview(context, ref));
+    }
   }
 
   Future<void> _more() async {

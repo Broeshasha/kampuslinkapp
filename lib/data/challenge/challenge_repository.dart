@@ -134,6 +134,14 @@ class Challenge {
   Map<String, dynamic>? get mine =>
       results.where((r) => r['me'] == true).firstOrNull;
 
+  /// I played against at least one friend and nobody has a better or the
+  /// same score.
+  bool get won {
+    final me = mine?['score'];
+    final others = results.where((r) => r['me'] != true);
+    return me is num && others.isNotEmpty && others.every((r) => r['score'] is! num || (r['score'] as num) < me);
+  }
+
   /// The board the Worker made (already shuffled, the same for every
   /// friend). Only true/false pairs and label options go back to their
   /// natural order on screen.

@@ -2757,6 +2757,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Process engineering'**
   String get techProcess;
+
+  /// No description provided for @rateOnPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate Fhemt on Google Play'**
+  String get rateOnPlay;
 }
 
 class _AppLocalizationsDelegate

@@ -1543,4 +1543,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get techProcess => 'Génie des procédés';
+
+  @override
+  String get rateOnPlay => 'Noter Fhemt sur Google Play';
 }

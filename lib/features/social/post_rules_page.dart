@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/analytics/analytics.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/util/open_link.dart';
+import '../../data/prompts/prompts.dart' show PromptSession;
 import '../../data/social/desk.dart' show deskOnProvider;
 import '../../data/social/notes.dart' show notesPublicProvider;
 import '../../data/social/post_rules.dart';
@@ -41,7 +42,9 @@ class _PostRulesGateState extends ConsumerState<PostRulesGate> {
     if (ref.read(postRulesProvider)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (mounted) await ref.read(postRulesProvider.notifier).ask();
-      if (mounted) setState(() => _asking = false);
+      if (!mounted) return;
+      if (!ref.read(postRulesProvider)) PromptSession.noteShown(); // no Play rating the same day
+      setState(() => _asking = false);
     });
   }
 

@@ -63,6 +63,7 @@ import '../night_battle/nb_models.dart' show algiersTime;
 import '../night_battle/nb_repository.dart' show nbTonightProvider;
 import '../play/resume_bar.dart' show openResume, resumeLevel;
 import '../prompts/happy_moment.dart' show NotifOffCard, maybePromptAfterWin;
+import '../prompts/play_review_moment.dart';
 import '../profile/profile_button.dart' show openProfile;
 import '../profile/profile_page.dart' show DivisionCard, shownAvatarProvider;
 import '../reminders/reminder_slot_prompt.dart' show changeReminderSlot;
@@ -225,7 +226,10 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
         await streak.celebrated(x);
       }
       _celebrating = false;
-      if (mounted) await maybePromptAfterWin(context, ref, happy: true);
+      if (!mounted) return;
+      // the reminder / Telegram sheet first; the Play rating only without them
+      final asked = await maybePromptAfterWin(context, ref, happy: true);
+      if (!asked && mounted) await maybeAskReview(context, ref);
     });
   }
 

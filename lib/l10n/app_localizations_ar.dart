@@ -1524,4 +1524,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get techProcess => 'هندسة الطرائق';
+
+  @override
+  String get rateOnPlay => 'قيّم Fhemt على Google Play';
 }

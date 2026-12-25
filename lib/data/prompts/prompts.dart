@@ -31,7 +31,26 @@ class PromptSession {
   static DateTime? _last;
   static bool usedAt(DateTime now) =>
       _last != null && now.difference(_last!) < const Duration(hours: 6);
-  static void use(DateTime now) => _last = now;
+  static void use(DateTime now) {
+    _last = now;
+    noteShown(now);
+  }
+
+  /// A prompt was on screen today (also ones the student opened, like the
+  /// rules of the public parts): the Play rating is not asked that day.
+  /// Kept on the phone, so closing the app does not forget it.
+  static void noteShown([DateTime? now]) {
+    SharedPreferences.getInstance()
+        .then((p) => p.setString(_anyDayKey, algiersDayKey(now ?? DateTime.now())))
+        .ignore();
+  }
+
+  static const _anyDayKey = 'prompt_any_day';
+  static bool shownOn(SharedPreferences p, DateTime now) => p.getString(_anyDayKey) == algiersDayKey(now);
+
+  /// The day the Play rating was asked: nothing else of ours that day.
+  static const reviewDayKey = 'prompt_review_day';
+  static bool reviewOn(SharedPreferences p, DateTime now) => p.getString(reviewDayKey) == algiersDayKey(now);
   static void reset() => _last = null;
 }
 
@@ -50,7 +69,8 @@ class Prompts {
   static const blockedKey = 'prompt_notif_blocked_v1';
   static const denialsKey = 'prompt_notif_denials_v1';
   static String _n(PromptKind k) => 'prompt_${k.id}_n';
-  static String _day(PromptKind k) => 'prompt_${k.id}_day';
+  static String _day(PromptKind k) => dayKey(k);
+  static String dayKey(PromptKind k) => 'prompt_${k.id}_day';
   static String _closed(PromptKind k) => 'prompt_${k.id}_closed';
   static const _joined = 'prompt_telegram_joined';
 
@@ -75,6 +95,7 @@ class Prompts {
 
   /// The phone's own copy of the rules. Pure reads.
   bool localOk(PromptKind k) {
+    if (_prefs.getString(PromptSession.reviewDayKey) == _today) return false;
     if (k == PromptKind.telegram && (_prefs.getBool(_joined) ?? false)) return false;
     if (k == PromptKind.telegram && shownToday(PromptKind.notifSheet)) return false;
     if (k == PromptKind.notifSheet && shownToday(PromptKind.telegram)) return false;

@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:kampuslink/ui/fhemt/tokens.dart';
 import 'package:flutter/material.dart';
 import '../../ui/fhemt/haptics.dart';
@@ -23,6 +25,7 @@ import '../../ui/max_width.dart';
 import '../../ui/states.dart';
 import '../cases/report_sheet.dart';
 import '../home/study_activity.dart';
+import '../prompts/play_review_moment.dart';
 import '../../ui/fhemt/leave_guard.dart';
 
 /// Lesson quiz: one question per screen, instant feedback + explanation,
@@ -119,7 +122,11 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     _shown
       ..reset()
       ..start();
-    if (_index >= total) _saveResult();
+    if (_index >= total) {
+      _saveResult();
+      // the results are on screen: a good one may call Google's rating sheet
+      if (goodScore(_correct, total)) unawaited(maybeAskReview(context, ref));
+    }
   }
 
   void _close() {
