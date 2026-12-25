@@ -261,7 +261,7 @@ void main() {
     await tap(t, tile('GE'));
     await tap(t, find.byType(OutlinedButton).at(2)); // M, MTM, GE
     expect(waitlist.joined, [73]);
-    await t.tapAt(const Offset(180, 20));
+    Navigator.of(t.element(find.byType(OtherStreamsSheet))).pop();
     await settle(t);
     await tap(t, tile('SE'));
     await tap(t, find.byType(FilledButton).last);

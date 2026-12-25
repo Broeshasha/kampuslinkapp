@@ -13,6 +13,7 @@ import 'package:kampuslink/core/connectivity/connectivity.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/data/channels/channels_repository.dart';
 import 'package:kampuslink/data/core_loop/core_loop_repository.dart';
+import 'package:kampuslink/data/core_loop/daily5_progress.dart' show bacStreamProvider;
 import 'package:kampuslink/data/db/app_database.dart';
 import 'package:kampuslink/data/sync/outbox_repository.dart';
 import 'package:kampuslink/data/unlock/unlock_stages.dart';
@@ -67,7 +68,7 @@ void main() {
     });
     tearDown(() => db.close());
 
-    Future<void> pump(WidgetTester t) async {
+    Future<void> pump(WidgetTester t, {String? stream = 'se'}) async {
       final repo = CoreLoopRepository(
         fetch: (url) async {
           fetches++;
@@ -82,6 +83,7 @@ void main() {
             sharedPrefsProvider.overrideWithValue(prefs),
             connectivityProvider.overrideWith((ref) => Stream.value(false)),
             coreLoopRepositoryProvider.overrideWithValue(repo),
+            bacStreamProvider.overrideWithValue(stream),
           ],
           child: _app(const Daily5Page()),
         ),
@@ -102,6 +104,21 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));
       expect(fetches, before + 1);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets("stream not known, or without files: never the SE questions", (t) async {
+      final day = CoreLoopRepository(
+        fetch: (_) async => Uint8List(0),
+        outbox: OutboxRepository(db),
+      ).algiersDay();
+      await prefs.setString('core_loop_cache:v1/daily5/se/$day.json', jsonEncode(_daily5Doc()));
+      for (final stream in [null, 'xx']) {
+        await pump(t, stream: stream);
+        expect(find.textContaining('Question number'), findsNothing);
+        expect(find.text('Try again'), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+      }
       expect(t.takeException(), isNull);
     });
 
