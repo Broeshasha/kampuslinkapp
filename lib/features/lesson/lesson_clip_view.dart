@@ -42,6 +42,23 @@ abstract interface class ClipOwner {
 /// ONE video controller for all lesson clips (2 GB phones): a new clip gets
 /// a player only after the last one is disposed.
 class ClipStage extends ChangeNotifier {
+  /// The list must stand still this long before a clip starts by itself, or
+  /// an old player is closed: scrolling stays smooth on cheap phones.
+  static const stillFor = Duration(milliseconds: 250);
+
+  Timer? _quiet;
+
+  /// The student is scrolling (or just was).
+  bool get moving => _quiet != null;
+
+  void moved() {
+    _quiet?.cancel();
+    _quiet = Timer(stillFor, () {
+      _quiet = null;
+      notifyListeners();
+    });
+  }
+
   ClipOwner? _owner;
   VideoPlayerController? _c;
   Future<void> _closing = Future<void>.value();
@@ -59,9 +76,9 @@ class ClipStage extends ChangeNotifier {
   }
 
   /// null = cannot play, or another clip took over meanwhile.
-  Future<VideoPlayerController?> open(ClipOwner o, VideoPlayerController Function() make) async {
+  Future<VideoPlayerController?> open(ClipOwner o, VideoPlayerController Function() make, {required bool Function() may}) async {
     await _closing;
-    if (!identical(_owner, o) || _c != null) return null;
+    if (!identical(_owner, o) || _c != null || !may()) return null;
     VideoPlayerController? c;
     try {
       c = _c = make();
@@ -91,6 +108,7 @@ class ClipStage extends ChangeNotifier {
   @override
   void dispose() {
     _gone = true;
+    _quiet?.cancel();
     _drop();
     super.dispose();
   }
@@ -159,6 +177,12 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
   /// The student's own choice: a tap starts it on any network, a second tap
   /// pauses it until the next one.
   bool _tapped = false, _paused = false;
+
+  /// The tap of this moment: starts at once, scrolling or not.
+  bool _now = false;
+
+  /// The video is on the page (not before its first play: the poster).
+  bool _drawn = false;
   bool _starting = false, _failed = false, _playing = false;
   bool _shownSent = false, _playedSent = false;
 
@@ -202,8 +226,8 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
     _ticking = TickerMode.valuesOf(context).enabled;
     final p = Scrollable.maybeOf(context)?.position;
     if (!identical(p, _position)) {
-      _position?.removeListener(_measure);
-      _position = p?..addListener(_measure);
+      _position?.removeListener(_scrolled);
+      _position = p?..addListener(_scrolled);
     }
     // the lesson's own route and the ones around it (tabs, dialogs)
     _routes.clear();
@@ -231,7 +255,7 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
   void dispose() {
     _poll?.cancel();
     _life.dispose();
-    _position?.removeListener(_measure);
+    _position?.removeListener(_scrolled);
     _stage.removeListener(_evaluate);
     _dropPoster();
     _c = null;
@@ -241,6 +265,11 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
   }
 
   // ------------------------------------------------------------ on screen?
+
+  void _scrolled() {
+    _stage.moved();
+    _measure();
+  }
 
   void _measure() {
     if (!mounted) return;
@@ -287,7 +316,7 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
   void clipTaken() {
     _c = null;
     _playing = false;
-    _starting = false;
+    _starting = _drawn = false;
     if (mounted) setState(() {});
   }
 
@@ -299,24 +328,29 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
       widget.onShown?.call();
     }
     if (!on || _paused) {
+      _now = false;
       _stop();
-      // well out of view: the player's memory goes back
-      if (_fraction == 0 || !_foreground) _letGo();
+      // well out of view: the player's memory goes back, once the list
+      // stands still
+      if (!_foreground || (_fraction == 0 && !_stage.moving)) _letGo();
       return;
     }
     if (_playing || _starting || _failed) return;
+    // scrolling: nothing is downloaded, opened or started (the stage says
+    // when the list stands still)
+    if (!_may()) return;
     if (_tapped) {
       unawaited(_start());
       return;
     }
-    // flying past: nothing is downloaded or opened (the poll looks again)
-    if (Scrollable.recommendDeferredLoadingForContext(context)) return;
     if (_auto == true && !_still) {
       unawaited(_start());
     } else if (_auto == null && !_still) {
       unawaited(_askAuto());
     }
   }
+
+  bool _may() => _now || !_stage.moving;
 
   Future<void> _askAuto() async {
     if (_asking) return;
@@ -371,12 +405,24 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
       if (!mounted || !identical(clip, widget.clip)) return;
       if (path != null) {
         final factory = ref.read(clipControllerFactoryProvider);
-        made = await _stage.open(this, () => factory(path));
+        if (!_may()) {
+          // scrolled on during the download: the poster, and again when the
+          // list stands still
+          _stage.release(this);
+          setState(() => _starting = false);
+          return;
+        }
+        made = await _stage.open(this, () => factory(path), may: _may);
       }
     } catch (e) {
       appLog.info('lesson clip ${clip.id}: ${e.runtimeType}');
     }
     if (!mounted || !identical(clip, widget.clip) || !_starting) return;
+    if (made == null && !_may()) {
+      _stage.release(this);
+      setState(() => _starting = false);
+      return;
+    }
     if (made == null) {
       // the poster stays; a tap tries again
       _stage.release(this);
@@ -390,10 +436,12 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
     _c = made;
     unawaited(made.setLooping(!_still).catchError((_) {}));
     setState(() => _starting = false);
-    if (_onScreen && !_paused) _play(made);
+    _evaluate();
   }
 
   void _play(VideoPlayerController c) {
+    _now = false;
+    _drawn = true;
     unawaited(c.play().catchError((_) {}));
     if (!_playedSent) {
       _playedSent = true;
@@ -413,7 +461,7 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
   void _letGo() {
     if (_c == null && !_starting) return;
     _c = null;
-    _starting = false;
+    _starting = _drawn = false;
     _stage.release(this);
     if (mounted) setState(() {});
   }
@@ -428,7 +476,7 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
     }
     // play, or see it again from the start
     if (_playedSent) widget.onReplayed?.call();
-    _tapped = true;
+    _tapped = _now = true;
     _paused = false;
     _failed = false;
     _playing = false;
@@ -476,7 +524,7 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
                     gaplessPlayback: true,
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
-                if (c != null && c.value.isInitialized)
+                if (c != null && _drawn && c.value.isInitialized)
                   FittedBox(
                     child: SizedBox(
                       width: c.value.size.width > 0 ? c.value.size.width : 1280,

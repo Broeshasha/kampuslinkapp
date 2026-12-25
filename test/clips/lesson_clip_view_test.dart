@@ -37,6 +37,9 @@ class _Player extends VideoPlayerController {
   static final all = <_Player>[];
   static var live = 0, most = 0;
   static bool broken = false;
+
+  /// Opening takes until this is done.
+  static Completer<void>? gate;
   double? volume;
   bool looping = false, gone = false;
   int seeks = 0;
@@ -45,6 +48,7 @@ class _Player extends VideoPlayerController {
     all.clear();
     live = most = 0;
     broken = false;
+    gate = null;
   }
 
   @override
@@ -53,6 +57,7 @@ class _Player extends VideoPlayerController {
     live++;
     if (live > most) most = live;
     if (broken) throw StateError('no decoder');
+    await gate?.future;
     value = value.copyWith(isInitialized: true, duration: const Duration(seconds: 14), size: const Size(1280, 720));
   }
 
@@ -205,6 +210,85 @@ void main() {
     await settle(t);
     expect(_Player.all.last.value.isPlaying, isTrue);
     expect(events, ['A shown', 'A played']); // once per opening
+  });
+
+  group('scrolling stays smooth', () {
+    Future<ScrollPosition> six(WidgetTester t) async {
+      await pump(t, SingleChildScrollView(child: Column(children: [
+        for (var i = 0; i < 6; i++) ...[view('C$i'), const SizedBox(height: 700)],
+      ])));
+      return t.state<ScrollableState>(find.byType(Scrollable)).position;
+    }
+
+    testWidgets('no player is created, closed or started, and no clip fetched, while the list moves', (t) async {
+      final s = await six(t);
+      expect(_Player.live, 1); // the first one plays
+      final fetched = files.fetched.where((f) => f.contains('.mp4')).length;
+      for (final ms in [6000, 1200]) {
+        // slowly, then fast
+        for (final to in [s.maxScrollExtent, 0.0]) {
+          unawaited(s.animateTo(to, duration: Duration(milliseconds: ms), curve: Curves.linear));
+          await t.pump();
+          for (var at = 0; at < ms - 50; at += 50) {
+            await t.pump(const Duration(milliseconds: 50));
+            expect(_Player.all.length, 1);
+            expect(_Player.live, 1);
+            // the one that was playing goes on only while it is seen
+            if (s.pixels > 300) expect(playing(0), isFalse);
+          }
+        }
+      }
+      expect(files.fetched.where((f) => f.contains('.mp4')).length, fetched);
+      await settle(t);
+    });
+
+    testWidgets('it starts when the list has been still for 250 ms, not before', (t) async {
+      final s = await six(t);
+      s.jumpTo(880);
+      await t.pump(const Duration(milliseconds: 200));
+      s.jumpTo(882);
+      await t.pump(const Duration(milliseconds: 240));
+      expect(_Player.all.length, 1);
+      await t.pump(const Duration(milliseconds: 20));
+      await t.pump();
+      await t.pump();
+      expect((_Player.all.length, _Player.live, _Player.most), (2, 1, 1));
+      await settle(t);
+      expect(playing(1), isTrue);
+    });
+
+    testWidgets('scrolled on while it is being opened: the poster, and it plays when the list is still', (t) async {
+      final s = await six(t);
+      final gate = _Player.gate = Completer<void>();
+      s.jumpTo(880);
+      await settle(t);
+      expect(_Player.all.length, 2);
+      expect(find.byType(VideoPlayer), findsNothing);
+      unawaited(s.animateTo(900, duration: const Duration(seconds: 1), curve: Curves.linear));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      gate.complete();
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(playing(1), isFalse);
+      expect(find.byType(VideoPlayer), findsNothing); // no flash: still the poster
+      await t.pump(const Duration(milliseconds: 700));
+      await settle(t);
+      expect(playing(1), isTrue);
+      expect(find.byType(VideoPlayer), findsOneWidget);
+    });
+
+    testWidgets('mobile data: a tap starts at once, even in a moving list', (t) async {
+      wifi = false;
+      final s = await six(t);
+      s.jumpTo(5);
+      await t.tap(box('C0'));
+      for (var i = 0; i < 5; i++) {
+        await t.pump(const Duration(milliseconds: 10));
+      }
+      expect(playing(0), isTrue);
+      await settle(t);
+    });
   });
 
   testWidgets('app in the background, or a sheet over the lesson: pause', (t) async {
