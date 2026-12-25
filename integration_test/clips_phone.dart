@@ -145,6 +145,10 @@ Future<bool> _until(bool Function() ok, {int seconds = 15}) async {
 // ---------------------------------------------------------------- the app
 final _nav = GlobalKey<NavigatorState>();
 final _wifi = ValueNotifier(true);
+
+/// The placement file as the server would send it; the phone has none yet.
+late final String _placementFile;
+final _online = StreamController<bool>.broadcast();
 var _clipsNow = true;
 
 /// The switch, turned like the server would: by a provider the app watches.
@@ -257,6 +261,22 @@ Future<void> _showClip(ScrollPosition p, int i) async {
       duration: const Duration(milliseconds: 900), curve: Curves.easeInOut);
 }
 
+// ----------------------------------------------- no placement file yet
+/// The switch was just turned on: the clips come into the lesson that is
+/// already open (that the text does not jump: widget test).
+Future<void> _partFirstLesson() async {
+  unawaited(_nav.currentState!.push(
+    MaterialPageRoute<void>(builder: (_) => const LessonReaderPage(moduleId: 3001, lessonId: 900001))));
+  final open = await _until(() => (_position()?.maxScrollExtent ?? 0) > 1000);
+  final before = _seen().length;
+  final came = await _until(() => _seen().length == 3);
+  _check('no placement file yet: clips come into the open lesson', open && before == 0 && came, '$before, then ${_seen().length} clips',
+      '0, then 3 without reopening');
+  await _closeLesson();
+  _online.add(false); // from here the saved file only
+  await _sleep(300);
+}
+
 // ------------------------------------------------------------ the frames
 List<FrameTiming>? _timings;
 
@@ -325,7 +345,6 @@ Future<void> _partFrames() async {
 Future<void> _partPlayers() async {
   _turnClips(true);
   await _sleep(300);
-  _Counted.most = 0;
   final p = await _openLesson(2);
   final played = <bool>[];
   for (var i = 0; i < 3; i++) {
@@ -486,6 +505,7 @@ Future<void> _run() async {
     'metered_as_android_says': (await readDeviceNet()).metered,
   };
   for (final (name, part) in [
+    ('first lesson', _partFirstLesson),
     ('frames', _partFrames),
     ('players', _partPlayers),
     ('memory', _partMemory),
@@ -528,34 +548,34 @@ Future<void> main() async {
     for (var n = 1; n <= 10; n++) {
       await BundleImporter(db).importLesson(-3001, _lesson(900000 + n));
     }
-    await db.into(db.keyValues).insert(KeyValuesCompanion.insert(
-      name: 'clips:placements',
-      value: jsonEncode({
-        'v': 1,
-        'min_build': 1, // this test app has the last version's number
-        'clips': clips,
-        'places': [
-          for (var n = 1; n <= 10; n++)
-            for (var i = 0; i < 3; i++)
-              {
-                'clip': ids[(n - 1) * 3 + i],
-                'module': 3001,
-                'chapter': 'chapter_${'$n'.padLeft(2, '0')}',
-                'after': 'b${_after[i]}',
-                'in': ['v2'],
-              },
-        ],
-      }),
-    ));
+    _placementFile = jsonEncode({
+      'v': 1,
+      'min_build': 1, // this test app has the last version's number
+      'clips': clips,
+      'places': [
+        for (var n = 1; n <= 10; n++)
+          for (var i = 0; i < 3; i++)
+            {
+              'clip': ids[(n - 1) * 3 + i],
+              'module': 3001,
+              'chapter': 'chapter_${'$n'.padLeft(2, '0')}',
+              'after': 'b${_after[i]}',
+              'in': ['v2'],
+            },
+      ],
+    });
     runApp(ProviderScope(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         sharedPrefsProvider.overrideWithValue(prefs),
         isSignedInProvider.overrideWithValue(true),
-        connectivityProvider.overrideWith((ref) => Stream.value(false)),
-        // else the real placement file replaces the sample one after the
-        // first lesson (runs 51837941015 and 51839559958)
-        clipPlacementsFetchProvider.overrideWithValue(() async => null),
+        connectivityProvider.overrideWith((ref) => _online.stream),
+        // never the live file: the sample lessons are not in it (runs
+        // 51837941015 and 51839559958)
+        clipPlacementsFetchProvider.overrideWithValue(() async {
+          await _sleep(2500);
+          return _placementFile;
+        }),
         lessonClipsOnProvider.overrideWith((ref) => ref.watch(_switch)),
         clipFilesProvider.overrideWithValue(_files),
         clipAutoDataProvider.overrideWithValue(() async => _wifi.value),
