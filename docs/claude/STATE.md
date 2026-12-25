@@ -15,7 +15,7 @@ Updated: 25 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEE
   - M maths: only sec_5_8_003 is a note; sec_8_1_003 / sec_9_3_005 are official definitions there: never delete.
   - COST: kl-push 6bf16b05 live (before 22fa6efc; rollback: `wrangler rollback 22fa6efc-eeb7-41c4-b793-326a57dc0c23` in C:/kampuslink-social/backend/workers/kl-push).
     Hourly server network counter -> line in the 08:00 Telegram report from 27 Dec, alert above 70 % of SUPABASE_EGRESS_GB (default 5 = Free plan).
-    First look: 5.2 GB in 32 days, about 163 MB a day (all traffic, a little more than the bill). Plan size: ASK the founder.
+    First look: 5.2 GB in 32 days, about 163 MB a day (all traffic, a little more than the bill). Plan = FREE (founder, 25 Dec): 5 GB per billing month for the whole organisation; over it = email, grace period, then API answers 402 (app stops). HOLD the 9 V2 re-orders (each phone downloads them again, worst case about 10 MB per active student) until the founder reads the usage page.
   - Laptop -> Cloudflare: NODE_OPTIONS="--dns-result-order=ipv4first --network-family-autoselection-attempt-timeout=5000" makes wrangler work (not tail).
   - +22 app: shuffle, clips, V2 CDN, technology option, Play review, GE button = committed + pushed (cf19fc8). TM and GE have no brain files yet.
 - 25 Dec 15:00: **+21 IS LIVE** (founder uploaded + tested). PRs may go to main one by one. Next order: +22 = shuffle -> lesson clips -> Buddy + private notes.
