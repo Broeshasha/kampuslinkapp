@@ -68,7 +68,7 @@ import '../reminders/reminder_slot_prompt.dart' show changeReminderSlot;
 import 'fhemt_frame.dart';
 import '../../ui/responsive.dart';
 import '../../data/social/buddy.dart' show buddyOnProvider, buddyProvider;
-import '../../data/social/notes.dart' show notesHomeProvider, notesOnProvider;
+import '../../data/social/notes.dart' show notesHomeProvider, notesPublicProvider;
 import '../social/buddy_home_card.dart';
 import '../../data/social/desk.dart' show deskOnProvider, deskProvider;
 import '../social/desk_circles.dart';
@@ -671,7 +671,7 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                   if (ref.read(buddyOnProvider))
                     ref.read(buddyProvider.notifier).refresh(force: true),
                   if (ref.read(deskOnProvider)) ref.read(deskProvider.notifier).refresh(force: true),
-                  if (ref.read(notesOnProvider)) ref.refresh(notesHomeProvider.future).then((_) {}, onError: (_) {}),
+                  if (ref.read(notesPublicProvider)) ref.refresh(notesHomeProvider.future).then((_) {}, onError: (_) {}),
                 ]),
                 entrance:
                     DateTime.now().difference(_shownAt) <
@@ -721,11 +721,11 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                     : null,
                 videoCard: const HomeVideoCard(),
                 deskRow: ref.watch(deskOnProvider) ? const DeskCircles() : null, // switch social_desk
-                buddyCard: ref.watch(buddyOnProvider) || ref.watch(notesOnProvider)
+                buddyCard: ref.watch(buddyOnProvider) || ref.watch(notesPublicProvider)
                     ? Column(
                         children: [
                           if (ref.watch(buddyOnProvider)) const BuddyHomeCard(),
-                          const NotesHomeShelf(), // switch social_notes
+                          const NotesHomeShelf(), // switch social_notes_public
                         ],
                       )
                     : null,

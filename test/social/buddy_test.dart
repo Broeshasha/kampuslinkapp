@@ -182,7 +182,7 @@ void main() {
     for (final c in [null, <String, dynamic>{}, {'social_buddy': false}]) {
       final f = Phase2Flags.fromConfig(c, 'u1');
       expect(
-        [f.socialBuddy, f.socialNotes, f.socialDesk, f.socialFollow, f.showFollowerCount],
+        [f.socialBuddy, f.socialNotes, f.socialNotesPublic, f.socialDesk, f.socialFollow, f.showFollowerCount],
         everyElement(isFalse),
       );
     }

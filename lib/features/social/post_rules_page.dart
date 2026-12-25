@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/analytics/analytics.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/util/open_link.dart';
+import '../../data/social/desk.dart' show deskOnProvider;
+import '../../data/social/notes.dart' show notesPublicProvider;
 import '../../data/social/post_rules.dart';
 import '../../ui/fhemt/notes_strings.dart';
 import '../../ui/fhemt/tokens.dart';
@@ -14,7 +16,9 @@ import '../daily5/fhemt_frame.dart';
 import 'buddy_widgets.dart' show BigButton;
 
 /// Google Play: a student accepts the rules BEFORE the first photo, note or
-/// desk, public or private. Shown once, before the camera even starts.
+/// desk, public or private. Shown once, before the camera even starts. While
+/// nothing can be seen by others, the text speaks about private notes only;
+/// opening the public parts asks again (social.terms_version + 1).
 class PostRulesGate extends ConsumerStatefulWidget {
   const PostRulesGate({super.key, required this.child});
   final Widget child;
@@ -58,6 +62,7 @@ class _PostRulesGateState extends ConsumerState<PostRulesGate> {
   @override
   Widget build(BuildContext context) {
     if (ref.watch(postRulesProvider)) return widget.child;
+    final shared = ref.watch(notesPublicProvider) || ref.watch(deskOnProvider);
     return FhemtFrame(
       phone: true,
       child: Builder(
@@ -112,10 +117,10 @@ class _PostRulesGateState extends ConsumerState<PostRulesGate> {
                   Text(s.rulesTitle, style: FType.title.copyWith(color: fc.text)),
                   const SizedBox(height: KSpace.lg),
                   for (final (icon, text) in [
-                    (Icons.menu_book_rounded, s.ruleMine),
+                    (Icons.menu_book_rounded, shared ? s.ruleMine : s.ruleMinePrivate),
                     (Icons.no_photography_outlined, s.ruleNoFace),
                     (Icons.favorite_border_rounded, s.ruleKind),
-                    (Icons.flag_outlined, s.ruleRemoved),
+                    shared ? (Icons.flag_outlined, s.ruleRemoved) : (Icons.lock_outline_rounded, s.rulePrivate),
                   ])
                     Padding(
                       padding: const EdgeInsets.only(bottom: KSpace.lg),

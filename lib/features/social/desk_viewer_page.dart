@@ -9,7 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../../data/social/buddy.dart' show socialNowProvider;
 import '../../data/social/desk.dart';
 import '../../data/social/media_client.dart';
-import '../../data/social/notes.dart' show Reaction, noteActionsProvider, notesOnProvider;
+import '../../data/social/notes.dart' show Reaction, noteActionsProvider, notesPublicProvider;
 import '../../ui/fhemt/buddy_strings.dart' show BuddyStrings;
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/haptics.dart';
@@ -203,7 +203,7 @@ class _DeskViewerPageState extends ConsumerState<DeskViewerPage> with SingleTick
               Expanded(
                 child: InkWell(
                   key: const ValueKey('desk-author'),
-                  onTap: who == null || !ref.watch(notesOnProvider)
+                  onTap: who == null || !ref.watch(notesPublicProvider)
                       ? null
                       : () => _paused(() async => context.push('/u/${Uri.encodeComponent(who)}')),
                   child: Column(

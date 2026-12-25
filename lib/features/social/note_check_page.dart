@@ -17,10 +17,11 @@ import '../../ui/fhemt/tokens.dart';
 import '../daily5/fhemt_frame.dart';
 import 'buddy_sheets.dart' show showSocialSheet;
 import 'buddy_widgets.dart' show BigButton;
+import 'note_camera_page.dart' show OnlyMeLine;
 import 'notes_widgets.dart';
 
 /// «Vérifie ta note»: every page once more, the order, the chapter, then
-/// Publier or Garder en privé.
+/// Publier or Garder en privé (public notes closed: only «Enregistrer»).
 class NoteCheckPage extends ConsumerStatefulWidget {
   const NoteCheckPage({super.key});
 
@@ -128,6 +129,7 @@ class _NoteCheckPageState extends ConsumerState<NoteCheckPage> {
   Widget _body(BuildContext context, NoteDraft d, NotesStrings s) {
     final fc = context.fc;
     final at = _at.clamp(0, d.pages.length - 1);
+    final public = ref.watch(notesPublicProvider);
     final nickname = ref.watch(myNicknameProvider);
     final subject = d.subject == null ? '' : FhemtStrings.of(context).subjectName(d.subject!);
     return Column(
@@ -157,7 +159,7 @@ class _NoteCheckPageState extends ConsumerState<NoteCheckPage> {
                         PositionedDirectional(
                           top: KSpace.md,
                           start: KSpace.md,
-                          child: _pill(d.public == null ? subject : '$subject · ${d.public! ? s.public : s.private}'),
+                          child: _pill(d.public == null || !public ? subject : '$subject · ${d.public! ? s.public : s.private}'),
                         ),
                         PositionedDirectional(
                           top: 0,
@@ -243,7 +245,7 @@ class _NoteCheckPageState extends ConsumerState<NoteCheckPage> {
                 style: FType.small.copyWith(color: fc.textSoft),
               ),
               const SizedBox(height: KSpace.md),
-              Container(
+              if (!public) const OnlyMeLine() else Container(
                 padding: const EdgeInsets.all(KSpace.md),
                 decoration: BoxDecoration(color: fc.tint(fc.warning, 0.16), borderRadius: BorderRadius.circular(KRadius.chip)),
                 child: Row(
@@ -294,6 +296,9 @@ class _NoteCheckPageState extends ConsumerState<NoteCheckPage> {
                     d.sent >= d.pages.length && d.public == true ? s.checking : s.sending((d.sent + 1).clamp(1, d.pages.length), d.pages.length),
                     style: FType.label.copyWith(color: fc.textSoft)),
                 ),
+              if (!public)
+                BigButton(key: const ValueKey('check-save'), label: s.save, busy: d.busy, onTap: () => _send(false))
+              else ...[
               BigButton(key: const ValueKey('check-publish'), label: s.publish, busy: d.busy, onTap: () => _send(true)),
               const SizedBox(height: KSpace.sm),
               OutlinedButton(
@@ -302,6 +307,7 @@ class _NoteCheckPageState extends ConsumerState<NoteCheckPage> {
                 onPressed: d.busy ? null : () => _send(false),
                 child: Text(s.keepPrivate),
               ),
+              ],
             ],
           ),
         ),

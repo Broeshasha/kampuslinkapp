@@ -16,7 +16,7 @@ final socialAlertKeysProvider = Provider<List<String>>((ref) {
   return [
     if (ref.watch(buddyOnProvider)) ...['buddy_nudge', 'buddy_reminder'],
     if (f.socialDesk) 'desk_reactions',
-    if (f.socialNotes) 'note_reactions',
+    if (f.socialNotes && f.socialNotesPublic) 'note_reactions',
     if (f.socialFollow) 'new_followers',
   ];
 });

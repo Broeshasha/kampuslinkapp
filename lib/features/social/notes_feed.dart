@@ -33,14 +33,14 @@ class ReelsSide extends Notifier<bool> {
 
 final reelsNotesSideProvider = NotifierProvider<ReelsSide, bool>(ReelsSide.new);
 
-/// The Reels tab. Switch social_notes off = exactly the tab as before. On = a
+/// The Reels tab. Switch social_notes_public off = exactly the tab as before. On = a
 /// small «Reels | Notes» switch above it.
 class ReelsNotesTab extends ConsumerWidget {
   const ReelsNotesTab({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(notesOnProvider)) return const ReelsTabPage();
+    if (!ref.watch(notesPublicProvider)) return const ReelsTabPage();
     final fc = context.fc;
     final s = NotesStrings.of(context);
     final notes = ref.watch(reelsNotesSideProvider);

@@ -81,9 +81,10 @@ class NoteDraftController extends Notifier<NoteDraft> {
     return _empty();
   }
 
-  /// First note: nothing chosen. Later: the last choice.
+  /// Public notes closed: always private. Else, first note: nothing chosen;
+  /// later: the last choice.
   NoteDraft _empty({FSubject? subject}) =>
-      NoteDraft(subject: subject, public: ref.read(sharedPrefsProvider).getBool(_choiceKey));
+      NoteDraft(subject: subject, public: ref.read(notesPublicProvider) ? ref.read(sharedPrefsProvider).getBool(_choiceKey) : false);
 
   void clear() => state = _empty(subject: state.subject);
   void setSubject(FSubject s) => state = state.copy(subject: s);
@@ -98,6 +99,10 @@ class NoteDraftController extends Notifier<NoteDraft> {
     state = state.copy(public: v);
     unawaited(ref.read(sharedPrefsProvider).setBool(_choiceKey, v));
   }
+
+  /// The camera opens while public notes are closed: private, whatever was
+  /// chosen before (that choice is kept for later).
+  void onlyPrivate() => state = state.copy(public: false);
 
   void removePage(int i) => state = state.copy(pages: [...state.pages]..removeAt(i));
   void movePage(int from, int to) {
@@ -138,6 +143,7 @@ class NoteDraftController extends Notifier<NoteDraft> {
   /// ok + check «blocked» = saved, but only private; the pages stay here so the
   /// student can take the bad one out ([dropBlocked]) or keep it so ([clear]).
   Future<SocialAnswer> send({required bool public}) async {
+    if (!ref.read(notesPublicProvider)) public = false;
     final d = state;
     final subject = d.subject;
     if (d.busy || d.pages.isEmpty || subject == null) return const SocialAnswer({}, 'bad_input');

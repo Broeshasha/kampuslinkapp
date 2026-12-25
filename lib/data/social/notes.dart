@@ -23,6 +23,11 @@ final notesOnProvider = Provider<bool>(
       ref.watch(authControllerProvider.select((a) => a.userId)) != null,
 );
 
+/// May notes be public? Off = «Ma bibliothèque» only (the server refuses too).
+final notesPublicProvider = Provider<bool>(
+  (ref) => ref.watch(notesOnProvider) && ref.watch(phase2FlagsProvider.select((f) => f.socialNotesPublic)),
+);
+
 /// Following needs a real account (no guest).
 final followOnProvider = Provider<bool>(
   (ref) =>
@@ -269,7 +274,7 @@ final myNotesVersionProvider = NotifierProvider<_Bump, int>(_Bump.new);
 /// The Home shelf: 3 subjects of my stream. Asked once per app start (and on
 /// pull to refresh): Home stays light.
 final notesHomeProvider = FutureProvider<List<NoteFolder>>((ref) async {
-  if (!ref.watch(notesOnProvider)) return const [];
+  if (!ref.watch(notesPublicProvider)) return const [];
   final a = await socialCall(ref.read(socialRpcProvider), 'notes_home');
   return foldersOf(a.data['folders']);
 });

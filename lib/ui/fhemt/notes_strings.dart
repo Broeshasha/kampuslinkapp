@@ -37,6 +37,15 @@ class NotesStrings {
     'Une photo qui ne respecte pas les règles est retirée. Après 2 photos retirées, la publication publique est en pause 14 jours.',
     'A photo that breaks the rules is removed. After 2 removed photos, public posting is paused for 14 days.',
   );
+  // Public notes closed (social_notes_public off): the same page, private notes only.
+  // TODO(native-check): "Only photos of your own notes."
+  String get ruleMinePrivate => _t('صور ملخصاتك أنت فقط.', 'Seulement des photos de tes notes.', 'Only photos of your own notes.');
+  // TODO(native-check): "Other students do not see your notes. You can delete them at any time."
+  String get rulePrivate => _t(
+    'لا يرى التلاميذ الآخرون ملخصاتك. يمكنك حذفها في أي وقت.',
+    'Les autres élèves ne voient pas tes notes. Tu peux les supprimer quand tu veux.',
+    'Other students do not see your notes. You can delete them at any time.',
+  );
   // TODO(native-check): "Community rules" / "Terms of use" / "I accept the rules and the terms"
   String get guidelinesLink => _t('قواعد المجتمع', 'Règles de la communauté', 'Community rules');
   String get termsLink => _t('شروط الاستخدام', "Conditions d'utilisation", 'Terms of use');
@@ -55,6 +64,8 @@ class NotesStrings {
   String get private => _t('خاص', 'Privée', 'Private');
   // TODO(native-check): "Only you"
   String get privateSub => _t('أنت فقط', 'Seulement toi', 'Only you');
+  // TODO(native-check): "No other student sees this note"
+  String get onlyMe => _t('لا يرى أي تلميذ آخر هذا الملخص', 'Aucun autre élève ne voit cette note', 'No other student sees this note');
   // TODO(native-check): "Choose Public or Private to go on"
   String get choose => _t('اختر عام أو خاص للمتابعة', 'Choisis Publique ou Privée pour continuer', 'Choose Public or Private to go on');
   // TODO(native-check): "Gallery"
@@ -152,6 +163,8 @@ class NotesStrings {
   // TODO(native-check): "Publish" / "Keep private"
   String get publish => _t('نشر', 'Publier', 'Publish');
   String get keepPrivate => _t('احتفظ به خاصًا', 'Garder en privé', 'Keep private');
+  // TODO(native-check): "Save"
+  String get save => _t('حفظ', 'Enregistrer', 'Save');
   // TODO(native-check): "Sending 2 of 3..."
   String sending(int a, int b) => _t('جارٍ الإرسال $a من $b...', 'Envoi $a sur $b...', 'Sending $a of $b...');
   // TODO(native-check): "Published" / "Saved in My library"
@@ -248,6 +261,12 @@ class NotesStrings {
     'القفل = في هذا المجلد ملخصات خاصة. يرى الآخرون ملخصاتك العامة فقط. اضغط مطولًا على ملخص لتغييره.',
     'Le cadenas = ce dossier a des notes privées. Les autres élèves voient seulement tes notes publiques. Appuie longtemps sur une note pour la changer.',
     'The lock = this folder has private notes. Other students only see your public notes. Hold a note to change it.',
+  );
+  // TODO(native-check): "Other students do not see your notes. Hold a note to delete it."
+  String get onlyMeLine => _t(
+    'لا يرى التلاميذ الآخرون ملخصاتك. اضغط مطولًا على ملخص لحذفه.',
+    'Les autres élèves ne voient pas tes notes. Appuie longtemps sur une note pour la supprimer.',
+    'Other students do not see your notes. Hold a note to delete it.',
   );
   // TODO(native-check): "Your library is empty" + body
   String get libraryEmpty => _t('مكتبتك فارغة', 'Ta bibliothèque est vide', 'Your library is empty');
@@ -379,6 +398,8 @@ class NotesStrings {
       "Accepte d'abord les règles : rouvre l'appareil photo.",
       'Accept the rules first: open the camera again.',
     ),
+    // TODO(native-check): "Notes can only be private for now."
+    'public_off' => _t('الملخصات خاصة فقط حاليًا.', 'Les notes sont seulement privées pour le moment.', 'Notes can only be private for now.'),
     'blocked' => blockedLine(null),
     'refused' || 'bad_photo' => refused('refused'),
     'hidden' => hiddenLine,

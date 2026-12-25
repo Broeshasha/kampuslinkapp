@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/features/social/desk_circles.dart';
 import 'package:kampuslink/features/social/notes_feed.dart';
 import 'package:kampuslink/features/social/notes_pages.dart';
+import 'package:kampuslink/features/social/post_rules_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/social/desk_test.dart' as d;
@@ -95,6 +96,39 @@ void main() {
       await t.tap(n.key('camera-shutter'));
       await t.pumpAndSettle();
       await shot(t, 'desk_check_$lang');
+    });
+  }
+
+  // +22: private notes only (social_notes_public off)
+  for (final lang in ['fr', 'ar', 'en']) {
+    testWidgets('private only $lang', (t) async {
+      final s = n.notesServer();
+      s.answers['notes_folder'] = <String, dynamic>{
+        'ok': true,
+        'notes': [for (var i = 1; i < 4; i++) n.noteJson(i, mine: true, public: false)],
+      };
+      s.answers['note_open'] = <String, dynamic>{'ok': true, 'note': n.noteJson(1, mine: true, public: false)};
+      await n.pump(t, s, public: false, lang: lang, home: const PostRulesGate(child: SizedBox()));
+      await shot(t, 'private_1_rules_$lang');
+      await n.pump(t, s, public: false, at: '/notes/new', lang: lang);
+      await t.tap(n.key('camera-gallery'));
+      await t.pumpAndSettle();
+      await shot(t, 'private_2_camera_$lang');
+      await t.tap(n.key('camera-next'));
+      await t.pumpAndSettle();
+      await shot(t, 'private_3_check_$lang');
+      for (final (at, name) in [('/notes/mine', '4_library'), ('/notes/folder/svt', '5_folder'), ('/notes/n/x', '6_note')]) {
+        await n.pump(t, s, public: false, at: at, lang: lang);
+        await shot(t, 'private_${name}_$lang');
+      }
+      await n.pump(
+        t,
+        s,
+        public: false,
+        lang: lang,
+        home: const Scaffold(body: SafeArea(child: Padding(padding: EdgeInsets.all(16), child: NotesProfileSection()))),
+      );
+      await shot(t, 'private_7_profile_$lang');
     });
   }
 

@@ -95,12 +95,15 @@ class _FolderPainter extends CustomPainter {
 
 /// One folder with its name and count.
 class FolderTile extends StatelessWidget {
-  const FolderTile({super.key, required this.folder, required this.onTap, this.sub, this.iconWidth = 88});
+  const FolderTile({super.key, required this.folder, required this.onTap, this.sub, this.iconWidth = 88, this.locks = true});
 
   final NoteFolder folder;
   final VoidCallback onTap;
   final String? sub;
   final double iconWidth;
+
+  /// false = every note is private: a lock says nothing.
+  final bool locks;
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +117,7 @@ class FolderTile extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            FolderIcon(width: iconWidth, locked: folder.private > 0),
+            FolderIcon(width: iconWidth, locked: locks && folder.private > 0),
             const SizedBox(height: KSpace.xs),
             Text(
               FhemtStrings.of(context).subjectName(folder.subject),
@@ -133,12 +136,13 @@ class FolderTile extends StatelessWidget {
 
 /// A row of 3 folders per line that never overflows with big text.
 class FolderGrid extends StatelessWidget {
-  const FolderGrid({super.key, required this.folders, required this.onOpen, this.subOf, this.iconWidth = 88});
+  const FolderGrid({super.key, required this.folders, required this.onOpen, this.subOf, this.iconWidth = 88, this.locks = true});
 
   final List<NoteFolder> folders;
   final void Function(NoteFolder) onOpen;
   final String Function(NoteFolder)? subOf;
   final double iconWidth;
+  final bool locks;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -155,6 +159,7 @@ class FolderGrid extends StatelessWidget {
                         folder: folders[k],
                         sub: subOf?.call(folders[k]),
                         iconWidth: iconWidth,
+                        locks: locks,
                         onTap: () => onOpen(folders[k]),
                       )
                     : const SizedBox.shrink(),

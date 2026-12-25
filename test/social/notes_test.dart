@@ -30,6 +30,7 @@ import 'package:kampuslink/features/social/notes_feed.dart';
 import 'package:kampuslink/features/social/notes_pages.dart';
 import 'package:kampuslink/features/social/notes_widgets.dart' show NotePhoto;
 import 'package:kampuslink/features/social/post_rules_page.dart';
+import 'package:kampuslink/features/social/social_alert_switches.dart' show socialAlertKeysProvider;
 import 'package:kampuslink/features/social/photo_camera.dart';
 import 'package:kampuslink/ui/fhemt/theme.dart';
 import 'package:kampuslink/ui/fhemt/tokens.dart';
@@ -213,11 +214,11 @@ late FakeTools tools;
 late FakeMedia media;
 List<String> picked = [];
 
-List<Override> overrides(FakeSocial server, {bool on = true, bool follow = true, bool guest = false, Phase2Flags? flags}) => [
+List<Override> overrides(FakeSocial server, {bool on = true, bool public = true, bool follow = true, bool guest = false, Phase2Flags? flags}) => [
   sharedPrefsProvider.overrideWithValue(prefs),
   authControllerProvider.overrideWith(_Auth.new),
   isGuestProvider.overrideWithValue(guest),
-  phase2FlagsProvider.overrideWithValue(flags ?? Phase2Flags(socialNotes: on, socialFollow: follow)),
+  phase2FlagsProvider.overrideWithValue(flags ?? Phase2Flags(socialNotes: on, socialNotesPublic: public, socialFollow: follow)),
   socialRpcProvider.overrideWithValue(server.call),
   socialNowProvider.overrideWithValue(() => now),
   photoToolsProvider.overrideWithValue(tools),
@@ -243,6 +244,7 @@ Future<GoRouter> pump(
   Widget home = const Scaffold(body: SizedBox()),
   String at = '/home',
   bool on = true,
+  bool public = true,
   bool follow = true,
   bool guest = false,
   String lang = 'fr',
@@ -278,7 +280,7 @@ Future<GoRouter> pump(
   await t.pumpWidget(
     ProviderScope(
       key: UniqueKey(),
-      overrides: overrides(server, on: on, follow: follow, guest: guest),
+      overrides: overrides(server, on: on, public: public, follow: follow, guest: guest),
       child: MediaQuery(
         data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale), disableAnimations: true),
         child: MaterialApp.router(
@@ -805,6 +807,132 @@ void main() {
     await t.tap(key('report-restore'));
     await t.pumpAndSettle();
     expect(s.of('admin_report_resolve').last!['p_action'], 'restore');
+  });
+
+  group('public notes closed (social_notes_public off)', () {
+    testWidgets('camera -> check -> saved private: no choice, no word about public', (t) async {
+      final s = notesServer();
+      await prefs.setBool('note_public_v1:u1', true); // chosen while it was open: must not count, and must stay for later
+      picked = ['a', 'b'];
+      await pump(t, s, at: '/notes/new', public: false, lang: 'en');
+      expect(key('choice-public'), findsNothing);
+      expect(key('choice-private'), findsNothing);
+      expect(key('camera-choose'), findsNothing);
+      expect(key('only-me'), findsOneWidget);
+      await t.tap(key('camera-gallery'));
+      await t.pumpAndSettle();
+      await t.tap(key('camera-next'));
+      await t.pumpAndSettle();
+      expect(key('check-publish'), findsNothing);
+      expect(key('check-private'), findsNothing);
+      expect(find.textContaining(RegExp('public|others can see|nickname', caseSensitive: false)), findsNothing);
+      await t.tap(key('check-save'));
+      await t.pumpAndSettle();
+      expect(s.of('note_begin').last!['p_public'], isFalse);
+      expect((s.of('note_begin').last!['p_pages'] as List).length, 2);
+      expect(media.checks, isEmpty);
+      expect(find.byType(MyNotesPage), findsOneWidget);
+      expect(prefs.getBool('note_public_v1:u1'), isTrue);
+    });
+
+    test('whatever asks for public, private is sent', () async {
+      final s = notesServer();
+      final c = ProviderContainer(overrides: overrides(s, public: false));
+      addTearDown(c.dispose);
+      final d = c.read(noteDraftProvider.notifier)..setSubject(FSubject.svt);
+      expect(c.read(noteDraftProvider).public, isFalse);
+      await d.add(['a']);
+      expect((await d.send(public: true)).ok, isTrue);
+      expect(s.of('note_begin').last!['p_public'], isFalse);
+    });
+
+    testWidgets('my library: folders, no filter, no lock; hold a note = delete only', (t) async {
+      final s = notesServer();
+      s.answers['notes_folder'] = <String, dynamic>{'ok': true, 'notes': [noteJson(2, mine: true, public: false)]};
+      await pump(t, s, at: '/notes/mine', public: false, lang: 'en');
+      for (final f in ['all', 'public', 'private']) {
+        expect(key('library-$f'), findsNothing);
+      }
+      expect(key('folder-svt'), findsOneWidget);
+      expect(find.byIcon(Icons.lock_rounded), findsNothing);
+      expect(find.textContaining(RegExp('public|private', caseSensitive: false)), findsNothing);
+      await t.tap(key('folder-svt'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('reaction'), findsNothing);
+      await t.longPress(key('tile-${noteJson(2)['id']}'));
+      await t.pumpAndSettle();
+      expect(key('change-public'), findsNothing);
+      expect(key('change-delete'), findsOneWidget);
+    });
+
+    testWidgets('one note: no reactions', (t) async {
+      final s = notesServer();
+      s.answers['note_open'] = <String, dynamic>{'ok': true, 'note': noteJson(2, mine: true, public: false)};
+      await pump(t, s, at: '/notes/n/x', public: false);
+      expect(key('react-fire'), findsNothing);
+      await pump(t, s, at: '/notes/n/x');
+      expect(key('react-fire'), findsOneWidget);
+    });
+
+    testWidgets('Reels is the tab as before; Home has no shelf and asks nothing; the profile keeps my library', (t) async {
+      final s = notesServer();
+      final c = ProviderContainer(overrides: overrides(s, public: false));
+      addTearDown(c.dispose);
+      expect(c.read(notesPublicProvider), isFalse);
+      await pump(
+        t,
+        s,
+        public: false,
+        home: const Scaffold(body: SingleChildScrollView(child: Column(children: [NotesHomeShelf(), NotesProfileSection()]))),
+      );
+      expect(key('home-notes'), findsNothing);
+      expect(key('me-notes'), findsOneWidget);
+      expect(s.calls.map((x) => x.$1), isNot(contains('notes_home')));
+      expect(s.calls.map((x) => x.$1), isNot(contains('feed_notes')));
+    });
+
+    testWidgets('rules: accepted before a private note too, with a text about private notes', (t) async {
+      final s = notesServer();
+      for (final (public, shows, hides) in [
+        (false, 'Other students do not see your notes', 'public posting is paused'),
+        (true, 'public posting is paused', 'Other students do not see your notes'),
+      ]) {
+        await prefs.clear();
+        await pump(t, s, public: public, lang: 'en', home: const PostRulesGate(child: Text('camera')));
+        expect(find.text('camera'), findsNothing);
+        expect(find.textContaining(shows), findsOneWidget);
+        expect(find.textContaining(hides), findsNothing);
+      }
+      await t.tap(key('rules-yes'));
+      await t.pumpAndSettle();
+      expect(find.text('camera'), findsOneWidget);
+      expect(s.of('social_terms_accept').last!['p_version'], 3);
+    });
+
+    test('the alert switch for reactions needs public notes', () {
+      for (final public in [true, false]) {
+        final c = ProviderContainer(overrides: overrides(notesServer(), public: public, follow: false));
+        addTearDown(c.dispose);
+        expect(c.read(socialAlertKeysProvider), public ? ['note_reactions'] : isEmpty);
+      }
+    });
+
+    testWidgets('small phone, big text, 3 languages: nothing overflows', (t) async {
+      for (final lang in ['ar', 'fr', 'en']) {
+        picked = ['a', 'b', 'c'];
+        for (final at in ['/notes/mine', '/notes/folder/svt', '/notes/new']) {
+          await pump(t, notesServer(), at: at, public: false, lang: lang, size: const Size(320, 568), scale: 1.5);
+          expect(t.takeException(), isNull, reason: '$lang $at');
+        }
+        await t.tap(key('camera-gallery'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: '$lang camera with pages');
+        await t.tap(key('camera-next'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: '$lang check');
+        expect(key('check-save'), findsOneWidget);
+      }
+    });
   });
 
   testWidgets('small phone, big text, 3 languages: nothing overflows', (t) async {

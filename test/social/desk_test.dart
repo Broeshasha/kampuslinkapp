@@ -48,7 +48,7 @@ FakeSocial deskServer([Map<String, dynamic>? stories]) {
 }
 
 List<Override> overrides(FakeSocial s, {bool on = true, bool notes = true}) => [
-  ...n.overrides(s, flags: Phase2Flags(socialDesk: on, socialNotes: notes)),
+  ...n.overrides(s, flags: Phase2Flags(socialDesk: on, socialNotes: notes, socialNotesPublic: notes)),
   shownAvatarProvider.overrideWithValue(3),
 ];
 

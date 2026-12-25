@@ -36,6 +36,7 @@ class _NoteCameraPageState extends ConsumerState<NoteCameraPage> with CameraLife
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final d = ref.read(noteDraftProvider);
+      if (d.public != false && !ref.read(notesPublicProvider)) ref.read(noteDraftProvider.notifier).onlyPrivate();
       if (d.subject == null) {
         ref.read(noteDraftProvider.notifier).setSubject(ref.read(noteSubjectsProvider).first);
       }
@@ -146,7 +147,7 @@ class _NoteCameraPageState extends ConsumerState<NoteCameraPage> with CameraLife
                   ],
                 ),
               ),
-              Padding(
+              if (ref.watch(notesPublicProvider)) Padding(
                 padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
                 child: IntrinsicHeight(
                   child: Row(
@@ -159,7 +160,9 @@ class _NoteCameraPageState extends ConsumerState<NoteCameraPage> with CameraLife
                   ),
                 ),
               ),
-              if (d.public == null)
+              if (!ref.watch(notesPublicProvider))
+                const OnlyMeLine()
+              else if (d.public == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, 0),
                   child: Text(
@@ -197,6 +200,7 @@ class _NoteCameraPageState extends ConsumerState<NoteCameraPage> with CameraLife
             ],
           ),
         ),
+        if (height > 580) // a very small phone keeps the room for the picture
         Padding(
           padding: const EdgeInsets.fromLTRB(KSpace.lg, 0, KSpace.lg, KSpace.sm),
           child: Text(s.noteFooter, textAlign: TextAlign.center, style: FType.small.copyWith(color: fc.textFaint)),
@@ -262,11 +266,30 @@ class _NoteCameraPageState extends ConsumerState<NoteCameraPage> with CameraLife
             ),
           ),
           const SizedBox(height: 2),
-          Text(s.next, style: FType.label.copyWith(color: fc.text)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(s.next, maxLines: 1, style: FType.label.copyWith(color: fc.text))),
         ],
       ),
     );
   }
+}
+
+/// Public notes are closed: one quiet line instead of a choice.
+class OnlyMeLine extends StatelessWidget {
+  const OnlyMeLine({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: const ValueKey('only-me'),
+    padding: const EdgeInsets.symmetric(horizontal: KSpace.lg, vertical: KSpace.xs),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.lock_outline_rounded, size: 18, color: context.fc.textSoft),
+        const SizedBox(width: KSpace.xs),
+        Flexible(child: Text(NotesStrings.of(context).onlyMe, style: FType.label.copyWith(color: context.fc.textSoft))),
+      ],
+    ),
+  );
 }
 
 /// The first line of a note: «SVT · Ch. 3 · Les enzymes».

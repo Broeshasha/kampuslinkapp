@@ -31,7 +31,7 @@ class NotesHomeShelf extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(notesOnProvider)) return const SizedBox.shrink();
+    if (!ref.watch(notesPublicProvider)) return const SizedBox.shrink();
     final folders = ref.watch(notesHomeProvider).value ?? const <NoteFolder>[];
     if (folders.isEmpty) return const SizedBox.shrink();
     void feed(FSubject? subject) {
@@ -89,6 +89,7 @@ class NotesProfileSection extends ConsumerWidget {
             FolderGrid(
               folders: mine.folders.take(3).toList(),
               iconWidth: 64,
+              locks: ref.watch(notesPublicProvider),
               onOpen: (f) => context.push(folderPath(f.subject)),
             )
           else
@@ -108,13 +109,15 @@ class MyNotesPage extends ConsumerStatefulWidget {
 }
 
 class _MyNotesPageState extends ConsumerState<MyNotesPage> {
-  String _filter = 'all';
+  String _choice = 'all';
 
   @override
   Widget build(BuildContext context) {
+    final public = ref.watch(notesPublicProvider); // off = every note is private: no filter, no locks
+    final filter = public ? _choice : 'all';
     final s = NotesStrings.of(context);
     final fc = context.fc;
-    final v = ref.watch(myFoldersProvider(_filter));
+    final v = ref.watch(myFoldersProvider(filter));
     final d = v.value;
     return FhemtFrame(
       child: Scaffold(
@@ -139,16 +142,16 @@ class _MyNotesPageState extends ConsumerState<MyNotesPage> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(KSpace.md, KSpace.sm, KSpace.md, 96),
           children: [
-            Wrap(
+            if (public) Wrap(
               spacing: KSpace.sm,
               children: [
                 for (final f in const ['all', 'public', 'private'])
                   ChoiceChip(
                     key: ValueKey('library-$f'),
                     label: Text(s.filter(f)),
-                    selected: _filter == f,
+                    selected: filter == f,
                     showCheckmark: false,
-                    onSelected: (_) => setState(() => _filter = f),
+                    onSelected: (_) => setState(() => _choice = f),
                   ),
               ],
             ),
@@ -157,7 +160,7 @@ class _MyNotesPageState extends ConsumerState<MyNotesPage> {
               Padding(
                 padding: const EdgeInsets.all(KSpace.xl),
                 child: v.hasError
-                    ? _Retry(error: v.error, onTap: () => ref.invalidate(myFoldersProvider(_filter)))
+                    ? _Retry(error: v.error, onTap: () => ref.invalidate(myFoldersProvider(filter)))
                     : const Center(child: CircularProgressIndicator()),
               )
             else if (d.folders.isEmpty)
@@ -165,16 +168,17 @@ class _MyNotesPageState extends ConsumerState<MyNotesPage> {
             else ...[
               FolderGrid(
                 folders: d.folders,
-                subOf: (f) => _filter == 'all' && f.private > 0
+                locks: public,
+                subOf: (f) => public && filter == 'all' && f.private > 0
                     ? '${s.notes(f.count)} · ${s.privateN(f.private)}'
                     : s.notes(f.count),
-                onOpen: (f) => context.push('/notes/folder/${f.subject.name}?f=$_filter'),
+                onOpen: (f) => context.push('/notes/folder/${f.subject.name}?f=$filter'),
               ),
               const SizedBox(height: KSpace.md),
               Container(
                 padding: const EdgeInsets.all(KSpace.md),
                 decoration: BoxDecoration(color: fc.surface, borderRadius: BorderRadius.circular(KRadius.chip)),
-                child: Text(s.lockLine, style: FType.small.copyWith(color: fc.textSoft)),
+                child: Text(public ? s.lockLine : s.onlyMeLine, style: FType.small.copyWith(color: fc.textSoft)),
               ),
             ],
           ],
@@ -316,6 +320,7 @@ class _NotesFolderPageState extends ConsumerState<NotesFolderPage> {
     final fc = context.fc;
     final s = NotesStrings.of(context);
     final title = _title(n);
+    final public = ref.watch(notesPublicProvider);
     return InkWell(
       key: ValueKey('tile-${n.id}'),
       onTap: () => _open(n),
@@ -344,7 +349,7 @@ class _NotesFolderPageState extends ConsumerState<NotesFolderPage> {
                     child: Text(s.pagesShort(n.pages), style: FType.small.copyWith(color: FPalette.white)),
                   ),
                 ),
-                if (n.mine && (!n.public || n.hidden))
+                if (n.mine && (public && !n.public || n.hidden))
                   PositionedDirectional(
                     start: 6,
                     top: 6,
@@ -359,7 +364,7 @@ class _NotesFolderPageState extends ConsumerState<NotesFolderPage> {
           ),
           if (title.isNotEmpty)
             Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: FType.label.copyWith(color: fc.text)),
-          Text(s.reactions(n.reactions), style: FType.small.copyWith(color: fc.textSoft)),
+          if (public) Text(s.reactions(n.reactions), style: FType.small.copyWith(color: fc.textSoft)),
         ],
       ),
     );
@@ -369,6 +374,7 @@ class _NotesFolderPageState extends ConsumerState<NotesFolderPage> {
     final fc = context.fc;
     final s = NotesStrings.of(context);
     final title = _title(n);
+    final public = ref.watch(notesPublicProvider);
     return ListTile(
       key: ValueKey('row-${n.id}'),
       contentPadding: EdgeInsets.zero,
@@ -382,8 +388,8 @@ class _NotesFolderPageState extends ConsumerState<NotesFolderPage> {
         overflow: TextOverflow.ellipsis,
         style: FType.bodyStrong.copyWith(color: fc.text),
       ),
-      subtitle: Text('${s.pagesShort(n.pages)} · ${s.reactions(n.reactions)}', style: FType.small.copyWith(color: fc.textSoft)),
-      trailing: n.mine && !n.public ? Icon(n.checking ? Icons.hourglass_top_rounded : Icons.lock_rounded, size: 18, color: fc.textSoft) : null,
+      subtitle: Text(public ? '${s.pagesShort(n.pages)} · ${s.reactions(n.reactions)}' : s.pagesShort(n.pages), style: FType.small.copyWith(color: fc.textSoft)),
+      trailing: public && n.mine && !n.public ? Icon(n.checking ? Icons.hourglass_top_rounded : Icons.lock_rounded, size: 18, color: fc.textSoft) : null,
       onTap: () => _open(n),
       onLongPress: n.mine ? () => _change(n) : null,
     );
@@ -392,12 +398,15 @@ class _NotesFolderPageState extends ConsumerState<NotesFolderPage> {
   Future<void> _change(Note n) => showNoteChange(context, ref, n);
 }
 
-/// Mine: public / private, delete.
+/// Mine: public / private (only while public notes are open), delete.
 Future<bool> showNoteChange(BuildContext context, WidgetRef ref, Note n) async {
   final s = NotesStrings.of(context);
   final fc = context.fc;
+  final public = ref.read(notesPublicProvider);
   final line = n.hidden
       ? s.hiddenLine
+      : !public
+      ? null
       : n.blocked
       ? s.blockedLine(n.pages > 1 ? n.badPage : null)
       : n.checking
@@ -415,7 +424,7 @@ Future<bool> showNoteChange(BuildContext context, WidgetRef ref, Note n) async {
               padding: const EdgeInsets.only(bottom: KSpace.sm),
               child: Text(line, style: FType.body.copyWith(color: fc.textSoft)),
             ),
-          if (!n.hidden && !n.blocked)
+          if (!n.hidden && !n.blocked && (public || open)) // closed: only back to private
             ListTile(
               key: const ValueKey('change-public'),
               leading: Icon(open ? Icons.lock_outline_rounded : Icons.public_rounded, color: fc.text),
@@ -493,6 +502,7 @@ class _NoteViewPageState extends ConsumerState<NoteViewPage> {
         final s = NotesStrings.of(context);
         final v = ref.watch(openNoteProvider(widget.id));
         final n = _shown ?? v.value;
+        final public = ref.watch(notesPublicProvider);
         return FhemtFrame(
           phone: true,
           child: Scaffold(
@@ -539,11 +549,12 @@ class _NoteViewPageState extends ConsumerState<NoteViewPage> {
                                   child: NotePhoto(photo: n.page(i + 1), pages: n.pages, fit: BoxFit.contain, label: noteTitle(context, n)),
                                 ),
                               ),
-                              PositionedDirectional(
-                                end: KSpace.xs,
-                                bottom: KSpace.md,
-                                child: ReactionColumn(note: n, onChanged: (r) => unawaited(_react(n, r))),
-                              ),
+                              if (public)
+                                PositionedDirectional(
+                                  end: KSpace.xs,
+                                  bottom: KSpace.md,
+                                  child: ReactionColumn(note: n, onChanged: (r) => unawaited(_react(n, r))),
+                                ),
                             ],
                           ),
                         ),
@@ -555,6 +566,8 @@ class _NoteViewPageState extends ConsumerState<NoteViewPage> {
                                 child: Text(
                                   n.hidden
                                       ? s.hiddenLine
+                                      : n.mine && !public
+                                      ? s.onlyMe
                                       : n.mine
                                       ? (n.checking ? s.inCheck : n.public ? s.public : s.private)
                                       : '${BuddyStrings.nick(n.nickname)} · ${s.unverified}',

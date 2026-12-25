@@ -56,7 +56,7 @@ import '../features/night_battle/nb_game_page.dart';
 import '../features/night_battle/nb_lobby_page.dart';
 import '../features/night_battle/nb_replay_page.dart';
 import '../features/night_battle/nb_report_page.dart';
-import '../data/social/notes.dart' show notesOnProvider;
+import '../data/social/notes.dart' show notesOnProvider, notesPublicProvider;
 import '../ui/fhemt/tokens.dart' show FSubject;
 import '../data/social/desk.dart' show deskOnProvider;
 import '../features/social/desk_camera_page.dart';
@@ -273,7 +273,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ])
         GoRoute(
           path: path,
-          redirect: (_, _) => ref.read(notesOnProvider) ? null : '/home',
+          // the page of another student only while public notes are open
+          redirect: (_, s) => ref.read(path == '/u/:name' || s.uri.queryParameters.containsKey('u') ? notesPublicProvider : notesOnProvider) ? null : '/home',
           builder: (_, state) => page(state),
         ),
       // Study Desk (switch social_desk; off = Home, like before)

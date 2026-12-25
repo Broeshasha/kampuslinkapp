@@ -33,6 +33,7 @@ class Phase2Flags {
     this.botPersonality = false,
     this.socialBuddy = false,
     this.socialNotes = false,
+    this.socialNotesPublic = false,
     this.socialDesk = false,
     this.socialFollow = false,
     this.showFollowerCount = false,
@@ -64,6 +65,7 @@ class Phase2Flags {
       botPersonality: onUnlessOff('p2_bot_personality'),
       socialBuddy: on('social_buddy'),
       socialNotes: on('social_notes'),
+      socialNotesPublic: on('social_notes_public'),
       socialDesk: on('social_desk'),
       socialFollow: on('social_follow'),
       showFollowerCount: on('show_follower_count'),
@@ -114,6 +116,10 @@ class Phase2Flags {
   /// Social (docs/claude/HANDOVER_SOCIAL.md): Study Buddy, Study Notes,
   /// Study Desk, Following. The server checks the same switches again.
   final bool socialBuddy, socialNotes, socialDesk, socialFollow;
+
+  /// Notes that others can see: Public, the feed, the Home shelf (SQL 210).
+  /// Off = every note is private and nothing on screen speaks about public.
+  final bool socialNotesPublic;
 
   /// The number of followers may be shown (never who they are).
   final bool showFollowerCount;
