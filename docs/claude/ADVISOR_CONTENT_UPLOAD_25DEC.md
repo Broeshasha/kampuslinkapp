@@ -1,5 +1,9 @@
 # Content upload: report for the advisor (25 Dec 2026)
 
+> **Update, 25 Dec evening.** Already answered: question 1 (ask the technology option once: SQL 213) and question 3 (CDN first, then 5 / 25 / 100 %: SQL 217).
+> The founder said yes to the shuffle: answers are re-ordered in the files and in the app (SQL 219). V2 for students starts with build 22,
+> because builds 18 to 21 cannot read V2 from the CDN. Still open: questions 2, 4, 5 and 6. GE 3021-3024: SQL 215, hidden.
+
 **Nothing was uploaded.** Real importer (`tools/import_v2.py`), dry run on all 19 finished modules today: **0 errors, "nothing was written"**.
 Live state below comes from our own import records. SQL 212 (read only) confirms it on production; it has not run yet.
 
