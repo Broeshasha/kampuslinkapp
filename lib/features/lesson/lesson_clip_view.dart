@@ -81,7 +81,19 @@ class ClipStage extends ChangeNotifier {
     if (!identical(_owner, o)) return;
     _drop();
     _owner = null;
-    notifyListeners();
+    // later: a clip can go while the page is being built or closed
+    scheduleMicrotask(() {
+      if (!_gone) notifyListeners();
+    });
+  }
+
+  bool _gone = false;
+
+  @override
+  void dispose() {
+    _gone = true;
+    _drop();
+    super.dispose();
   }
 
   /// The owner stopped playing: another visible clip may start.
