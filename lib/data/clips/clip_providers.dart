@@ -113,6 +113,9 @@ class LessonClips {
   static const refreshEvery = Duration(hours: 6);
   static const retryAfter = Duration(minutes: 30);
 
+  /// Nothing on the phone yet: every lesson opening may ask, once a minute.
+  static const retryMissing = Duration(minutes: 1);
+
   ClipPlacements? _memory;
   Future<bool>? _refreshing;
 
@@ -137,6 +140,7 @@ class LessonClips {
       return at != null && now >= at && now - at < d.inMilliseconds;
     }
 
+    if (_memory?.places.isEmpty ?? false) return !within(_tryKey, retryMissing);
     return !within(_okKey, refreshEvery) && !within(_tryKey, retryAfter);
   }
 

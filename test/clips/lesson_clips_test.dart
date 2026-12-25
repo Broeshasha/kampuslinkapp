@@ -164,6 +164,23 @@ void main() {
       expect(asked.length, 2);
     });
 
+    test('nothing on the phone: asked again a minute later, not 30', () async {
+      body = null;
+      await clips().saved();
+      final c = clips();
+      await c.saved();
+      await c.refresh();
+      await c.refresh();
+      expect(asked.length, 1);
+      now = now.add(const Duration(minutes: 2));
+      body = placements();
+      expect(await c.refresh(), isTrue);
+      expect((await c.saved()).places.length, 1);
+      now = now.add(const Duration(minutes: 2));
+      await c.refresh();
+      expect(asked.length, 2);
+    });
+
     test('a broken new file never replaces the good one', () async {
       await clips().refresh();
       for (final bad in [null, '<html>', '{"v":1}']) {

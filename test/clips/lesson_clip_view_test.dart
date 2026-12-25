@@ -1,4 +1,5 @@
 // Lesson clips (+22) on screen, with a fake player.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/core/auth/auth_controller.dart' show isSignedInProvider;
+import 'package:kampuslink/core/config/app_config.dart' show packageInfoProvider;
 import 'package:kampuslink/core/connectivity/connectivity.dart';
 import 'package:kampuslink/core/device/device_class.dart' show liteLookProvider;
 import 'package:kampuslink/core/l10n/locale_controller.dart' show sharedPrefsProvider;
@@ -335,7 +337,7 @@ void main() {
       return l;
     }
 
-    Future<AppDatabase> open(WidgetTester t, {required bool on, String? body, String? resume}) async {
+    Future<AppDatabase> open(WidgetTester t, {required bool on, String? body, String? resume, Future<String?> Function()? fetch}) async {
       t.view.physicalSize = const Size(320, 640);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
@@ -358,7 +360,9 @@ void main() {
             appDatabaseProvider.overrideWithValue(db),
             sharedPrefsProvider.overrideWithValue(prefs),
             isSignedInProvider.overrideWithValue(true),
-            connectivityProvider.overrideWith((ref) => Stream.value(false)),
+            connectivityProvider.overrideWith((ref) => Stream.value(fetch != null)),
+            clipPlacementsFetchProvider.overrideWithValue(fetch ?? () async => null),
+            packageInfoProvider.overrideWith((ref) async => null),
             lessonClipsOnProvider.overrideWithValue(on),
             clipFilesProvider.overrideWithValue(files),
             clipAutoDataProvider.overrideWithValue(() async => wifi),
@@ -405,6 +409,22 @@ void main() {
         await close(t, db);
       }
       expect(files.fetched, isEmpty);
+    });
+
+    testWidgets('switch just turned on, no file on the phone: the clip comes without reopening, nothing jumps', (t) async {
+      final file = Completer<String?>();
+      final db = await open(t, on: true, resume: 'b8', fetch: () => file.future);
+      expect(find.byType(LessonClipView), findsNothing);
+      final block = find.textContaining('Block 8', findRichText: true).first;
+      final before = t.getTopLeft(block).dy;
+      file.complete(body);
+      for (var i = 0; i < 6; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(LessonClipView, skipOffstage: false), findsOneWidget);
+      expect(t.getTopLeft(block).dy, closeTo(before, 1));
+      await close(t, db);
     });
 
     testWidgets('reopened at the same block with and without the clip', (t) async {

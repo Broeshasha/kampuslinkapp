@@ -158,7 +158,6 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
     final clips = mounted && ref.read(lessonClipsOnProvider) ? ref.read(lessonClipsProvider) : null;
     final placements = await clips?.saved() ?? ClipPlacements.none;
     if (!mounted) return;
-    unawaited(clips?.refresh()); // for the next lesson
     setState(() {
       _row = row;
       _i18n = i18n;
@@ -168,6 +167,7 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
       _resumeId = position?.blockId;
       _loading = false;
     });
+    if (clips != null) unawaited(_refreshClips(clips));
     if (row != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _recordResume(row));
       // Brain V1: a lesson view (nothing at all while the brain is off)
@@ -311,6 +311,17 @@ class _LessonReaderPageState extends ConsumerState<LessonReaderPage> {
         ],
       ],
     );
+  }
+
+  /// The placement file again when it is old. The phone had none (the switch
+  /// was just turned on): the clips come into THIS lesson, without opening it
+  /// again. Otherwise the new file is for the next lesson: nothing moves.
+  Future<void> _refreshClips(LessonClips clips) async {
+    final missing = _placements.places.isEmpty;
+    await clips.refresh();
+    if (!missing || !mounted) return;
+    final now = await clips.saved();
+    if (mounted && now.places.isNotEmpty) setState(() => _placements = now);
   }
 
   String _languageName(AppLocalizations l10n, String code) => switch (code) {
