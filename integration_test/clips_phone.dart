@@ -13,7 +13,7 @@ import 'dart:developer' as developer;
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' show FrameTiming;
+import 'dart:ui' as ui show Codec, FramePhase, FrameTiming, ImmutableBuffer, TargetImageSizeCallback;
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -45,13 +45,50 @@ const _host = 'http://10.0.2.2:8099';
 /// With clips minus without clips, same lesson, same scroll.
 const maxBuildP90DiffMs = 4.0;
 const maxRasterP90DiffMs = 16.0;
-const maxOver32DiffPoints = 10.0;
+
+/// The slow end, only frames drawn WHILE THE LIST MOVES (advisor, 25 Dec:
+/// "scrolling must stay smooth"). Without clips no frame is near 100 ms on
+/// this emulator; the freeze of the first version was 299-344 ms at p99.
+const maxRasterP99DiffMs = 50.0;
+const maxOver100DiffPoints = 0.5;
 
 /// Memory (total PSS after a garbage collection), in MB.
 const maxGrowth5to10Mb = 15.0;
 const maxGrowth1to10Mb = 40.0;
 
+/// One lesson with 20 clips (real chapters have up to 22), still open:
+/// scrolled through a second time, memory after a garbage collection.
+const maxGrowthSecondPassMb = 15.0;
+const maxGrowthAfterLongMb = 40.0;
+
 const cacheCapBytes = 4 * 1024 * 1024;
+
+// ----------------------------------------------------------------- trace
+int _now() => DateTime.now().microsecondsSinceEpoch;
+
+/// What the app did and when (the phone's clock, like the frames).
+final _steps = <({String what, int from, int to})>[];
+
+Future<T> _step<T>(String what, Future<T> Function() f) async {
+  final from = _now();
+  try {
+    return await f();
+  } finally {
+    _steps.add((what: what, from: from, to: _now()));
+  }
+}
+
+/// Sees every picture that is decoded (the posters).
+class _Binding extends WidgetsFlutterBinding {
+  @override
+  Future<ui.Codec> instantiateImageCodecWithSize(ui.ImmutableBuffer buffer, {ui.TargetImageSizeCallback? getTargetSize}) =>
+      _step('poster decode', () => super.instantiateImageCodecWithSize(buffer, getTargetSize: getTargetSize));
+}
+
+/// For the trace: how much of a player's work is really done.
+enum _Do { all, drawnNotPlayed, openedNotDrawn }
+
+var _do = _Do.all;
 
 // --------------------------------------------------------------- players
 /// The real player, counted from its creation until dispose has finished.
@@ -70,7 +107,9 @@ class _Counted extends VideoPlayerController {
   @override
   Future<void> initialize() async {
     try {
-      await super.initialize();
+      await _step('player open', super.initialize);
+      // not drawn and not played: the page draws only a ready player
+      if (_do == _Do.openedNotDrawn) value = value.copyWith(isInitialized: false);
     } catch (_) {
       failed++;
       rethrow;
@@ -78,9 +117,17 @@ class _Counted extends VideoPlayerController {
   }
 
   @override
+  Future<void> play() async {
+    if (_do == _Do.all) await _step('play', super.play);
+  }
+
+  @override
+  Future<void> pause() => _step('pause', super.pause);
+
+  @override
   Future<void> dispose() async {
     try {
-      await super.dispose();
+      await _step('player dispose', super.dispose);
     } finally {
       if (!_gone) all.remove(this);
       _gone = true;
@@ -164,8 +211,13 @@ void _turnClips(bool on) {
   _clipsNow = on;
   ProviderScope.containerOf(_nav.currentContext!, listen: false).read(_switch.notifier).set(on);
 }
+
 const _blocks = 36;
 const _after = [3, 16, 29];
+
+/// Lesson 11: a long chapter, a clip after every 5th block.
+const _long = 11, _longBlocks = 104;
+final _longAfter = [for (var i = 0; i < 20; i++) 3 + i * 5];
 
 Map<String, dynamic> _lesson(int id) => {
   'id': id,
@@ -184,7 +236,7 @@ Map<String, dynamic> _lesson(int id) => {
       'title': 'درس تجريبي $id',
       'summary': 'درس تجريبي',
       'blocks': [
-        for (var i = 0; i < _blocks; i++)
+        for (var i = 0; i < (id == 900000 + _long ? _longBlocks : _blocks); i++)
           switch (i % 6) {
             0 => {'id': 'b$i', 'type': 'heading', 'content': 'العنوان $i'},
             4 => {'id': 'b$i', 'type': 'equation', 'latex': r'n = \frac{m}{M} + \sqrt{x^2 + ' '$i' r'}'},
@@ -240,9 +292,9 @@ ScrollPosition? _position() {
 Future<ScrollPosition> _openLesson(int n) async {
   unawaited(_nav.currentState!.push(
     MaterialPageRoute<void>(builder: (_) => LessonReaderPage(moduleId: 3001, lessonId: 900000 + n))));
-  final want = _clipsNow ? 3 : 0;
+  final want = !_clipsNow ? 0 : (n == _long ? _longAfter.length : 3);
   // built to the end: the scroll length does not change any more
-  if (!await _until(() => (_position()?.maxScrollExtent ?? 0) > 1000 && _seen().length == want)) {
+  if (!await _until(() => (_position()?.maxScrollExtent ?? 0) > (n == _long ? 8000 : 1000) && _seen().length == want, seconds: 30)) {
     throw StateError('lesson $n did not open (${_seen().length} clips, ${_position()?.maxScrollExtent})');
   }
   await _sleep(1500);
@@ -278,9 +330,9 @@ Future<void> _partFirstLesson() async {
 }
 
 // ------------------------------------------------------------ the frames
-List<FrameTiming>? _timings;
+List<ui.FrameTiming>? _timings;
 
-Map<String, Object?> _stats(List<FrameTiming> all) {
+Map<String, Object?> _stats(List<ui.FrameTiming> all) {
   double ms(Duration d) => d.inMicroseconds / 1000;
   Map<String, double> of(List<double> v) {
     v.sort();
@@ -296,19 +348,19 @@ Map<String, Object?> _stats(List<FrameTiming> all) {
     'build': of([for (final t in all) ms(t.buildDuration)]),
     'raster': of([for (final t in all) ms(t.rasterDuration)]),
     'over16': share(16),
-    'over32': share(32),
+    'over100': share(100),
   };
 }
 
 /// Down and up twice at a reading-fast speed (700 px/s), never standing
 /// still: only then the frames with and without clips can be compared.
-Future<List<FrameTiming>> _scroll(int n, {required bool clips}) async {
+Future<List<ui.FrameTiming>> _scroll(int n, {required bool clips, int rounds = 2}) async {
   _turnClips(clips);
   await _sleep(300);
   final p = await _openLesson(n);
-  final got = _timings = <FrameTiming>[];
+  final got = _timings = <ui.FrameTiming>[];
   final one = Duration(milliseconds: (p.maxScrollExtent / 700 * 1000).round());
-  for (var i = 0; i < 2; i++) {
+  for (var i = 0; i < rounds; i++) {
     await p.animateTo(p.maxScrollExtent, duration: one, curve: Curves.linear);
     await p.animateTo(0, duration: one, curve: Curves.linear);
   }
@@ -318,10 +370,112 @@ Future<List<FrameTiming>> _scroll(int n, {required bool clips}) async {
   return got;
 }
 
+int _end(ui.FrameTiming t) => t.timestampInMicroseconds(ui.FramePhase.rasterFinishWallTime);
+int _begin(ui.FrameTiming t) => _end(t) - t.rasterDuration.inMicroseconds;
+
+/// How a student reads: to a clip, stop there until it plays, on to the next
+/// one; then the same way back. Only the frames while the list moves count
+/// (the list leaves a clip that is playing).
+Future<List<ui.FrameTiming>> _stopAndGo(ScrollPosition p, int stops, {bool back = true}) async {
+  final all = _timings = <ui.FrameTiming>[];
+  final moves = <(int, int)>[];
+  Future<void> to(double px) async {
+    final far = (px - p.pixels).abs();
+    if (far < 1) return;
+    final from = _now();
+    await p.animateTo(px, duration: Duration(milliseconds: (far / 700 * 1000).round()), curve: Curves.linear);
+    moves.add((from, _now()));
+  }
+
+  final view = MediaQuery.sizeOf(_nav.currentContext!);
+  final clips = _seen();
+  final at = [
+    for (var i = 0; i < stops; i++)
+      clips.length == stops
+          ? (p.pixels + clips[i].rect.center.dy - view.height / 2).clamp(0.0, p.maxScrollExtent)
+          : p.maxScrollExtent * (i + 0.5) / stops,
+  ];
+  for (final px in [...at, if (back) ...at.reversed.skip(1)]) {
+    await to(px);
+    if (_clipsNow) {
+      await _until(() => _Counted.playing == 1, seconds: 6);
+      await _sleep(600);
+    } else {
+      await _sleep(1500);
+    }
+  }
+  await to(back ? 0 : p.maxScrollExtent);
+  await _sleep(1200);
+  _timings = null;
+  return [
+    for (final t in all)
+      if (moves.any((m) => _end(t) >= m.$1 && _begin(t) <= m.$2)) t,
+  ];
+}
+
+double _diff(Map<String, Object?> on, Map<String, Object?> off, String part, String q) =>
+    ((on[part]! as Map)[q] as double) - ((off[part]! as Map)[q] as double);
+
+void _checkSmooth(String name, Map<String, Object?> off, Map<String, Object?> on) {
+  final p99 = _diff(on, off, 'raster', 'p99');
+  _check('$name: raster time p99 while moving, with minus without', p99 <= maxRasterP99DiffMs, '${p99.toStringAsFixed(2)} ms',
+      '<= $maxRasterP99DiffMs ms');
+  final over = (on['over100']! as double) - (off['over100']! as double);
+  _check('$name: frames over 100 ms while moving, with minus without', over <= maxOver100DiffPoints,
+      '${over.toStringAsFixed(2)} points', '<= $maxOver100DiffPoints points');
+}
+
+/// What each part of a clip costs, one more part at a time, and what was
+/// going on during the slow frames.
+Future<void> _partTrace() async {
+  await _scroll(1, clips: true); // first downloads, shaders, first codec
+  final out = <String, Object?>{};
+  final slow = <Map<String, Object?>>[];
+  for (final (name, wifi, what) in [
+    ('no clips', true, _Do.all),
+    ('posters only', false, _Do.all),
+    ('+ player opened, not drawn', true, _Do.openedNotDrawn),
+    ('+ first picture drawn, not played', true, _Do.drawnNotPlayed),
+    ('+ played (as in the app)', true, _Do.all),
+  ]) {
+    _wifi.value = wifi;
+    _do = what;
+    if (!wifi) await _files.clear(); // a saved clip plays on any network
+    _steps.clear();
+    final before = _Counted.created;
+    final frames = await _scroll(1, clips: name != 'no clips');
+    if (!wifi) {
+      _wifi.value = true;
+      await _scroll(1, clips: true, rounds: 1); // saved again
+    }
+    out[name] = {..._stats(frames), 'players': _Counted.created - before, 'steps_ms': {
+      for (final w in {for (final s in _steps) s.what})
+        w: [for (final s in _steps) if (s.what == w) ((s.to - s.from) / 1000).round()].take(12).toList(),
+    }};
+    for (final t in [...frames]..sort((a, b) => b.rasterDuration.compareTo(a.rasterDuration))) {
+      if (t.rasterDuration.inMilliseconds < 120 || slow.where((x) => x['run'] == name).length >= 8) break;
+      final a = _begin(t), b = _end(t);
+      slow.add({
+        'run': name,
+        'raster_ms': t.rasterDuration.inMilliseconds,
+        'from_us': a,
+        'to_us': b,
+        // milliseconds from the start of this frame's drawing
+        'steps': [
+          for (final s in _steps)
+            if (s.to >= a - 150000 && s.from <= b) '${s.what} ${((s.from - a) / 1000).round()}..${((s.to - a) / 1000).round()}',
+        ],
+      });
+    }
+  }
+  _do = _Do.all;
+  _wifi.value = true;
+  _report['trace'] = {'runs': out, 'slow': slow};
+}
+
 Future<void> _partFrames() async {
-  await _scroll(1, clips: true); // warm-up, thrown away: shaders, first downloads, first codec
-  final off = <FrameTiming>[], on = <FrameTiming>[];
-  final before = _Counted.created;
+  await _scroll(1, clips: true, rounds: 1); // warm-up, thrown away
+  final off = <ui.FrameTiming>[], on = <ui.FrameTiming>[];
   // off on on off: a phone that gets slower or faster with time does not
   // help one side
   off.addAll(await _scroll(1, clips: false));
@@ -329,16 +483,60 @@ Future<void> _partFrames() async {
   on.addAll(await _scroll(1, clips: true));
   off.addAll(await _scroll(1, clips: false));
   final a = _stats(off), b = _stats(on);
-  _report['frames'] = {'without': a, 'with': b, 'players_opened': _Counted.created - before};
-  double d(String part, String q) => ((b[part]! as Map)[q] as double) - ((a[part]! as Map)[q] as double);
-  _check('clips really played while scrolling', _Counted.created - before >= 6, _Counted.created - before, '>= 6 players opened');
-  _check('build time p90, with minus without', d('build', 'p90') <= maxBuildP90DiffMs, '${d('build', 'p90').toStringAsFixed(2)} ms',
-      '<= $maxBuildP90DiffMs ms');
-  _check('raster time p90, with minus without', d('raster', 'p90') <= maxRasterP90DiffMs,
-      '${d('raster', 'p90').toStringAsFixed(2)} ms', '<= $maxRasterP90DiffMs ms');
-  final over = (b['over32']! as double) - (a['over32']! as double);
-  _check('frames over 32 ms, with minus without', over <= maxOver32DiffPoints, '${over.toStringAsFixed(2)} points',
-      '<= $maxOver32DiffPoints points');
+  _report['frames'] = {'without': a, 'with': b};
+  final build = _diff(b, a, 'build', 'p90'), raster = _diff(b, a, 'raster', 'p90');
+  _check('build time p90, with minus without', build <= maxBuildP90DiffMs, '${build.toStringAsFixed(2)} ms', '<= $maxBuildP90DiffMs ms');
+  _check('raster time p90, with minus without', raster <= maxRasterP90DiffMs, '${raster.toStringAsFixed(2)} ms',
+      '<= $maxRasterP90DiffMs ms');
+  _checkSmooth('never stopping', a, b);
+}
+
+Future<void> _partStopAndGo() async {
+  final off = <ui.FrameTiming>[], on = <ui.FrameTiming>[];
+  final before = _Counted.created;
+  for (final clips in [false, true, true, false]) {
+    _turnClips(clips);
+    await _sleep(300);
+    (clips ? on : off).addAll(await _stopAndGo(await _openLesson(1), 3));
+    await _closeLesson();
+  }
+  final opened = _Counted.created - before;
+  final a = _stats(off), b = _stats(on);
+  _report['stop_and_go'] = {'without': a, 'with': b, 'players_opened': opened};
+  _check('stopping at each clip: they really played', opened >= 10, opened, '>= 10 players opened (2 x 5 stops)');
+  _checkSmooth('stopping at each clip', a, b);
+}
+
+/// 20 clips in one lesson: smooth, and the memory stays flat on the second
+/// way through.
+Future<void> _partLong() async {
+  _turnClips(false);
+  await _sleep(300);
+  final off = await _stopAndGo(await _openLesson(_long), _longAfter.length, back: false);
+  await _closeLesson();
+  final idle = await _memory('before the lesson');
+  final before = _Counted.created;
+  _turnClips(true);
+  await _sleep(300);
+  final p = await _openLesson(_long);
+  final on = await _stopAndGo(p, _longAfter.length, back: false);
+  final opened = _Counted.created - before;
+  final first = await _memory('at the end, lesson open');
+  p.jumpTo(0);
+  await _sleep(1500);
+  on.addAll(await _stopAndGo(p, _longAfter.length, back: false));
+  final second = await _memory('at the end, second time');
+  await _closeLesson();
+  final left = await _memory('after leaving');
+  final a = _stats(off), b = _stats(on);
+  _report['long'] = {'without': a, 'with': b, 'players_opened_first_time': opened, 'memory': [idle, first, second, left]};
+  double mb(Map<String, dynamic> m) => (m['after_gc_mb'] as num).toDouble();
+  _check('20 clips: all played', opened >= 20, opened, '>= 20 players opened');
+  _checkSmooth('20 clips', a, b);
+  _check('20 clips: memory, second time through (after GC)', mb(second) - mb(first) <= maxGrowthSecondPassMb,
+      '${(mb(second) - mb(first)).toStringAsFixed(1)} MB', '<= $maxGrowthSecondPassMb MB');
+  _check('20 clips: memory after leaving (after GC)', mb(left) - mb(idle) <= maxGrowthAfterLongMb,
+      '${(mb(left) - mb(idle)).toStringAsFixed(1)} MB', '<= $maxGrowthAfterLongMb MB');
 }
 
 // ----------------------------------------------------------- the players
@@ -506,7 +704,10 @@ Future<void> _run() async {
   };
   for (final (name, part) in [
     ('first lesson', _partFirstLesson),
+    ('trace', _partTrace),
     ('frames', _partFrames),
+    ('stop and go', _partStopAndGo),
+    ('20 clips', _partLong),
     ('players', _partPlayers),
     ('memory', _partMemory),
     ('mobile data', _partMobileData),
@@ -530,7 +731,7 @@ Future<void> _run() async {
 }
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  _Binding();
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   FlutterError.onError = (d) {
     _errors.add('${d.exception}'.split('\n').first);
@@ -545,7 +746,7 @@ Future<void> main() async {
     final clips = jsonDecode(utf8.decode(await _get('clips.json'))) as Map<String, dynamic>;
     final ids = clips.keys.toList();
     if (ids.length != 30) throw StateError('30 sample clips expected, got ${ids.length}');
-    for (var n = 1; n <= 10; n++) {
+    for (var n = 1; n <= _long; n++) {
       await BundleImporter(db).importLesson(-3001, _lesson(900000 + n));
     }
     _placementFile = jsonEncode({
@@ -562,6 +763,14 @@ Future<void> main() async {
               'after': 'b${_after[i]}',
               'in': ['v2'],
             },
+        for (var i = 0; i < _longAfter.length; i++)
+          {
+            'clip': ids[i],
+            'module': 3001,
+            'chapter': 'chapter_$_long',
+            'after': 'b${_longAfter[i]}',
+            'in': ['v2'],
+          },
       ],
     });
     runApp(ProviderScope(

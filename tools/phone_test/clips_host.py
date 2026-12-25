@@ -169,18 +169,20 @@ def run(folder, apk):
     server = ThreadingHTTPServer(("0.0.0.0", 8099), H)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     adb("install", "-r", str(apk), check=True, timeout=300)
+    adb("logcat", "-G", "16M")
     adb("logcat", "-c")
     adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", check=True)
-    end = time.time() + 35 * 60
+    end = time.time() + 55 * 60
     lost = 0
     while not done.wait(10) and time.time() < end:
         lost = 0 if adb("shell", "pidof", PKG) else lost + 1
         if lost >= 3:
             print("the test app is gone", flush=True)
             break
-    log = adb("logcat", "-d", timeout=120)
+    log = adb("logcat", "-d", "-v", "epoch", timeout=120)
     Path("clips_logcat.txt").write_text(log, encoding="utf-8")
     text, ok = summary(result, (folder / "source.txt").read_text(encoding="utf-8"))
+    text += trace(result.get("report", {}).get("trace"), log)
     if not done.is_set():
         ok = False
         text += "\n**The test app did not finish** (crash or time-out). Last lines:\n```\n" + \
@@ -193,25 +195,51 @@ def run(folder, apk):
     return ok
 
 
+def trace(t, log):
+    """The slow frames, with what the app and Android's own video parts did at that moment."""
+    if not t:
+        return ""
+    o = ["", "## Where the time goes (one lesson, never stopping, one more part of a clip at a time)", "",
+         "| | frames | raster avg / p90 / p99 / max | over 100 ms | players |", "|---|---|---|---|---|"]
+    for k, s in t["runs"].items():
+        o.append(f"| {k} | {s['frames']} | {' / '.join(str(s['raster'][q]) for q in ('avg', 'p90', 'p99', 'max'))} | {s['over100']} % | {s['players']} |")
+    o += [""] + [f"- {k}: `{json.dumps(s['steps_ms'])}`" for k, s in t["runs"].items() if s["steps_ms"]]
+    lines = []
+    for l in log.splitlines():
+        m = re.match(r"\s*(\d+\.\d+)\s+\d+\s+\d+ \w (.*)", l)
+        if m and re.search(r"ExoPlayer|MediaCodec|CCodec|Codec2|SurfaceUtils|BufferQueue|ImageReader|OMX|SoftVideo", m[2]):
+            lines.append((float(m[1]) * 1e6, m[2]))
+    o += ["", "Slowest frames (ms from the start of the frame's drawing):", "```"]
+    for f in t["slow"]:
+        a, b = f["from_us"], f["to_us"]
+        o.append(f"[{f['run']}] raster {f['raster_ms']} ms: " + ("; ".join(f["steps"]) or "no step of the app"))
+        o += [f"    {round((at - a) / 1000):>5}  {x[:130]}" for at, x in lines if a - 60000 <= at <= b][:14]
+    return "\n".join(o + ["```"]) + "\n"
+
+
 def summary(result, source):
     r, checks = result.get("report", {}), result.get("checks", [])
     ok = bool(checks) and all(c["ok"] for c in checks)
     o = ["# Lesson clips on a 2 GB phone (emulator)", "", f"Clips used: {source}", "", f"Phone: `{json.dumps(r.get('phone'))}`, "
          f"seen as low-end by the app: {r.get('low_end_detected')}", "", "| Check | Result | Measured | Limit (set before the run) |", "|---|---|---|---|"]
     o += [f"| {c['name']} | {'pass' if c['ok'] else '**FAIL**'} | {c['got'].replace('|', '/')} | {c['limit']} |" for c in checks]
-    f = r.get("frames")
-    if f:
-        o += ["", "## Scrolling one lesson with 3 clips (ms per frame)", "",
-              "| | frames | build avg / p90 / p99 | raster avg / p90 / p99 | over 16 ms | over 32 ms |", "|---|---|---|---|---|---|"]
+    for key, title in (("frames", "One lesson with 3 clips, never stopping"), ("stop_and_go", "3 clips, stopping at each"), ("long", "20 clips, stopping at each")):
+        f = r.get(key)
+        if not f:
+            continue
+        o += ["", f"## {title} (ms per frame, only while the list moves)", "",
+              "| | frames | build avg / p90 / p99 / max | raster avg / p90 / p99 / max | over 100 ms |", "|---|---|---|---|---|"]
         for k in ("without", "with"):
             s = f[k]
-            t = [" / ".join(str(s[p][q]) for q in ("avg", "p90", "p99")) for p in ("build", "raster")]
-            o.append(f"| {k} clips | {s['frames']} | {t[0]} | {t[1]} | {s['over16']} % | {s['over32']} % |")
+            t = [" / ".join(str(s[p][q]) for q in ("avg", "p90", "p99", "max")) for p in ("build", "raster")]
+            o.append(f"| {k} clips | {s['frames']} | {t[0]} | {t[1]} | {s['over100']} % |")
+    if r.get("frames"):
         o += ["", "The emulator draws with the processor (no real graphics chip): only the difference counts."]
     m = r.get("memory")
     if m:
         o += ["", "## Memory (dumpsys meminfo, total PSS in MB)", "", "| | as is | after GC | native | graphics | Java | pictures cached | players |", "|---|---|---|---|---|---|---|---|"]
         rows = [("", m["before"])] + [("with clips, ", x) for x in m["with"]] + [("then without clips, ", x) for x in m["then_without"]]
+        rows += [("20 clips, ", x) for x in r.get("long", {}).get("memory", [])]
         for k, x in rows:
             g = x["after_gc"]
             o.append(f"| {k}{x['label']} | {x['pss_mb']} | **{x['after_gc_mb']}** | {g.get('Native Heap')} | {g.get('Graphics')} | {g.get('Java Heap')} "
