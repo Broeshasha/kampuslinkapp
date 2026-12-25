@@ -10,8 +10,15 @@ Pause 360 Total Security first. Close other heavy programs. One line at a time i
 cd C:\kampuslink-social
 ```
 ```powershell
-Copy-Item C:\kampuslink\android\key.properties, C:\kampuslink\android\app\google-services.json -Destination $env:TEMP; Move-Item $env:TEMP\key.properties android\key.properties -Force; Move-Item $env:TEMP\google-services.json android\app\google-services.json -Force
+Copy-Item C:\kampuslink\.env .env -Force
 ```
+```powershell
+Copy-Item C:\kampuslink\android\key.properties android\key.properties -Force
+```
+```powershell
+Copy-Item C:\kampuslink\android\app\google-services.json android\app\google-services.json -Force
+```
+These 3 files are never in git. The `.env` already in this folder is a test copy: a build with it cannot reach our server.
 ```powershell
 Select-String "^version" pubspec.yaml
 ```
@@ -43,7 +50,7 @@ Then write "built". Claude checks the signature (must be AF:0A:47...59:86), the 
 ```
 
 ## 3. Phone test, before production
-Claude opens the switches for YOUR account only where that is possible. Clips have one switch for everyone: only build 22 knows it, so today only testers see them.
+Claude gives you one small SQL that opens clips, Buddy, notes and the rating for YOUR test accounts only.
 
 | # | Do this | Good result |
 |---|---|---|
