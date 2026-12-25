@@ -4,6 +4,10 @@ Updated: 25 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEE
 ## Production now
 - 25 Dec 09:00 FOUNDER ORDER: +22 = Buddy + PRIVATE notes ON; public notes, following, desk PARKED (OFF). SQL 204, 205, 208, 209 RAN + passed.
   Social session does it: SQL 210/211, app switch social_notes_public, legal PR 8 trimmed. 206/207 text confirmed unchanged (founder may run them).
+  DONE 25 Dec (6086107, PR 15 draft): app switch social_notes_public OFF; SQL 210/211 written, NOT run (ADVISOR_SOCIAL_4_PRIVATE_NOTES_210_211.md).
+  Legal: site PR 8 = Buddy + private notes only; site PR 10 = the full text for later. Both drafts.
+  Before +22 opens: advisor OK + run 210, 211 -> deploy kl-media (founder types the secret) + media.kampus-link.com -> build +22 -> phone test ->
+  written OK for social_file_delete -> legal PR 8 live + Data safety -> SOCIAL_SWITCH_ON.sql (advisor reviews it). After 210 never run 205 / 209 again.
 - 25 Dec: CONTENT: 19 modules dry-run 0 errors. TM technology 3016-3019 finished, never uploaded; 15 V2 modules = testers only (percent 0).
   Report ADVISOR_CONTENT_UPLOAD_25DEC.md, NO upload before the advisor's OK. BRAIN_HEALTH_25DEC.md. Both wait for SQL 212 (read only, tested).
   Found: Brain session, placement, Challenge, video question do not shuffle options (fix for +22); nightly job starts 6 h 30 late (GitHub).
