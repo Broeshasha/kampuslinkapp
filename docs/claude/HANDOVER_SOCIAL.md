@@ -133,7 +133,7 @@ Steps 3 and 4 are done by the lead session; the founder only types the secret.
 
 DONE 25 Dec 21:35 (first deploy, so no version before it): kl-media `6cc3c784-1b77-4a8d-a4c1-da914146c34d`, from this branch. Bucket checked before: r2.dev off, no domain,
 only the default multipart rule. Rollback later = an exact ID only. OPEN: the secret (founder), then `/health`.
-`media.kampus-link.com` ALREADY has a DNS record that we did not make (error 1014 = it points at an address Cloudflare refuses). Not touched: the founder decides.
+`media.kampus-link.com` ALREADY has a DNS record that we did not make (error 1014 = it points at an address Cloudflare refuses). Founder OK to replace it (25 Dec, 22:10). wrangler.toml has the custom domain; a deploy without a keyboard gets 409, so the founder runs the deploy in his window and answers y. The first secret he typed was EMPTY (`key:false`).
 kl-push live since 25 Dec: `8d87db0a-f273-4db4-95cc-d0dc4b1fdc2a`.
 
 **Step 5.** (gone: the Android 7 question does not matter any more)
