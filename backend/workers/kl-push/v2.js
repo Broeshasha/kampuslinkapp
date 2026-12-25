@@ -275,6 +275,19 @@ export async function planStep(env, rpc, box, conf, day, sinceIso, after = null,
   return { planned, rows, skips, next_after: cursor };
 }
 
+/** SQL 233 stream_open_due: rows are already 'queued' there; same builder, Outbox and log as an announcement. */
+export async function streamOpenStep(env, rpc, box, conf, nowMs) {
+  if (!box) throw new Error('no OUTBOX binding'); // before the RPC: it marks the students as told
+  const list = (await rpc(env, 'stream_open_due', { p_now: new Date(nowMs).toISOString() }))?.sends || [];
+  if (!list.length) return { due: 0 };
+  const built = list.map((s) => buildSend(s, nowMs, conf.cfg));
+  const results = built.filter((b) => b.result).map((b) => b.result);
+  const hand = built.filter((b) => b.send).map((b) => b.send);
+  if (results.length) await rpc(env, 'notif_report', reportArgs(results, []));
+  if (hand.length) await box.enqueue(hand, { paused: conf.paused, budget: conf.cfg.budget || 2, planned: {} });
+  return { due: list.length, handed: hand.length };
+}
+
 /**
  * One v2 run (cron every 5 min, mode shadow|on). deps: {rpc, fetch, nowMs}. Never throws: each step is separate,
  * an error is counted (daily check) and logged.
@@ -351,6 +364,8 @@ export async function v2Tick(env, conf, deps) {
     return { due: list.length, handed: hand.length, reported: results.length };
   });
 
+  // a bac stream opened: one push to the students who asked to be told (SQL 233; quiet while 233 is not installed)
+  if (conf.mode === 'on' && !isPaused(conf.paused, 'broadcast')) await step('stream_open', () => streamOpenStep(env, rpc, box, conf, nowMs));
   // social alerts (SQL 202): opt-in, outside the budget; SQL answers nothing while the social switches are off
   if (conf.mode === 'on') await step('social', () => socialStep(env, rpc, box, conf, nowMs, reportArgs));
   // photos hidden after 3 reports (SQL 204): a private line to the founder, every 15 min, whatever the mode
