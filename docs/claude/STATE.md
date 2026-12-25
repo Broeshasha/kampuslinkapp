@@ -2,6 +2,10 @@
 Updated: 25 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- 25 Dec 03:50: SOCIAL CODE COMPLETE for +22 (563898e, PR 15 draft). Photo check on the server (kl-media, not deployed): about 1,370 photos/day free.
+  Two photo packages gone from the app. Full suite on 03798fe: 1,586 pass, 1 old onboarding fail (test fixed after). SQL 204-209 NOT run: advisor files
+  part 2 (Notes, question 10 = what to do with nude photos) then part 3 (Desk). Legal site PR 8 = EN/FR/AR done, draft, waits for the 2 deletion OKs + Arabic reader.
+  After SQL: deploy kl-media, media.kampus-link.com. No Android build or phone test of social yet. Details: HANDOVER_SOCIAL.md in C:\kampuslink-social.
 - 25 Dec 02:00: SQL 200-203 RAN (ALL 20 + ALL 14 PASSED). **Social kl-push DEPLOYED** (5127f58): live
   22fa6efc-eeb7-41c4-b793-326a57dc0c23, before d9b62ef2-48e7-427b-bced-5886de8f2080 (rollback only to that exact ID, from
   C:\kampuslink-social\backend\workers\kl-push). All social switches OFF. App PR 14 + site PR 9 MERGED (founder OK).
