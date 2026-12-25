@@ -11,6 +11,7 @@ Updated: 25 Dec 2026 evening. Branch: feat/phase2-design (local commits not push
   - Texts of 225 for V1 3004 3005 3006 3007 3008 3014: DONE and published.
   - +22: RELEASE_1.4.2_22.md (build steps, phone test). GREEN: Flutter tests on 306a843; clips on a 2 GB emulator on 4855d42 (all checks pass: +13 MB after 10 lessons,
     1 player, p90 raster +6 ms, 0 video bytes on mobile data; 306a843 changed clip loading after that run). kl-media DEPLOYED 6cc3c784-1b77-4a8d-a4c1-da914146c34d (first ever),
+    CAUTION: slowest 1 % of frames 299 ms with clips / 63 without = a short freeze when a clip starts; agent fixes it (start only when scrolling stopped) BEFORE the build.
     bucket private. OPEN: founder types the secret; media.kampus-link.com has an old DNS record we did not make (error 1014), wait for his OK before replacing it.
     The .env in C:/kampuslink-social is a TEST copy: copy the real one before a build. Version still 1.4.1+21 in pubspec.
 - **25 Dec 21:30, order of 20:40 (advisor + founder):**
