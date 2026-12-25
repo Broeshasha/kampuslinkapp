@@ -54,7 +54,7 @@ begin
   if m is not null then
     select version into v0 from public.module_content_versions where module_id = m;
     r := public.content_fix_blocks(jsonb_build_object('module_id', m, 'items', jsonb_build_array(jsonb_build_object('ref', rf, 'path', '["statement","ar"]'::jsonb, 'before', t, 'after', t || '.'))));
-    if (select statement ->> 'ar' from public.learn_practice where module_id = m and ref = rf) <> t || '.' or (select version from public.module_content_versions where module_id = m) <> v0 + 1 then raise exception 'BLOCK FIX TEST T6 FAILED: %', r; end if;
+    if (select statement ->> 'ar' from public.learn_practice where module_id = m and ref = rf) <> t || '.' or (select version from public.module_content_versions where module_id = m) is distinct from v0 + 1 then raise exception 'BLOCK FIX TEST T6 FAILED: %', r; end if;
   end if;
   v_ok := v_ok + 1;
   -- V2: a lesson and a practice problem in one call, the revision goes up once

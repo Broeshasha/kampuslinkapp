@@ -7,7 +7,7 @@
 --     questions: prompt, explanation or ONE answer option (its text only; the order and the right answer never change).
 --     cards:  front or back of one card, one language.      items: one text inside a practice problem or an exam paper (V1 table or V2 item).
 --   The live text must be EXACTLY the old one we send, else STOP. Every old text is kept in content_v2_log. A second run changes nothing.
---   Phones: V1 = the module's version goes up (lessons and cards by their trigger; practice has none, so this function does it). V2 = rev + 1 once.
+--   Phones: V1 = the module's version goes up (by the triggers of the tables; if no trigger did it for a practice problem, this function does it). V2 = rev + 1 once.
 -- Safe to run twice. Test: 232_TEST_LESSON_BLOCK_FIX.sql. Rollback: 231_ROLLBACK_LESSON_BLOCK_FIX.sql.
 -- Expected result: rights_ok = true | ready = true
 begin;
@@ -20,9 +20,10 @@ create or replace function public.content_fix_blocks(p jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $f$
 declare
   v_mod bigint := (p ->> 'module_id')::bigint; v_v2 boolean := coalesce((p ->> 'v2')::boolean, false);
-  g record; j jsonb; v_id bigint; v_blocks jsonb; v_body jsonb; v_now text; v_path text[]; i int; n int; n_done int := 0; n_same int := 0; v_items int := 0; v_col text;
+  g record; j jsonb; v_id bigint; v_blocks jsonb; v_body jsonb; v_now text; v_path text[]; i int; n int; n_done int := 0; n_same int := 0; v_items int := 0; v_col text; v_ver int;
 begin
   if v_mod is null or not exists (select 1 from public.study_modules where id = v_mod) then raise exception 'module_not_found'; end if;
+  select version into v_ver from public.module_content_versions where module_id = v_mod;
   for g in select k.kind, e.value from unnest(array['blocks', 'questions', 'cards', 'items']) with ordinality k(kind, o)
             cross join lateral jsonb_array_elements(coalesce(p -> k.kind, '[]'::jsonb)) with ordinality e(value, o2) order by k.o, e.o2 loop
     j := g.value; v_now := null; v_id := null;
@@ -82,7 +83,8 @@ begin
     n_done := n_done + 1;
   end loop;
   if v_v2 and n_done > 0 then update public.content_v2_releases set rev = rev + 1, updated_at = now() where module_id = v_mod; end if;
-  if v_items > 0 then update public.module_content_versions set version = version + 1, updated_at = now() where module_id = v_mod; end if;
+  -- practice: production has its own trigger (trg_bump_sets_version); only if nothing raised the version, do it here
+  if v_items > 0 then update public.module_content_versions set version = version + 1, updated_at = now() where module_id = v_mod and version is not distinct from v_ver; end if;
   return jsonb_build_object('module_id', v_mod, 'v2', v_v2, 'fixed', n_done, 'already', n_same);
 end $f$;
 revoke all on function public.content_fix_blocks(jsonb) from public, anon, authenticated;

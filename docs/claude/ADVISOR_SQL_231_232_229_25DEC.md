@@ -1,3 +1,5 @@
+> 231 and 232 in this file are OLD. Use ADVISOR_SQL_231_232_CORRECTED.md. 229/230 here are still right.
+
 # SQL 231/232 + 229 fixed (25 Dec 2026, evening) - for the advisor
 
 Order for the founder, after your OK: **231, then 232.** 229/230 stay for the day build 22 is on Play.
