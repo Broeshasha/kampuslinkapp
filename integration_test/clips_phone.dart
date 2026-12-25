@@ -28,7 +28,7 @@ import 'package:kampuslink/core/device/device_net.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/bundle/bundle_importer.dart';
-import 'package:kampuslink/data/clips/clip_files_io.dart';
+import 'package:kampuslink/data/clips/clip_files.dart';
 import 'package:kampuslink/data/clips/clip_providers.dart';
 import 'package:kampuslink/data/db/app_database.dart';
 import 'package:kampuslink/data/providers.dart' show appDatabaseProvider;
