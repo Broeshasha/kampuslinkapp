@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import '../video/video_settings.dart' show ClearVideoCacheTile;
 import 'clear_pictures_tile.dart';
 import '../../data/notif_v2/notif_admin.dart' show isNotifAdminProvider;
@@ -53,6 +55,8 @@ import 'account_actions.dart';
 import 'guest_save.dart';
 import 'language_picker.dart';
 import 'semester_sheet.dart';
+import '../modules/tech_option_sheet.dart';
+import '../../data/profile/tech_option.dart';
 import 'share_app.dart';
 import '../../ui/responsive.dart';
 import 'offline_prep_sheet.dart';
@@ -1541,7 +1545,7 @@ class _BacStudiesTile extends ConsumerWidget {
     final stats = ref.watch(serverStatsProvider).value;
     final stream = '${stats?['speciality_name'] ?? ''}';
     final year = '${stats?['academic_year'] ?? ''}';
-    return _Row(
+    final studies = _Row(
       icon: Icons.school_outlined,
       iconColour: fc.brandText,
       title: l10n.myStudiesTitle,
@@ -1550,6 +1554,22 @@ class _BacStudiesTile extends ConsumerWidget {
         stream,
         year,
       ].where((v) => v.isNotEmpty).join(' · '),
+    );
+    // TM: the technology option, changeable here
+    final tech = ref.watch(techOptionProvider);
+    if (!tech.known) return studies;
+    return Column(
+      children: [
+        studies,
+        _Row(
+          key: const ValueKey('tech-option-profile'),
+          icon: Icons.tune_rounded,
+          iconColour: fc.brandText,
+          title: l10n.techOptionLabel,
+          subtitle: tech.option == null ? l10n.techOptionTitle : techOptionName(l10n, tech.option!),
+          onTap: () => unawaited(showTechOptionSheet(context)),
+        ),
+      ],
     );
   }
 }
