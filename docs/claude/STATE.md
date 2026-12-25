@@ -5,7 +5,9 @@ Updated: 25 Dec 2026 evening. Branch: feat/phase2-design (local commits not push
 - **25 Dec 21:20, order of 21:05:**
   - 231 (corrected) + 232 (8/8), 233 + 234 (9/9) RAN. kl-push DEPLOYED: live 8d87db0a-f273-4db4-95cc-d0dc4b1fdc2a, before 6bf16b05-fad5-4b20-9226-f56c82be634a
     (rollback ONLY to that ID; 22fa6efc is older and has no cost line). stream_open_due answers, 5 waits (GE LP LE), 0 sends while closed.
-  - LESSON FIXES: V2 all 49 texts LIVE. V1 (55 texts, practice included) runs: content _cdn_out/_fix/run_v1.sh, each subject must say "published". Then check version = cdn_version.
+  - LESSON FIXES DONE: V2 49 + V1 55 texts live, published, every new text found in the phone files; version = cdn_version everywhere (3009 has no V1 files).
+    LEFT: M SVT ozone lesson (sec_6_2_002): the lesson SUMMARY (ar, en) still has the old sentence (90 %, 20-50 km); content_fix_blocks has no "summary" field,
+    add it in the next content SQL.
   - Texts of 225 for V1 3004 3005 3006 3007 3008 3014: DONE and published.
   - +22: RELEASE_1.4.2_22.md (build steps, phone test). GREEN: Flutter tests on 306a843; clips on a 2 GB emulator on 4855d42 (all checks pass: +13 MB after 10 lessons,
     1 player, p90 raster +6 ms, 0 video bytes on mobile data; 306a843 changed clip loading after that run). kl-media DEPLOYED 6cc3c784-1b77-4a8d-a4c1-da914146c34d (first ever),
