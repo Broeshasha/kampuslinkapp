@@ -17,7 +17,6 @@ import 'package:kampuslink/data/profile/study_level.dart';
 import 'package:kampuslink/data/providers.dart';
 import 'package:kampuslink/data/remote/kampus_api.dart';
 import 'package:kampuslink/features/onboarding/fhemt_onboarding.dart';
-import 'package:kampuslink/features/onboarding/onboarding_status.dart';
 import 'package:kampuslink/features/onboarding/stream_sheets.dart';
 import 'package:kampuslink/l10n/app_localizations.dart';
 import 'package:kampuslink/ui/fhemt/core/core_loop.dart';
