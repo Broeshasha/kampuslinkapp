@@ -52,3 +52,6 @@ V2 also needs the release flag `--dart-define=FHEMT_CONTENT_V2_RELEASE=true` at 
 - No real placements.json, clip, V2 manifest or new server function was used, only fakes in tests.
 - V1 lessons: the phone does not know the question names (`q_001`), so q_total / q_right count for V2 lessons only.
 - The first lesson opened right after the switch goes on can still have no clip (the file is read in the background).
+- The manifest's `extra` part (V2 exams without a chapter) is not read: no screen in the app shows it today either.
+
+Pictures (sample data): `flutter test test_screens/build22_shots_test.dart --update-goldens --dart-define=SHOT_OUT=<folder>`
