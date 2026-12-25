@@ -26,6 +26,15 @@ Branch feat/social-phase1. Nothing here is live before the founder's phone test.
    the result screen. Wins: lesson quiz or Brain session with 70 % or more, streak milestone, won Challenge. No question, reward
    or stars text. Reminder / Telegram sheets go first. Profile > settings: plain link to the Play page.
 
+7. **Streams from the server** (`lib/features/onboarding/stream_sheets.dart`): onboarding and Me > "My studies" (new: a tap opens
+   "Change my stream") show exactly `get_onboarding_options().bac.streams`: its order, names, icon key (SQL 233), open or not.
+   Open = pick. Closed = "Soon", a tap opens the waiting list. A new stream code needs no app update.
+   Icon keys: science, math, tools, trending, book, languages, school, palette, sport, star, computer, globe, music, law;
+   missing or unknown = neutral. No answer: the last saved list; none saved: "Try again". "Change my stream" asks the server each
+   time it opens. A stream without Daily 5 or first-match files: no first match, "No questions for your stream today", never SE's.
+   `set_bac_profile` empties the student's waiting list on the server, so the app asks again after saving (a student who waits for GE
+   and studies SE meanwhile is still told).
+
 ## Switches (app_config, all false when missing)
 | Switch | Opens | SQL |
 |---|---|---|
@@ -41,6 +50,8 @@ V2 also needs the release flag `--dart-define=FHEMT_CONTENT_V2_RELEASE=true` at 
    tap (pause), tap (from the start). Then mobile data: only the picture and the size, clip on tap. Then "Get ready for
    offline", airplane mode, open again: pictures everywhere, only the clips already watched play. Leave in the middle of a lesson and come back: same place.
 3. TM test account: Study shows the sheet once; close it; the row stays; choose; change it in the profile.
+   Streams: close and open one on the server, open Me > My studies: the list follows without a restart. Pick another stream and
+   save: the subjects change, the progress stays. Change back.
 4. Rating: ONLY on an internal testing or internal app sharing build from Play (never shows in debug). Account with 3 study
    days, 5 lessons or sessions, no other prompt that day; not the first win after install. Finish a quiz with 70 %.
    Google may still decide to show nothing: that is normal. Settings link: opens the Play page.
@@ -51,6 +62,8 @@ V2 also needs the release flag `--dart-define=FHEMT_CONTENT_V2_RELEASE=true` at 
 - لم يُحفظ الاختيار. تحقّق من الإنترنت وحاول مرة أخرى.
 - الهندسة المدنية / الهندسة الكهربائية / الهندسة الميكانيكية / هندسة الطرائق
 - قيّم Fhemt على Google Play
+- غيّر شعبتك - ستتغيّر موادك ودروسك. يبقى تقدّمك محفوظًا. (change my stream)
+- لا توجد أسئلة لشعبتك اليوم. (Daily 5 page)
 
 ## Not proven
 - Nothing was run on a phone: real video playback, memory on a 2 GB phone, Google's sheet, the package in an Android build.

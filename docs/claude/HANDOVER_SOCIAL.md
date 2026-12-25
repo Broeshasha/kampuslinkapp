@@ -181,6 +181,15 @@ app_config switches take `false`, `true` (everyone) or `["sha256:..."]` (only th
 - Test only on an internal testing / internal app sharing build: the sheet does not show in debug, and Google may show nothing.
 - Not proven on a phone. Details: `BUILD22_CLIPS_SHUFFLE.md`.
 
+## 5c. Bac streams from the server (+22)
+
+- No stream is written in the pickers. Source: `get_onboarding_options()` -> `bac.streams` (`BacStream` in `lib/data/profile/offers.dart`);
+  last good answer saved under `bac_options_v1`. Icons: `streamLooks` in `core_loop.dart`; a new key there needs an app update, a new
+  stream does not. Opening a stream = `kl_offers` (like SQL 229), nothing in the app.
+- Still needs an app update for a new stream: the colour of its NEW modules (`subjectForModule`, neutral until then), its Brain files
+  (`brainSubjectOf`, none until then) and its short name on Study Buddy cards (left out until then).
+- Details and test steps: `BUILD22_CLIPS_SHUFFLE.md`, part 7.
+
 ## 6. Not built (on purpose)
 Unblock, a list of blocked students, video, comments, user search, follower lists, "people you may know".
 
