@@ -387,3 +387,11 @@ Sources (24 Dec 2026):
   accept screen and before the first public note.
 - **Tone.** "Ton buddy a étudié, à toi ?" and "La flamme s'est éteinte" can feel like pressure. -> Q6.
 - **Reviewing photos** is daily human work. If nobody can do it, do not open public notes.
+
+## Brain nightly job and the option re-order (25 Dec 2026)
+- `learn_option_orders` (SQL 219) keeps every order change with `changed_at` and `grace_until` (14 days): the server accepts both orders until then.
+- The founder's order said: the nightly job must SKIP attempts made between changed_at and grace_until. Finding: the job reads the phone's events
+  (R2), where the phone already says right or wrong for the order it showed. It never uses option numbers or `learn_quiz_attempts`. Recommendation
+  sent to the advisor: do NOT skip (14 days of good data would be lost). If a future job ever reads `selected_index`, it MUST skip that period.
+- What uses option numbers: `v2/brain/<subject>/ladder.json`. After every V2 re-order run `tools/reorder_brain.py --upload` (content repo).
+- TM (3015-3020) and GE (3021-3024) have no brain CDN files: `brainSubjectOf` returns null for them.
