@@ -23,6 +23,13 @@ Future<Uint8List> _httpGet(http.Client client, Uri url) async {
   return r.bodyBytes;
 }
 
+/// One file of our CDN as bytes. Tests replace it.
+final cdnBytesProvider = Provider<CdnGet>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return (url) => _httpGet(client, url);
+});
+
 /// Cloudflare first, Supabase second (CDN-2). null without Supabase.
 /// Web keeps Supabase only until the bucket allows the web origin (CORS).
 final contentSourceProvider = Provider<ContentSource?>((ref) {

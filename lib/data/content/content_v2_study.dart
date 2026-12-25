@@ -11,6 +11,8 @@ import '../bundle/bundle_importer.dart';
 import '../db/app_database.dart';
 import '../providers.dart';
 import 'content_v2.dart';
+import 'content_v2_cdn.dart';
+import '../../core/logging/logger.dart';
 import '../../core/connectivity/net_health.dart';
 
 /// Content V2 inside the Study tab (testers; docs/claude/V2_IN_STUDY.md).
@@ -70,11 +72,26 @@ List<Map<String, dynamic>>? usableLessons(Object? payload) {
 }
 
 class ContentV2Study {
-  ContentV2Study(this._db, this._importer, this._call);
+  ContentV2Study(this._db, this._importer, this._call, {ContentV2Cdn? cdn}) : _cdn = cdn;
 
   final AppDatabase _db;
   final BundleImporter _importer;
   final ContentV2Call _call;
+  final ContentV2Cdn? _cdn;
+
+  /// One chapter: the CDN when the module is published there, else the
+  /// server. A CDN failure falls back to the server for testers only.
+  Future<Object?> _chapter(V2Module m, String ref) async {
+    final cdn = _cdn, path = m.cdnPath;
+    if (cdn == null || path == null) return _call(m.id, ref);
+    try {
+      return await cdn.chapter(m.id, m.rev, path, ref);
+    } catch (e) {
+      appLog.info('content v2 cdn ${m.id}/$ref: $e');
+      if (!m.tester) rethrow;
+      return _call(m.id, ref);
+    }
+  }
 
   Future<String?> _get(String key) async => (await (_db.select(
     _db.keyValues,
@@ -111,16 +128,18 @@ class ContentV2Study {
     for (final old in before) {
       if (!keep.contains(old.id)) await forget(old.id);
     }
-    // only what the list needs (not cdn paths, counts)
+    // only what the list needs (not the counts)
     await _put(
       _listKey,
       jsonEncode({
         'enabled': m['enabled'] == true,
+        if (m['tester'] == true) 'tester': true,
         'modules': {
           for (final x in fresh)
             '${x.id}': {
               'rev': x.rev,
               'exams': x.hasExams,
+              'cdn_path': ?x.cdnPath,
               'chapters': [
                 for (final c in x.chapters)
                   {
@@ -156,7 +175,7 @@ class ContentV2Study {
       }
       List<Map<String, dynamic>>? lessons;
       try {
-        final answer = await _call(m.id, c.ref);
+        final answer = await _chapter(m, c.ref);
         lessons = usableLessons(answer);
         // Brain V1 stage 2: the chapter's skills (prerequisites, short
         // titles) for the picker and the skill map; a small JSON
@@ -243,6 +262,7 @@ final contentV2StudyProvider = Provider<ContentV2Study?>((ref) {
     ref.watch(appDatabaseProvider),
     ref.watch(bundleImporterProvider),
     call,
+    cdn: ref.watch(contentV2CdnProvider),
   );
 });
 

@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/supabase/supabase_bootstrap.dart' show supabaseClientProvider;
 import '../../ui/fhemt/models.dart' show asMap;
+import '../../core/config/app_config.dart' show packageInfoProvider;
 import '../../core/connectivity/net_health.dart';
+import '../sync/module_downloader.dart' show isMissingFunction;
+import 'content_v2_cdn.dart' show v2CdnPath;
 
 /// CONTENT V2 preview (docs/claude/CONTENT_V2_BUILD.md): the new lessons
 /// (SQL 141 get_my_content_v2) and the new WebP chapter pictures
@@ -33,16 +36,35 @@ final contentV2CallProvider = Provider<ContentV2Call?>((ref) {
   final client = ref.watch(supabaseClientProvider);
   if (client == null) return null;
   // no data: fail at once (the stored chapter, else V1, shows)
-  return (module, chapter) => NetHealth.instance.guard(() {
-        NetHealth.instance.skipIfNoData();
-        return client
-            .rpc('get_my_content_v2', params: {
-              'p_module': module,
-              'p_chapter': chapter,
-            })
-            .timeout(const Duration(seconds: 30));
-      });
+  return contentV2CallOf(
+    (name, params) => NetHealth.instance.guard(() {
+      NetHealth.instance.skipIfNoData();
+      return client.rpc(name, params: params).timeout(const Duration(seconds: 30));
+    }),
+    build: () async => int.tryParse((await ref.read(packageInfoProvider.future))?.buildNumber ?? ''),
+  );
 });
+
+/// The module list comes from `content_v2_index` (+22: the gradual opening,
+/// with the CDN path of each module); a server without it answers the old
+/// call. Chapters keep the old call here (see ContentV2Study for the CDN).
+ContentV2Call contentV2CallOf(
+  Future<Object?> Function(String name, Map<String, dynamic> params) rpc, {
+  required Future<int?> Function() build,
+}) {
+  var noIndex = false;
+  return (module, chapter) async {
+    if (module == null && !noIndex) {
+      try {
+        return await rpc('content_v2_index', {'p_build': await build() ?? 0});
+      } catch (e) {
+        if (!isMissingFunction(e)) rethrow;
+        noIndex = true; // not asked again before the next start
+      }
+    }
+    return rpc('get_my_content_v2', {'p_module': module, 'p_chapter': chapter});
+  };
+}
 
 class V2Chapter {
   const V2Chapter(this.ref, this.number, this.lessons, {this.title});
@@ -55,11 +77,19 @@ class V2Chapter {
 }
 
 class V2Module {
-  const V2Module(this.id, this.chapters, this.hasExams, this.rev);
+  const V2Module(this.id, this.chapters, this.hasExams, this.rev, {this.cdnPath, this.tester = false});
   final int id;
   final List<V2Chapter> chapters;
   final bool hasExams;
   final int rev;
+
+  /// The module's manifest on the CDN; null = chapters from the server.
+  final String? cdnPath;
+
+  /// A tester may fall back to the server when the CDN fails; everybody
+  /// else keeps the stored copy or V1 (the database is never the backup of
+  /// the CDN for thousands of phones).
+  final bool tester;
 }
 
 /// The modules this account may read in V2 ({enabled:false} = none).
@@ -91,6 +121,8 @@ List<V2Module> parseV2Modules(Object? v) {
       chapters,
       x['exams'] == true,
       x['rev'] is int ? x['rev'] as int : 0,
+      cdnPath: v2CdnPath(x['cdn_path'], id),
+      tester: m['tester'] == true,
     ));
   }
   out.sort((a, b) => a.id.compareTo(b.id));
