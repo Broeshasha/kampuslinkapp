@@ -9,7 +9,6 @@ import '../../core/theme/tokens.dart';
 import '../../data/social/desk.dart' show deskOnProvider;
 import '../../data/social/note_draft.dart';
 import '../../data/social/notes.dart';
-import '../../data/social/photo_prep.dart' show canPublishProvider;
 import '../../ui/fhemt/buddy_strings.dart' show BuddyStrings;
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/notes_strings.dart';
@@ -97,23 +96,16 @@ class _NoteCameraPageState extends ConsumerState<NoteCameraPage> with CameraLife
           onPopInvokedWithResult: (did, _) {
             if (!did) unawaited(_close());
           },
-          child: FhemtFrame(phone: true, child: Scaffold(body: SafeArea(child: _body(context, d)))),
+          child: FhemtFrame(phone: true, child: Scaffold(body: SafeArea(child: LayoutBuilder(builder: (context, c) => _body(context, d, c.maxHeight))))),
         );
       },
     ),
   );
 
-  Widget _body(BuildContext context, NoteDraft d) {
+  Widget _body(BuildContext context, NoteDraft d, double height) {
     final fc = context.fc;
     final s = NotesStrings.of(context);
     final f = FhemtStrings.of(context);
-    final publishable = ref.watch(canPublishProvider).value ?? true;
-    // Android 7: private only, said once under the choice
-    if (!publishable && d.public != false) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ref.read(noteDraftProvider.notifier).setPublic(false);
-      });
-    }
     final canShoot = d.canShoot && cameraReady == true && !shooting;
     return Column(
       children: [
@@ -125,52 +117,62 @@ class _NoteCameraPageState extends ConsumerState<NoteCameraPage> with CameraLife
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(KSpace.md, KSpace.xs, KSpace.md, 0),
-            child: CameraBox(camera: camera, ready: cameraReady, hint: d.busy ? s.checking : s.frameNote),
+            child: CameraBox(camera: camera, ready: cameraReady, hint: d.busy ? s.preparing : s.frameNote),
           ),
         ),
-        SizedBox(
-          height: 56,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.lg, vertical: KSpace.xs),
-            children: [
-              for (final x in ref.watch(noteSubjectsProvider))
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: KSpace.sm),
-                  child: ChoiceChip(
-                    key: ValueKey('subject-${x.name}'),
-                    label: Text(f.subjectName(x)),
-                    selected: d.subject == x,
-                    showCheckmark: false,
-                    onSelected: (_) => ref.read(noteDraftProvider.notifier).setSubject(x),
+        // a small phone with big letters: this part scrolls, the shutter never leaves the screen
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: height * 0.4),
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+              SizedBox(
+                height: 56,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: KSpace.lg, vertical: KSpace.xs),
+                  children: [
+                    for (final x in ref.watch(noteSubjectsProvider))
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: KSpace.sm),
+                        child: ChoiceChip(
+                          key: ValueKey('subject-${x.name}'),
+                          label: Text(f.subjectName(x)),
+                          selected: d.subject == x,
+                          showCheckmark: false,
+                          onSelected: (_) => ref.read(noteDraftProvider.notifier).setSubject(x),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: _choice(context, d, true, s.public, s.publicSub)),
+                      const SizedBox(width: KSpace.sm),
+                      Expanded(child: _choice(context, d, false, s.private, s.privateSub)),
+                    ],
                   ),
                 ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: _choice(context, d, true, s.public, s.publicSub, enabled: publishable)),
-                const SizedBox(width: KSpace.sm),
-                Expanded(child: _choice(context, d, false, s.private, s.privateSub)),
+              ),
+              if (d.public == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, 0),
+                  child: Text(
+                    s.choose,
+                    key: const ValueKey('camera-choose'),
+                    textAlign: TextAlign.center,
+                    style: FType.label.copyWith(color: fc.warning),
+                  ),
+                ),
               ],
             ),
           ),
         ),
-        if (d.public == null || !publishable)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.sm, KSpace.lg, 0),
-            child: Text(
-              publishable ? s.choose : s.oldPhone,
-              key: const ValueKey('camera-choose'),
-              textAlign: TextAlign.center,
-              style: FType.label.copyWith(color: fc.warning),
-            ),
-          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.xl, vertical: KSpace.md),
           child: Row(
@@ -203,7 +205,7 @@ class _NoteCameraPageState extends ConsumerState<NoteCameraPage> with CameraLife
     );
   }
 
-  Widget _choice(BuildContext context, NoteDraft d, bool public, String title, String sub, {bool enabled = true}) {
+  Widget _choice(BuildContext context, NoteDraft d, bool public, String title, String sub) {
     final fc = context.fc;
     final on = d.public == public;
     return Semantics(
@@ -218,10 +220,8 @@ class _NoteCameraPageState extends ConsumerState<NoteCameraPage> with CameraLife
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey(public ? 'choice-public' : 'choice-private'),
-          onTap: enabled ? () => ref.read(noteDraftProvider.notifier).setPublic(public) : null,
-          child: Opacity(
-            opacity: enabled ? 1 : 0.4,
-            child: Padding(
+          onTap: () => ref.read(noteDraftProvider.notifier).setPublic(public),
+          child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.sm),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,8 +234,7 @@ class _NoteCameraPageState extends ConsumerState<NoteCameraPage> with CameraLife
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _stack(BuildContext context, NoteDraft d, NotesStrings s) {

@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/video/video_models.dart';
 import '../../data/video/video_policy.dart';

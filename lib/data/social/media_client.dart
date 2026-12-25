@@ -13,6 +13,7 @@ import '../../core/auth/auth_repository.dart' show authRepositoryProvider;
 import '../../core/net/host_fallback.dart';
 import '../catalog/catalog.dart' show catalogValueProvider;
 import 'photo_prep.dart' show PreparedPhoto;
+import 'social_api.dart';
 
 /// The photos of the social features, through the Worker kl-media only
 /// (backend/workers/kl-media). There is no address of a photo: the phone asks
@@ -198,6 +199,17 @@ class MediaClient {
     }
   }
 
+  /// Asks the server to check the photos of a note or a desk now. No answer is
+  /// needed: the database knows the result, and without this call the server
+  /// does it by itself a little later.
+  Future<void> check(String itemId) async {
+    try {
+      await _send('/v1/check/$itemId', Uint8List(0));
+    } catch (_) {
+      // offline: it stays «en vérification»
+    }
+  }
+
   /// A deleted note leaves this phone too.
   Future<void> forget(String id) async {
     _memory.removeWhere((r, _) => r.id == id);
@@ -277,3 +289,14 @@ final mediaClientProvider = Provider<MediaClient>((ref) {
 final photoProvider = FutureProvider.autoDispose.family<Uint8List?, PhotoRef>(
   (ref, r) => ref.watch(mediaClientProvider).load(r),
 );
+
+/// A note or desk that waits for its photo check: ask the server to do it now
+/// (about a second), then ask [fn] again for the result. No connection or no
+/// result = still «pending», never published unchecked.
+Future<SocialAnswer> checkedNow(Ref ref, String itemId, SocialAnswer a, String fn, Map<String, dynamic> params) async {
+  if (a.check != 'pending') return a;
+  final rpc = ref.read(socialRpcProvider);
+  await ref.read(mediaClientProvider).check(itemId);
+  final now = await socialCall(rpc, fn, params);
+  return now.ok ? now : a;
+}

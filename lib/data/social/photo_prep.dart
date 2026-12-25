@@ -3,33 +3,26 @@ import 'dart:io';
 import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'package:nsfw_detector_flutter/nsfw_detector_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// What happens to EVERY photo on the phone before it can be sent:
-///   1. made small (1280 px at most) and written again: no EXIF, no GPS;
-///   2. a face -> refused;
-///   3. a shocking picture -> refused (Android 8 and later).
-/// A check that could not run is never «OK»: the photo is then private only.
+/// What happens to EVERY photo on the phone before it can be sent: made small
+/// (1280 px at most) and written again, without EXIF and without the place.
+/// What is IN the photo is checked by the server before others can see it
+/// (backend/workers/kl-media/check.js, SQL 204 / 206): no model on the phone.
 
 const maxPhotoSide = 1280, thumbSide = 480;
 const maxPhotoBytes = 690000, maxThumbBytes = 88000;
 
 @immutable
 class PreparedPhoto {
-  const PreparedPhoto({required this.full, required this.thumb, required this.width, required this.height, required this.checked});
+  const PreparedPhoto({required this.full, required this.thumb, required this.width, required this.height});
   final Uint8List full, thumb;
   final int width, height;
-
-  /// Every check ran and said OK.
-  final bool checked;
 }
 
-/// face | shocking | broken
+/// broken (not a picture this phone can open)
 class PhotoRefused implements Exception {
   const PhotoRefused(this.why);
   final String why;
@@ -86,14 +79,6 @@ abstract class PhotoTools {
   /// JPEG, the longer side at most [side].
   Future<Uint8List?> shrink(String path, int side, int quality);
 
-  /// How many faces.
-  Future<int> faces(String path);
-
-  /// true = shocking. Throws when it cannot say.
-  Future<bool> shocking(Uint8List jpeg);
-
-  /// Android version number (26 = Android 8); 0 = unknown.
-  Future<int> sdk();
   Future<String> tempFile(Uint8List bytes);
   Future<void> remove(String path);
 }
@@ -101,11 +86,6 @@ abstract class PhotoTools {
 class PhotoPrep {
   PhotoPrep(this.tools);
   final PhotoTools tools;
-
-  /// Android 7 cannot run check 3: private notes only.
-  static const minSdkPublic = 26;
-
-  Future<bool> canGoPublic() async => await tools.sdk() >= minSdkPublic;
 
   Future<PreparedPhoto> prepare(String path) async {
     Uint8List? full;
@@ -119,29 +99,10 @@ class PhotoPrep {
     if (size == null || full.length > maxPhotoBytes || size.$1 > maxPhotoSide || size.$2 > maxPhotoSide) {
       throw const PhotoRefused('broken');
     }
-    // the checks look at exactly what will be sent
+    // the small one is made from exactly what will be sent
     final small = await tools.tempFile(full);
-    var checked = true;
     Uint8List? thumb;
     try {
-      try {
-        if (await tools.faces(small) > 0) throw const PhotoRefused('face');
-      } on PhotoRefused {
-        rethrow;
-      } catch (_) {
-        checked = false;
-      }
-      if (await canGoPublic()) {
-        try {
-          if (await tools.shocking(full)) throw const PhotoRefused('shocking');
-        } on PhotoRefused {
-          rethrow;
-        } catch (_) {
-          checked = false;
-        }
-      } else {
-        checked = false;
-      }
       for (final q in const [60, 40]) {
         final raw = await tools.shrink(small, thumbSide, q);
         thumb = raw == null ? null : stripJpeg(raw);
@@ -152,13 +113,12 @@ class PhotoPrep {
       await tools.remove(small);
     }
     if (thumb!.length > maxThumbBytes) throw const PhotoRefused('broken');
-    return PreparedPhoto(full: full, thumb: thumb, width: size.$1, height: size.$2, checked: checked);
+    return PreparedPhoto(full: full, thumb: thumb, width: size.$1, height: size.$2);
   }
 }
 
 class _DeviceTools implements PhotoTools {
   int _n = 0;
-  int? _sdk;
 
   @override
   Future<Uint8List?> shrink(String path, int side, int quality) => FlutterImageCompress.compressWithFile(
@@ -167,39 +127,6 @@ class _DeviceTools implements PhotoTools {
     minHeight: side,
     quality: quality,
   );
-
-  @override
-  Future<int> faces(String path) async {
-    final d = FaceDetector(options: FaceDetectorOptions(minFaceSize: 0.05, performanceMode: FaceDetectorMode.accurate));
-    try {
-      return (await d.processImage(InputImage.fromFilePath(path)).timeout(const Duration(seconds: 15))).length;
-    } finally {
-      await d.close();
-    }
-  }
-
-  @override
-  Future<bool> shocking(Uint8List jpeg) async {
-    final d = await NsfwDetector.load();
-    try {
-      final r = await d.detectNSFWFromBytes(jpeg);
-      if (r == null) throw StateError('no answer');
-      return r.isNsfw;
-    } finally {
-      d.close();
-    }
-  }
-
-  @override
-  Future<int> sdk() async {
-    if (_sdk != null) return _sdk!;
-    try {
-      final m = await const MethodChannel('fhemt/power').invokeMapMethod<String, Object?>('status');
-      return _sdk = (m?['sdk'] as int?) ?? 0;
-    } catch (_) {
-      return 0;
-    }
-  }
 
   @override
   Future<String> tempFile(Uint8List bytes) async {
@@ -221,6 +148,3 @@ class _DeviceTools implements PhotoTools {
 
 final photoToolsProvider = Provider<PhotoTools>((_) => _DeviceTools());
 final photoPrepProvider = Provider<PhotoPrep>((ref) => PhotoPrep(ref.watch(photoToolsProvider)));
-
-/// false = Android 7 (or unknown): private notes only.
-final canPublishProvider = FutureProvider<bool>((ref) => ref.watch(photoPrepProvider).canGoPublic());

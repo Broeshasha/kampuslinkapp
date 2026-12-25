@@ -9,6 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../../data/social/desk.dart';
 import '../../data/social/notes.dart' show myNicknameProvider, noteSubjectsProvider, notesOnProvider;
 import '../../data/social/photo_prep.dart';
+import '../../data/social/social_api.dart' show PhotoCheck;
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/notes_strings.dart';
 import '../../ui/fhemt/theme.dart';
@@ -55,14 +56,10 @@ class _DeskCameraPageState extends ConsumerState<DeskCameraPage> with CameraLife
       try {
         final p = await prep.prepare(path);
         if (!mounted) return;
-        if (p.checked) {
-          setState(() {
-            _photo = p;
-            _id = newDeskId();
-          });
-        } else {
-          showNoteLine(context, s.refused('broken'));
-        }
+        setState(() {
+          _photo = p;
+          _id = newDeskId();
+        });
       } finally {
         await prep.tools.remove(path);
       }
@@ -81,11 +78,21 @@ class _DeskCameraPageState extends ConsumerState<DeskCameraPage> with CameraLife
     final s = NotesStrings.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     final a = await ref.read(deskProvider.notifier).post(_id, _photo!, _subject);
+    if (a.check == 'blocked') {
+      unawaited(Analytics.log('note_refused', {'why': 'server'}));
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _photo = null; // back to the camera
+      });
+      showNoteLine(context, s.deskBlocked);
+      return;
+    }
     if (a.ok) {
       unawaited(Analytics.log('desk_posted'));
       messenger
         ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(s.deskSent)));
+        ..showSnackBar(SnackBar(content: Text(a.check == 'pending' ? s.deskChecking : s.deskSent)));
       if (mounted) _close();
       return;
     }
@@ -94,7 +101,6 @@ class _DeskCameraPageState extends ConsumerState<DeskCameraPage> with CameraLife
     showNoteLine(context, switch (a.error) {
       'daily_limit' => s.deskLimit,
       'new_account' => s.deskNew,
-      'not_checked' => s.deskOldPhone,
       final e => s.error(e!),
     });
   }
@@ -118,7 +124,6 @@ class _DeskCameraPageState extends ConsumerState<DeskCameraPage> with CameraLife
   Widget _camera(BuildContext context) {
     final fc = context.fc;
     final s = NotesStrings.of(context);
-    final old = ref.watch(canPublishProvider).value == false;
     return Column(
       children: [
         CameraTop(
@@ -129,21 +134,21 @@ class _DeskCameraPageState extends ConsumerState<DeskCameraPage> with CameraLife
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(KSpace.md, KSpace.xs, KSpace.md, KSpace.sm),
-            child: CameraBox(camera: camera, ready: cameraReady, hint: shooting ? s.checking : s.frameDesk),
+            child: CameraBox(camera: camera, ready: cameraReady, hint: shooting ? s.preparing : s.frameDesk),
           ),
         ),
         _subjects(context),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.lg, vertical: KSpace.xs),
           child: Text(
-            old ? s.deskOldPhone : s.desk24,
+            s.desk24,
             textAlign: TextAlign.center,
-            style: FType.label.copyWith(color: old ? fc.warning : fc.text),
+            style: FType.label.copyWith(color: fc.text),
           ),
         ),
         Padding(
           padding: const EdgeInsets.all(KSpace.sm),
-          child: Shutter(on: cameraReady == true && !shooting && !old, busy: shooting, onTap: _shoot),
+          child: Shutter(on: cameraReady == true && !shooting, busy: shooting, onTap: _shoot),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(KSpace.lg, 0, KSpace.lg, KSpace.sm),
@@ -192,11 +197,15 @@ class _DeskCameraPageState extends ConsumerState<DeskCameraPage> with CameraLife
           ),
         ),
         _subjects(context),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
-          child: Text(
-            s.deskCheck(nickname),
-            style: FType.small.copyWith(color: fc.text),
+        // a small phone with big letters: the text scrolls, the buttons stay
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.25),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+            child: Text(
+              s.deskCheck(nickname),
+              style: FType.small.copyWith(color: fc.text),
+            ),
           ),
         ),
         Padding(

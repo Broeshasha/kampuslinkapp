@@ -705,8 +705,9 @@ class ShelfListRows extends StatelessWidget {
         ),
     ];
     // phones: one column (as before); wide windows: two columns of rows
-    if (sizeClassOf(context).isCompact || rows.length < 2)
+    if (sizeClassOf(context).isCompact || rows.length < 2) {
       return Column(children: rows);
+    }
     return Column(
       children: [
         for (var i = 0; i < rows.length; i += 2)

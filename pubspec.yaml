@@ -43,15 +43,13 @@ dependencies:
   # Videos (phase D): official player, streaming only (through the local cache proxy)
   video_player: ^2.11.1
   # Study Notes / Study Desk (behind switches): back camera, Android's own photo
-  # picker (notes only, no storage permission), small JPEG without EXIF, the
-  # face check and the shocking-picture check, both on the phone
+  # picker (notes only, no storage permission), small JPEG without EXIF. The photo
+  # check runs on the server (backend/workers/kl-media/check.js), never on the phone
   camera: ^0.12.2
   image_picker: ^1.2.3
   image_picker_android: ^0.8.13
   image_picker_platform_interface: ^2.11.0
   flutter_image_compress: ^2.5.1
-  google_mlkit_face_detection: ^1.0.3
-  nsfw_detector_flutter: ^2.0.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

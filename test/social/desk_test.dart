@@ -225,20 +225,42 @@ void main() {
     expect(key('home-desks'), findsOneWidget);
   });
 
-  testWidgets('a face is refused; Android 7 cannot post', (t) async {
-    n.tools.faceCount = 1;
-    await pump(t, deskServer(), at: '/desk/new');
+  Future<void> post(WidgetTester t) async {
+    await t.tap(key('desk-add'));
+    await t.pumpAndSettle();
     await t.tap(key('camera-shutter'));
     await t.pumpAndSettle();
-    expect(find.text('Pas de visage, pas de nom.'), findsOneWidget);
-    expect(key('desk-publish'), findsNothing);
-    n.tools = n.FakeTools(level: 25);
-    final s = deskServer();
-    await pump(t, s, at: '/desk/new');
-    expect(find.textContaining('Android 8'), findsOneWidget);
-    await t.tap(key('camera-shutter'));
+    await t.tap(key('desk-publish'));
     await t.pumpAndSettle();
+  }
+
+  testWidgets('refused by the server: back to the camera, nothing online', (t) async {
+    final s = deskServer()
+      ..answers['desk_publish'] = (Map<String, dynamic>? _) => <String, dynamic>{'ok': true, 'check': n.media.checks.isEmpty ? 'pending' : 'blocked'};
+    await pump(t, s);
+    await post(t);
+    expect(n.media.checks, [s.of('desk_begin').single!['p_snap']]);
+    expect(find.textContaining('ne peut pas être publiée'), findsOneWidget);
     expect(key('desk-publish'), findsNothing);
+    expect(key('camera-shutter'), findsOneWidget);
+  });
+
+  testWidgets('no answer yet: «en vérification» on my circle; refused later = said once', (t) async {
+    final s = deskServer({...storiesJson(), 'pending': 1, 'refused': 0})
+      ..answers['desk_publish'] = <String, dynamic>{'ok': true, 'check': 'pending'};
+    await pump(t, s);
+    await post(t);
+    expect(find.textContaining('est en vérification'), findsOneWidget);
+    expect(find.text('En vérification'), findsOneWidget);
+    s.answers['desk_stories'] = {...storiesJson(), 'pending': 0, 'refused': 1};
+    await pump(t, s);
+    expect(find.text('Non publiée'), findsOneWidget);
+    await t.tap(key('desk-mine'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('ne peut pas être publiée'), findsOneWidget);
+    expect(find.text('Mon bureau'), findsOneWidget);
+    await pump(t, s);
+    expect(find.text('Non publiée'), findsNothing);
   });
 
   testWidgets('«Bureau | Note» only when both switches are on', (t) async {
@@ -250,14 +272,16 @@ void main() {
     expect(find.text('NOTE CAMERA'), findsOneWidget);
   });
 
-  testWidgets('small phone, big text, Arabic: nothing overflows', (t) async {
-    for (final at in ['/home', '/desk?u=sara_bac', '/desk/new']) {
-      await pump(t, deskServer(), at: at, lang: 'ar', size: const Size(320, 640), scale: 1.3);
-      expect(t.takeException(), isNull, reason: at);
+  testWidgets('small phone, big text, 3 languages: nothing overflows', (t) async {
+    for (final lang in ['ar', 'fr', 'en']) {
+      for (final at in ['/home', '/desk?u=sara_bac', '/desk/new']) {
+        await pump(t, deskServer(), at: at, lang: lang, size: const Size(320, 640), scale: 1.3);
+        expect(t.takeException(), isNull, reason: '$at $lang');
+      }
+      await t.tap(key('camera-shutter'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull, reason: 'check $lang');
     }
-    await t.tap(key('camera-shutter'));
-    await t.pumpAndSettle();
-    expect(t.takeException(), isNull);
     expect(Reaction.values, hasLength(3));
   });
 }

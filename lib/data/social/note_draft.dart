@@ -39,7 +39,7 @@ class NoteDraft {
   final String? chapter;
   final int? chapterNo;
 
-  /// A photo is being checked, or the note is on its way.
+  /// A photo is being made small, or the note is on its way.
   final bool busy;
   final int sent;
 
@@ -49,9 +49,6 @@ class NoteDraft {
 
   bool get full => pages.length >= maxNotePages;
   bool get canShoot => public != null && subject != null && !busy && !full;
-
-  /// One page without all checks = this note can only be private.
-  bool get checked => pages.isNotEmpty && pages.every((p) => p.checked);
 
   NoteDraft copy({
     List<PreparedPhoto>? pages,
@@ -109,7 +106,7 @@ class NoteDraftController extends Notifier<NoteDraft> {
     state = state.copy(pages: p);
   }
 
-  /// Checks and adds photos. The reasons of the refused ones come back.
+  /// Makes photos small and adds them. The reasons of the refused ones come back.
   Future<List<String>> add(List<String> paths) async {
     if (state.busy) return const [];
     state = state.copy(busy: true);
@@ -138,20 +135,21 @@ class NoteDraftController extends Notifier<NoteDraft> {
   }
 
   /// Sends the note. A second try goes on where the first one stopped.
+  /// ok + check «blocked» = saved, but only private; the pages stay here so the
+  /// student can take the bad one out ([dropBlocked]) or keep it so ([clear]).
   Future<SocialAnswer> send({required bool public}) async {
     final d = state;
     final subject = d.subject;
     if (d.busy || d.pages.isEmpty || subject == null) return const SocialAnswer({}, 'bad_input');
-    if (public && !d.checked) return const SocialAnswer({}, 'not_checked');
     // the same content = the same note; anything changed = a new one
     final what = '$public|${subject.name}|${d.chapter}|${d.pages.map(identityHashCode).join(',')}';
     final id = d.noteFor == what ? d.noteId! : const Uuid().v4();
-    state = d.copy(busy: true, sent: 0, note: (id, what));
+    state = d.copy(busy: true, sent: 0, public: public, note: (id, what));
     final rpc = ref.read(socialRpcProvider);
     final a = await _send(rpc, id, d, subject, public);
     if (!ref.mounted) return a;
     if (a.ok) {
-      clear();
+      a.check == 'blocked' ? state = state.copy(busy: false) : clear();
       ref.read(myNotesVersionProvider.notifier).now();
     } else {
       state = state.copy(busy: false);
@@ -163,7 +161,7 @@ class NoteDraftController extends Notifier<NoteDraft> {
     // the note may already be complete: only the last answer was lost
     if (d.noteId == id) {
       final again = await socialCall(rpc, 'note_publish', {'p_note': id});
-      if (again.ok) return again;
+      if (again.ok) return checkedNow(ref, id, again, 'note_publish', {'p_note': id});
       if (again.error == 'offline') return again;
     }
     final begin = await socialCall(rpc, 'note_begin', {
@@ -173,7 +171,6 @@ class NoteDraftController extends Notifier<NoteDraft> {
       'p_pages': [for (final p in d.pages) [p.width, p.height]],
       'p_chapter': d.chapter,
       'p_chapter_no': d.chapterNo,
-      'p_checked': d.checked,
     });
     if (!begin.ok) return noteTerms(ref, begin);
     final media = ref.read(mediaClientProvider);
@@ -186,7 +183,18 @@ class NoteDraftController extends Notifier<NoteDraft> {
       if (!ref.mounted) return const SocialAnswer({}, 'offline');
       state = state.copy(sent: i + 1);
     }
-    return socialCall(rpc, 'note_publish', {'p_note': id});
+    final done = await socialCall(rpc, 'note_publish', {'p_note': id});
+    return ref.mounted ? checkedNow(ref, id, done, 'note_publish', {'p_note': id}) : done;
+  }
+
+  /// The student wants to change a refused note: its private copy goes away.
+  Future<void> dropBlocked() async {
+    final id = state.noteId;
+    if (id == null) return;
+    await socialCall(ref.read(socialRpcProvider), 'note_delete', {'p_note': id});
+    if (!ref.mounted) return;
+    state = state.copy(note: ('', '')); // a deleted id is never used again
+    ref.read(myNotesVersionProvider.notifier).now();
   }
 }
 

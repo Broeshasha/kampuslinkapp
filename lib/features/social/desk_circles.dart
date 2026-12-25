@@ -11,6 +11,7 @@ import '../../ui/fhemt/me/me_view.dart' show FhemtAvatar;
 import '../../ui/fhemt/notes_strings.dart';
 import '../../ui/fhemt/tokens.dart';
 import '../profile/profile_page.dart' show avatarFor, shownAvatarProvider;
+import 'notes_widgets.dart' show showNoteLine;
 
 /// The top of Home: «Mon bureau» first, then the desks of the last 24 hours.
 /// Amber ring = new, grey = seen. Nobody posted and I cannot post = nothing.
@@ -61,9 +62,24 @@ class _DeskCirclesState extends ConsumerState<DeskCircles> with WidgetsBindingOb
             _Circle(
               key: const ValueKey('desk-mine'),
               avatar: ref.watch(shownAvatarProvider),
-              name: s.myDesk,
+              name: d.refused
+                  ? s.notPublished
+                  : d.pending > 0
+                  ? s.inCheck
+                  : s.myDesk,
               ring: d.mine.isEmpty ? null : fc.brandText,
-              onTap: d.mine.isEmpty ? add : () => context.push('/desk'),
+              onTap: () {
+                if (d.refused) {
+                  showNoteLine(context, s.deskBlocked);
+                  ref.read(deskProvider.notifier).refusedSeen();
+                } else if (d.mine.isNotEmpty) {
+                  unawaited(context.push('/desk'));
+                } else if (d.pending > 0) {
+                  showNoteLine(context, s.deskChecking);
+                } else {
+                  add();
+                }
+              },
               plus: d.leftToday > 0 ? add : null,
             ),
           for (final t in d.stories)

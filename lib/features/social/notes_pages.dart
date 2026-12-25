@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/analytics/analytics.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/social/notes.dart';
+import '../../data/social/social_api.dart' show PhotoCheck;
 import '../../ui/fhemt/buddy_strings.dart' show BuddyStrings;
 import '../../ui/fhemt/empty_state.dart';
 import '../../ui/fhemt/fhemt_strings.dart';
@@ -350,7 +351,7 @@ class _NotesFolderPageState extends ConsumerState<NotesFolderPage> {
                     child: CircleAvatar(
                       radius: 12,
                       backgroundColor: FPalette.scrim80,
-                      child: Icon(n.hidden ? Icons.visibility_off_rounded : Icons.lock_rounded, size: 14, color: FPalette.white),
+                      child: Icon(n.hidden ? Icons.visibility_off_rounded : (n.checking ? Icons.hourglass_top_rounded : Icons.lock_rounded), size: 14, color: FPalette.white),
                     ),
                   ),
               ],
@@ -382,7 +383,7 @@ class _NotesFolderPageState extends ConsumerState<NotesFolderPage> {
         style: FType.bodyStrong.copyWith(color: fc.text),
       ),
       subtitle: Text('${s.pagesShort(n.pages)} · ${s.reactions(n.reactions)}', style: FType.small.copyWith(color: fc.textSoft)),
-      trailing: n.mine && !n.public ? Icon(Icons.lock_rounded, size: 18, color: fc.textSoft) : null,
+      trailing: n.mine && !n.public ? Icon(n.checking ? Icons.hourglass_top_rounded : Icons.lock_rounded, size: 18, color: fc.textSoft) : null,
       onTap: () => _open(n),
       onLongPress: n.mine ? () => _change(n) : null,
     );
@@ -395,23 +396,31 @@ class _NotesFolderPageState extends ConsumerState<NotesFolderPage> {
 Future<bool> showNoteChange(BuildContext context, WidgetRef ref, Note n) async {
   final s = NotesStrings.of(context);
   final fc = context.fc;
+  final line = n.hidden
+      ? s.hiddenLine
+      : n.blocked
+      ? s.blockedLine(n.pages > 1 ? n.badPage : null)
+      : n.checking
+      ? s.noteChecking
+      : null;
+  final open = n.public || n.checking; // public, or on its way
   final act = await showSocialSheet<String>(
     context,
     Builder(
       builder: (sheet) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (n.hidden)
+          if (line != null)
             Padding(
               padding: const EdgeInsets.only(bottom: KSpace.sm),
-              child: Text(s.hiddenLine, style: FType.body.copyWith(color: fc.textSoft)),
-            )
-          else
+              child: Text(line, style: FType.body.copyWith(color: fc.textSoft)),
+            ),
+          if (!n.hidden && !n.blocked)
             ListTile(
               key: const ValueKey('change-public'),
-              leading: Icon(n.public ? Icons.lock_outline_rounded : Icons.public_rounded, color: fc.text),
-              title: Text(n.public ? s.makePrivate : s.makePublic, style: FType.bodyStrong.copyWith(color: fc.text)),
-              subtitle: n.public ? null : Text(s.checkBody, style: FType.small.copyWith(color: fc.textSoft)),
+              leading: Icon(open ? Icons.lock_outline_rounded : Icons.public_rounded, color: fc.text),
+              title: Text(open ? s.makePrivate : s.makePublic, style: FType.bodyStrong.copyWith(color: fc.text)),
+              subtitle: open ? null : Text(s.checkBody, style: FType.small.copyWith(color: fc.textSoft)),
               onTap: () => Navigator.pop(sheet, 'public'),
             ),
           ListTile(
@@ -427,8 +436,16 @@ Future<bool> showNoteChange(BuildContext context, WidgetRef ref, Note n) async {
   if (act == null || !context.mounted) return false;
   if (act == 'delete' && !await askYes(context, s.deleteAsk, s.delete)) return false;
   final actions = ref.read(noteActionsProvider);
-  final a = act == 'delete' ? await actions.delete(n) : await actions.setPublic(n, !n.public);
-  if (context.mounted) showNoteError(context, a);
+  final a = act == 'delete' ? await actions.delete(n) : await actions.setPublic(n, !open);
+  if (context.mounted) {
+    if (a.check == 'blocked') {
+      showNoteLine(context, s.blockedLine(n.pages > 1 ? a.badPage : null));
+    } else if (a.check == 'pending') {
+      showNoteLine(context, s.noteChecking);
+    } else {
+      showNoteError(context, a);
+    }
+  }
   return a.ok && act == 'delete';
 }
 
@@ -539,7 +556,7 @@ class _NoteViewPageState extends ConsumerState<NoteViewPage> {
                                   n.hidden
                                       ? s.hiddenLine
                                       : n.mine
-                                      ? (n.public ? s.public : s.private)
+                                      ? (n.checking ? s.inCheck : n.public ? s.public : s.private)
                                       : '${BuddyStrings.nick(n.nickname)} · ${s.unverified}',
                                   style: FType.small.copyWith(color: context.fc.textSoft),
                                 ),

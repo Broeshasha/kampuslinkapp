@@ -69,21 +69,29 @@ class DeskStory {
 
 @immutable
 class DeskState {
-  const DeskState({this.mine = const [], this.stories = const [], this.canPost = false, this.leftToday = 0, this.seen = const {}});
+  const DeskState({this.mine = const [], this.stories = const [], this.canPost = false, this.leftToday = 0, this.seen = const {}, this.pending = 0, this.refused = false});
   final List<DeskSnap> mine;
   final List<DeskStory> stories;
   final bool canPost;
   final int leftToday;
   final Set<String> seen;
 
+  /// Mine that wait for the photo check.
+  final int pending;
+
+  /// The desk that was waiting cannot be published (said until I tap it).
+  final bool refused;
+
   bool isSeen(DeskStory s) => s.snaps.every((x) => seen.contains(x.id));
 
-  DeskState copy({List<DeskSnap>? mine, List<DeskStory>? stories, Set<String>? seen}) => DeskState(
+  DeskState copy({List<DeskSnap>? mine, List<DeskStory>? stories, Set<String>? seen, bool? refused}) => DeskState(
     mine: mine ?? this.mine,
     stories: stories ?? this.stories,
     canPost: canPost,
     leftToday: leftToday,
     seen: seen ?? this.seen,
+    pending: pending,
+    refused: refused ?? this.refused,
   );
 }
 
@@ -107,6 +115,7 @@ class DeskController extends Notifier<DeskState?> {
   static const minGap = Duration(minutes: 3);
   DateTime? _last;
   int _turn = 0;
+  String get _waitKey => 'desk_waiting_v1:${ref.read(authControllerProvider).userId ?? ''}';
   String get _seenKey => 'desk_seen_v1:${ref.read(authControllerProvider).userId ?? ''}';
 
   @override
@@ -139,13 +148,28 @@ class DeskController extends Notifier<DeskState?> {
     // only the ids that still exist are kept
     final live = {for (final s in stories) for (final x in s.snaps) x.id};
     final seen = {...?ref.read(sharedPrefsProvider).getStringList(_seenKey)}.intersection(live);
+    final mine = _snaps(a.data['mine'], now);
+    final pending = (a.data['pending'] as num?)?.toInt() ?? 0;
+    // «en vérification» ended: is it online, or was it refused?
+    final wait = ref.read(sharedPrefsProvider).getString(_waitKey);
+    final over = wait != null && pending == 0;
+    final refused = over && mine.every((s) => s.id != wait) && ((a.data['refused'] as num?)?.toInt() ?? 0) > 0;
+    if (over && !refused) unawaited(ref.read(sharedPrefsProvider).remove(_waitKey));
     state = DeskState(
-      mine: _snaps(a.data['mine'], now),
+      mine: mine,
       stories: unseenFirst(stories, seen),
       canPost: a.data['can_post'] == true,
       leftToday: (a.data['left_today'] as num?)?.toInt() ?? 0,
       seen: seen,
+      pending: pending,
+      refused: refused,
     );
+  }
+
+  /// I have read «non publiée».
+  void refusedSeen() {
+    unawaited(ref.read(sharedPrefsProvider).remove(_waitKey));
+    state = state?.copy(refused: false);
   }
 
   /// The circle turns grey; the order changes only at the next refresh, so
@@ -201,13 +225,11 @@ class DeskController extends Notifier<DeskState?> {
 
   /// [id] stays the same for a retry of the same photo ([newDeskId]).
   Future<SocialAnswer> post(String id, PreparedPhoto p, FSubject? subject) async {
-    if (!p.checked) return const SocialAnswer({}, 'not_checked');
     final rpc = ref.read(socialRpcProvider);
     final begin = await socialCall(rpc, 'desk_begin', {
       'p_snap': id,
       'p_width': p.width,
       'p_height': p.height,
-      'p_checked': true,
       'p_subject': subject?.name,
     });
     // bad_id on a retry = it may be live already (only the answer was lost)
@@ -216,8 +238,13 @@ class DeskController extends Notifier<DeskState?> {
       final e = await ref.read(mediaClientProvider).upload(id, p);
       if (e != null) return SocialAnswer(const {}, e);
     }
-    final done = await socialCall(rpc, 'desk_publish', {'p_snap': id});
-    if (done.ok && ref.mounted) unawaited(refresh(force: true));
+    var done = await socialCall(rpc, 'desk_publish', {'p_snap': id});
+    if (!ref.mounted) return done;
+    done = await checkedNow(ref, id, done, 'desk_publish', {'p_snap': id});
+    if (done.ok && ref.mounted) {
+      if (done.check == 'pending') await ref.read(sharedPrefsProvider).setString(_waitKey, id);
+      if (ref.mounted) unawaited(refresh(force: true));
+    }
     return done;
   }
 }

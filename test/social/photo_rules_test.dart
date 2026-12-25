@@ -48,6 +48,13 @@ void main() {
     expect(manifest, matches(RegExp('android.hardware.camera" android:required="false"')));
   });
 
+  test('no photo model on the phone: the server checks (founder, 25 Dec 2026)', () {
+    final all = [File('pubspec.yaml').readAsStringSync(), File('pubspec.lock').readAsStringSync(), ...files.values].join('\n');
+    for (final p in ['mlkit', 'nsfw_detector', 'tflite', 'litert']) {
+      expect(all.toLowerCase(), isNot(contains(p)), reason: p);
+    }
+  });
+
   test('photos go to kl-media only, never to a public address', () {
     for (final f in files.entries.where((f) => f.key.contains('/social/'))) {
       expect(f.value, isNot(contains('files.kampus-link.com')), reason: f.key);

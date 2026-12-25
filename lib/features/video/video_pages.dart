@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors/background.dart';
 
 import '../../brain/plan_core.dart' show questionP;
-import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_plan_data.dart' show itemNumber;
 import '../../data/brain/brain_plan_service.dart' show brainPlanServiceProvider;

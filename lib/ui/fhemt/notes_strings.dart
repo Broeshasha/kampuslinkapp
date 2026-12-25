@@ -77,28 +77,56 @@ class NotesStrings {
     "Pas d'accès à la caméra. Autorise-la dans les réglages du téléphone.",
     'No camera access. Allow it in the phone settings.',
   );
-  // TODO(native-check): "On this phone your notes stay private (Android 8 or later needed to publish)."
-  String get oldPhone => _t(
-    'على هذا الهاتف تبقى ملخصاتك خاصة (النشر يتطلب أندرويد 8 أو أحدث).',
-    'Sur ce téléphone, tes notes restent privées (publier demande Android 8 ou plus).',
-    'On this phone your notes stay private (publishing needs Android 8 or later).',
-  );
-
-  // TODO(native-check): "A check could not run on one page: this note can only be private."
-  String get checkFailed => _t(
-    'تعذّر فحص إحدى الصفحات: يمكن لهذا الملخص أن يكون خاصًا فقط.',
-    "Une page n'a pas pu être vérifiée : cette note peut seulement être privée.",
-    'One page could not be checked: this note can only be private.',
-  );
+  // TODO(native-check): "Preparing the photo..."
+  String get preparing => _t('جارٍ تحضير الصورة...', 'Préparation de la photo...', 'Preparing the photo...');
 
   /// Why a photo was not added.
-  // TODO(native-check): the 4 reasons
+  // TODO(native-check): the 3 reasons
   String refused(String why) => switch (why) {
-    'face' => _t('لا وجه، لا اسم.', 'Pas de visage, pas de nom.', 'No face, no name.'),
-    'shocking' => _t('لا يمكن إضافة هذه الصورة.', "Cette photo n'est pas acceptée.", 'This photo cannot be added.'),
+    'refused' => _t('لا يمكن إضافة هذه الصورة.', "Cette photo n'est pas acceptée.", 'This photo cannot be added.'),
     'full' => _t('10 صفحات على الأكثر.', '10 pages au maximum.', '10 pages at most.'),
     _ => _t('تعذّر فتح الصورة.', "Impossible d'ouvrir cette photo.", 'This photo cannot be opened.'),
   };
+
+  // ------------------------------------------------------------ photo check (server)
+  // TODO(native-check): "Fhemt checks every photo before others can see it."
+  String get serverCheck => _t(
+    'يفحص فهمت كل صورة تلقائيًا قبل أن يراها الآخرون.',
+    'Fhemt vérifie chaque photo automatiquement avant que les autres la voient.',
+    'Fhemt checks every photo automatically before others can see it.',
+  );
+  // TODO(native-check): "This photo cannot be published. Keep it private?" (+ page 3) / "Change"
+  String blockedAsk(int? page) => _t(
+    '${page == null ? 'لا يمكن نشر هذه الصورة.' : 'لا يمكن نشر الصفحة $page.'} هل تحتفظ بها خاصة؟',
+    page == null ? 'Cette photo ne peut pas être publiée. Garde-la en privé ?' : 'La photo de la page $page ne peut pas être publiée. Garde la note en privé ?',
+    page == null ? 'This photo cannot be published. Keep it private?' : 'The photo of page $page cannot be published. Keep the note private?',
+  );
+  String get change => _t('تعديل', 'Modifier', 'Change it');
+  // TODO(native-check): "This photo cannot be published (page 3). It stays private."
+  String blockedLine(int? page) => _t(
+    '${page == null ? 'لا يمكن نشر هذه الصورة.' : 'لا يمكن نشر الصفحة $page.'} تبقى خاصة.',
+    '${page == null ? 'Cette photo ne peut pas être publiée.' : 'La photo de la page $page ne peut pas être publiée.'} La note reste privée.',
+    '${page == null ? 'This photo cannot be published.' : 'The photo of page $page cannot be published.'} The note stays private.',
+  );
+  // TODO(native-check): "Being checked" / "Being checked. Others will see it when it is done." / "Not published"
+  String get inCheck => _t('قيد الفحص', 'En vérification', 'Being checked');
+  String get noteChecking => _t(
+    'قيد الفحص. سيراه الآخرون بعد انتهاء الفحص.',
+    'En vérification. Les autres la verront quand ce sera fini.',
+    'Being checked. Others will see it when it is done.',
+  );
+  String get notPublished => _t('لم تُنشر', 'Non publiée', 'Not published');
+  // TODO(native-check): the same two lines for a desk
+  String get deskChecking => _t(
+    'مكتبك قيد الفحص. سيظهر لمدة 24 ساعة بعد انتهاء الفحص.',
+    'Ton bureau est en vérification. Il sera visible 24 h quand ce sera fini.',
+    'Your desk is being checked. It will be visible for 24 h when it is done.',
+  );
+  String get deskBlocked => _t(
+    'لا يمكن نشر هذه الصورة. مكتبك فقط: لا وجه، لا اسم، لا رقم.',
+    'Cette photo ne peut pas être publiée. Ton bureau seulement : pas de visage, pas de nom, pas de numéro.',
+    'This photo cannot be published. Your desk only: no face, no name, no number.',
+  );
 
   // ------------------------------------------------------------ check
   // TODO(native-check): "Check your note"
@@ -150,8 +178,8 @@ class NotesStrings {
   String get all => _t('الكل', 'Tout', 'All');
   String get following => _t('أتابعهم', 'Abonnements', 'Following');
   String get myStream => _t('شعبتي', 'Ma filière', 'My stream');
-  // TODO(native-check): "Student's note · not checked by Fhemt"
-  String get unverified => _t("ملخص تلميذ · لم يراجعه فهمت", "Note d'élève · pas vérifiée par Fhemt", "Student's note · not checked by Fhemt");
+  // TODO(native-check): "Student's note · not corrected by Fhemt"
+  String get unverified => _t("ملخص تلميذ · لم يصححه فهمت", "Note d'élève · pas corrigée par Fhemt", "Student's note · not corrected by Fhemt");
   // TODO(native-check): "Follow" / "Following"
   String get follow => _t('متابعة', 'Suivre', 'Follow');
   String get followed => _t('تتابعه', 'Suivi', 'Following');
@@ -254,8 +282,8 @@ class NotesStrings {
   String get followers => _t('متابعون', 'Abonnés', 'Followers');
   // TODO(native-check): "Nobody can see who follows whom."
   String get noLists => _t('لا أحد يرى من يتابع من.', 'Personne ne peut voir qui suit qui.', 'Nobody can see who follows whom.');
-  // TODO(native-check): "Student photos, not checked by Fhemt."
-  String get unverifiedPhotos => _t('صور تلاميذ، لم يراجعها فهمت.', "Photos d'élève, pas vérifiées par Fhemt.", 'Student photos, not checked by Fhemt.');
+  // TODO(native-check): "Student photos, not corrected by Fhemt."
+  String get unverifiedPhotos => _t('صور تلاميذ، لم يصححها فهمت.', "Photos d'élève, pas corrigées par Fhemt.", 'Student photos, not corrected by Fhemt.');
   // TODO(native-check): "This page is not available"
   String get notFound => _t('هذه الصفحة غير متاحة', "Cette page n'est pas disponible", 'This page is not available');
 
@@ -295,14 +323,13 @@ class NotesStrings {
   String get desk24 => _t('يظهر لمدة 24 ساعة · يمكن لكل التلاميذ رؤيته', 'Visible 24 h · tous les élèves peuvent le voir', 'Visible for 24 h · every student can see it');
   // TODO(native-check): "Back camera only · place removed"
   String get deskFooter => _t('الكاميرا الخلفية فقط · يُحذف المكان', 'Caméra arrière seulement · lieu effacé', 'Back camera only · place removed');
-  // TODO(native-check): "Publishing a desk needs Android 8 or later."
-  String get deskOldPhone => _t('نشر المكتب يتطلب أندرويد 8 أو أحدث.', 'Partager ton bureau demande Android 8 ou plus.', 'Sharing your desk needs Android 8 or later.');
   // TODO(native-check): "Take it again"
   String get again => _t('أعد التصوير', 'Reprendre', 'Take it again');
   // TODO(native-check): "In the photo: no name, no number, no face, no school name. Your nickname x is shown with it."
   String deskCheck(String n) => [
     _t('في الصورة: لا اسم، لا رقم، لا وجه، لا اسم مؤسسة.', "Sur la photo : pas de nom, pas de numéro, pas de visage, pas de nom d'école.", 'In the photo: no name, no number, no face, no school name.'),
     if (n.isNotEmpty) _t('سيظهر معها اسمك المستعار ${nick(n)}.', "Ton pseudo ${nick(n)} s'affiche avec la photo.", 'Your nickname ${nick(n)} is shown with it.'),
+    serverCheck,
     desk24,
   ].join('\n');
   // TODO(native-check): "2 h ago · gone in 22 h"
@@ -352,8 +379,8 @@ class NotesStrings {
       "Accepte d'abord les règles : rouvre l'appareil photo.",
       'Accept the rules first: open the camera again.',
     ),
-    'not_checked' => oldPhone,
-    'refused' || 'bad_photo' => refused('shocking'),
+    'blocked' => blockedLine(null),
+    'refused' || 'bad_photo' => refused('refused'),
     'hidden' => hiddenLine,
     'not_found' => notFound,
     _ => _t('حدث خطأ. أعد المحاولة.', 'Un problème est survenu. Réessaie.', 'Something went wrong. Try again.'),

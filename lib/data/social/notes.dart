@@ -48,6 +48,8 @@ class Note {
     this.at,
     this.public = true,
     this.hidden = false,
+    this.check = 'none',
+    this.badPage,
     this.mine = false,
     this.following = false,
     this.counts = const {},
@@ -66,6 +68,8 @@ class Note {
     at: DateTime.tryParse('${j['at']}'),
     public: j['public'] == true,
     hidden: j['state'] == 'hidden',
+    check: '${j['check'] ?? 'none'}',
+    badPage: (j['bad_page'] as num?)?.toInt(),
     mine: j['mine'] == true,
     following: j['following'] == true,
     counts: {for (final r in Reaction.values) r: _int(j[r.name])},
@@ -83,6 +87,13 @@ class Note {
   final int pages;
   final DateTime? at;
   final bool public, hidden, mine, following;
+
+  /// Mine only: none | pending («en vérification») | clean | blocked (it can
+  /// only be private, [badPage] = why).
+  final String check;
+  final int? badPage;
+  bool get checking => mine && check == 'pending';
+  bool get blocked => mine && check == 'blocked';
   final Map<Reaction, int> counts;
   final Reaction? my;
   final List<(int, int)> sizes;
@@ -113,6 +124,8 @@ class Note {
     at: at,
     public: public ?? this.public,
     hidden: hidden,
+    check: check,
+    badPage: badPage,
     mine: mine,
     following: following ?? this.following,
     counts: counts ?? this.counts,
@@ -392,8 +405,9 @@ class NoteActions {
   }
 
   Future<SocialAnswer> setPublic(Note n, bool on) async {
-    final a = await _call('note_set_public', {'p_note': n.id, 'p_public': on});
-    if (a.ok) ref.read(myNotesVersionProvider.notifier).now();
+    var a = await _call('note_set_public', {'p_note': n.id, 'p_public': on});
+    if (on) a = await checkedNow(ref, n.id, a, 'note_publish', {'p_note': n.id});
+    if (a.ok || a.error == 'blocked') ref.read(myNotesVersionProvider.notifier).now();
     return noteTerms(ref, a);
   }
 

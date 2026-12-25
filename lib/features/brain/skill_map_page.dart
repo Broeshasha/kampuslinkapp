@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../brain/placement.dart' show recheckAllowed;
 import '../../brain/skill_levels.dart';
-import '../../core/theme/palette.dart' show FPalette;
 import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_config.dart' show brainEnabledProvider;
 import '../../data/brain/brain_plan_data.dart';

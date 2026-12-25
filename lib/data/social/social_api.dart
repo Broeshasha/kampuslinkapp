@@ -31,3 +31,12 @@ Future<SocialAnswer> socialCall(SocialRpc? rpc, String name, [Map<String, dynami
     return const SocialAnswer({}, 'offline');
   }
 }
+
+/// The photo check of a public note or desk, as the server answers it:
+/// none (private) | pending | clean (others can see it) | blocked.
+extension PhotoCheck on SocialAnswer {
+  String get check => ok ? '${data['check'] ?? 'none'}' : (error == 'blocked' ? 'blocked' : 'none');
+
+  /// The first page that cannot be published (1 = the first).
+  int? get badPage => (data['page'] as num?)?.toInt();
+}

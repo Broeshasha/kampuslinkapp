@@ -9,7 +9,7 @@ import '../../core/theme/tokens.dart';
 import '../../data/assess/assess_models.dart' show pickText;
 import '../../data/social/note_draft.dart';
 import '../../data/social/notes.dart';
-import '../../data/social/photo_prep.dart' show canPublishProvider;
+import '../../data/social/social_api.dart' show PhotoCheck;
 import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/fhemt/notes_strings.dart';
 import '../../ui/fhemt/theme.dart';
@@ -44,11 +44,26 @@ class _NoteCheckPageState extends ConsumerState<NoteCheckPage> {
     final router = GoRouter.of(context);
     final s = NotesStrings.of(context);
     final a = await ref.read(noteDraftProvider.notifier).send(public: public);
+    if (a.check == 'blocked') {
+      unawaited(Analytics.log('note_refused', {'why': 'server'}));
+      if (!mounted) return;
+      // saved already, private: nothing is lost whatever the student answers
+      final keep = await askYes(context, s.blockedAsk(n > 1 ? a.badPage : null), s.keepPrivate, no: s.change);
+      if (!mounted) return;
+      final draft = ref.read(noteDraftProvider.notifier);
+      if (!keep) {
+        await draft.dropBlocked();
+        if (mounted && a.badPage != null) _pages.jumpToPage((a.badPage! - 1).clamp(0, n - 1));
+        return;
+      }
+      draft.clear();
+    }
     if (a.ok) {
-      unawaited(Analytics.log('note_posted', {'pages': n, 'public': public ? 1 : 0}));
+      final shown = public && a.check == 'clean';
+      unawaited(Analytics.log('note_posted', {'pages': n, 'public': shown ? 1 : 0}));
       messenger
         ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(s.sent(public))));
+        ..showSnackBar(SnackBar(content: Text(a.check == 'pending' ? s.noteChecking : s.sent(shown))));
       // camera and check both close; the note is in my library
       router.go('/home');
       unawaited(router.push('/notes/mine'));
@@ -114,7 +129,6 @@ class _NoteCheckPageState extends ConsumerState<NoteCheckPage> {
     final fc = context.fc;
     final at = _at.clamp(0, d.pages.length - 1);
     final nickname = ref.watch(myNicknameProvider);
-    final canPublish = d.checked;
     final subject = d.subject == null ? '' : FhemtStrings.of(context).subjectName(d.subject!);
     return Column(
       children: [
@@ -143,7 +157,7 @@ class _NoteCheckPageState extends ConsumerState<NoteCheckPage> {
                         PositionedDirectional(
                           top: KSpace.md,
                           start: KSpace.md,
-                          child: _pill(d.public == null ? subject : '$subject · ${d.public! && canPublish ? s.public : s.private}'),
+                          child: _pill(d.public == null ? subject : '$subject · ${d.public! ? s.public : s.private}'),
                         ),
                         PositionedDirectional(
                           top: 0,
@@ -243,7 +257,11 @@ class _NoteCheckPageState extends ConsumerState<NoteCheckPage> {
                         children: [
                           Text(s.checkFirst, style: FType.bodyStrong.copyWith(color: fc.warning)),
                           Text(s.checkBody, style: FType.small.copyWith(color: fc.text)),
-                          if (canPublish && nickname.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: KSpace.xs),
+                            child: Text(s.serverCheck, style: FType.small.copyWith(color: fc.textSoft)),
+                          ),
+                          if (nickname.isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.only(top: KSpace.xs),
                               child: Text(s.nicknameLine(nickname), style: FType.small.copyWith(color: fc.textSoft)),
@@ -272,12 +290,11 @@ class _NoteCheckPageState extends ConsumerState<NoteCheckPage> {
               if (d.busy)
                 Padding(
                   padding: const EdgeInsets.only(bottom: KSpace.sm),
-                  child: Text(s.sending((d.sent + 1).clamp(1, d.pages.length), d.pages.length), style: FType.label.copyWith(color: fc.textSoft)),
+                  child: Text(
+                    d.sent >= d.pages.length && d.public == true ? s.checking : s.sending((d.sent + 1).clamp(1, d.pages.length), d.pages.length),
+                    style: FType.label.copyWith(color: fc.textSoft)),
                 ),
-              if (canPublish)
-                BigButton(key: const ValueKey('check-publish'), label: s.publish, busy: d.busy, onTap: () => _send(true))
-              else
-                Text((ref.watch(canPublishProvider).value ?? true) ? s.checkFailed : s.oldPhone, textAlign: TextAlign.center, style: FType.small.copyWith(color: fc.textSoft)),
+              BigButton(key: const ValueKey('check-publish'), label: s.publish, busy: d.busy, onTap: () => _send(true)),
               const SizedBox(height: KSpace.sm),
               OutlinedButton(
                 key: const ValueKey('check-private'),

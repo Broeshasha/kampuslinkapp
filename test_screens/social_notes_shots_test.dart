@@ -19,6 +19,7 @@ final _out = shotDir('C:/kampuslink/docs/claude/screens_social');
 void main() {
   setUpAll(loadShotFonts);
   setUp(() async {
+    // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({'note_public_v1:u1': true});
     n.prefs = await SharedPreferences.getInstance();
     n.tools = n.FakeTools();

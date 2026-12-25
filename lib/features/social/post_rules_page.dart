@@ -24,8 +24,8 @@ class PostRulesGate extends ConsumerStatefulWidget {
 }
 
 class _PostRulesGateState extends ConsumerState<PostRulesGate> {
-  static final _terms = Uri.parse('https://kampus-link.com/terms.html');
-  static final _guidelines = Uri.parse('https://kampus-link.com/community-guidelines.html');
+  static final _terms = Uri.parse('https://site.kampus-link.com/terms');
+  static final _guidelines = Uri.parse('https://site.kampus-link.com/community-guidelines');
 
   /// Asking the server if this student already said yes (a new phone).
   bool _asking = true, _busy = false;

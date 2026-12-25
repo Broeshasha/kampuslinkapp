@@ -268,7 +268,7 @@ class VideoHistoryController extends Notifier<VideoHistory> {
     await ref.read(sharedPrefsProvider).setString(_historyKey, h.encode());
   }
 
-  /// One brain event: item = "<action>:<video id>" (kl-brain keeps 64 chars).
+  /// One brain event: item = `<action>:<video id>` (kl-brain keeps 64 chars).
   Future<void> _event(VideoItem v, String action, String source, {int? ms, bool? correct, String? extra}) async {
     if (!ref.read(brainEnabledProvider)) return;
     try {

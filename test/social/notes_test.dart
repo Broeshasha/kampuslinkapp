@@ -28,6 +28,7 @@ import 'package:kampuslink/features/social/note_check_page.dart';
 import 'package:kampuslink/features/social/note_gallery.dart';
 import 'package:kampuslink/features/social/notes_feed.dart';
 import 'package:kampuslink/features/social/notes_pages.dart';
+import 'package:kampuslink/features/social/notes_widgets.dart' show NotePhoto;
 import 'package:kampuslink/features/social/post_rules_page.dart';
 import 'package:kampuslink/features/social/photo_camera.dart';
 import 'package:kampuslink/ui/fhemt/theme.dart';
@@ -52,25 +53,12 @@ Uint8List samplePage({int w = 480, int h = 640, int tint = 0, bool exif = false}
 }
 
 class FakeTools implements PhotoTools {
-  FakeTools({this.level = 34});
-  int level, faceCount = 0;
-  bool bad = false, faceBroken = false, nsfwBroken = false;
+  bool broken = false;
   final removed = <String>[];
-  int nsfwCalls = 0;
   Uint8List Function(int side) make = (side) => samplePage(w: side * 3 ~/ 4, h: side, exif: true);
 
   @override
-  Future<Uint8List?> shrink(String path, int side, int quality) async => make(side == maxPhotoSide ? 640 : 160);
-  @override
-  Future<int> faces(String path) async => faceBroken ? throw StateError('x') : faceCount;
-  @override
-  Future<bool> shocking(Uint8List jpeg) async {
-    nsfwCalls++;
-    return nsfwBroken ? throw StateError('x') : bad;
-  }
-
-  @override
-  Future<int> sdk() async => level;
+  Future<Uint8List?> shrink(String path, int side, int quality) async => broken ? null : make(side == maxPhotoSide ? 640 : 160);
   @override
   Future<String> tempFile(Uint8List bytes) async => 'temp.jpg';
   @override
@@ -80,7 +68,8 @@ class FakeTools implements PhotoTools {
 /// kl-media: the same bytes in and out as backend/workers/kl-media/worker.js.
 class FakeMedia {
   final reads = <List<dynamic>>[];
-  final uploads = <String>[];
+  final uploads = <String>[], checks = <String>[];
+  bool checkOffline = false;
   final refused = <String>{};
   int failUploadsAfter = 999;
   int first401 = 0;
@@ -97,6 +86,11 @@ class FakeMedia {
       final full = body.sublist(4, 4 + n), thumb = body.sublist(4 + n);
       expect([full[0], full[1], thumb[0], thumb[1]], [0xff, 0xd8, 0xff, 0xd8]);
       uploads.add(url.pathSegments.last);
+      return (200, Uint8List.fromList(utf8.encode('{"ok":true}')));
+    }
+    if (url.path.startsWith('/v1/check/')) {
+      checks.add(url.pathSegments.last);
+      if (checkOffline) throw const SocketException('offline');
       return (200, Uint8List.fromList(utf8.encode('{"ok":true}')));
     }
     final items = (jsonDecode(utf8.decode(body)) as Map)['items'] as List;
@@ -324,34 +318,12 @@ void main() {
       expect(stripJpeg(Uint8List(500)), isNull);
     });
 
-    test('a face or a shocking picture is refused; the temporary file goes', () async {
+    test('a broken file is refused; the temporary file goes', () async {
       final prep = PhotoPrep(tools);
-      expect((await prep.prepare('a')).checked, isTrue);
-      tools.faceCount = 1;
-      await expectLater(prep.prepare('a'), throwsA(isA<PhotoRefused>().having((e) => e.why, 'why', 'face')));
-      tools
-        ..faceCount = 0
-        ..bad = true;
-      await expectLater(prep.prepare('a'), throwsA(isA<PhotoRefused>().having((e) => e.why, 'why', 'shocking')));
-      expect(tools.removed, ['temp.jpg', 'temp.jpg', 'temp.jpg']);
-    });
-
-    test('a check that cannot run is never OK: private only', () async {
-      tools.faceBroken = true;
-      expect((await PhotoPrep(tools).prepare('a')).checked, isFalse);
-      tools
-        ..faceBroken = false
-        ..nsfwBroken = true;
-      expect((await PhotoPrep(tools).prepare('a')).checked, isFalse);
-    });
-
-    test('Android 7: private only, the second check is never started', () async {
-      for (final level in [24, 25, 0]) {
-        tools = FakeTools(level: level);
-        expect((await PhotoPrep(tools).prepare('a')).checked, isFalse);
-        expect(await PhotoPrep(tools).canGoPublic(), isFalse);
-        expect(tools.nsfwCalls, 0);
-      }
+      expect((await prep.prepare('a')).width, 480);
+      expect(tools.removed, ['temp.jpg']);
+      tools.broken = true;
+      await expectLater(prep.prepare('a'), throwsA(isA<PhotoRefused>().having((e) => e.why, 'why', 'broken')));
     });
   });
 
@@ -446,7 +418,7 @@ void main() {
       final first = s.of('note_begin').first!['p_note'];
       expect((await d.send(public: true)).ok, isTrue);
       expect(s.of('note_begin').last!['p_note'], first);
-      expect(s.of('note_begin').last!['p_checked'], isTrue);
+      expect(s.of('note_begin').last!.keys, isNot(contains('p_checked')));
       expect(c.read(noteDraftProvider).pages, isEmpty);
 
       await d.add(['a']);
@@ -457,16 +429,46 @@ void main() {
       expect(ids[ids.length - 1], isNot(ids[ids.length - 2]));
     });
 
-    test('a page without all checks cannot go public', () async {
-      tools.level = 25;
-      final s = notesServer();
-      final c = box(s);
-      final d = c.read(noteDraftProvider.notifier)..setSubject(FSubject.svt);
+    /// The server: «pending» until [checks] asked the photo check, then [after].
+    FakeSocial checking(String after, {int? page}) => notesServer()
+      ..answers['note_publish'] = (Map<String, dynamic>? _) => <String, dynamic>{
+        'ok': true, 'public': media.checks.isNotEmpty && after == 'clean',
+        'check': media.checks.isEmpty || media.checkOffline ? 'pending' : after, 'page': page,
+      };
+
+    test('public: the server checks the photos, then says clean / blocked; no answer = still pending', () async {
+      for (final (after, offline, want) in [('clean', false, 'clean'), ('blocked', false, 'blocked'), ('clean', true, 'pending')]) {
+        media = FakeMedia()..checkOffline = offline;
+        final s = checking(after, page: after == 'blocked' ? 2 : null);
+        final c = box(s);
+        final d = c.read(noteDraftProvider.notifier)..setSubject(FSubject.svt);
+        await d.add(['a', 'b']);
+        final a = await d.send(public: true);
+        expect((a.ok, a.check, a.badPage), (true, want, after == 'blocked' ? 2 : null));
+        expect(media.checks, [s.of('note_begin').single!['p_note']]);
+        // refused: the pages stay, to take the bad one out
+        expect(c.read(noteDraftProvider).pages, hasLength(want == 'blocked' ? 2 : 0));
+      }
+    });
+
+    test('private: the photos are never sent to the check', () async {
+      final s = notesServer()..answers['note_publish'] = <String, dynamic>{'ok': true, 'public': false, 'check': 'none', 'page': null};
+      final d = box(s).read(noteDraftProvider.notifier)..setSubject(FSubject.svt);
       await d.add(['a']);
-      expect((await d.send(public: true)).error, 'not_checked');
-      expect(s.of('note_begin'), isEmpty);
       expect((await d.send(public: false)).ok, isTrue);
-      expect(s.of('note_begin').single!['p_checked'], isFalse);
+      expect(media.checks, isEmpty);
+    });
+
+    test('refused, then changed: the private copy is deleted and a new note is made', () async {
+      final s = checking('blocked', page: 1);
+      final d = box(s).read(noteDraftProvider.notifier)..setSubject(FSubject.svt);
+      await d.add(['a']);
+      await d.send(public: true);
+      final first = s.of('note_begin').single!['p_note'];
+      await d.dropBlocked();
+      expect(s.of('note_delete').single, {'p_note': first});
+      await d.send(public: true);
+      expect(s.of('note_begin').last!['p_note'], isNot(first));
     });
   });
 
@@ -516,10 +518,10 @@ void main() {
     await t.tap(key('camera-gallery'));
     await t.pumpAndSettle();
     expect(find.text('3/10'), findsOneWidget);
-    tools.faceCount = 1;
+    tools.broken = true;
     await t.tap(key('camera-shutter'));
     await t.pumpAndSettle();
-    expect(find.text('Pas de visage, pas de nom.'), findsOneWidget);
+    expect(find.text("Impossible d'ouvrir cette photo."), findsOneWidget);
     expect(find.text('3/10'), findsOneWidget);
     await t.tap(key('camera-next'));
     await t.pumpAndSettle();
@@ -527,18 +529,97 @@ void main() {
     expect(r.canPop(), isTrue);
   });
 
-  testWidgets('Android 7: private is the only choice, said in one line', (t) async {
-    tools.level = 25;
-    await pump(t, notesServer(), at: '/notes/new');
+  Future<void> toCheck(WidgetTester t, FakeSocial s, {String lang = 'fr', List<String> photos = const ['a', 'b'], Size size = const Size(360, 800), double scale = 1}) async {
+    await pump(t, s, at: '/notes/new', lang: lang, size: size, scale: scale);
     await t.tap(key('choice-public'));
     await t.pumpAndSettle();
-    expect(find.textContaining('Android 8'), findsOneWidget);
-    await t.tap(key('camera-shutter'));
+    picked = photos;
+    await t.tap(key('camera-gallery'));
     await t.pumpAndSettle();
     await t.tap(key('camera-next'));
     await t.pumpAndSettle();
-    expect(key('check-publish'), findsNothing);
-    expect(key('check-private'), findsOneWidget);
+  }
+
+  Map<String, dynamic> refusedAnswer(int page) => {'ok': true, 'public': false, 'check': 'blocked', 'page': page};
+
+  testWidgets('refused by the server: which page, keep it private or change it', (t) async {
+    final s = notesServer()..answers['note_publish'] = refusedAnswer(2);
+    await toCheck(t, s);
+    await t.tap(key('check-publish'));
+    await t.pumpAndSettle();
+    expect(find.text('La photo de la page 2 ne peut pas être publiée. Garde la note en privé ?'), findsOneWidget);
+    await t.tap(find.text('Modifier'));
+    await t.pumpAndSettle();
+    expect(find.byType(NoteCheckPage), findsOneWidget);
+    expect(s.of('note_delete'), hasLength(1));
+    await t.tap(key('check-remove')); // it already shows page 2
+    await t.pumpAndSettle();
+    expect(find.textContaining('1 page sur 10'), findsOneWidget);
+    await t.tap(key('check-publish'));
+    await t.pumpAndSettle();
+    expect(find.text('Cette photo ne peut pas être publiée. Garde-la en privé ?'), findsOneWidget);
+    await t.tap(key('ask-yes'));
+    await t.pumpAndSettle();
+    expect(find.byType(MyNotesPage), findsOneWidget);
+    expect(find.text('Gardée dans Ma bibliothèque'), findsOneWidget);
+    expect(s.of('note_delete'), hasLength(1));
+  });
+
+  testWidgets('no answer yet: «en vérification», never «publié»', (t) async {
+    final s = notesServer()..answers['note_publish'] = <String, dynamic>{'ok': true, 'public': false, 'check': 'pending', 'page': null};
+    await toCheck(t, s);
+    await t.tap(key('check-publish'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('En vérification'), findsOneWidget);
+    expect(find.text("C'est publié"), findsNothing);
+  });
+
+  testWidgets('my library: a note in check can be taken back, a refused one cannot be made public', (t) async {
+    final s = notesServer()
+      ..answers['notes_folder'] = <String, dynamic>{
+        'ok': true,
+        'notes': [
+          {...noteJson(1, mine: true, public: false), 'check': 'pending'},
+          {...noteJson(2, mine: true, public: false), 'check': 'blocked', 'bad_page': 3},
+          {...noteJson(3, mine: true, public: false), 'check': 'none'},
+        ],
+      };
+    await pump(t, s, at: '/notes/folder/svt');
+    expect(find.byIcon(Icons.hourglass_top_rounded), findsOneWidget);
+    Finder note(int i) => find.ancestor(of: find.byType(NotePhoto).at(i - 1), matching: find.byType(InkWell)).first;
+    await t.longPress(note(1));
+    await t.pumpAndSettle();
+    expect(find.text('Rendre privée'), findsOneWidget);
+    await t.tap(key('change-public'));
+    await t.pumpAndSettle();
+    expect(s.of('note_set_public').single!['p_public'], isFalse);
+    await t.longPress(note(2));
+    await t.pumpAndSettle();
+    expect(find.text('La photo de la page 3 ne peut pas être publiée. La note reste privée.'), findsOneWidget);
+    expect(key('change-public'), findsNothing);
+    await t.tapAt(const Offset(10, 10));
+    await t.pumpAndSettle();
+    // private -> public: checked at that moment
+    s.answers['note_set_public'] = <String, dynamic>{'ok': true, 'public': false, 'check': 'pending', 'page': null};
+    s.answers['note_publish'] = refusedAnswer(1);
+    await t.longPress(note(3));
+    await t.pumpAndSettle();
+    await t.tap(key('change-public'));
+    await t.pumpAndSettle();
+    expect(media.checks, [noteJson(3)['id']]);
+    expect(find.text('La photo de la page 1 ne peut pas être publiée. La note reste privée.'), findsOneWidget);
+  });
+
+  testWidgets('the refusal fits a small phone, big text, 3 languages', (t) async {
+    for (final lang in ['ar', 'fr', 'en']) {
+      await prefs.clear();
+      await toCheck(t, notesServer()..answers['note_publish'] = refusedAnswer(2), lang: lang, size: const Size(320, 640), scale: 1.3);
+      expect(t.takeException(), isNull, reason: '$lang before');
+      await t.tap(key('check-publish'));
+      await t.pumpAndSettle();
+      expect(key('ask-yes'), findsOneWidget);
+      expect(t.takeException(), isNull, reason: lang);
+    }
   });
 
   testWidgets('publish: pages sent, then my library', (t) async {
@@ -562,7 +643,7 @@ void main() {
     final s = notesServer();
     await pump(t, s, home: const Scaffold(body: NotesFeedView()));
     expect(find.text('sara_bac', findRichText: true).evaluate().length + find.textContaining('sara_bac').evaluate().length, greaterThan(0));
-    expect(find.text("Note d'élève · pas vérifiée par Fhemt"), findsOneWidget);
+    expect(find.text("Note d'élève · pas corrigée par Fhemt"), findsOneWidget);
     await t.tap(key('react-heart'));
     await t.pumpAndSettle();
     expect(find.text('25'), findsOneWidget);
@@ -726,10 +807,12 @@ void main() {
     expect(s.of('admin_report_resolve').last!['p_action'], 'restore');
   });
 
-  testWidgets('small phone, big text, Arabic: nothing overflows', (t) async {
-    for (final at in ['/notes/new', '/notes/mine', '/notes/folder/svt', '/u/sara_bac', '/notes/n/x', '/reports']) {
-      await pump(t, notesServer(), at: at, lang: 'ar', size: const Size(320, 640), scale: 1.3);
-      expect(t.takeException(), isNull, reason: at);
+  testWidgets('small phone, big text, 3 languages: nothing overflows', (t) async {
+    for (final lang in ['ar', 'fr', 'en']) {
+      for (final at in ['/notes/new', '/notes/mine', '/notes/folder/svt', '/u/sara_bac', '/notes/n/x', '/reports']) {
+        await pump(t, notesServer(), at: at, lang: lang, size: const Size(320, 640), scale: 1.3);
+        expect(t.takeException(), isNull, reason: '$at $lang');
+      }
     }
     await pump(
       t,

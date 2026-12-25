@@ -53,7 +53,7 @@ Future<http.Response> defaultBrainPost(Uri url, Map<String, String> headers, Str
 /// stores it under an anonymous id). kl-brain skips a line without an item
 /// or a module (e.g. Night Battle answers: no question id, no module).
 ///
-/// `eid` (polish 4): "<install>.<row id>", the same on every retry of the same
+/// `eid` (polish 4): `<install>.<row id>`, the same on every retry of the same
 /// event, so the server can drop a batch it already stored (its reply was
 /// lost). kl-brain ignores it until the server part is done
 /// (PROPOSALS_SERVER_21DEC.md).
