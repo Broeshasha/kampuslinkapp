@@ -1,7 +1,13 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
-Updated: 24 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
+Updated: 25 Dec 2026. Branch: feat/phase2-design (pushed). Older detail: ENGINEER_STATE.md (history only).
 
 ## Production now
+- 25 Dec 02:00: SQL 200-203 RAN (ALL 20 + ALL 14 PASSED). **Social kl-push DEPLOYED** (5127f58): live
+  22fa6efc-eeb7-41c4-b793-326a57dc0c23, before d9b62ef2-48e7-427b-bced-5886de8f2080 (rollback only to that exact ID, from
+  C:\kampuslink-social\backend\workers\kl-push). All social switches OFF. App PR 14 + site PR 9 MERGED (founder OK).
+  NEW DECISION: photo checks move from the phone to kl-media (Workers AI, max ~9,000 neurons/day, never publish unchecked); both
+  detection packages leave the app; social_min_build = 22. The Social session does it with SQL 204-209, legal PR 8 (FR + AR) and
+  the red checks of PR 15. Plan + dates: PLAN_22.md. New Arabic of +21 for checking: ARABIC_1.4.1_21.md. +21 notes: FR + EN only.
 - 24 Dec 22:52: **1.4.1+21 BUILT** (hotfix, 88bb98e on hotfix/1.4.1-21, PUSHED): build/releases/kampuslink-1.4.1+21.aab, 92,190,113
   bytes, upload key SHA1 AF:0A...59:86 OK, versionCode 21, 3 ABIs, no secret inside, same flags as +20. NOT uploaded yet.
   NEXT (founder): RELEASE_1.4.1_21.md = Internal testing, 5-minute phone test, production 20 %, 100 % after one quiet day.

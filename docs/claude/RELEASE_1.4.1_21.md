@@ -21,18 +21,14 @@ send me a screenshot.
 • Corrections : Défi du jour, pages, liens, téléphone presque plein
 • Rappels plus fiables, à l'heure que tu choisis
 </fr-FR>
-<ar>
-• فتح التطبيق صار أكثر ثباتا
-• إصلاحات في تحدي اليوم والصفحات والروابط، وعندما تمتلئ ذاكرة الهاتف
-• تذكير أدق في الوقت الذي تختاره
-</ar>
 <en-US>
 • The app opens more reliably
 • Fixes: Today's challenge, pages, links, almost full phones
 • More reliable reminders, at the time you choose
 </en-US>
 ```
-⚠️ The Arabic needs a native check before **production**. For Internal testing it is fine.
+French and English only for this release (founder + advisor, 25 Dec). If Play asks for Arabic, leave it empty.
+The new Arabic texts inside the app are listed in `ARABIC_1.4.1_21.md`: advisor first, then a native reader, before **production**.
 
 ## 2. Phone test (5 minutes)
 Install the update from the Internal testing link. The Play page can take some minutes to show it.

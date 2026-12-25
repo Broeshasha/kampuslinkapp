@@ -3,6 +3,9 @@
 The previous file of this name was missing from the repo. The newest older copy is `Downloads\engineer state.txt`
 (14 Nov). This file restarts it.
 
+## 25 Dec 2026: social SQL part 1 live, server photo checks decided (see STATE.md, PLAN_22.md)
+- SQL 200-203 ran, social kl-push deployed, app PR 14 + site PR 9 merged. Nothing visible for students, no phone test for this step.
+
 ## 24 Dec 2026: stability hotfix (see STATE.md and HOTFIX_REPORT_24DEC.md)
 - Branch hotfix/1.4.1-21 from +20. Fixed: start-up push crash, incomplete shared copy, slow Firebase, closed pages, full
   storage, dead Back buttons, links, channel feed stutter. Phone test: step 8 of the report. Not built, not deployed.
