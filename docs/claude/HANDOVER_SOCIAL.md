@@ -1,31 +1,58 @@
 # HANDOVER: Fhemt social features (Study Buddy, Notes, Following, Desk)
 
 Updated: 25 Dec 2026.
-**All 4 phases are written. Everything is OFF. On production: SQL 200-203 (ran 25 Dec) and kl-push with the social part. kl-media is not deployed, no build.**
-**New on 25 Dec: the photo check moved from the phone to kl-media (Workers AI). No model in the app any more.**
-**Next step: advisor file 2 (Notes), then file 3 (Desk), see section 3.**
+**Build +22 opens Study Buddy + PRIVATE notes only. The rest is built, tested and PARKED (switch OFF). Today everything is still OFF.**
+**On production: SQL 200-205, 208, 209 (all passed) and kl-push with the social part. Not yet: SQL 210/211, 206/207, kl-media, the build.**
+**Next step: advisor file 4 (private notes), see section 3.**
 
 Where: folder `C:\kampuslink-social`, branch `feat/social-phase1` (all phases in one branch), which contains the final hotfix and its version commit 88bb98e (1.4.1+21).
 Read first: CLAUDE.md, STATE.md, this file. Sections A-D at the end = the Phase 0 study (history; decisions in section 2 win).
 
 ## 1. State
 
-| Part | Code | Tests | Waits for |
+| Part | Switch | In +22 | Still needed |
 |---|---|---|---|
-| Buddy: SQL 200-203, kl-push, app | done | local pass | nothing: SQL ran on production 25 Dec |
-| Notes, Following, reactions, reports, rules, photo check: SQL 204-205, 208-209, kl-media, app | done | local pass | advisor file 2, then deploy kl-media |
-| Desk 24 h: SQL 206-207, app | done | local pass | advisor file 3, + written OK for desk_expiry |
-| Legal: 4 pages x 3 languages in kampus-site (PR 8, draft), PLAY_DATA_SAFETY_SOCIAL.md | done | - | native reader for Arabic, both deletions ON, then merge just before opening |
+| Study Buddy + flame | `social_buddy` | **ON** | build, phone test, legal PR 8 |
+| Private notes: "Ma bibliothèque", folders per subject, camera + gallery, 1-10 pages | `social_notes` | **ON** | SQL 210/211, kl-media live, build, phone test, legal PR 8 |
+| Deleting the photo files of deleted notes / accounts | `social_file_delete` | ON only after the written OK | founder's OK (the legal pages promise it) |
+| Public notes, feed (Reels > Notes), Home shelf, other students' folders, reactions, reports on notes | `social_notes_public` | PARKED | section 1c |
+| Following | `social_follow` (+ `show_follower_count`) | PARKED | section 1c |
+| Study Desk 24 h | `social_desk` (+ `desk_expiry`) | PARKED | SQL 206/207 + section 1c |
+| Nudity check of private photos | `social_check_private` | OFF | decision B |
+
+With `social_notes_public` off the app has no public / private choice at all, no lock badges, no share button, no Notes tab in Reels, no Home shelf; every note is
+sent as private, and the server (210) refuses public anyway. The only way in is the profile (picture on Home) > "Ma bibliothèque".
+Rules are accepted before the first private note too, with a text about private notes only.
 
 Never done yet, so NOT proven: a real Android build with the camera packages, any test on a phone, the camera, a real upload through kl-media, the photo check on
 REAL student handwriting (only 41 harmless test pictures, mostly drawn by us), nudity detection (never measured: we do not make such pictures), real pushes.
 
-## 1a. The photo check (25 Dec 2026)
+## 1c. Opening the parked parts (checklist, later)
+
+- [ ] SQL 206 + 207 ran (advisor file 3). 210 may already be there: both orders are tested.
+- [ ] kl-media `/health`: `"ai":true`, `"round":true`. Look at the daily numbers for some days.
+- [ ] Decisions A and C (below) taken and, if needed, built.
+- [ ] The founder's written OKs: open the public parts; `social_file_delete`; `desk_expiry`.
+- [ ] Long legal text live: draft PR "later: public notes, desk, following", https://github.com/Broeshasha/kampus-site/pull/10 (update it on top of PR 8 first). Arabic read by a native.
+- [ ] Data safety + content rating changed (PLAY_DATA_SAFETY_SOCIAL.md, part B). If 13-15 is ticked as target age: ask the advisor.
+- [ ] Phone test of section 4, part B. Somebody looks at the reports every day.
+- [ ] `SOCIAL_SWITCH_ON_PARKED.sql` reviewed by the advisor and run. It raises `social.terms_version`, so everyone accepts the FULL rules once.
+Know: if public is opened and closed again, a profile page can still show how many notes per subject; the photos stay closed.
+
+## 1d. Waiting for the founder
+
+- **A. A photo flagged for nudity** (public notes only): today the note stays private and the student is asked "Garde-la en privé ?". Keep, or refuse and delete? Not needed for +22.
+- **B. Check private photos for nudity?** Built, OFF. A flagged photo is only written down: the student keeps it, nobody else sees it, no message, nothing deleted.
+  If ON: kl-media of 3093850 or later must be live and the privacy page needs one sentence first. Not needed for +22.
+- **C. A desk that waited more than 12 hours** for its check (daily limit reached): show it late, as built, or drop it? Not needed for +22.
+- **Written OK for `social_file_delete`.** This one IS needed before legal PR 8 goes live.
+
+## 1a. The photo check (25 Dec 2026) - for PUBLIC notes and desks, so not used in +22
 
 - Phone: only makes the photo small (1280 px) and removes EXIF / place. `google_mlkit_face_detection` and `nsfw_detector_flutter` are gone.
 - Order: post > SQL says "pending" (others see nothing) > app calls kl-media `/v1/check/<id>` > Workers AI > SQL `media_check_done` > `_item_checked` makes it public
   only when EVERY page is clean. A table rule refuses anything else. No answer = still pending; kl-media tries again every 15 minutes.
-- Private notes are never checked. Private -> public = checked at that moment.
+- Private notes are not checked (unless `social_check_private`, decision B). Private -> public = checked at that moment.
 - Refused: "Cette photo ne peut pas etre publiee. Garde-la en prive ?" with the page number. The note is already saved, private. "Modifier" goes back to the bad page.
 - **Open question (founder + advisor):** should a photo flagged for nudity really be kept private? Reason per page is stored in `kl_photo_checks.why`. No deletion built.
 - Model, thresholds, measured costs: `backend/workers/kl-media/README.md`. About 6.5 neurons a photo, about 1,370 photos a day (stop at 9,000 neurons).
@@ -34,8 +61,10 @@ REAL student handwriting (only 41 harmless test pictures, mostly drawn by us), n
 
 ## 1b. Tests on the final text (25 Dec 2026)
 
-- SQL, local throw-away Postgres 18: 20 (Buddy), 14 (alerts), 34 (Notes), 6 (report a student), 17 (Desk), in the order of section 3. Notification tests 152 / 154 / 158 unchanged.
-- Workers: kl-media 26, kl-push 109.
+- SQL, local throw-away Postgres 18: 20 (Buddy), 14 (alerts), 34 (Notes), 6 (report a student), 17 (Desk), 12 (private only), with 210 before AND after 206/207. Notification tests 152 / 154 / 158 unchanged.
+- Workers: kl-media 28, kl-push 109.
+- App with `social_notes_public`: social tests 83 passed (closed AND open), 118 neighbouring tests passed, analyzer 0 problems in the changed folders. The full suite = the online run on PR 15.
+- Pictures of the private-only flow in fr / ar / en: `docs/claude/screens_social/private_*` in C:\kampuslink.
 - App: full suite on 03798fe (25 Dec): 1,586 passed, 3 skipped, 1 failed = the old onboarding test. Cause found: the red warning strip of DEBUG builds lay over the Back
   button (never in a release). Test fixed after that run. Analyze: 0 problems. The Cloudflare web build is green again (`tflite_flutter`, part of the nudity package, cannot be built for the web).
 
@@ -69,10 +98,11 @@ Choices made while building (founder can change them):
 
 **Step 1. SQL to the advisor.** Files in `C:\kampuslink\docs\claude\`, each with its own order and good answers:
 1. ~~`ADVISOR_SOCIAL_1_BUDDY_200_203.md`~~ done, ran on 25 Dec
-2. `ADVISOR_SOCIAL_2_NOTES_204_205_208_209.md` (ready, 25 Dec text)
-3. `ADVISOR_SOCIAL_3_DESK_206_207.md` (ready, 25 Dec text)
+2. ~~`ADVISOR_SOCIAL_2_NOTES_204_205_208_209.md`~~ done, ran on 25 Dec
+3. **`ADVISOR_SOCIAL_4_PRIVATE_NOTES_210_211.md` (ready, needed for +22)**, with one read-only query about usernames (`CHECK_USERNAMES.sql`)
+4. `ADVISOR_SOCIAL_3_DESK_206_207.md` (ready, not needed for +22)
 
-**Step 2. Run the SQL** (only after the advisor's OK; Supabase > SQL editor > New query > paste one whole file > Run). **This order (1 to 4 are done):**
+**Step 2. Run the SQL** (only after the advisor's OK; Supabase > SQL editor > New query > paste one whole file > Run). **This order (1 to 8 are done; 9 and 10 are needed for +22):**
 
 | Order | File (backend/sql) | Good answer |
 |---|---|---|
@@ -84,38 +114,50 @@ Choices made while building (founder can change them):
 | 6 | 205_TEST_NOTES.sql | "ALL 34 PASSED" |
 | 7 | 208_REPORT_STUDENT.sql | 3, true, true |
 | 8 | 209_TEST_REPORT_STUDENT.sql | "ALL 6 PASSED" |
-| 9 | 206_DESK.sql | 4, 4, 2, "all", true, true |
-| 10 | 207_TEST_DESK.sql | "ALL 17 PASSED" |
+| 9 | **210_PRIVATE_NOTES.sql** | true, 10, true, true |
+| 10 | **211_TEST_PRIVATE_NOTES.sql** | "ALL 12 PASSED" |
+| later | 206_DESK.sql | 4, 4, 2, "all", true, true |
+| later | 207_TEST_DESK.sql | "ALL 17 PASSED" |
 
-Anything else: stop, copy the message, send it. ROLLBACK files: never, unless the advisor asks. If 204 is ever run again, run 206 again after it.
+Anything else: stop, copy the message, send it. ROLLBACK files: never, unless the advisor asks. If 204 is ever run again, run 206 (if it ran) and 210 again after it.
+After 210 do not run 205 and 209 on production again: they test public notes, which are closed now, so they fail (not a fault).
 
 **Step 3. kl-push:** deployed by the lead session on 25 Dec from 5127f58.
 
-**Step 4. kl-media** (after all SQL): `backend/workers/kl-media/README.md`. No new bucket. Look at the settings of `kl-live-private` (no domain, r2.dev off, no
+**Step 4. kl-media** (after 210; deploy commit 3093850 or later). **Private notes do not work without it: every photo goes up and comes back through it.** What +22 needs:
+the bucket binding, the secret, and the address `media.kampus-link.com` (the app calls this one). The AI is not used while only private notes are open. How: `backend/workers/kl-media/README.md`. No new bucket. Look at the settings of `kl-live-private` (no domain, r2.dev off, no
 rule that deletes files), deploy **with `--config wrangler.toml`**, the founder types the secret, add the address `media.kampus-link.com` to the WORKER, open /health (it also starts the 15-minute round).
 Steps 3 and 4 are done by the lead session; the founder only types the secret.
 
 **Step 5.** (gone: the Android 7 question does not matter any more)
 
-**Step 6. Written OK, or not,** for each deletion: "social_file_delete" and "desk_expiry". The legal pages promise them, so photos must not
-open to students before both are ON.
+**Step 6. Written OK, or not,** for "social_file_delete". The legal pages of +22 promise it, so private notes must not open to students before it is ON.
+("desk_expiry" belongs to the parked desk.)
 
 **Step 7. The build (+22),** by the lead session, when the full suite is green.
 
 **Step 8. Phone test, founder only** (section 4).
 
-**Step 9. Opening day,** in this order: legal PR 8 live (text: LEGAL_PR8_FULL_TEXT.md), Data safety filled in (PLAY_DATA_SAFETY_SOCIAL.md), build live on Play,
-`SOCIAL_SWITCH_ON.sql` reviewed by the advisor and run (it also sets `social_min_build`). To close everything at once: `SOCIAL_SWITCH_OFF.sql`.
+**Step 9. Opening day,** in this order: legal PR 8 live (text: LEGAL_PR8_FULL_TEXT.md), Data safety filled in (PLAY_DATA_SAFETY_SOCIAL.md, part A), build live on Play,
+`SOCIAL_SWITCH_ON.sql` reviewed by the advisor and run: Buddy + private notes, `social_min_build` = 22, the parked switches stay false. To close everything at once: `SOCIAL_SWITCH_OFF.sql`.
 
 ## 4. Phone test
 
 app_config switches take `false`, `true` (everyone) or `["sha256:..."]` (only these accounts, same fingerprint as the other founder switches).
+
+**Part A, for +22** (`social_buddy` and `social_notes` for your account, the others false)
 1. All switches false: the app looks exactly like before.
 2. Buddy (two phones or two accounts): code, accept, both study, next day flame = 1. "Encourager" gives a notification without a name.
-3. Notes: rules page first; camera; gallery; a public photo with a fake phone number is refused with the page number; the same photo is fine as private; public / private; second account never sees the private one.
-4. Report from 3 accounts: the note disappears, one Telegram line, Restore / Remove on `/founder/god/reports`.
-5. Desk: only the back camera, no gallery button, circle on Home, gone after 24 h.
-6. Airplane mode just after "Publier": the note says "En verification" and becomes public later by itself.
+3. Notes: profile > Ma bibliothèque > Nouvelle note. Rules page first. Camera, then gallery, 10 pages. "Enregistrer". The word "Publique" is nowhere.
+4. The note is in the folder of its subject. Open it, zoom, delete it (hold). Close the app, open it again: the others are still there.
+5. Home has no "Notes des élèves", Reels has no "Notes" tab. A second account sees nothing of your notes.
+6. Airplane mode just after "Enregistrer": the note goes up later by itself.
+
+**Part B, later, for the parked parts**
+1. A public photo with a fake phone number is refused with the page number; the same photo is fine as private; the second account never sees the private one.
+2. Report from 3 accounts older than 3 days: the note disappears, one Telegram line, Restore / Remove on `/founder/god/reports`.
+3. Desk: only the back camera, no gallery button, circle on Home, gone after 24 h.
+4. Airplane mode just after "Publier": the note says "En verification" and becomes public later by itself.
 
 ## 5. For the next engineer
 

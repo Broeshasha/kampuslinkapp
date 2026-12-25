@@ -3,6 +3,36 @@
 Do this on the day the first social build goes to Play, not before. Read on 24 Dec 2026 from Google's own pages (User Generated Content,
 Child Safety Standards, Data safety). Menu names in Play Console can move a little.
 
+# PART A: for +22 (Study Buddy + PRIVATE notes)
+
+## A1. App content > Data safety (add to what is already ticked; remove nothing)
+
+| Data type | Collected | Shared | Optional? | Purpose |
+|---|---|---|---|---|
+| Photos and videos > **Photos** (photos of the student's own notes) | Yes | No | Yes, the student chooses | App functionality |
+| App activity > **Other user-generated content** (buddy link and flame) | Yes | No | Yes | App functionality |
+
+- **Photos, box by box:** Collected = yes. Shared = no. Processed ephemerally = no (they are stored). **Optional**. Purpose = **App functionality** only.
+- **Deletion:** one note in the app, or the account in the app or on the web page. The photo FILES are really deleted only when `social_file_delete` is ON
+  (founder's written OK): do that before you send this form.
+- "Shared" = No: Supabase and Cloudflare only work for us. No other student can see a note.
+- No automatic photo check in +22: say nothing about one. No Google ML Kit in the app.
+- Encrypted in transit -> **Yes**. Users can ask for deletion -> **Yes**, https://site.kampus-link.com/delete-account
+
+## A2. Content rating
+Notes are private, so students do not share content with each other in +22. Read each question again and answer for what is really open: chat = **No**, location shared = **No**.
+A buddy sees only the username, the stream, the flame and "studied: yes or no". If a question about users interacting is not clear, ask the advisor.
+
+## A3. App permissions
+**CAMERA is new** (only when the student takes a photo of notes). No microphone, no storage, no gallery permission. If Play shows one of these, stop and tell the engineer.
+
+## A4. Child Safety Standards, category, target age
+Keep the category Education. Change nothing in the target ages. The guidelines page has the zero-tolerance words.
+
+---
+
+# PART B: LATER, only when public notes, Following or the Study Desk open
+
 ## 1. App content > Data safety (add to what is already ticked; remove nothing)
 
 | Data type | Collected | Shared | Optional? | Purpose |
