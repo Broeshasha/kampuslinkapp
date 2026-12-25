@@ -8,17 +8,20 @@
 --      they see buddies + people they follow + their stream; if not, everyone.
 --   2) New table kl_desk_snaps (RLS on, no policy: students reach it only through functions).
 --   3) Student functions: desk_begin, desk_publish, desk_delete, desk_stories. They never answer an id of a student or a file key.
---   4) The functions of 204 that work on "an item" also know the desk (10): _profile_open, _item_owner, _item_hide, _item_remove,
---      _item_restore, _report_items, media_claim, media_stored, media_read, media_delete_due.
+--   4) The functions of 204 that work on "an item" also know the desk (12): _profile_open, _item_owner, _item_hide, _item_remove,
+--      _item_restore, _report_items, media_claim, media_stored, media_read, media_delete_due, _check_key, _item_checked.
 --      For notes they do exactly the same as before (test 205 passes before and after).
 --   5) desk_expiry: written, OFF. While it is false an old desk is only hidden (24 h), its photo file stays. When the founder says
 --      yes in writing: the photo FILE is deleted the night after; the row stays, without its file key. No row is deleted.
+-- PHOTO CHECK (see 204): desk_publish only asks. The desk is 'pending' (nobody sees it) until kl-media has checked the photo; the 24 hours start
+-- with the clean answer. A bad or unsure photo = 'blocked': never shown, its file goes to the delete list. A table rule refuses a visible desk
+-- without the check.
 -- Accepted rules (204) are needed before the first desk too. Photo files: private bucket kl-live-private, only under social/desk/.
--- Limits in the database: 5 desks a day (Algiers day), no guest, a username, an account of 3 days or more, the phone checks done
--- (Android 8+), not paused; 3 reports = hidden, a removed photo is refused for everyone (same rules as the notes).
+-- Limits in the database: 5 desks a day (Algiers day), no guest, a username, an account of 3 days or more,
+-- not paused; 3 reports = hidden, a removed photo is refused for everyone (same rules as the notes).
 -- STOPS (changes nothing) if something it needs is missing. Safe to run twice.
 -- Test: 207_TEST_DESK.sql. Rollback: 206_ROLLBACK_DESK.sql (only if the advisor asks).
--- Expected result (last select): student_functions = 4 | server_functions = 4 | scope = "all" | expiry_off = true | ready = true
+-- Expected result (last select): student_functions = 4 | server_functions = 4 | checks = 2 | scope = "all" | expiry_off = true | ready = true
 
 begin;
 set local lock_timeout = '5s';
@@ -27,7 +30,7 @@ do $chk$
 begin
   if to_regprocedure('public.media_read(uuid, jsonb)') is null or to_regprocedure('public._public_problem(uuid)') is null
      or to_regprocedure('public._item_owner(uuid, text, uuid)') is null or to_regclass('public.kl_buddy_pairs') is null
-     or to_regprocedure('public._terms_ok(uuid)') is null then
+     or to_regprocedure('public._terms_ok(uuid)') is null or to_regprocedure('public._item_checked(text, uuid)') is null then
     raise exception 'STOP: run 200, 202 and 204 first. Nothing changed.';
   end if;
 end $chk$;
@@ -46,12 +49,15 @@ create table if not exists public.kl_desk_snaps (
   height     smallint not null check (height between 1 and 1280),
   sha256     text check (sha256 ~ '^[0-9a-f]{64}$'),
   bytes      int check (bytes between 1 and 700000),
-  state      text not null default 'new' check (state in ('new', 'claimed', 'stored', 'live', 'hidden', 'removed', 'deleted', 'expired')),
+  state      text not null default 'new' check (state in ('new', 'claimed', 'stored', 'pending', 'blocked', 'live', 'hidden', 'removed', 'deleted', 'expired')),
+  checked    boolean not null default false,          -- the photo check answered "clean"
   created_at timestamptz not null default now(),
-  live_at    timestamptz,
+  asked_at   timestamptz,                             -- when the student posted it (the 5 a day count)
+  live_at    timestamptz,                             -- when the check was clean
   expires_at timestamptz,                             -- live_at + 24 hours
   ended_at   timestamptz,
-  check (state <> 'live' or (live_at is not null and expires_at is not null))
+  check (state <> 'live' or (live_at is not null and expires_at is not null)),
+  constraint kl_desk_snaps_visible_is_checked check (state not in ('live', 'hidden') or checked)
 );
 create index if not exists kl_desk_snaps_live on public.kl_desk_snaps (expires_at) where state = 'live';
 create index if not exists kl_desk_snaps_owner on public.kl_desk_snaps (owner, created_at);
@@ -74,9 +80,9 @@ $f$;
 
 create or replace function public._desk_today(p_user uuid)
 returns int language sql stable security definer set search_path = public as $f$
-  -- a deleted or removed desk still counts
+  -- a deleted, removed or refused desk still counts
   select count(*)::int from public.kl_desk_snaps where owner = p_user
-     and live_at >= (public.algiers_today()::timestamp at time zone 'Africa/Algiers')
+     and asked_at >= (public.algiers_today()::timestamp at time zone 'Africa/Algiers')
 $f$;
 
 create or replace function public._desk_file_out(p_snap uuid, p_reason text)
@@ -102,7 +108,7 @@ end
 $f$;
 
 -- student functions
-create or replace function public.desk_begin(p_snap uuid, p_width int, p_height int, p_checked boolean, p_subject text default null)
+create or replace function public.desk_begin(p_snap uuid, p_width int, p_height int, p_subject text default null)
 returns jsonb language plpgsql security definer set search_path = public as $f$
 -- the upload id is p_snap itself. The same p_snap again = the same answer.
 declare uid uuid := auth.uid(); e text := public._desk_gate(); d public.kl_desk_snaps;
@@ -117,7 +123,7 @@ begin
   if d.id is not null then
     if d.owner <> uid or d.state not in ('new', 'claimed', 'stored') then return jsonb_build_object('ok', false, 'error', 'bad_id'); end if;
   else
-    e := case when not public._terms_ok(uid) then 'terms' when not coalesce(p_checked, false) then 'not_checked' else public._public_problem(uid) end;
+    e := case when not public._terms_ok(uid) then 'terms' else public._public_problem(uid) end;
     if e is null and (public._desk_today(uid) >= 5
        or (select count(*) from public.kl_desk_snaps where owner = uid and created_at > now() - interval '24 hours') >= 20) then e := 'daily_limit'; end if;
     if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
@@ -130,20 +136,23 @@ $f$;
 
 create or replace function public.desk_publish(p_snap uuid)
 returns jsonb language plpgsql security definer set search_path = public as $f$
+-- asks for the check. Call it again to know the answer: check = pending | clean (visible for 24 hours) | blocked (nobody will see it)
 declare uid uuid := auth.uid(); e text := public._desk_gate(); d public.kl_desk_snaps;
 begin
   if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
   perform pg_advisory_xact_lock(hashtextextended('kl_desk:' || uid::text, 0));
   select * into d from public.kl_desk_snaps where id = p_snap and owner = uid for update;
-  if d.id is null or d.state not in ('new', 'claimed', 'stored', 'live') then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
+  if d.id is null or d.state not in ('new', 'claimed', 'stored', 'pending', 'blocked', 'live') then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
   if d.state in ('new', 'claimed') then return jsonb_build_object('ok', false, 'error', 'pages_missing'); end if;
   if d.state = 'stored' then
     e := public._public_problem(uid);
     if e is null and public._desk_today(uid) >= 5 then e := 'daily_limit'; end if;
     if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
-    update public.kl_desk_snaps set state = 'live', live_at = now(), expires_at = now() + interval '24 hours' where id = p_snap returning * into d;
+    update public.kl_desk_snaps set state = 'pending', asked_at = now() where id = p_snap returning * into d;
+    insert into public.kl_photo_checks (id, item_kind, item_id, owner) values (p_snap, 'desk', p_snap, uid) on conflict (id) do nothing;
   end if;
-  return jsonb_build_object('ok', true, 'expires', d.expires_at, 'left_today', greatest(5 - public._desk_today(uid), 0));
+  return jsonb_build_object('ok', true, 'check', case d.state when 'live' then 'clean' else d.state end, 'expires', d.expires_at,
+    'left_today', greatest(5 - public._desk_today(uid), 0));
 end
 $f$;
 
@@ -153,11 +162,12 @@ declare uid uuid := auth.uid(); v uuid;
 begin
   if uid is null then return jsonb_build_object('ok', false, 'error', 'signed_out'); end if;
   update public.kl_desk_snaps set state = 'deleted', ended_at = now()
-   where id = p_snap and owner = uid and state in ('stored', 'live', 'hidden') returning id into v;
+   where id = p_snap and owner = uid and state in ('stored', 'pending', 'live', 'hidden') returning id into v;
   if v is null then
     return case when exists (select 1 from public.kl_desk_snaps where id = p_snap and owner = uid and state = 'deleted')
                 then jsonb_build_object('ok', true) else jsonb_build_object('ok', false, 'error', 'not_found') end;
   end if;
+  perform public._check_stop(p_snap);
   perform public._desk_file_out(p_snap, 'deleted');
   return jsonb_build_object('ok', true);
 end
@@ -176,6 +186,8 @@ begin
   return jsonb_build_object('ok', true,
     'can_post', not public._is_guest() and exists (select 1 from public.profiles where id = uid and nullif(username, '') is not null),
     'left_today', greatest(5 - public._desk_today(uid), 0),
+    'pending', (select count(*) from public.kl_desk_snaps where owner = uid and state = 'pending'),
+    'refused', (select count(*) from public.kl_desk_snaps where owner = uid and state = 'blocked' and asked_at > now() - interval '24 hours'),
     'mine', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'subject', d.subject, 'at', d.live_at, 'expires', d.expires_at, 'state', d.state,
         'heart', r.h, 'fire', r.f, 'courage', r.c) order by d.live_at)
       from public.kl_desk_snaps d,
@@ -199,6 +211,51 @@ end
 $f$;
 
 -- the functions of 204, now also for the desk (notes: same as before)
+create or replace function public._check_key(p_kind text, p_id uuid)
+returns text language sql stable security definer set search_path = public as $f$
+  -- the file of a photo that waits for its check
+  select file_key from public.kl_note_pages where p_kind = 'note' and id = p_id and state = 'stored'
+  union all
+  select file_key from public.kl_desk_snaps where p_kind = 'desk' and id = p_id and state = 'pending'
+$f$;
+
+create or replace function public._item_checked(p_kind text, p_item uuid)
+returns void language plpgsql security definer set search_path = public as $f$
+-- THE one place where a note or a desk becomes visible: clean answers only, no removed photo, the student is not paused.
+declare n public.kl_notes; v_bad int; d public.kl_desk_snaps; c text;
+begin
+  if p_kind = 'desk' then
+    select * into d from public.kl_desk_snaps where id = p_item for update;
+    if d.id is null or d.state <> 'pending' then return; end if;
+    select state into c from public.kl_photo_checks where id = p_item;
+    if c = 'blocked' or exists (select 1 from public.kl_media_bans where sha256 = d.sha256)
+       or (c = 'clean' and exists (select 1 from public.kl_social_standing where user_id = d.owner and paused_until > now())) then
+      update public.kl_desk_snaps set state = 'blocked', ended_at = now() where id = p_item;
+      perform public._check_stop(p_item);
+      perform public._desk_file_out(p_item, 'deleted');
+    elsif c = 'clean' then
+      update public.kl_desk_snaps set state = 'live', checked = true, live_at = now(), expires_at = now() + interval '24 hours' where id = p_item;
+    end if;
+    return;
+  end if;
+  if p_kind <> 'note' then return; end if;
+  select * into n from public.kl_notes where id = p_item for update;
+  if n.id is null or n.state <> 'live' or not n.wants_public or n.check_state <> 'pending' then return; end if;
+  select min(g.position) into v_bad from public.kl_note_pages g left join public.kl_photo_checks c on c.id = g.id
+   where g.note_id = p_item and (c.state = 'blocked' or exists (select 1 from public.kl_media_bans b where b.sha256 = g.sha256));
+  if v_bad is not null then
+    update public.kl_notes set check_state = 'blocked', bad_page = v_bad, wants_public = false where id = p_item;
+    perform public._check_stop(p_item);
+  elsif (select count(*) from public.kl_note_pages g join public.kl_photo_checks c on c.id = g.id
+          where g.note_id = p_item and g.state = 'stored' and c.state = 'clean') = n.pages then
+    if exists (select 1 from public.kl_social_standing where user_id = n.owner and paused_until > now()) then
+      update public.kl_notes set check_state = 'none', wants_public = false where id = p_item;
+    else
+      update public.kl_notes set check_state = 'clean', is_public = true where id = p_item;
+    end if;
+  end if;
+end
+$f$;
 create or replace function public._profile_open(p_me uuid, p_user uuid)
 returns boolean language sql stable security definer set search_path = public as $f$
   -- a page exists only for a student who shares something public now. So names cannot be searched one by one.
@@ -277,7 +334,11 @@ begin
       return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
     if d.state = 'stored' then return jsonb_build_object('ok', false, 'error', 'used', 'same', d.sha256 = p_sha256); end if;
     if exists (select 1 from public.kl_media_bans where sha256 = p_sha256) then return jsonb_build_object('ok', false, 'error', 'refused'); end if;
-    update public.kl_desk_snaps set state = 'claimed', sha256 = p_sha256, bytes = p_bytes where id = p_page;
+    if d.state = 'claimed' then      -- a second try gets a new file (see 204)
+      insert into public.kl_media_deletes (file_key, reason) values (d.file_key, 'draft') on conflict (file_key) where done_at is null do nothing;
+      d.file_key := 'social/desk/' || p_user || '/' || gen_random_uuid() || '.jpg';
+    end if;
+    update public.kl_desk_snaps set state = 'claimed', file_key = d.file_key, sha256 = p_sha256, bytes = p_bytes where id = p_page;
     return jsonb_build_object('ok', true, 'key', d.file_key);
   end if;
   if not public._social_on('social_notes', p_user) then return jsonb_build_object('ok', false, 'error', 'off'); end if;
@@ -287,7 +348,11 @@ begin
     return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
   if g.state = 'stored' then return jsonb_build_object('ok', false, 'error', 'used', 'same', g.sha256 = p_sha256); end if;
   if exists (select 1 from public.kl_media_bans where sha256 = p_sha256) then return jsonb_build_object('ok', false, 'error', 'refused'); end if;
-  update public.kl_note_pages set state = 'claimed', sha256 = p_sha256, bytes = p_bytes, claimed_at = now() where id = p_page;
+  if g.state = 'claimed' then      -- a second try gets a NEW file: a slow first upload can never replace a photo that was checked
+    insert into public.kl_media_deletes (file_key, reason) values (g.file_key, 'draft') on conflict (file_key) where done_at is null do nothing;
+    g.file_key := 'social/notes/' || p_user || '/' || gen_random_uuid() || '.jpg';
+  end if;
+  update public.kl_note_pages set state = 'claimed', file_key = g.file_key, sha256 = p_sha256, bytes = p_bytes, claimed_at = now() where id = p_page;
   return jsonb_build_object('ok', true, 'key', g.file_key);
 end
 $f$;
@@ -383,10 +448,10 @@ declare f text;
 begin
   foreach f in array array['_desk_visible(uuid, uuid, text, timestamptz)', '_desk_gate()', '_desk_today(uuid)', '_desk_file_out(uuid, text)',
       '_desk_narrow(uuid)', '_desk_gone()', '_profile_open(uuid, uuid)', '_item_owner(uuid, text, uuid)', '_item_hide(text, uuid)', '_report_items()',
-      '_item_remove(text, uuid)', '_item_restore(text, uuid)'] loop
+      '_item_remove(text, uuid)', '_item_restore(text, uuid)', '_check_key(text, uuid)', '_item_checked(text, uuid)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
   end loop;
-  foreach f in array array['desk_begin(uuid, int, int, boolean, text)', 'desk_publish(uuid)', 'desk_delete(uuid)', 'desk_stories()'] loop
+  foreach f in array array['desk_begin(uuid, int, int, text)', 'desk_publish(uuid)', 'desk_delete(uuid)', 'desk_stories()'] loop
     execute 'revoke all on function public.' || f || ' from public, anon';
     execute 'grant execute on function public.' || f || ' to authenticated';
   end loop;
@@ -403,6 +468,8 @@ select
      and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')) as student_functions,
   (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('media_claim', 'media_stored', 'media_read', 'media_delete_due')
      and position('kl_desk_snaps' in p.prosrc) > 0 and not has_function_privilege('authenticated', p.oid, 'execute')) as server_functions,
+  (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('_check_key', '_item_checked')
+     and position('kl_desk_snaps' in p.prosrc) > 0 and not has_function_privilege('authenticated', p.oid, 'execute')) as checks,
   (select value from public.app_config where key = 'social.desk_scope') as scope,
   (select value = 'false'::jsonb from public.app_config where key = 'desk_expiry') as expiry_off,
   (select c.relrowsecurity and not has_table_privilege('authenticated', c.oid, 'select') from pg_class c where c.oid = 'public.kl_desk_snaps'::regclass) as ready;

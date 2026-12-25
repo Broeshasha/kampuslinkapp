@@ -5,15 +5,21 @@
 --   1) app_config: social.terms_version = 1; social_file_delete = false (nothing is ever deleted from Cloudflare until the founder says so in writing).
 --   2) New tables (RLS on, no policy: students reach them only through functions): kl_notes, kl_note_pages, kl_follows,
 --      kl_reactions, kl_reports, kl_social_standing, kl_media_bans, kl_media_deletes, kl_social_alerts, kl_social_terms (who accepted
---      which version of the rules, and when).
+--      which version of the rules, and when), kl_photo_checks (photos to check before others see them), kl_photo_check_days (AI use per day).
 --   3) Student functions: note_begin, note_publish, note_set_public, note_delete, feed_notes, notes_home, notes_folders,
 --      notes_folder, note_open, profile_public, follow_user, react_item, report_item, block_user, social_terms, social_terms_accept.
 --      They never answer an id of a student or a file key, only usernames (public nicknames) and note ids.
 --   4) Admin functions (is_admin() only): admin_reports_list, admin_report_resolve.
 --   5) Server functions (service_role only, for the kl-media and kl-push Workers): media_claim, media_stored, media_read,
---      media_delete_due, media_deleted, social_alerts_due, social_alert_done.
+--      media_delete_due, media_deleted, media_check_claim, media_check_done, media_check_report, social_alerts_due, social_alert_done.
 --   6) social_due (made by 202, not used by any app yet) also gives the note reactions and the new followers.
 --   7) Two new triggers: a block ends the follows both ways; a deleted account puts its photo files in the delete list.
+-- PHOTO CHECK (founder, 25 Dec 2026): a note is private until kl-media has checked EVERY page (nudity, face, personal information).
+--      note_publish / note_set_public only ask; the note stays private with check_state = 'pending'. Only _item_checked, called with the
+--      answers of the Worker, makes it public. A table rule refuses is_public without check_state = 'clean', whatever a function does.
+--      One bad or unsure page = 'blocked' (stays private, the student sees which page). No answer from the AI = still pending, tried
+--      again later (5, 10, 20 ... 160 minutes). The daily AI use is counted here: over social.ai_day_limit (9000 of the 10000 free
+--      neurons) nothing is asked until the next UTC day. Private notes are never checked.
 -- Limits in the database: 1-10 pages, 200 notes per student, 10 public notes a day, public only for accounts of 3 days or
 -- more with a username (no guest), 3 reports = hidden, 2 removed by the admin = public posting paused 14 days, a removed
 -- photo (SHA-256) is refused for everyone.
@@ -24,7 +30,7 @@
 -- A private note is readable by its owner only. No exception, not even the admin.
 -- STOPS (changes nothing) if something it needs is missing. Safe to run twice.
 -- Test: 205_TEST_NOTES.sql. Rollback: 204_ROLLBACK_NOTES.sql (only if the advisor asks).
--- Expected result (last select): tables = 10 | student_functions = 16 | admin_functions = 2 | server_functions = 7 |
+-- Expected result (last select): tables = 12 | student_functions = 16 | admin_functions = 2 | server_functions = 10 |
 --                                file_delete_off = true | ready = true
 
 begin;
@@ -49,7 +55,8 @@ begin
   end if;
 end $chk$;
 
-insert into public.app_config (key, value) values ('social_file_delete', 'false'::jsonb), ('social.terms_version', '1'::jsonb)
+insert into public.app_config (key, value) values ('social_file_delete', 'false'::jsonb), ('social.terms_version', '1'::jsonb),
+  ('social.ai_day_limit', '9000'::jsonb), ('social.ai_check_cost', '10'::jsonb)   -- neurons a day; neurons set aside before each check
 on conflict (key) do nothing;
 
 -- 2) tables
@@ -60,14 +67,17 @@ create table if not exists public.kl_notes (
                  'arabic', 'french', 'islamic', 'tamazight', 'general')),
   chapter      text check (length(chapter) between 1 and 80),   -- picked from the app's own chapters, never typed
   chapter_no   smallint check (chapter_no between 1 and 99),
-  is_public    boolean not null,                      -- no default on purpose: the student always chooses
-  checked      boolean not null default false,        -- every check of the phone ran (Android 8+): needed to go public
+  wants_public boolean not null,                      -- the choice of the student; no default on purpose
+  is_public    boolean not null default false,        -- others can see it: only after a clean check
+  check_state  text not null default 'none' check (check_state in ('none', 'pending', 'clean', 'blocked')),
+  bad_page     smallint,                              -- blocked: the first page that did not pass
   pages        smallint not null check (pages between 1 and 10),
   state        text not null default 'draft' check (state in ('draft', 'live', 'hidden', 'removed', 'deleted')),
   created_at   timestamptz not null default now(),
   published_at timestamptz,                           -- when it was finished (private or public)
-  public_at    timestamptz,                           -- first time it went public (the 10 a day count)
-  ended_at     timestamptz
+  public_at    timestamptz,                           -- first time the student asked for public (the 10 a day count)
+  ended_at     timestamptz,
+  constraint kl_notes_public_is_checked check (not is_public or check_state = 'clean')
 );
 create index if not exists kl_notes_owner on public.kl_notes (owner, state);
 create index if not exists kl_notes_feed on public.kl_notes (published_at desc) where state = 'live' and is_public;
@@ -156,11 +166,38 @@ create table if not exists public.kl_social_terms (    -- one row per student an
   primary key (user_id, version)
 );
 
+create table if not exists public.kl_photo_checks (    -- one row per photo that should become visible to others; the answer is kept
+  id         uuid primary key,                        -- the page of a note (or the desk, 206)
+  item_kind  text not null check (item_kind in ('note', 'desk')),
+  item_id    uuid not null,
+  owner      uuid not null references public.profiles(id) on delete cascade,
+  state      text not null default 'waiting' check (state in ('waiting', 'clean', 'blocked', 'stopped')),
+  why        text[],                                  -- nudity, face, personal_info, unsure
+  tries      smallint not null default 0,
+  next_at    timestamptz not null default now(),
+  day        date,                                    -- the UTC day its neurons were set aside in
+  reserved   numeric not null default 0,
+  created_at timestamptz not null default now(),
+  checked_at timestamptz
+);
+create index if not exists kl_photo_checks_next on public.kl_photo_checks (next_at) where state = 'waiting';
+create index if not exists kl_photo_checks_item on public.kl_photo_checks (item_id);
+
+create table if not exists public.kl_photo_check_days ( -- Workers AI: 10,000 free neurons a day for the whole Cloudflare account, reset 00:00 UTC
+  day     date primary key,
+  neurons numeric not null default 0,
+  calls   int not null default 0,
+  clean   int not null default 0,
+  blocked int not null default 0,
+  errors  int not null default 0,
+  stopped boolean not null default false              -- Cloudflare said "daily allocation used": nothing more today
+);
+
 do $rls$
 declare t text;
 begin
   foreach t in array array['kl_notes', 'kl_note_pages', 'kl_follows', 'kl_reactions', 'kl_reports', 'kl_social_standing',
-                           'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms'] loop
+                           'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms', 'kl_photo_checks', 'kl_photo_check_days'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated', t);
   end loop;
@@ -246,7 +283,8 @@ create or replace function public._note_card(n public.kl_notes, p_me uuid)
 returns jsonb language sql stable security definer set search_path = public as $f$
   select jsonb_build_object('id', n.id, 'u', p.username, 'stream', public._notif_stream(n.owner), 'subject', n.subject,
     'chapter', n.chapter, 'chapter_no', n.chapter_no, 'pages', n.pages, 'at', n.published_at, 'public', n.is_public,
-    'state', n.state, 'mine', n.owner = p_me,
+    'state', n.state, 'mine', n.owner = p_me, 'check', case when n.owner = p_me then n.check_state end,
+    'bad_page', case when n.owner = p_me and n.check_state = 'blocked' then n.bad_page end,
     'following', exists (select 1 from public.kl_follows f where f.follower = p_me and f.followee = n.owner and f.ended_at is null),
     'sizes', (select jsonb_agg(jsonb_build_array(g.width, g.height) order by g.position) from public.kl_note_pages g where g.note_id = n.id),
     'heart', r.h, 'fire', r.f, 'courage', r.c, 'my', r.my)
@@ -265,11 +303,66 @@ returns void language sql security definer set search_path = public as $f$
   on conflict (file_key) where done_at is null do nothing
 $f$;
 
+create or replace function public._check_key(p_kind text, p_id uuid)
+returns text language sql stable security definer set search_path = public as $f$
+  -- the file of a photo that waits for its check (206 adds the desk)
+  select file_key from public.kl_note_pages where p_kind = 'note' and id = p_id and state = 'stored'
+$f$;
+
+create or replace function public._check_stop(p_item uuid)
+returns void language sql security definer set search_path = public as $f$
+  -- the student changed their mind: do not spend AI on it
+  update public.kl_photo_checks set state = 'stopped' where item_id = p_item and state = 'waiting'
+$f$;
+
+create or replace function public._item_checked(p_kind text, p_item uuid)
+returns void language plpgsql security definer set search_path = public as $f$
+-- THE one place where a note becomes public: every page has a clean answer, no page is a removed photo, the student is not paused.
+declare n public.kl_notes; v_bad int;
+begin
+  if p_kind <> 'note' then return; end if;
+  select * into n from public.kl_notes where id = p_item for update;
+  if n.id is null or n.state <> 'live' or not n.wants_public or n.check_state <> 'pending' then return; end if;
+  select min(g.position) into v_bad from public.kl_note_pages g left join public.kl_photo_checks c on c.id = g.id
+   where g.note_id = p_item and (c.state = 'blocked' or exists (select 1 from public.kl_media_bans b where b.sha256 = g.sha256));
+  if v_bad is not null then
+    update public.kl_notes set check_state = 'blocked', bad_page = v_bad, wants_public = false where id = p_item;
+    perform public._check_stop(p_item);
+  elsif (select count(*) from public.kl_note_pages g join public.kl_photo_checks c on c.id = g.id
+          where g.note_id = p_item and g.state = 'stored' and c.state = 'clean') = n.pages then
+    if exists (select 1 from public.kl_social_standing where user_id = n.owner and paused_until > now()) then
+      update public.kl_notes set check_state = 'none', wants_public = false where id = p_item;
+    else
+      update public.kl_notes set check_state = 'clean', is_public = true where id = p_item;
+    end if;
+  end if;
+end
+$f$;
+
+create or replace function public._note_check_start(p_note uuid)
+returns void language plpgsql security definer set search_path = public as $f$
+-- asks for the check of every page; pages that already have an answer keep it (the photo of a page never changes)
+begin
+  insert into public.kl_photo_checks (id, item_kind, item_id, owner)
+  select g.id, 'note', n.id, n.owner from public.kl_notes n join public.kl_note_pages g on g.note_id = n.id where n.id = p_note
+  on conflict (id) do update set state = 'waiting', next_at = now() where kl_photo_checks.state = 'stopped';
+  update public.kl_notes set wants_public = true, check_state = 'pending', public_at = coalesce(public_at, now()) where id = p_note;
+  perform public._item_checked('note', p_note);
+end
+$f$;
+
+create or replace function public._note_answer(p_note uuid)
+returns jsonb language sql stable security definer set search_path = public as $f$
+  select jsonb_build_object('ok', true, 'public', is_public, 'check', check_state, 'page', case when check_state = 'blocked' then bad_page end)
+    from public.kl_notes where id = p_note
+$f$;
+
 -- 4) student functions
 create or replace function public.note_begin(p_note uuid, p_subject text, p_public boolean, p_pages jsonb,
-  p_chapter text default null, p_chapter_no int default null, p_checked boolean default false)
+  p_chapter text default null, p_chapter_no int default null)
 returns jsonb language plpgsql security definer set search_path = public as $f$
 -- p_pages = [[width, height], ...] in order. Answers one upload id per page. The same p_note again = the same answer.
+-- p_public = the wish of the student: nobody sees the note before the check of the photos.
 declare uid uuid := auth.uid(); e text := public._note_gate(); n public.kl_notes; c int; v_ch text := nullif(trim(p_chapter), ''); i int;
 begin
   if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
@@ -292,7 +385,7 @@ begin
   else
     if not public._terms_ok(uid) then return jsonb_build_object('ok', false, 'error', 'terms'); end if;
     if p_public then
-      e := case when not coalesce(p_checked, false) then 'not_checked' else public._public_problem(uid) end;
+      e := public._public_problem(uid);
       if e is null and public._note_public_today(uid) >= 10 then e := 'daily_limit'; end if;
       if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
     end if;
@@ -301,8 +394,8 @@ begin
     -- unfinished posts too: nobody can fill the storage with drafts
     if (select count(*) from public.kl_notes where owner = uid and created_at > now() - interval '24 hours') >= 40 then
       return jsonb_build_object('ok', false, 'error', 'daily_limit'); end if;
-    insert into public.kl_notes (id, owner, subject, chapter, chapter_no, is_public, checked, pages)
-    values (p_note, uid, p_subject, v_ch, p_chapter_no, p_public, coalesce(p_checked, false), c);
+    insert into public.kl_notes (id, owner, subject, chapter, chapter_no, wants_public, pages)
+    values (p_note, uid, p_subject, v_ch, p_chapter_no, p_public, c);
     for i in 1..c loop
       insert into public.kl_note_pages (note_id, position, file_key, width, height)
       values (p_note, i, 'social/notes/' || uid || '/' || gen_random_uuid() || '.jpg',
@@ -316,24 +409,26 @@ $f$;
 
 create or replace function public.note_publish(p_note uuid)
 returns jsonb language plpgsql security definer set search_path = public as $f$
--- the draft becomes a real note once every page is stored
+-- the draft becomes a real note once every page is stored. For "public" it asks for the check. Call it again to know the answer:
+-- check = none (private) | pending | clean (public now) | blocked (stays private, page = the first bad page)
 declare uid uuid := auth.uid(); e text := public._note_gate(); n public.kl_notes;
 begin
   if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
   perform pg_advisory_xact_lock(hashtextextended('kl_note:' || uid::text, 0));
   select * into n from public.kl_notes where id = p_note and owner = uid for update;
   if n.id is null then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
-  if n.state = 'live' then return jsonb_build_object('ok', true, 'public', n.is_public); end if;
+  if n.state = 'live' then return public._note_answer(p_note); end if;
   if n.state <> 'draft' then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
   if (select count(*) from public.kl_note_pages where note_id = p_note and state = 'stored') < n.pages then
     return jsonb_build_object('ok', false, 'error', 'pages_missing'); end if;
-  if n.is_public then
+  if n.wants_public then
     e := public._public_problem(uid);
     if e is null and public._note_public_today(uid) >= 10 then e := 'daily_limit'; end if;
     if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
   end if;
-  update public.kl_notes set state = 'live', published_at = now(), public_at = case when is_public then now() end where id = p_note;
-  return jsonb_build_object('ok', true, 'public', n.is_public);
+  update public.kl_notes set state = 'live', published_at = now() where id = p_note;
+  if n.wants_public then perform public._note_check_start(p_note); end if;
+  return (select public._note_answer(p_note));
 end
 $f$;
 
@@ -346,16 +441,24 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('kl_note:' || uid::text, 0));
   select * into n from public.kl_notes where id = p_note and owner = uid and state in ('draft', 'live', 'hidden') for update;
   if n.id is null then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
-  if n.is_public = p_public then return jsonb_build_object('ok', true, 'public', p_public); end if;
-  if n.state = 'hidden' then return jsonb_build_object('ok', false, 'error', 'hidden'); end if;   -- under review: no change
-  if p_public then
-    e := case when not public._terms_ok(uid) then 'terms' when not n.checked then 'not_checked' else public._public_problem(uid) end;
-    if e is null and n.public_at is null and public._note_public_today(uid) >= 10 then e := 'daily_limit'; end if;
-    if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
+  if n.state = 'hidden' then
+    if n.is_public = p_public then return public._note_answer(p_note); end if;
+    return jsonb_build_object('ok', false, 'error', 'hidden');                       -- under review: no change
   end if;
-  update public.kl_notes set is_public = p_public,
-         public_at = case when p_public and state = 'live' then coalesce(public_at, now()) else public_at end where id = p_note;
-  return jsonb_build_object('ok', true, 'public', p_public);
+  if not p_public then
+    update public.kl_notes set wants_public = false, is_public = false,
+           check_state = case when check_state = 'pending' then 'none' else check_state end where id = p_note;
+    perform public._check_stop(p_note);
+    return public._note_answer(p_note);
+  end if;
+  if n.is_public or (n.wants_public and n.check_state = 'pending') then return public._note_answer(p_note); end if;
+  if n.check_state = 'blocked' then return jsonb_build_object('ok', false, 'error', 'blocked', 'page', n.bad_page); end if;
+  e := case when not public._terms_ok(uid) then 'terms' else public._public_problem(uid) end;
+  if e is null and n.public_at is null and public._note_public_today(uid) >= 10 then e := 'daily_limit'; end if;
+  if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
+  if n.state = 'draft' then update public.kl_notes set wants_public = true where id = p_note;      -- checked when it is finished
+  else perform public._note_check_start(p_note); end if;
+  return (select public._note_answer(p_note));
 end
 $f$;
 
@@ -371,6 +474,7 @@ begin
     return case when exists (select 1 from public.kl_notes where id = p_note and owner = uid and state = 'deleted')
                 then jsonb_build_object('ok', true) else jsonb_build_object('ok', false, 'error', 'not_found') end;
   end if;
+  perform public._check_stop(p_note);
   perform public._note_files_out(p_note, 'deleted');
   return jsonb_build_object('ok', true);
 end
@@ -661,7 +765,11 @@ begin
     return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
   if g.state = 'stored' then return jsonb_build_object('ok', false, 'error', 'used', 'same', g.sha256 = p_sha256); end if;
   if exists (select 1 from public.kl_media_bans where sha256 = p_sha256) then return jsonb_build_object('ok', false, 'error', 'refused'); end if;
-  update public.kl_note_pages set state = 'claimed', sha256 = p_sha256, bytes = p_bytes, claimed_at = now() where id = p_page;
+  if g.state = 'claimed' then      -- a second try gets a NEW file: a slow first upload can never replace a photo that was checked
+    insert into public.kl_media_deletes (file_key, reason) values (g.file_key, 'draft') on conflict (file_key) where done_at is null do nothing;
+    g.file_key := 'social/notes/' || p_user || '/' || gen_random_uuid() || '.jpg';
+  end if;
+  update public.kl_note_pages set state = 'claimed', file_key = g.file_key, sha256 = p_sha256, bytes = p_bytes, claimed_at = now() where id = p_page;
   return jsonb_build_object('ok', true, 'key', g.file_key);
 end
 $f$;
@@ -722,6 +830,77 @@ begin
   get diagnostics n = row_count;
   return n;
 end
+$f$;
+
+create or replace function public.media_check_claim(p_user uuid default null, p_item uuid default null, p_limit int default 5)
+returns jsonb language plpgsql security definer set search_path = public as $f$
+-- photos to check now, oldest first. p_item + p_user = only this item of this student (just posted); both null = the 15-minute round.
+-- The neurons are set aside BEFORE the call, so many calls at once can never pass the limit of the day.
+declare v_day date := (now() at time zone 'UTC')::date; d public.kl_photo_check_days; v_max numeric; v_cost numeric; n int; c record; k text; a jsonb := '[]'::jsonb;
+begin
+  if (p_item is null) <> (p_user is null) then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
+  select case when jsonb_typeof(value) = 'number' then (value #>> '{}')::numeric end into v_max from public.app_config where key = 'social.ai_day_limit';
+  select case when jsonb_typeof(value) = 'number' then (value #>> '{}')::numeric end into v_cost from public.app_config where key = 'social.ai_check_cost';
+  v_max := coalesce(v_max, 9000); v_cost := greatest(coalesce(v_cost, 10), 1);
+  insert into public.kl_photo_check_days (day) values (v_day) on conflict (day) do nothing;
+  select * into d from public.kl_photo_check_days where day = v_day for update;
+  n := least(greatest(coalesce(p_limit, 5), 1), 10, greatest(floor((v_max - d.neurons) / v_cost), 0)::int);
+  if d.stopped or n < 1 then return jsonb_build_object('ok', true, 'stop', 'budget', 'files', a); end if;
+  for c in select q.* from public.kl_photo_checks q
+            where q.state = 'waiting' and q.next_at <= now() and (p_item is null or (q.item_id = p_item and q.owner = p_user))
+              and public._social_on(case q.item_kind when 'desk' then 'social_desk' else 'social_notes' end, q.owner)
+            order by q.next_at, q.created_at, q.id limit n for update skip locked loop
+    k := public._check_key(c.item_kind, c.id);
+    if k is null then update public.kl_photo_checks set state = 'stopped' where id = c.id; continue; end if;
+    update public.kl_photo_checks set tries = least(c.tries + 1, 1000), next_at = now() + interval '5 minutes' * (2 ^ least(c.tries, 5)),
+           day = v_day, reserved = v_cost where id = c.id;
+    update public.kl_photo_check_days set neurons = neurons + v_cost, calls = calls + 1 where day = v_day;
+    a := a || jsonb_build_object('id', c.id, 'key', k);
+  end loop;
+  return jsonb_build_object('ok', true, 'files', a);
+end
+$f$;
+
+create or replace function public.media_check_done(p_results jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $f$
+-- p_results = [{"id", "nudity", "face", "personal_info", "unsure", "neurons"}] or [{"id", "error": "failed" | "quota"}].
+-- Clean only if all four are exactly false. Anything missing, null or not true/false = unsure = blocked. An error = still waiting.
+declare x jsonb; c public.kl_photo_checks; w text[]; k text; v_real numeric; out jsonb := '[]'::jsonb; it record; seen uuid[] := '{}'; kinds text[] := '{}'; i int;
+begin
+  if jsonb_typeof(p_results) is distinct from 'array' or jsonb_array_length(p_results) > 20 then return jsonb_build_object('ok', false, 'error', 'bad_input'); end if;
+  for x in select e from jsonb_array_elements(p_results) e order by e ->> 'id' loop
+    if coalesce(x ->> 'id', '') !~ '^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$' then continue; end if;
+    select * into c from public.kl_photo_checks where id = (x ->> 'id')::uuid for update;
+    if c.id is null or c.tries = 0 or c.state not in ('waiting', 'stopped') then continue; end if;
+    if x ? 'error' then
+      update public.kl_photo_check_days set errors = errors + 1, stopped = stopped or x ->> 'error' = 'quota' where day = c.day;
+      update public.kl_photo_checks set reserved = 0 where id = c.id;                 -- the neurons set aside stay counted
+      continue;
+    end if;
+    w := '{}';
+    foreach k in array array['nudity', 'face', 'personal_info', 'unsure'] loop
+      if jsonb_typeof(x -> k) is distinct from 'boolean' then w := w || 'unsure'::text; elsif x -> k = 'true'::jsonb then w := w || k; end if;
+    end loop;
+    select array_agg(distinct z) into w from unnest(w) z;
+    v_real := case when jsonb_typeof(x -> 'neurons') = 'number' and (x ->> 'neurons')::numeric between 0 and 1000 then (x ->> 'neurons')::numeric else c.reserved end;
+    update public.kl_photo_checks set state = case when w is null then 'clean' else 'blocked' end, why = w, reserved = 0, checked_at = now() where id = c.id;
+    update public.kl_photo_check_days set neurons = greatest(neurons - c.reserved + v_real, 0),
+           clean = clean + case when w is null then 1 else 0 end, blocked = blocked + case when w is null then 0 else 1 end where day = c.day;
+    if not c.item_id = any(seen) then seen := seen || c.item_id; kinds := kinds || c.item_kind; end if;
+  end loop;
+  for i in 1..cardinality(seen) loop perform public._item_checked(kinds[i], seen[i]); end loop;
+  return jsonb_build_object('ok', true, 'items', cardinality(seen));
+end
+$f$;
+
+create or replace function public.media_check_report()
+returns jsonb language sql stable security definer set search_path = public as $f$
+  -- for the founder's daily report: numbers only. today / yesterday = UTC days (the day of the free neurons).
+  select jsonb_build_object('limit', (select value from public.app_config where key = 'social.ai_day_limit'),
+    'waiting', (select count(*) from public.kl_photo_checks where state = 'waiting'),
+    'oldest_waiting_min', (select floor(extract(epoch from now() - min(created_at)) / 60) from public.kl_photo_checks where state = 'waiting'),
+    'today', coalesce((select to_jsonb(d) from public.kl_photo_check_days d where d.day = (now() at time zone 'UTC')::date), '{}'::jsonb),
+    'yesterday', coalesce((select to_jsonb(d) from public.kl_photo_check_days d where d.day = (now() at time zone 'UTC')::date - 1), '{}'::jsonb))
 $f$;
 
 create or replace function public.social_alerts_due()
@@ -834,10 +1013,10 @@ begin
       '_social_uid(text)', '_profile_open(uuid, uuid)', '_note_card(public.kl_notes, uuid)', '_note_files_out(uuid, text)',
       '_item_owner(uuid, text, uuid)', '_item_hide(text, uuid)', '_report_items()', '_item_remove(text, uuid)', '_item_restore(text, uuid)',
       '_social_due_reactions(timestamptz, text)', '_social_due_followers(timestamptz)', '_follow_on_block()', '_note_page_gone()', '_terms_version()',
-      '_terms_ok(uuid)'] loop
+      '_terms_ok(uuid)', '_check_key(text, uuid)', '_check_stop(uuid)', '_item_checked(text, uuid)', '_note_check_start(uuid)', '_note_answer(uuid)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
   end loop;
-  foreach f in array array['note_begin(uuid, text, boolean, jsonb, text, int, boolean)', 'note_publish(uuid)', 'note_set_public(uuid, boolean)',
+  foreach f in array array['note_begin(uuid, text, boolean, jsonb, text, int)', 'note_publish(uuid)', 'note_set_public(uuid, boolean)',
       'note_delete(uuid)', 'feed_notes(text, text, jsonb)', 'notes_home()', 'notes_folders(text)', 'notes_folder(text, text, text)',
       'note_open(uuid)', 'profile_public(text)', 'follow_user(text, boolean)', 'react_item(text, uuid, text)',
       'report_item(text, uuid, text)', 'block_user(text)', 'social_terms()', 'social_terms_accept(int)', 'admin_reports_list()', 'admin_report_resolve(text, uuid, text)'] loop
@@ -845,7 +1024,7 @@ begin
     execute 'grant execute on function public.' || f || ' to authenticated';
   end loop;
   foreach f in array array['media_claim(uuid, uuid, text, int)', 'media_stored(uuid, uuid, text)', 'media_read(uuid, jsonb)', 'media_delete_due(int)',
-      'media_deleted(bigint[])', 'social_alerts_due()', 'social_alert_done(bigint[], boolean)', 'social_due(timestamptz)'] loop
+      'media_deleted(bigint[])', 'media_check_claim(uuid, uuid, int)', 'media_check_done(jsonb)', 'media_check_report()', 'social_alerts_due()', 'social_alert_done(bigint[], boolean)', 'social_due(timestamptz)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
     execute 'grant execute on function public.' || f || ' to service_role';
   end loop;
@@ -856,14 +1035,15 @@ commit;
 with f as (select p.proname, p.oid from pg_proc p where p.pronamespace = 'public'::regnamespace)
 select
   (select count(*) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relrowsecurity and c.relname in ('kl_notes', 'kl_note_pages',
-     'kl_follows', 'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms')) as tables,
+     'kl_follows', 'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms',
+     'kl_photo_checks', 'kl_photo_check_days')) as tables,
   (select count(*) from f where proname in ('note_begin', 'note_publish', 'note_set_public', 'note_delete', 'feed_notes', 'notes_home', 'notes_folders',
      'notes_folder', 'note_open', 'profile_public', 'follow_user', 'react_item', 'report_item', 'block_user', 'social_terms', 'social_terms_accept')
      and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')) as student_functions,
   (select count(*) from f where proname in ('admin_reports_list', 'admin_report_resolve') and not has_function_privilege('anon', oid, 'execute')) as admin_functions,
-  (select count(*) from f where proname in ('media_claim', 'media_stored', 'media_read', 'media_delete_due', 'media_deleted', 'social_alerts_due',
-     'social_alert_done') and has_function_privilege('service_role', oid, 'execute') and not has_function_privilege('authenticated', oid, 'execute')) as server_functions,
+  (select count(*) from f where proname in ('media_claim', 'media_stored', 'media_read', 'media_delete_due', 'media_deleted', 'media_check_claim',
+     'media_check_done', 'media_check_report', 'social_alerts_due', 'social_alert_done') and has_function_privilege('service_role', oid, 'execute') and not has_function_privilege('authenticated', oid, 'execute')) as server_functions,
   (select value = 'false'::jsonb from public.app_config where key = 'social_file_delete') as file_delete_off,
   not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('kl_notes', 'kl_note_pages', 'kl_follows',
-     'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms')
+     'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms', 'kl_photo_checks', 'kl_photo_check_days')
      and (has_table_privilege('authenticated', c.oid, 'select') or has_table_privilege('anon', c.oid, 'select'))) as ready;

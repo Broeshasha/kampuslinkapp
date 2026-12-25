@@ -1,6 +1,6 @@
 -- 205_TEST_NOTES.sql - run AFTER 204 (any time of day). Changes nothing: it ends with an error on purpose, so every test
 -- note, follow, reaction and report is rolled back. Uses 6 students with a username, no phone, no block and no buddy.
--- Expected last line: "NOTES TEST: ALL 25 PASSED (rolled back on purpose)".
+-- Expected last line: "NOTES TEST: ALL 34 PASSED (rolled back on purpose)".
 do $t$
 declare
   s uuid[]; adm uuid; u text[]; r jsonb; r2 jsonb; v_ok int := 0; i int; n int; k text; t text; x jsonb; nx jsonb; seen text[] := '{}';
@@ -32,15 +32,25 @@ begin
   execute $f$create function pg_temp.act(p uuid, p_guest boolean default false) returns void language plpgsql as
     'begin perform set_config(''request.jwt.claims'', case when p is null then '''' else json_build_object(''sub'', p, ''role'', ''authenticated'', ''is_anonymous'', p_guest)::text end, true);
            perform set_config(''request.jwt.claim.sub'', coalesce(p::text, ''''), true); end'$f$;
+  -- the check of kl-media without the Worker (test only): every waiting page of this note gets the same answer
+  execute $f$create function pg_temp.chk(p uuid, p_note uuid, p_answer jsonb default '{"nudity": false, "face": false, "personal_info": false, "unsure": false, "neurons": 5}') returns int language plpgsql as
+    'declare r jsonb; begin
+       r := public.media_check_claim(p, p_note, 10);
+       perform public.media_check_done((select jsonb_agg(p_answer || jsonb_build_object(''id'', e ->> ''id'')) from jsonb_array_elements(r -> ''files'') e));
+       return jsonb_array_length(r -> ''files''); end'$f$;
   -- a finished note without the Worker (test only)
   execute $f$create function pg_temp.mk(p uuid, p_note uuid, p_subject text, p_public boolean, p_pages jsonb, p_no int) returns text language plpgsql as
     'declare r jsonb; g record; h text; begin
-       perform pg_temp.act(p); r := public.note_begin(p_note, p_subject, p_public, p_pages, ''Chapitre test'', p_no, true);
+       perform pg_temp.act(p); r := public.note_begin(p_note, p_subject, p_public, p_pages, ''Chapitre test'', p_no);
        if not (r ->> ''ok'')::boolean then return r ->> ''error''; end if;
        for g in select id from public.kl_note_pages where note_id = p_note loop
          h := encode(sha256(convert_to(g.id::text, ''UTF8'')), ''hex'');
          perform public.media_claim(p, g.id, h, 1000); perform public.media_stored(p, g.id, h); end loop;
-       return coalesce(public.note_publish(p_note) ->> ''error'', ''ok''); end'$f$;
+       r := public.note_publish(p_note); if r ? ''error'' then return r ->> ''error''; end if;
+       perform pg_temp.chk(p, p_note); return ''ok''; end'$f$;
+
+  update public.app_config set value = '1000000'::jsonb where key = 'social.ai_day_limit';     -- T31 tests the limit
+  update public.kl_photo_check_days set stopped = false;
 
   -- T1: switches off = every function answers "off"
   update public.app_config set value = 'false'::jsonb where key in ('social_notes', 'social_follow', 'show_follower_count', 'social_desk');
@@ -55,12 +65,13 @@ begin
   v_ok := v_ok + 1;
 
   -- T2: nobody reads a table directly, and students cannot call the Worker functions
-  foreach k in array array['kl_notes', 'kl_note_pages', 'kl_follows', 'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms'] loop
+  foreach k in array array['kl_notes', 'kl_note_pages', 'kl_follows', 'kl_reactions', 'kl_reports', 'kl_social_standing', 'kl_media_bans', 'kl_media_deletes', 'kl_social_alerts', 'kl_social_terms', 'kl_photo_checks', 'kl_photo_check_days'] loop
     if has_table_privilege('authenticated', 'public.' || k, 'select, insert, update, delete') or has_table_privilege('anon', 'public.' || k, 'select') then
       raise exception 'NOTES TEST T2 FAILED: %', k; end if;
   end loop;
   foreach k in array array['media_claim(uuid, uuid, text, int)', 'media_stored(uuid, uuid, text)', 'media_read(uuid, jsonb)', 'media_delete_due(int)',
-      'media_deleted(bigint[])', 'social_alerts_due()', 'social_alert_done(bigint[], boolean)', '_note_card(public.kl_notes, uuid)', '_item_remove(text, uuid)'] loop
+      'media_deleted(bigint[])', 'social_alerts_due()', 'social_alert_done(bigint[], boolean)', '_note_card(public.kl_notes, uuid)', '_item_remove(text, uuid)',
+      'media_check_claim(uuid, uuid, int)', 'media_check_done(jsonb)', 'media_check_report()', '_item_checked(text, uuid)', '_note_check_start(uuid)', '_check_key(text, uuid)'] loop
     if has_function_privilege('authenticated', 'public.' || k, 'execute') then raise exception 'NOTES TEST T2 FAILED: %', k; end if;
   end loop;
   v_ok := v_ok + 1;
@@ -74,24 +85,23 @@ begin
      or public.note_begin(a, 'svt', true, one, 'appelle 0555123456') ->> 'error' <> 'bad_input' then raise exception 'NOTES TEST T3 FAILED'; end if;
   begin
     insert into public.kl_notes (id, owner, subject, pages) values (gen_random_uuid(), s[1], 'svt', 1);
-    raise exception 'NOTES TEST T3 FAILED: is_public has a default';
+    raise exception 'NOTES TEST T3 FAILED: the choice has a default';
   exception when not_null_violation then null; end;
   v_ok := v_ok + 1;
 
-  -- T4: who may post in public: not a guest, not a new account, not without the phone checks. Private stays possible.
+  -- T4: who may post in public: not a guest, not a new account. Private stays possible.
   perform pg_temp.act(s[1], true);
-  if public.note_begin(a, 'svt', true, one, null, null, true) ->> 'error' <> 'guest' or not (public.note_begin(gen_random_uuid(), 'svt', false, one) ->> 'ok')::boolean then
+  if public.note_begin(a, 'svt', true, one) ->> 'error' <> 'guest' or not (public.note_begin(gen_random_uuid(), 'svt', false, one) ->> 'ok')::boolean then
     raise exception 'NOTES TEST T4 FAILED: guest'; end if;
   perform pg_temp.act(s[1]);
   update public.profiles set created_at = now() - interval '2 days' where id = s[1];
-  if public.note_begin(a, 'svt', true, one, null, null, true) ->> 'error' <> 'new_account' then raise exception 'NOTES TEST T4 FAILED: new account'; end if;
+  if public.note_begin(a, 'svt', true, one) ->> 'error' <> 'new_account' then raise exception 'NOTES TEST T4 FAILED: new account'; end if;
   update public.profiles set created_at = now() - interval '4 days' where id = s[1];
-  if public.note_begin(a, 'svt', true, one) ->> 'error' <> 'not_checked' then raise exception 'NOTES TEST T4 FAILED: not checked'; end if;
   v_ok := v_ok + 1;
 
   -- T5: a real student (role authenticated) starts a 2-page note; the same call again gives the same uploads; no file key
   set local role authenticated;
-  r := public.note_begin(a, 'svt', true, two, 'Les enzymes', 3, true); r2 := public.note_begin(a, 'svt', true, two, 'Les enzymes', 3, true);
+  r := public.note_begin(a, 'svt', true, two, 'Les enzymes', 3); r2 := public.note_begin(a, 'svt', true, two, 'Les enzymes', 3);
   t := public.note_publish(a) ->> 'error';
   reset role;
   if not (r ->> 'ok')::boolean or r <> r2 or jsonb_array_length(r -> 'uploads') <> 2 or r::text like '%notes/%' or t <> 'pages_missing' then
@@ -110,12 +120,13 @@ begin
     raise exception 'NOTES TEST T6 FAILED: %', r; end if;
   v_ok := v_ok + 1;
 
-  -- T7: a draft is seen by nobody (also not by the owner); it goes live with the last page
+  -- T7: a draft is seen by nobody (also not by the owner); it goes live with the last page and the clean check of both pages
   x := jsonb_build_array(jsonb_build_object('k', 'note', 'id', a, 'p', 1), jsonb_build_object('k', 'note', 'id', a, 'p', 2), jsonb_build_object('k', 'note', 'id', a, 'p', 3), '"rubbish"'::jsonb);
   if public.media_read(s[2], x) <> '[null, null, null, null]'::jsonb then raise exception 'NOTES TEST T7 FAILED: draft'; end if;
   perform public.media_claim(s[1], pg2, h2, 1000); perform public.media_stored(s[1], pg2, h2);
   perform pg_temp.act(s[1]);
   if not (public.note_publish(a) ->> 'ok')::boolean or not (public.note_publish(a) ->> 'ok')::boolean then raise exception 'NOTES TEST T7 FAILED: publish'; end if;
+  if public.media_read(s[2], x) <> '[null, null, null, null]'::jsonb or pg_temp.chk(s[1], a) <> 2 then raise exception 'NOTES TEST T7 FAILED: before the check'; end if;
   r := public.media_read(s[2], x);
   if jsonb_typeof(r -> 0) <> 'string' or jsonb_typeof(r -> 1) <> 'string' or r -> 0 = r -> 1 or jsonb_typeof(r -> 2) <> 'null' or jsonb_typeof(r -> 3) <> 'null' then
     raise exception 'NOTES TEST T7 FAILED: %', r; end if;
@@ -154,11 +165,16 @@ begin
   if public.note_set_public(a, false) ->> 'error' <> 'not_found' or public.note_delete(a) ->> 'error' <> 'not_found' then raise exception 'NOTES TEST T9 FAILED: another student'; end if;
   v_ok := v_ok + 1;
 
-  -- T10: a note made without the checks (Android 7) can never go public
+  -- T10: a private note is never sent to the check; made public later it stays private until the answer
   perform pg_temp.act(s[1]);
-  y := gen_random_uuid(); perform public.note_begin(y, 'maths', false, one);
-  update public.kl_note_pages set state = 'stored' where note_id = y; perform public.note_publish(y);
-  if public.note_set_public(y, true) ->> 'error' <> 'not_checked' then raise exception 'NOTES TEST T10 FAILED'; end if;
+  y := gen_random_uuid();
+  if pg_temp.mk(s[1], y, 'maths', false, one, 1) <> 'ok' or exists (select 1 from public.kl_photo_checks where item_id = y) then raise exception 'NOTES TEST T10 FAILED: private'; end if;
+  r := public.note_set_public(y, true);
+  if r <> '{"ok": true, "public": false, "check": "pending", "page": null}'::jsonb or (select is_public from public.kl_notes where id = y)
+     or (select count(*) from public.kl_photo_checks where item_id = y and state = 'waiting') <> 1 then raise exception 'NOTES TEST T10 FAILED: %', r; end if;
+  perform pg_temp.chk(s[1], y); r := public.note_set_public(y, true);
+  if r ->> 'check' <> 'clean' or not (r ->> 'public')::boolean then raise exception 'NOTES TEST T10 FAILED: after %', r; end if;
+  perform public.note_delete(y);
   v_ok := v_ok + 1;
 
   -- T11: the feed: followed first, then my stream, then the others; never mine; no id of a student, no key
@@ -352,7 +368,7 @@ begin
   update public.app_config set value = to_jsonb(n + 1) where key = 'social.terms_version';
   perform pg_temp.act(s[6]);
   if (public.social_terms() ->> 'accepted')::boolean or public.note_begin(y, 'svt', false, one) ->> 'error' <> 'terms'
-     or public.note_begin(y, 'svt', true, one, null, null, true) ->> 'error' <> 'terms' or public.social_terms_accept(n) ->> 'error' <> 'old_version'
+     or public.note_begin(y, 'svt', true, one) ->> 'error' <> 'terms' or public.social_terms_accept(n) ->> 'error' <> 'old_version'
      or public.social_terms_accept(null) ->> 'error' <> 'old_version' or exists (select 1 from public.kl_notes where id = y) then
     raise exception 'NOTES TEST T25 FAILED: refused'; end if;
   -- one call per statement: a "stable" function only sees what was written before its statement began
@@ -371,6 +387,115 @@ begin
     begin insert into public.kl_media_deletes (file_key, reason) values (k, 'deleted'); raise exception 'NOTES TEST T25 FAILED: key %', k;
     exception when check_violation then null; end;
   end loop;
+  v_ok := v_ok + 1;
+
+  -- PHOTO CHECK. The rules are accepted again, student 6 posts.
+  update public.app_config set value = to_jsonb(public._terms_version()) where key = 'social.terms_version';
+  insert into public.kl_social_terms (user_id, version) select q.id, public._terms_version() from unnest(s) q(id) on conflict do nothing;
+  perform pg_temp.act(s[6]);
+
+  -- T26: the table itself refuses "public" without a clean check, whoever writes
+  begin
+    insert into public.kl_notes (id, owner, subject, wants_public, is_public, pages, state) values (gen_random_uuid(), s[6], 'svt', true, true, 1, 'live');
+    raise exception 'NOTES TEST T26 FAILED: public without a check';
+  exception when check_violation then null; end;
+  v_ok := v_ok + 1;
+
+  -- T27: while it waits: nobody sees it (feed, page, photo, folder, profile, report, admin); the owner sees "pending"
+  y := gen_random_uuid(); r := public.note_begin(y, 'svt', true, two);
+  for i in 0..1 loop
+    pg := (r #>> array['uploads', i::text, 'id'])::uuid; t := encode(sha256(convert_to(pg::text, 'UTF8')), 'hex');
+    perform public.media_claim(s[6], pg, t, 1000); perform public.media_stored(s[6], pg, t); end loop;
+  r := public.note_publish(y);
+  if r ->> 'check' <> 'pending' or (r ->> 'public')::boolean or public.note_open(y) #>> '{note,check}' <> 'pending' then raise exception 'NOTES TEST T27 FAILED: owner %', r; end if;
+  x := jsonb_build_array(jsonb_build_object('k', 'note', 'id', y, 'p', 1));
+  perform pg_temp.act(s[1]);
+  if public.media_read(s[1], x) <> '[null]'::jsonb or public.media_read(adm, x) <> '[null]'::jsonb or public.note_open(y) ->> 'error' <> 'not_found' or public.feed_notes()::text like '%' || y || '%'
+     or public.profile_public(u[6]) ->> 'error' <> 'not_found' or public.report_item('note', y, 'face') ->> 'error' <> 'not_found' then raise exception 'NOTES TEST T27 FAILED: it leaks'; end if;
+  v_ok := v_ok + 1;
+
+  -- T28: one clean page of two is not enough; one bad page blocks the note and the student gets its number
+  if public.media_check_claim(s[1], y, 10) -> 'files' <> '[]'::jsonb then raise exception 'NOTES TEST T28 FAILED: another student'; end if;
+  r := public.media_check_claim(s[6], y, 10) -> 'files';
+  if jsonb_array_length(r) <> 2 or public.media_check_claim(s[6], y, 10) -> 'files' <> '[]'::jsonb then raise exception 'NOTES TEST T28 FAILED: claim %', r; end if;
+  select id into pg from public.kl_note_pages where note_id = y and position = 1; select id into pg2 from public.kl_note_pages where note_id = y and position = 2;
+  perform public.media_check_done(jsonb_build_array(jsonb_build_object('id', pg, 'nudity', false, 'face', false, 'personal_info', false, 'unsure', false, 'neurons', 5)));
+  if (select is_public from public.kl_notes where id = y) then raise exception 'NOTES TEST T28 FAILED: public after 1 of 2'; end if;
+  perform public.media_check_done(jsonb_build_array(jsonb_build_object('id', pg2, 'nudity', false, 'face', false, 'personal_info', true, 'unsure', false, 'neurons', 5)));
+  perform pg_temp.act(s[6]);
+  r := public.note_publish(y); r2 := public.note_set_public(y, true);
+  if r ->> 'check' <> 'blocked' or (r ->> 'page')::int <> 2 or (r ->> 'public')::boolean or r2 ->> 'error' <> 'blocked' or (r2 ->> 'page')::int <> 2
+     or public.note_open(y) #>> '{note,bad_page}' <> '2' then raise exception 'NOTES TEST T28 FAILED: % %', r, r2; end if;
+  v_ok := v_ok + 1;
+
+  -- T29: only four exact "false" are clean: a missing word, a text, null or a number = blocked
+  foreach r in array array['{"nudity": false, "face": false, "personal_info": false}', '{"nudity": "false", "face": false, "personal_info": false, "unsure": false}',
+      '{"nudity": false, "face": null, "personal_info": false, "unsure": false}', '{"nudity": 0, "face": 0, "personal_info": 0, "unsure": 0}', '{"answer": "clean"}',
+      '{"nudity": false, "face": false, "personal_info": false, "unsure": true}']::jsonb[] loop
+    y := gen_random_uuid(); perform pg_temp.mk(s[6], y, 'svt', false, one, 1); update public.kl_notes set public_at = null where owner = s[6];
+    perform public.note_set_public(y, true); perform pg_temp.chk(s[6], y, r);
+    if (select check_state from public.kl_notes where id = y) <> 'blocked' or (select is_public from public.kl_notes where id = y) then raise exception 'NOTES TEST T29 FAILED: %', r; end if;
+  end loop;
+  v_ok := v_ok + 1;
+
+  -- T30: no answer from the AI = still waiting, tried again later with a longer pause, never public by itself; an unknown id changes nothing
+  y := gen_random_uuid(); perform pg_temp.mk(s[6], y, 'svt', false, one, 1); perform public.note_set_public(y, true);
+  perform pg_temp.chk(s[6], y, '{"error": "failed"}');
+  select id into pg from public.kl_note_pages where note_id = y;
+  if (select check_state from public.kl_notes where id = y) <> 'pending' or (select next_at from public.kl_photo_checks where id = pg) <> now() + interval '5 minutes'
+     or public.media_check_claim(s[6], y, 10) -> 'files' <> '[]'::jsonb then raise exception 'NOTES TEST T30 FAILED: retry'; end if;
+  update public.kl_photo_checks set next_at = now() - interval '1 day' where id = pg;
+  perform public.media_check_done(jsonb_build_array('{"id": "x"}'::jsonb, jsonb_build_object('id', gen_random_uuid(), 'nudity', false)));
+  if (public.media_check_claim(null, null, 1) #>> '{files,0,id}') <> pg::text or (select next_at from public.kl_photo_checks where id = pg) <> now() + interval '10 minutes' then
+    raise exception 'NOTES TEST T30 FAILED: round'; end if;
+  if (select is_public from public.kl_notes where id = y) then raise exception 'NOTES TEST T30 FAILED: public'; end if;
+  v_ok := v_ok + 1;
+
+  -- T31: the limit of the day: set aside before the call, corrected after it, nothing asked above it; "quota" stops the day; private notes go on
+  update public.kl_photo_checks set state = 'stopped' where state = 'waiting';
+  update public.kl_photo_check_days set neurons = 8975, stopped = false;
+  update public.app_config set value = '9000'::jsonb where key = 'social.ai_day_limit'; update public.app_config set value = '10'::jsonb where key = 'social.ai_check_cost';
+  y := gen_random_uuid(); perform pg_temp.mk(s[6], y, 'svt', false, '[[8, 8], [8, 8], [8, 8]]', 1); perform public.note_set_public(y, true);
+  r := public.media_check_claim(s[6], y, 10);
+  if jsonb_array_length(r -> 'files') <> 2 or (select neurons from public.kl_photo_check_days where day = (now() at time zone 'UTC')::date) <> 8995
+     or public.media_check_claim(s[6], y, 10) ->> 'stop' <> 'budget' then raise exception 'NOTES TEST T31 FAILED: limit %', r; end if;
+  perform public.media_check_done(jsonb_build_array(jsonb_build_object('id', r #>> '{files,0,id}', 'nudity', false, 'face', false, 'personal_info', false, 'unsure', false, 'neurons', 4)));
+  if (select neurons from public.kl_photo_check_days where day = (now() at time zone 'UTC')::date) <> 8989 then raise exception 'NOTES TEST T31 FAILED: real cost'; end if;
+  perform public.media_check_done(jsonb_build_array(jsonb_build_object('id', r #>> '{files,1,id}', 'error', 'quota')));
+  update public.app_config set value = '1000000'::jsonb where key = 'social.ai_day_limit';
+  if public.media_check_claim(s[6], y, 10) ->> 'stop' <> 'budget' or (select check_state from public.kl_notes where id = y) <> 'pending'
+     or pg_temp.mk(s[6], gen_random_uuid(), 'svt', false, one, 1) <> 'ok' then raise exception 'NOTES TEST T31 FAILED: quota'; end if;
+  r := public.media_check_report();
+  if r #>> '{today,stopped}' <> 'true' or (r ->> 'waiting')::int < 1 or r::text like '%' || s[6] || '%' then raise exception 'NOTES TEST T31 FAILED: report %', r; end if;
+  update public.kl_photo_check_days set stopped = false;
+  v_ok := v_ok + 1;
+
+  -- T32: private again while it waits = nothing more is asked; public again = the pages already checked are not paid twice
+  perform public.note_set_public(y, false);
+  if (select check_state from public.kl_notes where id = y) <> 'none' or exists (select 1 from public.kl_photo_checks where item_id = y and state = 'waiting') then raise exception 'NOTES TEST T32 FAILED: stop'; end if;
+  perform public.note_set_public(y, true);
+  if pg_temp.chk(s[6], y) <> 2 or not (select is_public from public.kl_notes where id = y) then raise exception 'NOTES TEST T32 FAILED: again'; end if;
+  perform public.note_set_public(y, false);
+  if (select is_public from public.kl_notes where id = y) then raise exception 'NOTES TEST T32 FAILED: private'; end if;
+  if not (public.note_set_public(y, true) ->> 'public')::boolean then raise exception 'NOTES TEST T32 FAILED: known answer'; end if;
+  v_ok := v_ok + 1;
+
+  -- T33: paused or a removed photo between the question and the answer = not public
+  y := gen_random_uuid(); perform pg_temp.mk(s[6], y, 'svt', false, one, 1); perform public.note_set_public(y, true);
+  insert into public.kl_media_bans (sha256) select sha256 from public.kl_note_pages where note_id = y;
+  perform pg_temp.chk(s[6], y);
+  if (select check_state from public.kl_notes where id = y) <> 'blocked' then raise exception 'NOTES TEST T33 FAILED: removed photo'; end if;
+  y := gen_random_uuid(); perform pg_temp.mk(s[6], y, 'svt', false, one, 1); perform public.note_set_public(y, true);
+  insert into public.kl_social_standing (user_id, paused_until) values (s[6], now() + interval '1 day') on conflict (user_id) do update set paused_until = excluded.paused_until;
+  perform pg_temp.chk(s[6], y);
+  if (select is_public or check_state <> 'none' from public.kl_notes where id = y) then raise exception 'NOTES TEST T33 FAILED: paused'; end if;
+  v_ok := v_ok + 1;
+
+  -- T34: a second upload try gets a new file, so a slow first one can never replace a checked photo
+  y := gen_random_uuid(); r := public.note_begin(y, 'svt', false, one); pg := (r #>> '{uploads,0,id}')::uuid;
+  r := public.media_claim(s[6], pg, h2, 1000); r2 := public.media_claim(s[6], pg, h1, 1000);
+  if r ->> 'key' = r2 ->> 'key' or (select file_key from public.kl_note_pages where id = pg) <> r2 ->> 'key'
+     or not exists (select 1 from public.kl_media_deletes where file_key = r ->> 'key' and reason = 'draft') then raise exception 'NOTES TEST T34 FAILED: % %', r, r2; end if;
   v_ok := v_ok + 1;
 
   raise exception 'NOTES TEST: ALL % PASSED (rolled back on purpose)', v_ok;

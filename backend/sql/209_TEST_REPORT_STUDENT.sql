@@ -19,8 +19,8 @@ begin
   execute $f$create function pg_temp.act(p uuid) returns void language plpgsql as
     'begin perform set_config(''request.jwt.claims'', json_build_object(''sub'', p, ''role'', ''authenticated'')::text, true);
            perform set_config(''request.jwt.claim.sub'', p::text, true); end'$f$;
-  insert into public.kl_notes (id, owner, subject, is_public, checked, pages, state, published_at, public_at)
-  values (gen_random_uuid(), s[1], 'svt', true, true, 1, 'live', now(), now());
+  insert into public.kl_notes (id, owner, subject, wants_public, is_public, check_state, pages, state, published_at, public_at)
+  values (gen_random_uuid(), s[1], 'svt', true, true, 'clean', 1, 'live', now(), now());
 
   -- T1: switches off = off
   update public.app_config set value = 'false'::jsonb where key in ('social_notes', 'social_desk');
@@ -56,7 +56,7 @@ begin
   r := public.admin_user_report_resolve(u[1], 'pause');
   if not (r ->> 'ok')::boolean or public.admin_user_report_resolve(u[1], 'ignore') ->> 'error' <> 'not_found' then raise exception 'REPORT STUDENT TEST T6 FAILED: %', r; end if;
   perform pg_temp.act(s[1]);
-  if public.note_begin(gen_random_uuid(), 'svt', true, '[[800, 1100]]', null, null, true) ->> 'error' <> 'paused' then raise exception 'REPORT STUDENT TEST T6 FAILED: pause'; end if;
+  if public.note_begin(gen_random_uuid(), 'svt', true, '[[800, 1100]]') ->> 'error' <> 'paused' then raise exception 'REPORT STUDENT TEST T6 FAILED: pause'; end if;
   v_ok := v_ok + 1;
   raise exception 'REPORT STUDENT TEST: ALL % PASSED (rolled back on purpose)', v_ok;
 end $t$;
