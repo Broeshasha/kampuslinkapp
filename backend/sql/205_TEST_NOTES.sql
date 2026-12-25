@@ -446,7 +446,8 @@ begin
      or public.media_check_claim(s[6], y, 10) -> 'files' <> '[]'::jsonb then raise exception 'NOTES TEST T30 FAILED: retry'; end if;
   update public.kl_photo_checks set next_at = now() - interval '1 day' where id = pg;
   perform public.media_check_done(jsonb_build_array('{"id": "x"}'::jsonb, jsonb_build_object('id', gen_random_uuid(), 'nudity', false)));
-  if (public.media_check_claim(null, null, 1) #>> '{files,0,id}') <> pg::text or (select next_at from public.kl_photo_checks where id = pg) <> now() + interval '10 minutes' then
+  r := public.media_check_claim(null, null, 1);
+  if r #>> '{files,0,id}' <> pg::text or (select next_at from public.kl_photo_checks where id = pg) <> now() + interval '10 minutes' then
     raise exception 'NOTES TEST T30 FAILED: round'; end if;
   if (select is_public from public.kl_notes where id = y) then raise exception 'NOTES TEST T30 FAILED: public'; end if;
   v_ok := v_ok + 1;
@@ -474,7 +475,8 @@ begin
   perform public.note_set_public(y, false);
   if (select check_state from public.kl_notes where id = y) <> 'none' or exists (select 1 from public.kl_photo_checks where item_id = y and state = 'waiting') then raise exception 'NOTES TEST T32 FAILED: stop'; end if;
   perform public.note_set_public(y, true);
-  if pg_temp.chk(s[6], y) <> 2 or not (select is_public from public.kl_notes where id = y) then raise exception 'NOTES TEST T32 FAILED: again'; end if;
+  i := pg_temp.chk(s[6], y);
+  if i <> 2 or not (select is_public from public.kl_notes where id = y) then raise exception 'NOTES TEST T32 FAILED: again'; end if;
   perform public.note_set_public(y, false);
   if (select is_public from public.kl_notes where id = y) then raise exception 'NOTES TEST T32 FAILED: private'; end if;
   if not (public.note_set_public(y, true) ->> 'public')::boolean then raise exception 'NOTES TEST T32 FAILED: known answer'; end if;
