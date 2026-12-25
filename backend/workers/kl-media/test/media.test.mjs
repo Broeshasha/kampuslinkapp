@@ -20,7 +20,7 @@ export function jpeg(w, h, { seg = null, n = 300 } = {}) {
 const body = (photo, thumb) => { const o = new Uint8Array(4 + photo.length + thumb.length); new DataView(o.buffer).setUint32(0, photo.length); o.set(photo, 4); o.set(thumb, 4 + photo.length); return o; };
 
 let files, calls, answers;
-const env = { SB_URL: 'https://sb.test', SUPABASE_SECRET_KEY: 'sb_secret_test',
+const env = { SB_URL: 'https://sb.test', SUPABASE_SECRET_KEY: 'sb_secret_test', AI: { run: async () => { throw new Error('not here'); } },
   MEDIA: { put: async (k, v) => { files.set(k, new Uint8Array(v)); }, get: async (k) => (files.has(k) ? { arrayBuffer: async () => files.get(k).slice().buffer } : null),
     delete: async (ks) => { for (const k of ks) files.delete(k); } } };
 beforeEach(() => {
@@ -124,7 +124,7 @@ test('nightly delete: nothing while the switch is off; else both files, then rep
 
 test('CORS: only our site; health says ready without a value', async () => {
   const h = await worker.fetch(new Request('https://m.test/health', { headers: { origin: 'https://evil.example' } }), env);
-  assert.deepEqual(await h.json(), { ok: true, bucket: true, key: true });
+  assert.deepEqual(await h.json(), { ok: true, bucket: true, key: true, ai: true, round: false });
   assert.equal(h.headers.get('access-control-allow-origin'), null);
   assert.deepEqual([...pack([])].slice(4), [91, 93]);
   assert.equal(checkJpeg(jpeg(1280, 1280)).ok, true);

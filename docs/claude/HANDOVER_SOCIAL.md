@@ -81,7 +81,7 @@ Anything else: stop, copy the message, send it. ROLLBACK files: never, unless th
 cd C:\kampuslink-social\backend\workers\kl-push
 ```
 ```powershell
-npx wrangler deploy
+npx wrangler deploy --config wrangler.toml
 ```
 It contains the hotfix version. No new secret, no new cron.
 

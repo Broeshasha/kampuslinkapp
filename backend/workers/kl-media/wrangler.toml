@@ -1,6 +1,6 @@
 # Worker kl-media: the student photos (Study Notes, Study Desk). HANDOVER_SOCIAL.md, README.md.
 # Every read checks the login AND the database rule (private = owner only). There is no public link to a photo, ever.
-# Secret (never in this file; the founder types it: npx wrangler secret put SUPABASE_SECRET_KEY): the server key, as kl-push.
+# Secret (never in this file; the founder types it: npx wrangler secret put SUPABASE_SECRET_KEY --config wrangler.toml): the server key, as kl-push.
 name = "kl-media"
 main = "worker.js"
 compatibility_date = "2026-11-01"
@@ -17,10 +17,19 @@ SB_URL = "https://fumhbixyhdflfkweabir.supabase.co"   # project URL, not a secre
 binding = "MEDIA"
 bucket_name = "kl-live-private"
 
-# Once a night (03:40 Algiers): deletes the files of the delete list. The database answers an EMPTY list until
-# app_config.social_file_delete is true (founder's written OK).
-[triggers]
-crons = ["40 2 * * *"]
+# The photo check (check.js): Workers AI, no secret needed. Free: 10,000 neurons a day for the whole account; the database stops kl-media at 9,000.
+[ai]
+binding = "AI"
+
+# The round every 15 minutes + the nightly delete list (EMPTY until app_config.social_file_delete / desk_expiry are true = founder's written OK).
+# An alarm, not a cron: the free account already uses its 5 crons. /health and every request start it if it is not running.
+[[durable_objects.bindings]]
+name = "TICKER"
+class_name = "Ticker"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ticker"]   # SQLite-backed = allowed on the Free plan
 
 [observability]
 enabled = true
