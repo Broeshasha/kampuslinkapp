@@ -27,6 +27,7 @@ REAL student handwriting (only 41 harmless test pictures, mostly drawn by us), n
   only when EVERY page is clean. A table rule refuses anything else. No answer = still pending; kl-media tries again every 15 minutes.
 - Private notes are never checked. Private -> public = checked at that moment.
 - Refused: "Cette photo ne peut pas etre publiee. Garde-la en prive ?" with the page number. The note is already saved, private. "Modifier" goes back to the bad page.
+- **Open question (founder + advisor):** should a photo flagged for nudity really be kept private? Reason per page is stored in `kl_photo_checks.why`. No deletion built.
 - Model, thresholds, measured costs: `backend/workers/kl-media/README.md`. About 6.5 neurons a photo, about 1,370 photos a day (stop at 9,000 neurons).
 - **For the daily report:** `media_check_report()` (service role) -> `{limit, waiting, oldest_waiting_min, today:{day, neurons, calls, clean, blocked, errors, stopped}, yesterday:{...}}`.
 - The free Cloudflare account has no cron left (5 of 5): kl-media uses a Durable Object alarm (`Ticker`). `/health` starts it.
