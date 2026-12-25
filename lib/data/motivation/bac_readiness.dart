@@ -9,13 +9,17 @@ import '../db/app_database.dart';
 /// done; chapters without cards use lessons only. Every chapter counts the
 /// same, also across the modules of one bar (PHY + CHEM = one bar).
 class BacSubject {
-  const BacSubject({required this.key, required this.modules, required this.coef});
+  const BacSubject({required this.key, required this.modules, required this.coef, this.title});
 
   final String key;
   final List<int> modules;
   final int coef;
 
-  static List<BacSubject> listFrom(Object? config, Set<int> visible) {
+  /// The subject's own name (its first module), for a key the app has no
+  /// word for (a new stream).
+  final String? title;
+
+  static List<BacSubject> listFrom(Object? config, Set<int> visible, {Map<int, String> titles = const {}}) {
     if (config is! Map) return const [];
     final out = <BacSubject>[];
     for (final stream in config.values) {
@@ -33,6 +37,7 @@ class BacSubject {
             key: '${e['key'] ?? ''}',
             modules: modules,
             coef: c is num ? c.toInt() : 1,
+            title: titles[modules.firstWhere(visible.contains)],
           ),
         );
       }

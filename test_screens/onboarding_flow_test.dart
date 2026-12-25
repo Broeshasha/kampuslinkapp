@@ -190,7 +190,7 @@ void main() {
       await t.pumpAndSettle();
       await shot('1-stream');
 
-      await t.tap(find.text(s.streamSE));
+      await t.tap(find.text('SE'));
       await t.pumpAndSettle();
       await shot('2-username');
 

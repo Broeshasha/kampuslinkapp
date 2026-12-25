@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
@@ -9,14 +8,9 @@ import '../../core/analytics/analytics.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart';
-import '../../data/catalog/catalog.dart';
 import '../../data/brain/brain_service.dart' show BrainSource;
 import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/profile/offers.dart';
-import '../../data/profile/study_level.dart';
-import '../../data/profile/waitlist_check.dart';
-import '../../features/daily5/fhemt_frame.dart';
-import '../../ui/fhemt/fhemt_strings.dart';
 import '../../data/providers.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../../data/games/game_bot.dart' show BotTier;
@@ -30,7 +24,7 @@ import '../../ui/fhemt/models.dart' show FhemtChannel;
 import '../../ui/fhemt/tokens.dart' show FSubject;
 import '../channels/channels_pages.dart' show channelsFor;
 import '../reminders/reminder_slot_prompt.dart';
-import 'onboarding_status.dart';
+import 'stream_sheets.dart';
 import '../cases/report_sheet.dart' show reportPlayedItem;
 import '../../ui/responsive.dart';
 import '../../ui/states.dart';
@@ -53,7 +47,10 @@ enum _Step { stream, username, loading, match, result, reminder, channels }
 
 class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   _Step _step = _Step.stream;
-  String _stream = 'se';
+  BacStream? _picked;
+
+  /// The picked stream in CDN paths and records ('se', 'ge'...).
+  String get _stream => (_picked?.code ?? '').toLowerCase();
   late Future<List<String>> _names;
   List<GameQuestion> _questions = const [];
   List<GameQuestion> _base = const [];
@@ -66,14 +63,6 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   void initState() {
     super.initState();
     _names = _suggest();
-    // a few KB: the first match still works if the network drops later
-    unawaited(
-      ref.read(coreLoopRepositoryProvider).prefetchFirstMatch(const [
-        'se',
-        'm',
-        'mtm',
-      ]),
-    );
     Analytics.log('onboarding_step', {'step': 0, 'name': 'p2_stream'});
   }
 
@@ -87,60 +76,35 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
     }
   }
 
-  OnboardingOffers? get _offers {
-    final m = ref.read(onboardingOptionsProvider).value;
-    return m == null ? null : OnboardingOffers.fromMap(m);
+  void _pick(OnboardingOffers offers, String code) {
+    final b = offers.bacStreams.where((x) => x.code == code && x.active).firstOrNull;
+    if (b == null) return;
+    _picked = b;
+    // a few KB: the first match still works if the network drops later
+    unawaited(ref.read(coreLoopRepositoryProvider).prefetchFirstMatch([_stream]));
+    _go(_Step.username);
   }
 
-  Set<String> _soonStreams() => soonStreams(_offers?.bacStreams);
-
-  /// "Other streams · soon": GE, LP, LE with "Notify me" (the waitlist; the
-  /// phone's daily check tells the student when the stream opens).
-  void _openOtherStreams() {
-    final s = FhemtStrings.of(context);
-    final lang = s.lang;
-    final streams = [
-      for (final b in _offers?.bacStreams ?? const <BacStream>[])
-        if (otherStreamCodes.contains(b.code) && !b.active)
-          (id: b.id, label: b.label(lang)),
-    ];
-    final prefs = ref.read(sharedPrefsProvider);
-    Analytics.log('onboarding_other_streams', {'n': streams.length});
-    showFSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => FhemtFrame(
-        child: OtherStreamsSheet(
-          streams: streams.isEmpty
-              ? const [] // offline: nothing to join, the line still explains
-              : streams,
-          waitingFor: readWaitlist(prefs)?.specialityId,
-          onNotify: (st) async {
-            final api = ref.read(studiesApiProvider);
-            if (api == null) return false;
-            final year = _offers?.bacYears.firstOrNull?.year ?? '3AS';
-            final r = await guard(
-              () => api.joinWaitlist(specialityId: st.id, year: year),
-            );
-            if (r is! Ok) return false;
-            await prefs.setString(
-              waitlistKey,
-              jsonEncode(
-                WaitlistEntry(
-                  specialityId: st.id,
-                  year: year,
-                  name: st.label,
-                ).toJson(),
-              ),
-            );
-            await prefs.remove(waitlistNotifiedKey);
-            unawaited(syncWaitlistCheck(prefs));
-            Analytics.log('waitlist_join', {'kind': 'bac'});
-            return true;
-          },
-        ),
-      ),
+  Widget _streams() {
+    final offers = ref.watch(onboardingOffersProvider);
+    final o = offers.value;
+    return StreamPickView(
+      streams: o == null
+          ? const []
+          : streamChoices(
+              o.bacStreams,
+              Localizations.localeOf(context).languageCode,
+              waitingFor: readWaitlist(ref.watch(sharedPrefsProvider))?.specialityId,
+            ),
+      notLoaded: StreamsNotLoaded(offers: offers),
+      onLanguage: (code) => ref.read(localeControllerProvider.notifier).setLanguage(code),
+      onPick: o == null ? null : (code) => _pick(o, code),
+      onClosed: o == null
+          ? null
+          : () async {
+              await showClosedStreams(context, ref, o);
+              if (mounted) setState(() {});
+            },
     );
   }
 
@@ -150,32 +114,30 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
   }
 
   Future<UsernameProblem?> _save(String name) async {
-    final api = ref.read(kampusApiProvider);
-    if (api == null) return UsernameProblem.failed;
-    final year = _offers?.bacYears.firstOrNull?.year ?? '3AS';
+    final stream = _picked;
+    if (stream == null) return UsernameProblem.failed;
     final lang = Localizations.localeOf(context).languageCode;
     // the page may change while we wait: use the app-wide container
     final container = ProviderScope.containerOf(context, listen: false);
-    final r = await guard(
-      () => api.setBacProfile(
-        stream: serverStreamCode(_stream),
-        year: year,
-        wilaya: null,
-        language: lang,
-        username: name,
-      ),
+    final r = await saveBacStream(
+      container,
+      stream: stream,
+      year: bacYearOf(ref.read(onboardingOffersProvider).value),
+      language: lang,
+      username: name,
     );
     switch (r) {
       case Ok():
-        await container.read(studyLevelProvider.notifier)
-            .save(year, null, bac: true);
-        container.invalidate(catalogProvider);
-        container.invalidate(meProvider);
         Analytics.log('username_set');
         if (mounted) unawaited(_startMatch());
         return null;
       case Err(:final failure):
         if (failure is ValidationFailure) {
+          if (const {'not_offered', 'invalid_stream'}.contains(failure.code)) {
+            // closed meanwhile: back to the (fresh) list
+            if (mounted) _go(_Step.stream);
+            return UsernameProblem.failed;
+          }
           return switch (failure.code) {
             'username_taken' => UsernameProblem.taken,
             'username_not_allowed' => UsernameProblem.notAllowed,
@@ -302,22 +264,9 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(
-      onboardingOptionsProvider,
-    ); // open streams (Bac M shows "Soon" until offered)
     final dark = Theme.of(context).brightness == Brightness.dark;
     final Widget body = switch (_step) {
-      _Step.stream => StreamPickView(
-        soon: _soonStreams(),
-        geOpen: geIsOpen(_offers?.bacStreams),
-        onOtherStreams: _openOtherStreams,
-        onLanguage: (code) =>
-            ref.read(localeControllerProvider.notifier).setLanguage(code),
-        onPick: (id) {
-          _stream = id;
-          _go(_Step.username);
-        },
-      ),
+      _Step.stream => _streams(),
       _Step.username => FutureBuilder<List<String>>(
         future: _names,
         builder: (context, snap) => snap.connectionState != ConnectionState.done
@@ -401,29 +350,3 @@ class _FlowState extends ConsumerState<FhemtOnboardingFlow> {
     );
   }
 }
-
-/// The new onboarding's stream ids ('se', 'm': CDN paths, kl_first_match) ->
-/// the server's kl_bac_streams codes ('SE', 'M') for set_bac_profile.
-String serverStreamCode(String id) => id.toUpperCase();
-
-/// Streams shown as "Soon": the ones the server does not offer yet. Options
-/// not loaded (offline) -> only SE is pickable.
-Set<String> soonStreams(List<BacStream>? streams) {
-  if (streams == null) return const {'m', 'mtm'};
-  final open = {
-    for (final s in streams)
-      if (s.active) s.code.toLowerCase(),
-  };
-  return {
-    for (final id in const ['se', 'm', 'mtm'])
-      if (!open.contains(id)) id,
-  };
-}
-
-/// GE gets its own button when the server opens it (SQL 229).
-bool geIsOpen(List<BacStream>? streams) =>
-    (streams ?? const []).any((s) => s.code == 'GE' && s.active);
-
-/// Streams our lessons do not cover yet (different bac papers): shown only
-/// as "Not open yet · Notify me".
-const otherStreamCodes = {'GE', 'LP', 'LE'};

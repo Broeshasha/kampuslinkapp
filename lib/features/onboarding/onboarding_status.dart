@@ -59,12 +59,37 @@ final meProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
   }
 });
 
+/// The bac part (streams, years) of the last good answer.
+const bacOptionsKey = 'bac_options_v1';
+
+/// get_onboarding_options(). No answer (offline, server down): the last one
+/// saved on the phone; none saved = the error, and the screen says "Try
+/// again" (never an invented list).
 final onboardingOptionsProvider = FutureProvider<Map<String, dynamic>>((
   ref,
 ) async {
   final api = ref.watch(kampusApiProvider);
-  if (api == null) throw const ServerFailure('supabase_not_ready');
-  return api.getOnboardingOptions();
+  final prefs = ref.read(sharedPrefsProvider);
+  try {
+    if (api == null) throw const ServerFailure('supabase_not_ready');
+    final m = await api.getOnboardingOptions();
+    final bac = m['bac'];
+    if (bac is Map && bac['streams'] is List && (bac['streams'] as List).isNotEmpty) {
+      final text = jsonEncode({'bac': bac});
+      if (prefs.getString(bacOptionsKey) != text) {
+        await prefs.setString(bacOptionsKey, text).catchError((_) => false);
+      }
+    }
+    return m;
+  } catch (_) {
+    try {
+      final saved = jsonDecode(prefs.getString(bacOptionsKey) ?? '');
+      if (saved is Map) return saved.cast<String, dynamic>();
+    } on FormatException {
+      // nothing saved
+    }
+    rethrow;
+  }
 });
 
 /// Signed out -> needed. Signed in + remembered -> done (works offline).

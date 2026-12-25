@@ -1496,88 +1496,143 @@ class Daily5Card extends StatelessWidget {
 
 // ------------------------------------------------------------ onboarding look
 
-/// Onboarding screen A: «أنا أحضّر...» one tap (LOOK only; the 1.5.0
-/// logic stays with its own session).
-class StreamPickView extends StatelessWidget {
-  const StreamPickView({
-    super.key,
-    this.onPick,
-    this.onLanguage,
-    this.soon = const {},
-    this.geOpen = false,
-    this.onOtherStreams,
-  });
+/// One stream in a picker.
+typedef StreamChoice = ({String code, String label, String? icon, bool open, bool waiting});
 
-  final ValueChanged<String>? onPick;
+/// The icon keys the server can send for a stream (SQL 233) and the colour
+/// that goes with each. A key that is missing or not here = [_neutralLook].
+const streamLooks = <String, (IconData, FSubject)>{
+  'science': (Icons.science_rounded, FSubject.svt),
+  'math': (Icons.functions_rounded, FSubject.maths),
+  'tools': (Icons.precision_manufacturing_rounded, FSubject.physics),
+  'trending': (Icons.trending_up_rounded, FSubject.historyGeo),
+  'book': (Icons.menu_book_rounded, FSubject.philosophy),
+  'languages': (Icons.translate_rounded, FSubject.english),
+  'school': (Icons.school_rounded, FSubject.general),
+  'palette': (Icons.palette_rounded, FSubject.french),
+  'sport': (Icons.sports_soccer_rounded, FSubject.chemistry),
+  'star': (Icons.star_rounded, FSubject.islamic),
+  'computer': (Icons.computer_rounded, FSubject.physics),
+  'globe': (Icons.public_rounded, FSubject.historyGeo),
+  'music': (Icons.music_note_rounded, FSubject.arabic),
+  'law': (Icons.balance_rounded, FSubject.philosophy),
+};
+const _neutralLook = (Icons.school_rounded, FSubject.general);
 
-  /// "Other streams · soon" (GE, LP, LE: a sheet with "Notify me").
-  final VoidCallback? onOtherStreams;
+(IconData, FSubject) streamLook(String? icon) => streamLooks[icon] ?? _neutralLook;
 
-  /// 'ar' / 'fr' / 'en' from the small switch (null = look only).
-  final ValueChanged<String>? onLanguage;
+/// A stream: open = a tap picks it; closed = "Soon" and a tap opens the
+/// waiting list.
+class StreamChoiceTile extends StatelessWidget {
+  const StreamChoiceTile({super.key, required this.choice, this.onTap, this.selected = false});
 
-  /// Stream ids shown but not open yet ("Soon"), e.g. {'m'}.
-  final Set<String> soon;
-
-  /// Management and economics (GE) is open: a fourth button.
-  final bool geOpen;
+  final StreamChoice choice;
+  final VoidCallback? onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final fc = context.fc;
     final s = FhemtStrings.of(context);
-    // width left for a stream's name (screen minus paddings, icon, arrow)
-    double nameWidth(double screen) =>
-        screen - 2 * KSpace.xl - 2 * KSpace.lg - 48 - KSpace.md - 40;
-    Widget option(String id, String label, IconData icon, Color c, double w) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: KSpace.md),
-          child: Material(
-            color: fc.tint(c, soon.contains(id) ? 0.06 : 0.16),
-            borderRadius: BorderRadius.circular(KRadius.card),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(KRadius.card),
-              onTap: soon.contains(id) ? null : () => onPick?.call(id),
-              child: Padding(
-                padding: const EdgeInsets.all(KSpace.lg),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: c,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(icon, color: FhemtColors.onColor(c)),
-                    ),
-                    const SizedBox(width: KSpace.md),
-                    Expanded(
-                      child: WholeWordsText(
-                        label,
-                        maxWidth: w,
-                        style: FType.headline.copyWith(
-                          color: soon.contains(id) ? fc.textSoft : fc.text,
+    final (icon, subject) = streamLook(choice.icon);
+    final c = subject.color;
+    final open = choice.open;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: KSpace.md),
+      child: Material(
+        key: ValueKey('stream-${choice.code}'),
+        color: fc.tint(c, open ? 0.16 : 0.06),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KRadius.card),
+          side: selected ? BorderSide(color: fc.brandText, width: 2) : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(KSpace.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: open ? c : fc.tint(c, 0.3),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: open ? FhemtColors.onColor(c) : fc.textSoft),
+                ),
+                const SizedBox(width: KSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, box) => WholeWordsText(
+                          choice.label,
+                          maxWidth: box.maxWidth,
+                          style: FType.headline.copyWith(color: open ? fc.text : fc.textSoft),
                         ),
                       ),
-                    ),
-                    if (soon.contains(id))
-                      Text(
-                        s.soon,
-                        style: FType.caption.copyWith(color: fc.textSoft),
-                      )
-                    else
-                      const Icon(Icons.arrow_forward_rounded),
-                  ],
+                      if (!open) Text(s.soon, style: FType.caption.copyWith(color: fc.textSoft)),
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: KSpace.sm),
+                Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : open
+                      ? Icons.arrow_forward_rounded
+                      : choice.waiting
+                      ? Icons.notifications_active_rounded
+                      : Icons.notifications_none_rounded,
+                  color: open && !selected ? fc.text : fc.brandText,
+                ),
+              ],
             ),
           ),
-        );
+        ),
+      ),
+    );
+  }
+}
+
+/// Onboarding screen A: «أنا أحضّر...» one tap. No stream is written in the
+/// app: [streams] is the server's list, in its order.
+class StreamPickView extends StatelessWidget {
+  const StreamPickView({
+    super.key,
+    required this.streams,
+    this.onPick,
+    this.onClosed,
+    this.onLanguage,
+    this.notLoaded,
+  });
+
+  final List<StreamChoice> streams;
+
+  /// The server's code of an open stream.
+  final ValueChanged<String>? onPick;
+
+  /// A closed one: the waiting list.
+  final VoidCallback? onClosed;
+
+  /// 'ar' / 'fr' / 'en' from the small switch (null = look only).
+  final ValueChanged<String>? onLanguage;
+
+  /// Shown instead of the buttons while there is no list.
+  final Widget? notLoaded;
+
+  @override
+  Widget build(BuildContext context) {
+    final fc = context.fc;
+    final s = FhemtStrings.of(context);
+    final missing = streams.isEmpty ? notLoaded : null;
     return ColoredBox(
       color: fc.bg,
       child: SafeArea(
-        // small phones / large text: scrolls instead of overflowing
+        // small phones / large text / many streams: scrolls
         child: LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
             padding: const EdgeInsets.all(KSpace.xl),
@@ -1588,77 +1643,49 @@ class StreamPickView extends StatelessWidget {
                   double.infinity,
                 ),
               ),
-              child: IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(value: 'ar', label: Text('ع')),
-                          ButtonSegment(value: 'fr', label: Text('Fr')),
-                          ButtonSegment(value: 'en', label: Text('En')),
-                        ],
-                        selected: {s.lang},
-                        showSelectedIcon: false,
-                        onSelectionChanged: (v) => onLanguage?.call(v.first),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'ar', label: Text('ع')),
+                        ButtonSegment(value: 'fr', label: Text('Fr')),
+                        ButtonSegment(value: 'en', label: Text('En')),
+                      ],
+                      selected: {s.lang},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (v) => onLanguage?.call(v.first),
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: KSpace.lg),
+                      Text(
+                        'فهمت',
+                        textAlign: TextAlign.center,
+                        style: FType.display.copyWith(
+                          color: fc.text,
+                          fontSize: 40,
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'فهمت',
-                      textAlign: TextAlign.center,
-                      style: FType.display.copyWith(
-                        color: fc.text,
-                        fontSize: 40,
+                      const SizedBox(height: KSpace.xl),
+                      Text(
+                        s.iPrepare,
+                        style: FType.title.copyWith(color: fc.text),
                       ),
-                    ),
-                    const SizedBox(height: KSpace.xl),
-                    Text(
-                      s.iPrepare,
-                      style: FType.title.copyWith(color: fc.text),
-                    ),
-                    const SizedBox(height: KSpace.lg),
-                    option(
-                      'se',
-                      s.streamSE,
-                      Icons.science_rounded,
-                      FSubject.svt.color,
-                      nameWidth(box.maxWidth),
-                    ),
-                    option(
-                      'm',
-                      s.streamM,
-                      Icons.functions_rounded,
-                      FSubject.maths.color,
-                      nameWidth(box.maxWidth),
-                    ),
-                    option(
-                      'mtm',
-                      s.streamTM,
-                      Icons.precision_manufacturing_rounded,
-                      FSubject.physics.color,
-                      nameWidth(box.maxWidth),
-                    ),
-                    // only once the server has opened it (SQL 229); until then
-                    // it is in "other streams" with "Notify me"
-                    if (geOpen)
-                      option(
-                        'ge',
-                        s.streamGE,
-                        Icons.trending_up_rounded,
-                        FSubject.historyGeo.color,
-                        nameWidth(box.maxWidth),
-                      ),
-                    // University = FROZEN (founder, Dec 2026): bac only.
-                    TextButton(
-                      onPressed: onOtherStreams,
-                      child: Text(s.otherStreams, textAlign: TextAlign.center),
-                    ),
-                    const Spacer(),
-                  ],
-                ),
+                      const SizedBox(height: KSpace.lg),
+                      if (missing != null) SizedBox(height: 300, child: missing),
+                      // University = FROZEN (founder, Dec 2026): bac only.
+                      for (final c in streams)
+                        StreamChoiceTile(choice: c, onTap: c.open ? () => onPick?.call(c.code) : onClosed),
+                    ],
+                  ),
+                  const SizedBox.shrink(),
+                ],
               ),
             ),
           ),
@@ -2062,9 +2089,8 @@ class WholeWordsText extends StatelessWidget {
 /// One stream of the "Other streams" sheet.
 typedef OtherStream = ({int id, String label});
 
-/// "Not open yet": Management-Economics, Letters-Philosophy, Foreign
-/// languages. Honest: their bac papers differ from ours, so they are not
-/// open; "Notify me" joins the waitlist (one stream per student).
+/// "Not open yet": the streams the server has not opened. Honest: their bac
+/// papers differ from ours, so they are not open; "Notify me" joins the waitlist (one stream per student).
 class OtherStreamsSheet extends StatefulWidget {
   const OtherStreamsSheet({
     super.key,

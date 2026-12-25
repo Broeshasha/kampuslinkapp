@@ -219,11 +219,11 @@ class _Readiness extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
-    String name(String key) => switch (key) {
+    String name(BacSubject b) => switch (b.key) {
       'svt' => l10n.bacSubjectSvt,
       'math' => l10n.bacSubjectMath,
       'phys' => l10n.bacSubjectPhys,
-      _ => key,
+      _ => b.title ?? b.key,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -239,7 +239,7 @@ class _Readiness extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text(name(r.subject.key))),
+                    Expanded(child: Text(name(r.subject))),
                     Text(
                       '${(r.value * 100).round()}% · ${l10n.bacCoef(r.subject.coef)}',
                       style: TextStyle(color: kc.textSecondary, fontSize: 12),

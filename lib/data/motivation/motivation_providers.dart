@@ -104,6 +104,7 @@ final bacReadinessProvider = FutureProvider<List<SubjectReadiness>>((
   final subjects = BacSubject.listFrom(
     all is Map ? {stream: all[stream]} : null,
     {for (final m in modules) m.id},
+    titles: {for (final m in modules) m.id: m.name},
   );
   return bacReadiness(ref.read(appDatabaseProvider), subjects);
 });

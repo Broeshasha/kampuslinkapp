@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/analytics/analytics.dart';
 import '../../core/config/phase2_flags.dart';
+import '../../core/connectivity/connectivity.dart' show isOnlineProvider;
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/logging/logger.dart';
 import '../../data/catalog/catalog.dart' show catalogProvider;
@@ -56,7 +57,8 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     super.dispose();
   }
 
-  String get _stream => ref.read(bacStreamProvider) ?? 'se';
+  /// Never another stream's questions: unknown = no questions.
+  String? get _stream => ref.read(bacStreamProvider);
 
   @override
   void initState() {
@@ -80,15 +82,18 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     if (ref.read(catalogProvider).isLoading) {
       try {
         await ref.read(catalogProvider.future).timeout(const Duration(seconds: 3));
-      } catch (_) {} // unknown: the default set, as before
+      } catch (_) {}
       if (!mounted) return null;
     }
     return _loadToday(lang);
   }
 
-  Future<List<GameQuestion>?> _loadToday(String lang) => ref
+  Future<List<GameQuestion>?> _loadToday(String lang) {
+    final stream = _stream;
+    if (stream == null) return Future.value();
+    return ref
         .read(coreLoopRepositoryProvider)
-        .loadDaily5(_stream, lang)
+        .loadDaily5(stream, lang)
         .then((qs) {
           if (qs != null &&
               mounted &&
@@ -101,6 +106,7 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
           if (qs == null || qs.length <= 5 || !mounted) return qs?.take(5).toList();
           return personalDaily5(_ref, qs);
         });
+  }
 
   Ref get _ref => ref.read(_refProvider);
 
@@ -129,7 +135,7 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
     try {
       if (!_answersSaved) await repo.recordAnswers(qs, answers);
       _answersSaved = true;
-      if (!_doneSaved) {
+      if (!_doneSaved && stream != null) {
         await repo.recordDaily5Done(
           stream: stream,
           score: score,
@@ -232,7 +238,12 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
               }
               final qs = snap.data;
               if (qs == null || qs.isEmpty) {
-                return _Unavailable(text: s.daily5Offline, onRetry: _retry);
+                final online = ref.watch(isOnlineProvider);
+                return _Unavailable(
+                  text: online ? s.daily5NoneToday : s.daily5Offline,
+                  icon: online ? Icons.event_busy_rounded : Icons.wifi_off_rounded,
+                  onRetry: _retry,
+                );
               }
               final given = progress.answers;
               if (given.length >= qs.length) {
@@ -274,8 +285,9 @@ class _Daily5PageState extends ConsumerState<Daily5Page> {
 }
 
 class _Unavailable extends StatelessWidget {
-  const _Unavailable({required this.text, required this.onRetry});
+  const _Unavailable({required this.text, required this.icon, required this.onRetry});
   final String text;
+  final IconData icon;
   final VoidCallback onRetry;
 
   @override
@@ -285,7 +297,7 @@ class _Unavailable extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.wifi_off_rounded, size: 48),
+          Icon(icon, size: 48),
           const SizedBox(height: 12),
           Text(text, textAlign: TextAlign.center),
           const SizedBox(height: 16),

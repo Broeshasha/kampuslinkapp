@@ -51,7 +51,9 @@ class OfferedSpeciality {
   }
 }
 
-/// BAC-1: one bac stream (SE active at launch; the others "coming soon").
+/// One bac stream, all of it from the server (kl_bac_streams + kl_offers):
+/// code, names, icon, open or not; the list's order is the server's. A stream
+/// this build has never heard of works like the others.
 class BacStream {
   const BacStream({
     required this.code,
@@ -59,27 +61,34 @@ class BacStream {
     required this.name,
     this.nameI18n = const {},
     this.active = false,
+    this.icon,
   });
 
   factory BacStream.fromMap(Map<String, dynamic> m) => BacStream(
-    code: '${m['code'] ?? ''}',
+    code: '${m['code'] ?? ''}'.trim(),
     id: _int(m['id']) ?? 0,
     name: '${m['name'] ?? ''}',
     nameI18n: {
       if (m['name_i18n'] is Map)
         for (final e in (m['name_i18n'] as Map).entries)
-          '${e.key}': '${e.value}',
+          if ('${e.value ?? ''}'.trim().isNotEmpty) '${e.key}': '${e.value}',
     },
     active: m['active'] == true,
+    icon: m['icon'] is String ? m['icon'] as String : null,
   );
 
   final String code;
   final int id;
   final String name;
   final Map<String, String> nameI18n;
+
+  /// Open = can be picked. Else "Soon" + the waiting list.
   final bool active;
 
-  String label(String lang) => nameI18n[lang] ?? nameI18n['fr'] ?? name;
+  /// A key of [streamLooks] (SQL 233); missing or unknown = neutral icon.
+  final String? icon;
+
+  String label(String lang) => nameI18n[lang] ?? nameI18n['fr'] ?? (name.isEmpty ? code : name);
 }
 
 /// get_onboarding_options(): nothing about studies is written in the app.
@@ -110,7 +119,7 @@ class OnboardingOffers {
       for (final s in _maps(
         m['bac'] is Map ? (m['bac'] as Map)['streams'] : null,
       ))
-        BacStream.fromMap(s),
+        if ('${s['code'] ?? ''}'.trim().isNotEmpty) BacStream.fromMap(s),
     ],
     bacYears: [
       for (final y in _maps(

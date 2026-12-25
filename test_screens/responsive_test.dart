@@ -258,7 +258,14 @@ void main() {
 
   final screens = <String, Screen>{
     // onboarding
-    'stream_pick': Screen((_) => const StreamPickView()),
+    'stream_pick': Screen((_) => const StreamPickView(streams: [
+      (code: 'SE', label: 'علوم تجريبية', icon: 'science', open: true, waiting: false),
+      (code: 'M', label: 'رياضيات', icon: 'math', open: true, waiting: false),
+      (code: 'MTM', label: 'تقني رياضي', icon: 'tools', open: true, waiting: false),
+      (code: 'GE', label: 'تسيير واقتصاد', icon: 'trending', open: true, waiting: false),
+      (code: 'LP', label: 'آداب وفلسفة', icon: 'book', open: false, waiting: true),
+      (code: 'LE', label: 'لغات أجنبية', icon: 'languages', open: false, waiting: false),
+    ])),
     'other_streams': Screen((_) => Align(
       alignment: Alignment.bottomCenter,
       child: OtherStreamsSheet(

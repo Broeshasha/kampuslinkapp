@@ -78,7 +78,8 @@ final isNotifAdminProvider = Provider<bool>((ref) => ref.watch(notifAdminProvide
 
 // ------------------------------------------------------------ validation
 
-/// Bac stream codes (kl_bac_streams, lower case as the server compares).
+/// Bac stream codes (kl_bac_streams, lower case as the server compares), for
+/// the founder's own page only while the server's list is not read yet.
 const notifAdminStreams = ['se', 'm', 'mtm', 'ge', 'lp', 'le'];
 const notifAdminLangs = ['ar', 'fr', 'en'];
 
@@ -153,8 +154,17 @@ Map<String, dynamic> broadcastPayload({
     b[l] = bb;
   }
   final ordered = [
-    for (final x in (audience == 'streams' ? notifAdminStreams : notifAdminLangs))
-      if (picks.contains(x)) x,
+    if (audience == 'streams')
+      ...[
+        for (final x in notifAdminStreams)
+          if (picks.contains(x)) x,
+        // a stream newer than this build
+        for (final x in picks)
+          if (!notifAdminStreams.contains(x)) x,
+      ]
+    else
+      for (final x in notifAdminLangs)
+        if (picks.contains(x)) x,
   ];
   return {
     'id': ?id,

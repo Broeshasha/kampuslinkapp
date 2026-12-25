@@ -114,35 +114,20 @@ void main() {
           locale: Locale(lang),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: const Scaffold(body: StreamPickView()),
+          home: Scaffold(
+            body: StreamPickView(
+              streams: [(code: 'SE', label: 'SE $lang', icon: 'science', open: true, waiting: false)],
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
-      final s = FhemtStrings(lang);
-      expect(find.text(s.streamSE), findsOneWidget);
+      expect(find.text('SE $lang'), findsOneWidget);
       for (final word in const ['University', 'Université', 'الجامعة']) {
         expect(find.textContaining(word), findsNothing);
       }
       expect(find.byIcon(Icons.account_balance_rounded), findsNothing);
-      expect(find.text(s.streamGE), findsNothing); // closed: not a button
     }
-  });
-
-  testWidgets('GE open: a fourth button that picks "ge"', (tester) async {
-    String? picked;
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('fr'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Scaffold(body: StreamPickView(geOpen: true, onPick: (id) => picked = id)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final ge = find.text(const FhemtStrings('fr').streamGE);
-    await tester.ensureVisible(ge);
-    await tester.tap(ge);
-    expect(picked, 'ge');
   });
 
   testWidgets(

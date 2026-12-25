@@ -56,6 +56,7 @@ import 'guest_save.dart';
 import 'language_picker.dart';
 import 'semester_sheet.dart';
 import '../modules/tech_option_sheet.dart';
+import '../onboarding/stream_sheets.dart' show showChangeStreamSheet;
 import '../../data/profile/tech_option.dart';
 import 'share_app.dart';
 import '../../ui/responsive.dart';
@@ -788,11 +789,11 @@ class _BacJourney extends ConsumerWidget {
     final readiness =
         ref.watch(bacReadinessProvider).value ?? const <SubjectReadiness>[];
     if (countdown == null && readiness.isEmpty) return const SizedBox.shrink();
-    (String, FSubject) subject(String key) => switch (key) {
+    (String?, FSubject) subject(String key) => switch (key) {
       'svt' => (l10n.bacSubjectSvt, FSubject.svt),
       'math' => (l10n.bacSubjectMath, FSubject.maths),
       'phys' => (l10n.bacSubjectPhys, FSubject.physics),
-      _ => (key, FSubject.general),
+      _ => (null, FSubject.general),
     };
     return _Section(
       title: s.bacJourney,
@@ -839,7 +840,7 @@ class _BacJourney extends ConsumerWidget {
                               const SizedBox(width: KSpace.xs + 2),
                               Expanded(
                                 child: Text(
-                                  name,
+                                  name ?? r.subject.title ?? r.subject.key,
                                   style: FType.label.copyWith(color: fc.text),
                                 ),
                               ),
@@ -1555,6 +1556,7 @@ class _BacStudiesTile extends ConsumerWidget {
         stream,
         year,
       ].where((v) => v.isNotEmpty).join(' · '),
+      onTap: () => unawaited(showChangeStreamSheet(context)),
     );
     // TM: the technology option, changeable here
     final tech = ref.watch(techOptionProvider);
