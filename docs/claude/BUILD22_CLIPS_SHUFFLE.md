@@ -66,8 +66,21 @@ V2 also needs the release flag `--dart-define=FHEMT_CONTENT_V2_RELEASE=true` at 
 - لا توجد أسئلة لشعبتك اليوم. (Daily 5 page)
 
 ## Not proven
-- Nothing was run on a phone: real video playback, memory on a 2 GB phone, Google's sheet, the package in an Android build.
-- No real placements.json, clip, V2 manifest or new server function was used, only fakes in tests.
+- Nothing was run on a real phone: Google's sheet, sound with other apps, heat, battery, and how smooth the clips look.
+- Emulator only (GitHub workflow "Clips on a 2 GB phone", run 51841276014, real clips, sample lessons, Android 10, 1992 MB):
+  | | without clips | with clips | limit |
+  |---|---|---|---|
+  | build p90 | 7.87 ms | 9.03 ms | +4 ms |
+  | raster p90 | 55.4 ms | 61.8 ms | +16 ms |
+  | raster p99 (no limit was set) | 64.7 ms | **343.8 ms** | - |
+  | frames over 32 ms | 99.91 % | 99.62 % | +10 points |
+  | memory after GC, lesson 1 / 5 / 10 | 213 / 210 / 207 MB | 209 / 225 / 222 MB | 5 to 10: +15 MB, 1 to 10: +40 MB |
+
+  One player at most, 0 after leaving, 0 playing in the background, mobile data 0 video bytes before the tap.
+  The emulator has no graphics chip: every frame is slow there, so the "over 32 ms" line proves nothing, and the p99 (about 1
+  frame in 100 stops for a third of a second, probably when a clip starts) must be looked at on a cheap real phone.
+- The published placements.json (365 places) fits the V1 source files; live lessons on the server and the V2 files were not checked.
+- Streams: only a fake server answer was used in tests, not the live SQL 233.
 - V1 lessons: the phone does not know the question names (`q_001`), so q_total / q_right count for V2 lessons only.
 - The manifest's `extra` part (V2 exams without a chapter) is not read: no screen in the app shows it today either.
 
