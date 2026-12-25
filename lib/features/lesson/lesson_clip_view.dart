@@ -181,6 +181,10 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
   /// The tap of this moment: starts at once, scrolling or not.
   bool _now = false;
 
+  /// Paused only because the list moves (its last picture stays): goes on
+  /// from the same place when the list stands still.
+  bool _held = false;
+
   /// The video is on the page (not before its first play: the poster).
   bool _drawn = false;
   bool _starting = false, _failed = false, _playing = false;
@@ -268,6 +272,12 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
 
   void _scrolled() {
     _stage.moved();
+    final c = _c;
+    if (_playing && !_held && c != null && c.value.isPlaying) {
+      // decoding while the list moves makes it jerk on cheap phones
+      _held = true;
+      unawaited(c.pause().catchError((_) {}));
+    }
     _measure();
   }
 
@@ -315,7 +325,7 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
   @override
   void clipTaken() {
     _c = null;
-    _playing = false;
+    _playing = _held = false;
     _starting = _drawn = false;
     if (mounted) setState(() {});
   }
@@ -333,6 +343,13 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
       // well out of view: the player's memory goes back, once the list
       // stands still
       if (!_foreground || (_fraction == 0 && !_stage.moving)) _letGo();
+      return;
+    }
+    if (_held) {
+      if (_stage.moving) return;
+      _held = false;
+      final c = _c;
+      if (c != null) unawaited(c.play().catchError((_) {}));
       return;
     }
     if (_playing || _starting || _failed) return;
@@ -453,7 +470,8 @@ class _LessonClipViewState extends ConsumerState<LessonClipView> implements Clip
   void _stop() {
     if (!_playing) return;
     final c = _c;
-    if (c != null) unawaited(c.pause().catchError((_) {}));
+    if (c != null && !_held) unawaited(c.pause().catchError((_) {}));
+    _held = false;
     setState(() => _playing = false);
     _stage.idle();
   }
