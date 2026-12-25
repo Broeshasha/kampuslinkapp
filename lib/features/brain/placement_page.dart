@@ -7,6 +7,7 @@ import '../../brain/placement.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_plan_data.dart';
 import '../../data/brain/brain_plan_service.dart';
+import '../../data/learning/learning_providers.dart' show optionSeedProvider;
 import '../../ui/fhemt/tokens.dart';
 import '../home/quick_question_card.dart';
 import 'brain_strings.dart';
@@ -293,6 +294,9 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
             language: b.lang,
             moduleName: '',
             accent: accent,
+            // the bank's ids are text: they go into the seed
+            questionId: 0,
+            shuffleSeed: '${ref.read(optionSeedProvider)}:${q.id}',
             onAnswered: (ok) {
               pl.record(q, ok);
               setState(() => _correct = ok);

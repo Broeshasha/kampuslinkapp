@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../learning/option_order.dart' show keepsNaturalOrder;
 import 'play_question.dart';
 
 /// Stable 32-bit hash (FNV-1a) of [s]: the same seed on every phone and
@@ -374,7 +375,8 @@ List<GameItem> itemsFor(List<PlayQuestion> qs, LevelMode mode, int seed) {
 }
 
 GameItem mcqOf(PlayQuestion q, math.Random r) {
-  final order = _shuffled(q.options.length, r);
+  final mixed = _shuffled(q.options.length, r);
+  final order = keepsNaturalOrder(q.options) ? ([...mixed]..sort()) : mixed;
   return GameItem(
     source: q,
     kind: ItemKind.mcq,

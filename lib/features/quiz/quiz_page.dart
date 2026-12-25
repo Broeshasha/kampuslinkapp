@@ -232,7 +232,7 @@ class _QuestionView extends StatelessWidget {
     final options = question.options.isNotEmpty
         ? question.options
         : [l10n.trueLabel, l10n.falseLabel];
-    final order = optionOrder(question.id, seed, options.length);
+    final order = optionOrder(question.id, seed, options.length, options: options);
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         KSpace.lg,

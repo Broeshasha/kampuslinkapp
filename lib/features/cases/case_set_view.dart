@@ -746,7 +746,7 @@ class _SlideBody extends StatelessWidget {
     switch (slide.role) {
       case SlideRole.commit:
         final locked = progress.guess != null;
-        final order = optionOrder(0, '$seed:${slide.id}', slide.options.length);
+        final order = optionOrder(0, '$seed:${slide.id}', slide.options.length, options: slide.options);
         children.addAll([
           if (slide.bacYear case final year?) BacBadge(year: year),
           _Prompt(text: slide.prompt, style: style),
@@ -847,6 +847,7 @@ class _SlideBody extends StatelessWidget {
           0,
           '$seed:${slide.id}',
           slide.options.length,
+          options: slide.options,
         )) {
           children.add(
             _Option(

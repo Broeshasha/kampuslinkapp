@@ -14,7 +14,7 @@ import '../../data/brain/brain_plan_service.dart';
 import '../../data/brain/brain_providers.dart' show brainProvider;
 import '../../data/assess/assess_providers.dart' show examIndexProvider;
 import '../../data/brain/brain_service.dart' show BrainSource;
-import '../../data/learning/learning_providers.dart' show quizRepositoryProvider;
+import '../../data/learning/learning_providers.dart' show optionSeedProvider, quizRepositoryProvider;
 import '../../data/learning/quiz_repository.dart' show QuizQuestion;
 import '../../data/lessons/lesson_content.dart' show pickLanguage;
 import '../../data/providers.dart' show appDatabaseProvider, outboxRepositoryProvider, progressRepositoryProvider;
@@ -598,6 +598,8 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
                 accent: accent,
                 figure: q.figure,
                 optionFigures: q.optionFigures,
+                questionId: q.id,
+                shuffleSeed: ref.read(optionSeedProvider),
                 onChosen: (i) => _chosen = i,
                 onAnswered: _answered,
               ),

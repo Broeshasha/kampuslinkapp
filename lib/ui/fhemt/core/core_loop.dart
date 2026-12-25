@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../data/games/game_bot.dart' show botMomentFor;
+import '../../../data/learning/option_order.dart' show keepsNaturalOrder;
 import '../../../render/math_text.dart';
 import '../../confetti.dart';
 import '../fhemt_strings.dart';
@@ -1965,6 +1966,7 @@ List<GameQuestion> reshuffledRound(
 /// [GameQuestion.optionOrder] (shown -> source) stay right.
 GameQuestion shuffledOptions(GameQuestion q, math.Random r) {
   final perm = List<int>.generate(q.options.length, (i) => i)..shuffle(r);
+  if (keepsNaturalOrder(q.options)) perm.sort();
   final old = q.optionOrder;
   return GameQuestion(
     question: q.question,

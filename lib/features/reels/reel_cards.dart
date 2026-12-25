@@ -6,6 +6,7 @@ import '../../ui/fhemt/haptics.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../data/learning/option_order.dart';
 import '../../data/reels/reel.dart';
 import '../../l10n/app_localizations.dart';
 import '../../render/block_style.dart';
@@ -323,8 +324,12 @@ class QuestionReelCard extends StatefulWidget {
     required this.onAnswer,
     this.saved,
     this.onNext,
+    this.seed = '',
   });
 
+  /// Per student: the options are shown shuffled; [saved] and [onAnswer]
+  /// always carry the ORIGINAL index.
+  final String seed;
   final QuestionReel reel;
   final VoidCallback? onNext;
   final Color accent;
@@ -336,6 +341,13 @@ class QuestionReelCard extends StatefulWidget {
 }
 
 class _QuestionReelCardState extends State<QuestionReelCard> {
+  /// Shown slot -> original index, fixed while the card lives.
+  late final List<int> _order = optionOrder(
+    widget.reel.questionId,
+    widget.seed,
+    widget.reel.options.length,
+    options: widget.reel.options,
+  );
   late int? _picked = widget.saved;
 
   @override
@@ -378,11 +390,12 @@ class _QuestionReelCardState extends State<QuestionReelCard> {
             child: RichBlockText(text: r.prompt, style: prompt),
           ),
           const SizedBox(height: KSpace.lg),
-          for (var i = 0; i < r.options.length; i++)
+          for (final (slot, i) in _order.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: KSpace.sm),
               child: _Option(
                 index: i,
+                slot: slot,
                 text: r.options[i],
                 style: reelTextStyle(context, r.options[i], r.language),
                 accent: a,
@@ -451,6 +464,7 @@ enum _OptState { open, right, wrong, off }
 class _Option extends StatelessWidget {
   const _Option({
     required this.index,
+    required this.slot,
     required this.text,
     required this.style,
     required this.accent,
@@ -458,7 +472,8 @@ class _Option extends StatelessWidget {
     this.onTap,
   });
 
-  final int index;
+  /// [index] = the option in the source, [slot] = its place on screen.
+  final int index, slot;
   final String text;
   final BlockStyle style;
   final Color accent;
@@ -507,7 +522,7 @@ class _Option extends StatelessWidget {
                       border: Border.all(color: mark, width: 1.5),
                     ),
                     child: Text(
-                      '${index + 1}',
+                      '${slot + 1}',
                       style: FType.number(13, color: mark),
                     ),
                   ),

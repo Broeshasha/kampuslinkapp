@@ -71,6 +71,27 @@ class QuickQuestionCard extends StatefulWidget {
 class _QuickQuestionCardState extends State<QuickQuestionCard> {
   int? _answer;
 
+  /// Shown slot -> original index, fixed while this question is on screen
+  /// (a late sign-in must not move the options under the finger).
+  late List<int> _order = _newOrder();
+
+  List<int> _newOrder() => widget.questionId == null
+      ? [for (var i = 0; i < widget.options.length; i++) i]
+      : optionOrder(
+          widget.questionId!,
+          widget.shuffleSeed,
+          widget.options.length,
+          options: widget.options,
+        );
+
+  @override
+  void didUpdateWidget(QuickQuestionCard old) {
+    super.didUpdateWidget(old);
+    if (old.questionId != widget.questionId || old.options.length != widget.options.length) {
+      _order = _newOrder();
+    }
+  }
+
   void _pick(int i) {
     if (_answer != null) return;
     Haptics.selection();
@@ -186,13 +207,7 @@ class _QuickQuestionCardState extends State<QuickQuestionCard> {
                       withFigures: widget.optionFigures.isNotEmpty,
                       itemBuilder: (context, slot) => _option(
                         context,
-                        widget.questionId == null
-                            ? slot
-                            : optionOrder(
-                                widget.questionId!,
-                                widget.shuffleSeed,
-                                widget.options.length,
-                              )[slot],
+                        _order[slot],
                         answer,
                         style,
                       ),
