@@ -23,7 +23,7 @@ class ClipCounts {
   static const _seenKey = 'clip_seen_v1';
   static const _sentDayKey = 'clip_counts_sent_day';
   static const _tryKey = 'clip_counts_try_at';
-  static const maxRows = 200;
+  static const maxRows = 100; // the server refuses more (SQL 221)
   static const _maxLessons = 80;
   static const fields = ['shown', 'played', 'replayed', 'finished', 'q_total', 'q_right'];
 

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/data/bundle/bundle_importer.dart';
 import 'package:kampuslink/data/clips/clip_counts.dart';
 import 'package:kampuslink/data/clips/clip_files.dart';
+import 'package:kampuslink/data/clips/clip_files_io.dart' as io;
 import 'package:kampuslink/data/clips/clip_providers.dart';
 import 'package:kampuslink/data/clips/lesson_clips.dart';
 import 'package:kampuslink/data/db/app_database.dart';
@@ -197,7 +198,7 @@ void main() {
     });
 
     test('the folder stays under its limit, oldest first', () async {
-      final f = ClipFiles(folder: () async => dir);
+      final f = io.ClipFiles(folder: () async => dir);
       for (final (i, n) in ['old', 'mid', 'new'].indexed) {
         final x = File('${dir.path}/$n')..writeAsBytesSync(List.filled(100, 1));
         x.setLastModifiedSync(DateTime(2026, 1, 1 + i));
@@ -205,7 +206,7 @@ void main() {
       await f.trim(max: 200);
       expect([for (final e in dir.listSync()) e.uri.pathSegments.last]..sort(), ['mid', 'new']);
       expect(await f.sizeBytes(), 200);
-      expect(ClipFiles.capFor(500 * 1024 * 1024), ClipFiles.capBytesSmall);
+      expect(io.ClipFiles.capFor(500 * 1024 * 1024), io.ClipFiles.capBytesSmall);
     });
   });
 
@@ -245,8 +246,9 @@ void main() {
       Future<Object?> rpc(String name, Map<String, dynamic> p) async {
         expect(name, 'lesson_clip_counts');
         sent.add(p);
-        if (answer is Error) throw answer! as Error;
-        return answer;
+        final a = answer;
+        if (a is Error) throw a;
+        return a;
       }
 
       expect(await c.maybeSend(rpc, null), isFalse);
