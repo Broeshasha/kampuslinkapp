@@ -60,10 +60,19 @@ jobs:
            "configuration_version":"1"}
           J
 
+      # the project's own Gradle memory limit is made for a small laptop
+      - name: Room for Gradle
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g" >> ~/.gradle/gradle.properties
+
       - run: flutter pub get
 
       - name: Build the test app (profile, debug-signed, never published)
-        run: flutter build apk --profile --target-platform android-x64 -t integration_test/clips_phone.dart
+        run: |
+          flutter build apk --profile --target-platform android-x64 -t integration_test/clips_phone.dart
+          # the emulator needs the memory now
+          (cd android && ./gradlew --stop) || true
 
       - name: Sample clips
         run: |
