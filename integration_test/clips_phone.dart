@@ -397,11 +397,11 @@ Future<List<ui.FrameTiming>> _stopAndGo(ScrollPosition p, int stops, {bool back 
   ];
   for (final px in [...at, if (back) ...at.reversed.skip(1)]) {
     await to(px);
-    if (_clipsNow) {
+    if (_clipsNow && _wifi.value && _do == _Do.all) {
       await _until(() => _Counted.playing == 1, seconds: 6);
       await _sleep(600);
     } else {
-      await _sleep(1500);
+      await _sleep(2000);
     }
   }
   await to(back ? 0 : p.maxScrollExtent);
@@ -443,11 +443,11 @@ Future<void> _partTrace() async {
     if (!wifi) await _files.clear(); // a saved clip plays on any network
     _steps.clear();
     final before = _Counted.created;
-    final frames = await _scroll(1, clips: name != 'no clips');
-    if (!wifi) {
-      _wifi.value = true;
-      await _scroll(1, clips: true, rounds: 1); // saved again
-    }
+    _turnClips(name != 'no clips');
+    await _sleep(300);
+    final frames = await _stopAndGo(await _openLesson(1), 3);
+    await _closeLesson();
+    _wifi.value = true;
     out[name] = {..._stats(frames), 'players': _Counted.created - before, 'steps_ms': {
       for (final w in {for (final s in _steps) s.what})
         w: [for (final s in _steps) if (s.what == w) ((s.to - s.from) / 1000).round()].take(12).toList(),
@@ -469,7 +469,6 @@ Future<void> _partTrace() async {
     }
   }
   _do = _Do.all;
-  _wifi.value = true;
   _report['trace'] = {'runs': out, 'slow': slow};
 }
 

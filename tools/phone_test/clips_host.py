@@ -199,7 +199,7 @@ def trace(t, log):
     """The slow frames, with what the app and Android's own video parts did at that moment."""
     if not t:
         return ""
-    o = ["", "## Where the time goes (one lesson, never stopping, one more part of a clip at a time)", "",
+    o = ["", "## Where the time goes (3 clips, stopping at each, one more part of a clip at a time)", "",
          "| | frames | raster avg / p90 / p99 / max | over 100 ms | players |", "|---|---|---|---|---|"]
     for k, s in t["runs"].items():
         o.append(f"| {k} | {s['frames']} | {' / '.join(str(s['raster'][q]) for q in ('avg', 'p90', 'p99', 'max'))} | {s['over100']} % | {s['players']} |")
