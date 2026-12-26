@@ -1,0 +1,29 @@
+{
+  "_about": "What the nightly backup does with each table. A table that is NOT named here is saved whole (new tables are safe by default). split = only the changed parts are read again.",
+  "skip_schemas": ["pg_catalog", "information_schema", "extensions", "graphql", "graphql_public", "realtime", "_realtime", "pgbouncer", "vault", "pgsodium", "pgsodium_masks", "net", "supabase_functions", "_analytics", "_supavisor"],
+  "skip_tables": {
+    "_why": "login tokens (never copied: students sign in again), short-lived platform rows, job history",
+    "names": ["auth.sessions", "auth.refresh_tokens", "auth.audit_log_entries", "auth.one_time_tokens", "auth.flow_state", "auth.mfa_amr_claims", "auth.mfa_challenges", "auth.saml_relay_states", "auth.oauth_authorizations", "auth.oauth_client_states", "auth.webauthn_challenges", "cron.job_run_details", "storage.s3_multipart_uploads", "storage.s3_multipart_uploads_parts"]
+  },
+  "must_have": ["auth.users", "public.profiles"],
+  "split": {
+    "public.learn_quiz_attempts": {"by": "day", "col": "created_at"},
+    "public.kl_notif_sends": {"by": "day", "col": "created_at"},
+    "public.kl_push_log": {"by": "day", "col": "sent_at"},
+    "public.kl_app_seen": {"by": "day", "col": "day"},
+    "public.study_daily": {"by": "day", "col": "day"},
+    "public.client_ops": {"by": "day", "col": "created_at"},
+    "public.live_results": {"by": "day", "col": "created_at"},
+    "public.learn_lessons": {"by": "module", "key": "t.module_id"},
+    "public.learn_lesson_i18n": {"by": "module", "join": "left join public.learn_lessons l on l.id = t.lesson_id", "key": "l.module_id"},
+    "public.learn_cards": {"by": "module", "join": "left join public.learn_lessons l on l.id = t.lesson_id", "key": "l.module_id"},
+    "public.learn_card_i18n": {"by": "module", "join": "left join public.learn_cards c on c.id = t.card_id left join public.learn_lessons l on l.id = c.lesson_id", "key": "l.module_id"},
+    "public.learn_questions": {"by": "module", "join": "left join public.learn_lessons l on l.id = t.lesson_id", "key": "l.module_id"},
+    "public.learn_question_i18n": {"by": "module", "join": "left join public.learn_questions c on c.id = t.question_id left join public.learn_lessons l on l.id = c.lesson_id", "key": "l.module_id"},
+    "public.learn_practice": {"by": "module", "key": "t.module_id"},
+    "public.learn_exam_papers": {"by": "module", "key": "t.module_id"},
+    "public.learn_card_sets": {"by": "module", "key": "t.module_id"},
+    "public.learn_skills": {"by": "module", "key": "t.module_id"},
+    "public.content_v2_items": {"by": "module", "key": "t.module_id"}
+  }
+}

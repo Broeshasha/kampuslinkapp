@@ -1,0 +1,105 @@
+name: Database backup (private)
+
+# Founder order 26 Dec 2026. Every night 01:40 UTC (02:40 Algiers): an ENCRYPTED copy of the database goes to the PRIVATE
+# R2 bucket kl-db-backup. How it works, what a restore gives back: tools/backup/README.md.
+# THIS LOG IS PUBLIC: the scripts print totals only (no rows, names, ids, addresses). Nothing is uploaded to GitHub.
+# It refuses to run when Cloudflare does not confirm that the bucket is private.
+# Sunday: the newest backup is also restored into a throw-away Postgres on the runner and compared with Supabase's checksums.
+# Schedules run only from main: this file must be on main; the code comes from repo variable BACKUP_CODE_REF (like brain_nightly).
+# The night run starts only when repo variable BACKUP_LIVE = true (after the first run by hand passed).
+on:
+  schedule:
+    - cron: '40 1 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'plan = only say how much would travel; backup = save now; restore-test = restore the newest backup here and check it'
+        type: choice
+        options: [plan, backup, restore-test]
+        default: plan
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.event_name == 'workflow_dispatch' || vars.BACKUP_LIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.BACKUP_CODE_REF || 'feat/db-health' }}
+          persist-credentials: false
+
+      - name: What to do
+        id: what
+        env:
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'backup' }}
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          if [ "$MODE" = restore-test ] || { [ "$BY_HAND" != true ] && [ "$(date -u +%u)" = 7 ]; }; then echo "restore=true" >> "$GITHUB_OUTPUT"; fi
+
+      # pg_dump must have the server's major version: ask the server, then install that one (also after a Supabase upgrade).
+      - name: PostgreSQL tools
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          BACKUP_DB_HOST: ${{ secrets.BACKUP_DB_HOST }}
+          BACKUP_DB_PASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          sudo install -d /etc/postgresql-common
+          echo "create_main_cluster = false" | sudo tee /etc/postgresql-common/createcluster.conf > /dev/null
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q postgresql-common postgresql-client > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          PG="$(python3 tools/backup/backup.py --major || true)"
+          case "$PG" in 1[5-9]|2[0-9]) ;; *) echo "$PG"; exit 1 ;; esac
+          sudo apt-get install -y -q "postgresql-$PG" "postgresql-client-$PG" > /dev/null
+          echo "PGBIN=/usr/lib/postgresql/$PG/bin" >> "$GITHUB_ENV"
+          "/usr/lib/postgresql/$PG/bin/pg_dump" --version
+
+      - name: Backup
+        id: backup
+        if: steps.what.outputs.mode != 'restore-test'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          BACKUP_DB_HOST: ${{ secrets.BACKUP_DB_HOST }}
+          BACKUP_DB_PASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET: ${{ secrets.BACKUP_R2_SECRET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PLAN: ${{ steps.what.outputs.mode == 'plan' && '--plan' || '' }}
+        run: python3 tools/backup/backup.py $PLAN
+
+      - name: Restore test (throw-away Postgres on this runner)
+        if: steps.what.outputs.restore == 'true'
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET: ${{ secrets.BACKUP_R2_SECRET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 tools/backup/restore_local.py
+
+      - name: Tell the founder something to know
+        if: steps.backup.outputs.note != ''
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          NOTE: ${{ steps.backup.outputs.note }}
+        run: |
+          python3 tools/autopilot/alert.py "Database backup: $NOTE"
+
+      - name: Tell the founder the backup failed
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+        run: python3 tools/autopilot/alert.py "The database backup or its restore test failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Students are not affected. The backups of the nights before are still there. Tell Claude."
