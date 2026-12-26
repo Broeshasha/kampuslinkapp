@@ -18,6 +18,7 @@
 - [Questions and answers, French](https://kampus-link.com/fr/faq/)
 - [Google Play](https://play.google.com/store/apps/details?id=com.kampuslink.kampuslink)
 - [Privacy policy](https://site.kampus-link.com/privacy)
-- [Blog](https://site.kampus-link.com/blog/)
+- [Blog for students, Arabic](https://kampus-link.com/blog/): how to revise, methods, chapter summaries
+- [Blog for students, French](https://kampus-link.com/fr/blog/)
 
 Contact: kampuslink.team@kampus-link.com

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Étude de fonction au bac : la méthode avec un exemple | Fhemt</title>
+<meta name="description" content="Limites, dérivée, tableau de variations, position relative et fonction auxiliaire : une méthode claire, un exemple complet et les erreurs à éviter.">
+<link rel="canonical" href="https://kampus-link.com/fr/blog/methode-etude-de-fonction/">
+<link rel="alternate" hreflang="ar" href="https://kampus-link.com/blog/methode-etude-de-fonction/">
+<link rel="alternate" hreflang="fr" href="https://kampus-link.com/fr/blog/methode-etude-de-fonction/">
+<link rel="alternate" hreflang="x-default" href="https://kampus-link.com/blog/methode-etude-de-fonction/">
+<!-- Made by tools/site/build.py: do not edit by hand. -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Fhemt">
+<meta property="og:title" content="Étude de fonction au bac : la méthode avec un exemple | Fhemt">
+<meta property="og:description" content="Limites, dérivée, tableau de variations, position relative et fonction auxiliaire : une méthode claire, un exemple complet et les erreurs à éviter.">
+<meta property="og:url" content="https://kampus-link.com/fr/blog/methode-etude-de-fonction/">
+<meta property="og:locale" content="fr_DZ">
+<meta property="og:image" content="https://kampus-link.com/site/og-fr.png">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#14213D">
+<link rel="icon" href="/site/logo.svg" type="image/svg+xml">
+<style>:root{--navy:#14213D;--spark:#FFB703;--brand:#3A5CC8;--link:#3556C0;--bg:#F5F6F9;--card:#fff;--text:#1A1C21;--soft:#525764;--line:#DFE2E8}
+@media (prefers-color-scheme:dark){:root{--link:#A2B6F2;--bg:#131417;--card:#1A1B1F;--text:#E3E5EA;--soft:#A6AAB3;--line:#2E3036}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 system-ui,-apple-system,"Segoe UI",Tahoma,Roboto,sans-serif}
+.w{max-width:1000px;margin:0 auto;padding:0 18px}a{color:var(--link)}
+.top,.hero{background:var(--navy);color:#fff}.top .w{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding-top:10px;padding-bottom:10px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:1.15rem;margin-inline-end:auto}
+.brand b{color:var(--spark)}.top nav{display:flex;flex-wrap:wrap;gap:0 14px}.top nav a{color:#fff;text-decoration:none;font-size:.95rem;padding:10px 2px}
+.top a[aria-current]{border-bottom:2px solid var(--spark)}
+.hero .w{display:grid;grid-template-columns:1.4fr 1fr;gap:32px;align-items:center;padding-top:36px;padding-bottom:44px}
+h1{font-size:clamp(1.8rem,5vw,2.7rem);line-height:1.3;margin:0 0 14px}.lede{font-size:1.1rem;color:#DDE3F0;margin:0 0 18px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 22px;padding:0}.tags li{border:1px solid var(--spark);color:var(--spark);border-radius:99px;padding:2px 14px;font-size:.92rem}
+.btns{display:flex;flex-wrap:wrap;gap:12px}.btn{display:inline-block;border-radius:14px;padding:12px 22px;font-weight:700;text-decoration:none}
+.btn.a{background:var(--spark);color:#1B1300}.btn.b{border:1px solid #6B7A9C;color:#fff}
+.shot{justify-self:center;width:250px;height:auto;border-radius:20px}
+h2{font-size:1.45rem;line-height:1.4;margin:44px 0 14px}h3{font-size:1.08rem;margin:0 0 4px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}.card p,.card ul{margin:0}.card ul,.plain{padding-inline-start:1.2em}
+.soft{color:var(--soft)}details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 18px;margin:10px 0}summary{cursor:pointer;font-weight:700;padding:10px 0}details p{margin:0 0 14px}
+.qa{border-bottom:1px solid var(--line);padding:18px 0}.qa h2{font-size:1.15rem;margin:0 0 4px}.qa p{margin:0}
+footer{border-top:1px solid var(--line);margin-top:48px;color:var(--soft);font-size:.92rem}footer .w{padding-top:20px;padding-bottom:36px}footer nav{display:flex;flex-wrap:wrap;gap:4px 18px}footer a{color:var(--soft);padding:6px 0}
+@media (max-width:760px){.hero .w,.grid{grid-template-columns:1fr}.hero .w{padding-top:26px}.shot{width:210px}}
+.art{max-width:760px;overflow-wrap:break-word}.art h1{margin-top:32px}.art li{margin:4px 0}.art .date{margin:0 0 18px}.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);margin:12px 0}th,td{border:1px solid var(--line);padding:8px 12px;text-align:start}
+.warn{border-inline-start:4px solid var(--spark);padding:4px 14px;background:var(--card)}.art details>:last-child{margin-bottom:14px}
+.cta{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:36px}.cta p{margin:0 0 12px}
+.list{list-style:none;padding:0;display:grid;gap:12px;margin:24px 0}.list h2{font-size:1.15rem;margin:0}.list p{margin:4px 0 0}sup,sub{line-height:0}</style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "BlogPosting",
+ "headline": "Étude de fonction au bac : la méthode avec un exemple",
+ "description": "Limites, dérivée, tableau de variations, position relative et fonction auxiliaire : une méthode claire, un exemple complet et les erreurs à éviter.",
+ "datePublished": "2026-12-26",
+ "dateModified": "2026-12-26",
+ "inLanguage": "fr",
+ "mainEntityOfPage": "https://kampus-link.com/fr/blog/methode-etude-de-fonction/",
+ "url": "https://kampus-link.com/fr/blog/methode-etude-de-fonction/",
+ "image": "https://kampus-link.com/site/og-fr.png",
+ "author": {
+  "@type": "Organization",
+  "@id": "https://kampus-link.com/#org",
+  "name": "Fhemt",
+  "url": "https://kampus-link.com/",
+  "logo": {
+   "@type": "ImageObject",
+   "url": "https://kampus-link.com/icons/Icon-512.png"
+  }
+ },
+ "publisher": {
+  "@type": "Organization",
+  "@id": "https://kampus-link.com/#org",
+  "name": "Fhemt",
+  "url": "https://kampus-link.com/",
+  "logo": {
+   "@type": "ImageObject",
+   "url": "https://kampus-link.com/icons/Icon-512.png"
+  }
+ },
+ "isAccessibleForFree": true
+}
+</script>
+</head>
+<body>
+<header class="top"><div class="w"><a class="brand" href="/fr/"><img src="/site/logo.svg" width="38" height="38" alt=""><span>Fhemt <b lang="ar">فهمت</b></span></a>
+<nav><a href="/fr/faq/">Questions fréquentes</a><a href="/fr/blog/">Blog</a></nav><nav aria-label="Langues"><a href="/blog/methode-etude-de-fonction/" lang="ar" hreflang="ar">العربية</a><a href="/fr/blog/methode-etude-de-fonction/" lang="fr" hreflang="fr" aria-current=page>Français</a></nav></div></header>
+<main class="w art"><article>
+<h1>Étude de fonction au bac : la méthode avec un exemple</h1>
+<p class="soft date"><time datetime="2026-12-26">26 décembre 2026</time> · Fhemt</p>
+<p>L'étude de fonction est l'une des parties des maths les plus présentes dans les sujets du bac. Les étapes changent peu d'un exercice à l'autre et servent dans toutes les filières scientifiques.</p>
+<h2>Les étapes</h2>
+<ol><li>Trouve l'ensemble de définition et les valeurs interdites.</li><li>Calcule les limites aux bornes et déduis les asymptotes.</li><li>Calcule la dérivée et écris-la comme un produit ou un quotient.</li><li>Enlève les facteurs strictement positifs et étudie le signe du reste.</li><li>Fais un tableau complet : signe, flèches, limites, extremums et double barre aux valeurs interdites.</li><li>Trace d'abord les asymptotes, puis la courbe.</li></ol>
+<h2>Un exemple complet</h2>
+<p>La fonction f est définie par f(x) = (x² + 3)/(x − 1) pour x ≠ 1.</p>
+<ul><li>Limites : f(x) → −∞ quand x → −∞, et f(x) → +∞ quand x → +∞.</li><li>En 1, le numérateur tend vers 4 : la limite est −∞ à gauche et +∞ à droite. La droite x = 1 est donc une asymptote verticale.</li><li>Dérivée : f′(x) = (2x(x − 1) − (x² + 3))/(x − 1)² = (x² − 2x − 3)/(x − 1)² = (x − 3)(x + 1)/(x − 1)².</li><li>Le dénominateur est strictement positif, donc le signe de f′(x) est celui de (x − 3)(x + 1).</li></ul>
+<div class="scroll"><table><thead><tr><th scope="col">Intervalle</th><th scope="col">Signe de f′(x)</th><th scope="col">Variation de f</th></tr></thead><tbody><tr><td>]−∞ ; −1]</td><td>+</td><td>croissante</td></tr><tr><td>[−1 ; 1[</td><td>−</td><td>décroissante</td></tr><tr><td>]1 ; 3]</td><td>−</td><td>décroissante</td></tr><tr><td>[3 ; +∞[</td><td>+</td><td>croissante</td></tr></tbody></table></div>
+<p>f(−1) = 4/(−2) = −2 est un maximum local et f(3) = 12/2 = 6 est un minimum local.</p>
+<p>Remarque aussi que f(x) = x + 1 + 4/(x − 1). La droite y = x + 1 est donc une asymptote oblique : la courbe est au-dessus pour x &gt; 1 et en dessous pour x &lt; 1.</p>
+<h2>La fonction auxiliaire</h2>
+<p>Parfois, le signe de la dérivée est celui d'une autre fonction g. Étudie g, montre que g(α) = 0 a une solution unique avec le théorème des valeurs intermédiaires et la stricte monotonie, puis lis le signe de g dans son tableau.</p>
+<h2>Erreurs fréquentes</h2>
+<ul><li>Oublier la valeur interdite dans le tableau.</li><li>Utiliser le théorème des valeurs intermédiaires sans citer la continuité et la stricte monotonie.</li><li>Étudier une position relative sans calculer le signe de la différence.</li><li>Annoncer un extremum alors que la dérivée ne change pas de signe.</li></ul>
+<h2>Entraîne-toi</h2>
+<p>Étudie de la même façon la fonction g définie par g(x) = x − 2 − ln x sur ]0 ; +∞[, puis déduis son signe.</p>
+<details><summary>Solution</summary><p>g′(x) = 1 − 1/x : g est décroissante sur ]0 ; 1] et croissante sur [1 ; +∞[, avec g(1) = −1 &lt; 0. Les limites en 0 et en +∞ sont +∞, donc g(x) = 0 a deux solutions : l'une entre 0,1 et 0,2, l'autre entre 3,1 et 3,2. g est négative entre les deux solutions et positive à l'extérieur.</p></details>
+<h2>Sources</h2>
+<p class="soft">Le contenu scolaire vient des leçons de Fhemt, relues avant leur publication.</p>
+
+<div class="cta"><p>Entraîne-toi sur ces leçons gratuitement dans l&#x27;application Fhemt, sans publicité.</p><a class="btn a" href="https://play.google.com/store/apps/details?id=com.kampuslink.kampuslink&amp;hl=fr">Télécharger sur Google Play</a></div>
+</article><p><a href="/fr/blog/">Tous les articles</a></p></main>
+<footer><div class="w"><nav><a href="/fr/">Accueil</a><a href="/fr/faq/">Questions fréquentes</a><a href="/fr/blog/">Blog</a><a href="https://site.kampus-link.com/privacy">Confidentialité</a><a href="https://site.kampus-link.com/terms">Conditions</a><a href="https://site.kampus-link.com/community-guidelines">Règles de la communauté</a><a href="https://site.kampus-link.com/delete-account">Supprimer le compte</a></nav>
+<p>© 2026 Fhemt. S&#x27;appelait KampusLink avant. <a href="mailto:kampuslink.team@kampus-link.com" dir="ltr">kampuslink.team@kampus-link.com</a></p></div></footer>
+</body>
+</html>
