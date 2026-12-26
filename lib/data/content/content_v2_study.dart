@@ -235,7 +235,7 @@ class ContentV2Study {
         if (lessons != null && skills is List) {
           await _put(brainSkillsKey(m.id, c.ref), jsonEncode(skills));
         }
-        if (lessons != null && v2AssessModules.contains(m.id)) {
+        if (lessons != null && usesV2Assess(m.id)) {
           try {
             await assess.savePractice(m.id, {...asMap(answer), 'chapter': c.ref});
           } catch (e) {

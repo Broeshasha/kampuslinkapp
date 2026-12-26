@@ -16,9 +16,13 @@ import '../db/app_database.dart';
 /// outbox (see [isLocalAssessId]).
 const v2AssessModules = {3009, 3015, 3016, 3017, 3018, 3019, 3020};
 
-/// The French subject: its texts are French in every app language (the
+/// 3025 and later (LP): every subject imported from now on is V2 only.
+bool usesV2Assess(int moduleId) =>
+    v2AssessModules.contains(moduleId) || moduleId >= 3025;
+
+/// The French subjects: their texts are French in every app language (the
 /// English copy only describes them).
-const _frenchOnly = {3009};
+const _frenchOnly = {3009, 3031};
 
 /// A practice item / paper known to this phone only.
 bool isLocalAssessId(int id) => id < 0;

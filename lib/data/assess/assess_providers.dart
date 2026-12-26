@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/phase2_flags.dart';
 import '../content/content_v2.dart' show V2Module;
 import '../content/content_v2_study.dart';
 import '../providers.dart';
@@ -29,7 +30,8 @@ final _v2ModuleProvider = FutureProvider.family<V2Module?, int>((
   ref,
   moduleId,
 ) async {
-  if (!v2AssessModules.contains(moduleId)) return null;
+  if (!usesV2Assess(moduleId)) return null;
+  if (!ref.watch(phase2FlagsProvider.select((f) => f.v2Practice))) return null;
   if (ref.watch(contentV2StudyProvider) == null) return null;
   return (await ref.watch(contentV2StudyModuleProvider(moduleId).future))
       ?.module;
@@ -44,7 +46,7 @@ final practiceIndexProvider =
     ) async {
       _afterSync(ref);
       final v1 = await ref.watch(assessStoreProvider).practiceIndex(moduleId);
-      if (v1.isNotEmpty || !v2AssessModules.contains(moduleId)) return v1;
+      if (v1.isNotEmpty || !usesV2Assess(moduleId)) return v1;
       final m = await ref.watch(_v2ModuleProvider(moduleId).future);
       final study = ref.watch(contentV2StudyProvider);
       if (m == null || study == null) return const [];
@@ -67,7 +69,7 @@ final examIndexProvider =
     ) async {
       _afterSync(ref);
       final v1 = await ref.watch(assessStoreProvider).examIndex(moduleId);
-      if (v1.isNotEmpty || !v2AssessModules.contains(moduleId)) return v1;
+      if (v1.isNotEmpty || !usesV2Assess(moduleId)) return v1;
       final m = await ref.watch(_v2ModuleProvider(moduleId).future);
       final study = ref.watch(contentV2StudyProvider);
       if (m == null || study == null || !m.hasExams) return const [];
@@ -84,7 +86,7 @@ final examEntryProvider = FutureProvider.family<ExamEntry, int>((
 ) async {
   _afterSync(ref);
   final v1 = await ref.watch(assessStoreProvider).examIndex(moduleId);
-  if (v1.isNotEmpty || !v2AssessModules.contains(moduleId)) {
+  if (v1.isNotEmpty || !usesV2Assess(moduleId)) {
     return (any: v1.isNotEmpty, count: v1.length);
   }
   final m = await ref.watch(_v2ModuleProvider(moduleId).future);
@@ -104,7 +106,7 @@ final practiceChapterProvider =
       final v1 = await ref
           .watch(assessStoreProvider)
           .practiceChapter(key.$1, key.$2);
-      if (v1.isNotEmpty || !v2AssessModules.contains(key.$1)) return v1;
+      if (v1.isNotEmpty || !usesV2Assess(key.$1)) return v1;
       final m = await ref.watch(_v2ModuleProvider(key.$1).future);
       final study = ref.watch(contentV2StudyProvider);
       if (m == null || study == null) return const [];

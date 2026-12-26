@@ -7,6 +7,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kampuslink/core/config/phase2_flags.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/assess/assess_models.dart';
@@ -342,7 +343,7 @@ void main() {
     expect(await db.select(db.outbox).get(), hasLength(1));
   });
 
-  Future<void> pump(WidgetTester t, V2Server server, Widget child, {Locale locale = const Locale('en')}) async {
+  Future<void> pump(WidgetTester t, V2Server server, Widget child, {Locale locale = const Locale('en'), bool on = true}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     await t.pumpWidget(
@@ -351,6 +352,7 @@ void main() {
           sharedPrefsProvider.overrideWithValue(prefs),
           appDatabaseProvider.overrideWithValue(db),
           contentV2StudyProvider.overrideWithValue(study(server)),
+          phase2FlagsProvider.overrideWithValue(Phase2Flags(v2Practice: on)),
         ],
         child: MaterialApp(
           theme: AppTheme.dark,
@@ -382,6 +384,19 @@ void main() {
     await pump(t, V2Server(3016, {'chapter_01': const []}), const Scaffold(body: AssessEntries(moduleId: 3016)));
     expect(find.byKey(const ValueKey('entry-practice')), findsNothing);
   });
+
+  for (final (on, module) in [(true, 3025), (true, 3031), (true, 3040), (false, 3016), (false, 3025)]) {
+    testWidgets('module $module, switch v2_practice_exams ${on ? 'as it is' : 'off'}', (t) async {
+      final server = V2Server(module, {
+        'chapter_01': [module == 3031 ? frenchPractice('chapter_01/p_01') : v2Practice('chapter_01/p_01')],
+      })..exams = [v2Practice('unused')];
+      await pump(t, server, Scaffold(body: AssessEntries(moduleId: module)), on: on);
+      final found = on ? findsOneWidget : findsNothing;
+      expect(find.byKey(const ValueKey('entry-practice')), found);
+      expect(find.byKey(const ValueKey('entry-exams')), found);
+      if (!on) expect(server.calls, isEmpty);
+    });
+  }
 
   testWidgets('a V1 subject is not asked to V2', (t) async {
     final server = V2Server(3003, {

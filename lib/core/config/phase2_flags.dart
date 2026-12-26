@@ -39,6 +39,7 @@ class Phase2Flags {
     this.showFollowerCount = false,
     this.lessonClips = false,
     this.reviewPrompt = false,
+    this.v2Practice = true,
   });
 
   factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
@@ -73,6 +74,7 @@ class Phase2Flags {
       showFollowerCount: on('show_follower_count'),
       lessonClips: on('lesson_clips'),
       reviewPrompt: on('review_prompt_on'),
+      v2Practice: onUnlessOff('v2_practice_exams'),
     );
   }
 
@@ -134,6 +136,10 @@ class Phase2Flags {
 
   /// Google Play's rating sheet may be called after a win (SQL 223).
   final bool reviewPrompt;
+
+  /// Practice and exam papers of the V2-only subjects (3009, 3015-3020, LP).
+  /// ON by itself; only app_config `v2_practice_exams` = false hides them.
+  final bool v2Practice;
 }
 
 /// true, or a list that contains [userId] or its fingerprint

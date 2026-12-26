@@ -345,10 +345,15 @@ void main() {
     expect(subjectForModule(3015), FSubject.maths);
     expect(subjectForModule(3023), FSubject.maths);
     expect(subjectForModule(3020), FSubject.philosophy);
-    for (var id = 3015; id <= 3030; id++) {
+    for (var id = 3015; id <= 3031; id++) {
       expect(brainSubjectOf(id), isNull);
     }
     expect(brainSubjectOf(3014), 'math');
-    expect(subjectForModule(3030), FSubject.general);
+    // LP: its own subjects and the three extras; Islamic sciences is neutral
+    expect([for (final id in [3025, 3026, 3027, 3029, 3030, 3031]) subjectForModule(id)], [
+      FSubject.arabic, FSubject.philosophy, FSubject.maths, FSubject.historyGeo, FSubject.english, FSubject.french,
+    ]);
+    expect(subjectForModule(3028), FSubject.general);
+    expect(subjectForModule(3040), FSubject.general);
   });
 }

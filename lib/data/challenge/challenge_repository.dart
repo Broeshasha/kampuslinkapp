@@ -244,7 +244,8 @@ class ChallengeRepository {
       } catch (_) {}
       final n = unit['number'] is int ? unit['number'] as int : 1;
       final subject = subjectForModule(l.moduleId);
-      final key = '${subject.name}:$n';
+      // by module: subjects without their own colour (GE) share one name
+      final key = '${l.moduleId.abs()}:$n';
       final c = byKey[key];
       byKey[key] = ChallengeChapter(
         subject: subject,

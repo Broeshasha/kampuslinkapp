@@ -110,11 +110,11 @@ late SharedPreferences prefs;
 late FakePlatform platform;
 final shared = <String>[];
 
-List<Override> overrides(FakeSocial server, {bool on = true, bool guest = false}) => [
+List<Override> overrides(FakeSocial server, {bool on = true, bool guest = false, bool flags = true}) => [
   sharedPrefsProvider.overrideWithValue(prefs),
   authControllerProvider.overrideWith(_Auth.new),
   isGuestProvider.overrideWithValue(guest),
-  phase2FlagsProvider.overrideWithValue(Phase2Flags(socialBuddy: on)),
+  if (flags) phase2FlagsProvider.overrideWithValue(Phase2Flags(socialBuddy: on)),
   socialRpcProvider.overrideWithValue(server.call),
   socialNowProvider.overrideWithValue(() => now),
   streakProvider.overrideWith(_Streak.new),
