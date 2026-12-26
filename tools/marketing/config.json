@@ -120,6 +120,7 @@
       "1300",
       "1830"
     ],
+    "repeat": {"slot": "1830", "posted_after_days": 10, "warn_at": 9},
     "slots": [
       {
         "draft": "12:30",

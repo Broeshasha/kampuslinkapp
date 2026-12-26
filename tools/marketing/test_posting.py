@@ -15,10 +15,11 @@ sys.path.insert(0, str(HERE))
 import bot_updates as U  # noqa: E402
 import posting as P  # noqa: E402
 import r2  # noqa: E402
+import video_sound as S  # noqa: E402
 
 A = P.ALGIERS
 REAL = P.load_config()
-CFG = {**REAL, 'drafts': {'order': ['FH-A01', 'FH-A02', 'FH-A03'], 'check': {'FH-A03': 'TEST CHECK <b>'},
+CFG = {**REAL, 'repeat': {**REAL['repeat'], 'warn_at': 0}, 'drafts': {'order': ['FH-A01', 'FH-A02', 'FH-A03'], 'check': {'FH-A03': 'TEST CHECK <b>'},
                           'fr': {'FH-A01': 'TEST FR <1> & co'},
                           'linkedin': [{'id': 'LI-01', 'en': 'TEST EN 1', 'fr': 'TEST FR 1'},
                                        {'id': 'LI-02', 'en': 'TEST EN 2', 'fr': 'TEST FR 2'}]}}
@@ -79,7 +80,8 @@ def make(pages=(), at='2026-12-22T12:30', state=None, man=None, god=None):
     videos = []
     asst = P.Assistant(CFG, bot, masters, sb, god=god,
                        video_sender=lambda b, data, name, cap: videos.append((name, data)) or {'ok': True},
-                       now=lambda: dt.datetime.fromisoformat(at).replace(tzinfo=A), sleep=lambda s: None)
+                       now=lambda: dt.datetime.fromisoformat(at).replace(tzinfo=A), sleep=lambda s: None,
+                       sound=lambda data, i: data, sound_ok=lambda: None)
     return asst, bot, masters, sb, videos
 
 
@@ -212,26 +214,161 @@ class Sending(unittest.TestCase):
             self.assertNotIn(secret, line)
         self.assertIn('1 draft(s) sent', line)
 
-    def test_missing_video_file_fails_without_naming_it(self):
-        asst, _, masters, _, _ = make()
-        del masters.files['social/FH-A01.mp4']
-        with self.assertRaises(RuntimeError) as e:
-            asst.run()
-        self.assertNotIn('FH-A01', str(e.exception))
-
-    def test_nothing_left_says_so_once_a_day(self):
+    def test_nothing_left_says_so_once_a_week(self):
         man = {'videos': [vid('T-B1', 'toon', 'svt')]}
-        asst, bot, _, sb, _ = make(man=man)
+        asst, bot, _, sb, _ = make(man=man, at='2026-12-23T18:00')
         asst.run()
         self.assertIn('No video draft left', bot.sent()[0]['text'])
-        a2, bot2, _, _, _ = make(man=man, state=state_of(sb), at='2026-12-22T18:00')
-        a2.run()
-        self.assertEqual(bot2.sent(), [])
+        self.assertIn('1 science videos are ready but wait for a teacher', bot.sent()[0]['text'])
+        for day, n in (('24', 0), ('30', 1)):  # then once a week
+            a2, bot2, _, _, _ = make(man=man, state=state_of(sb), at=f'2026-12-{day}T18:00')
+            a2.run()
+            self.assertEqual(len(bot2.sent()), n)
 
     def test_draft_now_counts_as_offered(self):
         asst, _, _, sb, vids = make(at='2026-12-22T22:00')
         asst.run(now_what='draft')
         self.assertEqual((len(vids), state_of(sb)['offers']['2026-12-22']), (1, {'2100': ['FH-A01']}))
+
+
+class Sound(unittest.TestCase):
+    """A video without sound never reaches the founder (video_sound.py itself: test_video_sound.py)."""
+
+    @staticmethod
+    def no_sound(bad):
+        def f(data, i):
+            if i in bad:
+                raise S.SilentVideo('it is silent')
+            return b'WITH MUSIC ' + data
+        return f
+
+    def test_the_founder_gets_the_file_with_music(self):
+        asst, _, _, _, vids = make(at='2026-12-23T12:30')
+        asst.sound = self.no_sound([])
+        asst.run()
+        self.assertEqual(vids, [('FH-A01.mp4', b'WITH MUSIC MP4')])
+
+    def test_a_silent_or_missing_video_is_not_sent_the_next_one_is(self):
+        asst, bot, masters, sb, vids = make(at='2026-12-23T12:30')
+        asst.sound = self.no_sound(['FH-A01'])
+        del masters.files['social/FH-A02.mp4']
+        log = asst.run()
+        self.assertEqual([n for n, _ in vids], ['FH-A03.mp4'])
+        self.assertIn('FH-A01 was NOT sent: it is silent', bot.sent()[0]['text'])
+        self.assertIn('FH-A02 was NOT sent: the file is missing', bot.sent()[1]['text'])
+        self.assertEqual(set(state_of(sb)['bad']), {'FH-A01', 'FH-A02'})
+        self.assertIn('2 without sound (not sent)', P.public_line(log))
+        self.assertNotIn('FH-A', P.public_line(log))
+        a2, bot2, _, sb2, _ = make([{'ok': True, 'result': [say(1, '/unhold FH-A01'), say(2, '/status')]}],
+                                   at='2026-12-23T15:00', state=state_of(sb))
+        a2.run()
+        self.assertEqual(set(state_of(sb2)['bad']), {'FH-A02'})
+        self.assertIn('no good sound or no file: FH-A02', bot2.sent()[1]['text'])
+
+    def test_when_the_tool_is_broken_no_video_is_blamed_and_it_tries_again(self):
+        def broken():
+            raise S.NoTool('x')
+        asst, bot, _, sb, vids = make(at='2026-12-23T12:30')
+        asst.sound, asst.sound_ok = self.no_sound(['FH-A01']), broken
+        log = asst.run()
+        self.assertEqual((vids, state_of(sb)['bad'], len(bot.sent()), log['sent']), ([], {}, 1, 0))
+        self.assertIn('try again every 15', bot.sent()[0]['text'])
+        a2, bot2, _, sb2, _ = make(at='2026-12-23T12:45', state=state_of(sb))
+        a2.sound, a2.sound_ok = self.no_sound(['FH-A01']), broken
+        a2.run()
+        self.assertEqual(bot2.sent(), [])  # said once a day
+        a3, _, _, _, v3 = make(at='2026-12-23T13:00', state=state_of(sb))
+        a3.run()
+        self.assertEqual(len(v3), 1)
+
+    def test_a_broken_tool_never_blocks_the_other_commands(self):
+        def broken():
+            raise S.NoTool('x')
+        asst, bot, _, sb, _ = make([{'ok': True, 'result': [say(1, '/week'), say(2, '/done FH-A01')]}], at='2026-12-23T15:00')
+        asst.sound_ok = broken
+        log = asst.run()
+        self.assertEqual((log['updates']['done'], log['updates']['retry']), (2, 0))
+        self.assertIn('FH-A01', state_of(sb)['posted'])
+        self.assertEqual(state_of(sb)['planned'], {})
+
+    def test_the_sound_check_sends_and_saves_nothing(self):
+        asst, bot, _, sb, vids = make()
+        asst.sound = self.no_sound(['T-A1'])
+        with mock.patch.object(S, 'is_silent', return_value=True):
+            line = asst.check_sound()
+        self.assertIn('7 of 8 videos pass with sound; 8 stored files are silent', line)
+        self.assertNotIn('T-A1', line)
+        self.assertEqual((bot.calls, vids, sb.files), ([], [], {}))
+
+
+class StockEnds(unittest.TestCase):
+    """The real case: nobody touches the code any more. 5 weeks, 36 videos, every run of every day."""
+
+    def weeks(self, days, posts, n=36, start=dt.date(2026, 12, 24)):
+        man, st, got, texts = factory(n), None, [], []
+        with mock.patch.dict(CFG['repeat'], warn_at=9):
+            for d in range(days):
+                day = (start + dt.timedelta(days=d)).isoformat()
+                for t in ('12:31', '18:01', '20:31', '21:31'):
+                    asst, bot, _, sb, vids = make(man=man, state=st, at=f'{day}T{t}')
+                    asst.run()
+                    st = state_of(sb) if sb.files else st
+                    new = [(day, t, name[:-4]) for name, _ in vids]
+                    got += new
+                    texts += [(day, b['text']) for b in bot.sent()]
+                    if posts:
+                        for _, _, i in new:
+                            st['posted'][i] = f'{day}T{t}+01:00'
+        return got, texts, st
+
+    def check(self, posts):
+        got, texts, st = self.weeks(50, posts)
+        first = [g for g in got if g[0] <= '2027-01-04']
+        self.assertEqual((len(first), len({g[2] for g in first})), (36, 36))      # 12 days, 3 a day, all different
+        rest = [g for g in got if g[0] > '2027-01-04']
+        self.assertEqual(len(rest), 38)                                           # then one a day, no day without
+        self.assertEqual({g[1] for g in rest}, {'18:01'})
+        self.assertEqual(len({g[2] for g in rest[:36]}), 36)                      # the oldest first, all of them again
+        drafts = [t for _, t in texts if 'DRAFT ·' in t and 'LINKEDIN' not in t]
+        self.assertEqual(['REPEAT' in t for t in drafts], [False] * 36 + [True] * 38)
+        last = {}
+        for day, _, i in got:
+            if i in last and posts:
+                self.assertGreaterEqual((dt.date.fromisoformat(day) - last[i]).days, 10)
+            last[i] = dt.date.fromisoformat(day)
+        low = [d for d, t in texts if t.startswith('New videos left: 9, enough for about 3 days')]
+        end = [d for d, t in texts if t.startswith('That was the last new video')]
+        self.assertEqual((low, end), (['2027-01-01'], ['2027-01-04']))            # said once each, 3 days before
+        self.assertEqual(sum('No LinkedIn draft left' in t for _, t in texts), 1)
+        self.assertFalse(st['bad'])
+        return drafts
+
+    def test_founder_marks_everything_as_posted(self):
+        self.assertIn('you posted it on 2026-12-24', self.check(True)[36])
+
+    def test_founder_never_presses_a_button(self):
+        self.assertIn('I sent it on 2026-12-24 and you did not mark it', self.check(False)[36])
+
+    def test_teacher_ok_gives_new_videos_again_three_a_day(self):
+        man = manifest()
+        st = P.new_state()
+        st['offers'] = {'2026-12-20': {'1300': ['FH-A01', 'FH-A02', 'FH-A03', 'T-A1']}}
+        self.assertEqual(P.new_ones(man, st, CFG), [])
+        asst, _, _, _, vids = make(man=man, state=st, at='2026-12-23T12:30')
+        asst.run()
+        self.assertEqual(vids, [])  # repeats only at 18:30
+        st['science_ok']['T-B1'] = 'x'
+        asst, bot, _, _, vids = make(man=man, state=st, at='2026-12-23T12:30')
+        asst.run()
+        self.assertEqual(vids[0][0], 'T-B1.mp4')
+        self.assertNotIn('REPEAT:', bot.sent()[0]['text'])
+
+    def test_hold_stops_a_repeat_for_good(self):
+        st = P.new_state()
+        st['posted'] = {'FH-A01': '2026-12-01T13:00+01:00', 'FH-A02': '2026-12-20T13:00+01:00'}
+        self.assertEqual(ids(P.repeats(manifest(), st, CFG, '2026-12-22')), ['FH-A01'])
+        st['held']['FH-A01'] = True
+        self.assertEqual(P.repeats(manifest(), st, CFG, '2026-12-22'), [])
 
 
 class Buttons(unittest.TestCase):
@@ -333,7 +470,7 @@ class LinkedInAndReport(unittest.TestCase):
         asst.run()
         t = bot.sent()[0]['text']
         for part in ('13:00 video: FH-A01', 'LinkedIn: LI-01', 'posted today: FH-A01', 'the id: FH-A02, FH-A03',
-                     'not marked: LI-01', '2 science videos', 'never got: 1.', 'LinkedIn drafts left: 1.'):
+                     'not marked: LI-01', '2 science videos', 'New videos left: 1, enough for about 1 day.', 'LinkedIn drafts left: 1.'):
             self.assertIn(part, t)
         a2, bot2, _, _, _ = make(state=state_of(sb), at='2026-12-22T21:46')
         a2.run()

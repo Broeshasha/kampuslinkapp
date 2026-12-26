@@ -9,8 +9,10 @@ Every day (Algiers time, founder 24 Dec):
   Tuesday + Friday 09:00  a LinkedIn draft (English + French), no numbers
   21:30                   a short report: what was sent, what was posted, what waits for the founder
 Which video: drafts.json "order" first (comedy), then the rest. No /ready needed. A SCIENCE video is only sent after
-/science-ok <id> (a teacher said it is right). /done <id> = posted, never sent again. A draft that got no answer comes
-back only when every other video was offered as often.
+/science-ok <id> (a teacher said it is right). When every video was sent once, ONE a day comes back at 18:30, clearly
+marked REPEAT: first the ones never marked as posted, then the posted ones (at least 10 days later).
+SOUND (founder, 26 Dec): video_sound.py puts our own music under every video and listens to the result. A video that is
+still silent is NOT sent: the founder gets one plain line and the next video.
 Commands and buttons are read by the shared reader (bot_updates.py), only from the founder's own private chat.
 State (posted / offers / science_ok / weekly plan) lives in social_state/state.json in the private bucket
 kl-brain-private (the client below refuses any object outside social_state/).
@@ -22,6 +24,7 @@ kl-brain-private (the client below refuses any object outside social_state/).
   python tools/marketing/posting.py --report-now    # the daily report now
   python tools/marketing/posting.py --week          # the weekly batch now, without waiting for the /week command
   python tools/marketing/posting.py --test-send     # one draft marked TEST; nothing is marked offered or posted
+  python tools/marketing/posting.py --check-sound   # every video that can be sent: add the sound, listen, send NOTHING
   python tools/marketing/posting.py --dry-run --manifest m.json [--state s.json] [--at 2026-12-22T12:30] [--show]
       (dry run: nothing sent, nothing saved; --show prints the messages: on your laptop only, never in the workflow)
 """
@@ -43,14 +46,15 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import bot_updates as U  # noqa: E402
 import decisions as D  # noqa: E402
+import video_sound as S  # noqa: E402
 
 ALGIERS = dt.timezone(dt.timedelta(hours=1))  # Algeria: UTC+1 all year (no summer time)
 ID = re.compile(r'^[A-Za-z0-9_\-]{1,40}$')
 BTN = re.compile(r'^pv:([psa]):([A-Za-z0-9_\-]{1,40}):(\d{4})$')
 LI_BTN = re.compile(r'^pv:l:([A-Za-z0-9_\-]{1,40})$')
 WEEK_BTN = re.compile(r'^pv:w:(ok|no):(\d{4}-\d{2}-\d{2})$')
-HELP = ('Commands:\n/done FH-A02 = posted, never sent again\n/undone FH-A02 = put it back\n/hold FH-A02 = do not send it\n'
-        '/unhold FH-A02\n/science-ok T-B1 = a teacher said this science video is right\n/status\n/report\n/week or /week 2')
+HELP = ('Commands:\n/done FH-A02 = posted\n/undone FH-A02 = put it back\n/hold FH-A02 = do not send it\n'
+        '/unhold FH-A02 = send it again\n/science-ok T-B1 = a teacher said this science video is right\n/status\n/report\n/week or /week 2')
 
 
 def load_config() -> dict:
@@ -64,7 +68,7 @@ def load_config() -> dict:
 def new_state() -> dict:
     return {'version': 1, 'ready': {}, 'posted': {}, 'skipped': {}, 'offers': {}, 'alerts': {}, 'planned': {},
             'batch': None, 'science_ok': {}, 'held': {}, 'linkedin': {}, 'reports': {},
-            'owed': None}
+            'owed': None, 'bad': {}}  # bad = not sent, no good sound or no file: {id: why}
 
 
 def videos(manifest: dict) -> list[dict]:
@@ -91,10 +95,14 @@ def planned_ids(state: dict) -> set:
     return {i for day in state['planned'].values() for i in day.values()}
 
 
-def can_send(v: dict, state: dict) -> bool:
+def allowed(v: dict, state: dict) -> bool:
+    """Not on hold, not without sound, and a science video only with a teacher's OK."""
     held = state['held'].get(v['id']) or state['ready'].get(v['id']) is False  # False = an old /hold
-    return not (held or is_posted(v, state) or v['id'] in planned_ids(state)) and \
-        (not is_science(v) or bool(state['science_ok'].get(v['id'])))
+    return not (held or state['bad'].get(v['id'])) and (not is_science(v) or bool(state['science_ok'].get(v['id'])))
+
+
+def can_send(v: dict, state: dict) -> bool:
+    return allowed(v, state) and not (is_posted(v, state) or v['id'] in planned_ids(state))
 
 
 def times_offered(state: dict) -> dict:
@@ -115,10 +123,71 @@ def queue(manifest: dict, state: dict, cfg: dict, exclude=()) -> list[dict]:
     return [v for _, _, v in sorted(vs, key=lambda x: x[:2])]
 
 
+def new_ones(manifest: dict, state: dict, cfg: dict) -> list[dict]:
+    """Videos the founder never got."""
+    n = times_offered(state)
+    return [v for v in queue(manifest, state, cfg) if not n.get(v['id'])]
+
+
+def last_dates(state: dict, before: str = '9999') -> dict:
+    """{id: the last day it was sent, scheduled or marked as posted}, only days before `before`."""
+    days = [(d, i) for d, slots in state['offers'].items() for ids in slots.values() for i in ids]
+    days += [(d, i) for d, slots in state['planned'].items() for i in slots.values()]
+    days += [(str(d)[:10], i) for i, d in state['posted'].items()]
+    out = {}
+    for d, i in days:
+        if d < before:
+            out[i] = max(d, out.get(i, ''))
+    return out
+
+
+def repeats(manifest: dict, state: dict, cfg: dict, day: str) -> list[dict]:
+    """When no new video is left: first the ones never marked as posted, then the posted ones, the oldest first."""
+    old = (dt.date.fromisoformat(day) - dt.timedelta(days=cfg['repeat']['posted_after_days'])).isoformat()
+    open_batch = {i['id'] for i in (state.get('batch') or {}).get('items', [])}
+    last, out = last_dates(state), []
+    for k, v in enumerate(videos(manifest)):
+        d = last.get(v['id']) or str(v.get('posted_at') or '')[:10]
+        gone = is_posted(v, state) or v['id'] in planned_ids(state)
+        if allowed(v, state) and v['id'] not in open_batch and d and (d <= old if gone else d < day):
+            out.append((gone, d, k, v))
+    return [x[3] for x in sorted(out, key=lambda x: x[:3])]
+
+
 def pick(manifest: dict, state: dict, cfg: dict, day: str) -> dict | None:
-    """The next video. Never one already offered today, posted, held, planned, or science without a teacher's OK."""
-    today = {i for ids in (state['offers'].get(day) or {}).values() for i in ids}
-    return next(iter(queue(manifest, state, cfg, today)), None)
+    """The next video: a new one, else a repeat. Never one of today, on hold, silent, or science without a teacher."""
+    return next(iter(new_ones(manifest, state, cfg) or repeats(manifest, state, cfg, day)), None)
+
+
+def repeat_note(v: dict, state: dict, day: str) -> str:
+    """The label of a video the founder already got ('' = it is new)."""
+    posted = str(state['posted'].get(v['id']) or v.get('posted_at') or '')[:10]
+    before = last_dates(state, day).get(v['id'])
+    if posted and posted < day:
+        return f'🔁 REPEAT: you posted it on {posted}. No new video is left. Posting it again is fine, or press Skip.'
+    if before:
+        return f'🔁 REPEAT: I sent it on {before} and you did not mark it as posted. Already posted? Press Posted, do not post it twice.'
+    return ''
+
+
+def stock_line(manifest: dict, state: dict, cfg: dict, today: dt.date) -> str:
+    n, a_day = len(new_ones(manifest, state, cfg)), len(cfg['slots'])
+    if not n:
+        return f'New videos left: 0. Now one REPEAT a day at {repeat_slot(cfg)["time"]}.'
+    days = -(-n // a_day)
+    return (f'New videos left: {n}, enough for about {days} day{"s" if days > 1 else ""}. After that: one a day at '
+            f'{repeat_slot(cfg)["time"]}, marked REPEAT.')
+
+
+def repeat_slot(cfg: dict) -> dict:
+    return next(s for s in cfg['slots'] if s['code'] == cfg['repeat']['slot'])
+
+
+def teacher_line(manifest: dict, state: dict) -> str:
+    n = sum(is_science(v) and not v.get('hold') and not is_posted(v, state) and not state['science_ok'].get(v['id'])
+            and not state['bad'].get(v['id']) for v in videos(manifest))
+    return f'{n} science videos are ready but wait for a teacher: after the check send /science-ok and the ids (see /status).' \
+        if n else 'No other video is waiting.'
 
 
 def week_plan(manifest: dict, state: dict, cfg: dict, today: dt.date, per_day: int = 3) -> list[dict]:
@@ -144,13 +213,13 @@ def french(v: dict, cfg: dict) -> str:
     return fr or ''
 
 
-def kit(v: dict, cfg: dict, when: str) -> str:
+def kit(v: dict, cfg: dict, when: str, label: str = '') -> str:
     """The text message of a draft (Telegram HTML: a tap on a grey box copies it)."""
     e = lambda t: html.escape(t, quote=False)  # noqa: E731
     fr = french(v, cfg)
-    out = [f'<b>DRAFT · {e(v["id"])} · {e(when)}</b>', f'Platforms: {e(cfg["platforms"])}', 'Tap a grey box to copy it.', '',
+    out = [f'<b>DRAFT · {e(v["id"])} · {e(when)}</b>', *([e(label)] if label else []), f'Platforms: {e(cfg["platforms"])}', 'Tap a grey box to copy it.', '',
            '<b>French caption</b>', f'<pre>{e(fr + chr(10) + chr(10) + " ".join(cfg["fr_hashtags"]))}</pre>' if fr
-           else '(no French caption yet: tell Claude)', '',
+           else '(this video has no French caption)', '',
            '<b>Arabic caption</b> ⚠️ needs native check',
            f'<pre>{e((v["caption"].strip() + chr(10) + chr(10) + hashtags(v, cfg)).strip())}</pre>']
     if v.get('caption_en'):
@@ -195,6 +264,8 @@ def due_slot(cfg: dict, now: dt.datetime, state: dict) -> dict | None:
 
 def linkedin_due(cfg: dict, now: dt.datetime, state: dict) -> bool:
     c = cfg['linkedin']
+    if state['alerts'].get('linkedin_end') and not linkedin_left(state, cfg):
+        return False  # the founder already knows that the drafts are finished
     return now.weekday() in c['weekdays'] and at(now, c['from']) <= now <= at(now, c['until']) and \
         now.date().isoformat() not in state['linkedin']
 
@@ -215,7 +286,7 @@ def waiting_drafts(state: dict, today: dt.date) -> list[str]:
         if (today - dt.date.fromisoformat(day)).days >= 7:
             continue
         for ids in state['offers'][day].values():
-            out += [i for i in ids if i not in out and i not in state['posted'] and not state['held'].get(i)
+            out += [i for i in ids if i not in out and str(state['posted'].get(i) or '')[:10] < day and not state['held'].get(i)
                     and (state['skipped'].get(i) or '') < day]
     return out
 
@@ -227,7 +298,8 @@ def report_text(manifest: dict, state: dict, cfg: dict, now: dt.datetime) -> str
     for s in cfg['slots']:
         ids = off.get(s['code'])
         what = ', '.join(ids) if ids else f'{plan[s["code"]]} (in your weekly batch)' if plan.get(s['code']) else \
-            'nothing' if now >= at(now, s['draft']) else 'not yet'
+            'nothing (no new video left: one a day now)' if now >= at(now, s['draft']) and s['code'] != cfg['repeat']['slot'] \
+            and not new_ones(manifest, state, cfg) else 'nothing' if now >= at(now, s['draft']) else 'not yet'
         lines.append(f'  {s["time"]} video: {what}')
     if day in state['linkedin']:
         lines.append(f'  LinkedIn: {state["linkedin"][day]}')
@@ -244,9 +316,9 @@ def report_text(manifest: dict, state: dict, cfg: dict, now: dt.datetime) -> str
     if sci:
         lines.append(f'  Teacher check: {len(sci)} science videos. Then /science-ok and the ids.')
     lines.append('  Native check of the Arabic captions.')
-    left, n = queue(manifest, state, cfg), times_offered(state)
-    lines += ['', f'Videos left that you never got: {sum(not n.get(v["id"]) for v in left)}. '
-                  f'LinkedIn drafts left: {len(linkedin_left(state, cfg))}.']
+    if state['bad']:
+        lines.append(f'  Not sent, no good sound or no file: {ids_line(list(state["bad"]))}')
+    lines += ['', stock_line(manifest, state, cfg, now.date()), f'LinkedIn drafts left: {len(linkedin_left(state, cfg))}.']
     return '\n'.join(lines)
 
 
@@ -261,6 +333,8 @@ def status_text(manifest: dict, state: dict, cfg: dict) -> str:
              f'LinkedIn drafts left: {len(linkedin_left(state, cfg))}']
     if held:
         lines.append(f'On hold: {ids_line(held)}')
+    if state['bad']:
+        lines.append(f'Not sent, no good sound or no file: {ids_line(list(state["bad"]))}')
     waiting = [i for i in planned_ids(state) if i not in state['posted']]
     if waiting:
         lines.append(f'In a weekly batch, not confirmed yet: {len(waiting)}')
@@ -292,7 +366,7 @@ def apply_command(text: str, manifest: dict, state: dict, cfg: dict, now: dt.dat
     unknown = [a for a in args if a not in known]
     for i in ids:
         if cmd == '/done':
-            state['posted'].setdefault(i, now.isoformat(timespec='minutes'))
+            state['posted'][i] = now.isoformat(timespec='minutes')
         elif cmd == '/undone':
             state['posted'].pop(i, None)
         elif cmd == '/hold':
@@ -300,9 +374,10 @@ def apply_command(text: str, manifest: dict, state: dict, cfg: dict, now: dt.dat
         elif cmd == '/unhold':
             state['held'].pop(i, None)
             state['ready'].pop(i, None)
+            state['bad'].pop(i, None)
         else:
             state['science_ok'][i] = now.isoformat(timespec='minutes')
-    word = {'/done': 'Posted, never sent again', '/undone': 'Back in the queue', '/hold': 'On hold',
+    word = {'/done': 'Marked as posted', '/undone': 'Back in the queue', '/hold': 'On hold',
             '/unhold': 'Back in the queue', '/science-ok': 'Teacher OK saved, can be sent now'}[cmd]
     return (f'{word}: {", ".join(ids)}' if ids else 'Nothing changed.') + \
         (f'\nI do not know: {", ".join(unknown)[:200]}. Send /status to see the ids.' if unknown else '')
@@ -333,11 +408,12 @@ class Assistant:
     """One run: shared update reader (buttons, commands, Monday decision answers) + the due slot."""
 
     def __init__(self, cfg, bot, masters, state_bucket, god=None, dry=False, video_sender=send_video,
-                 now=lambda: dt.datetime.now(ALGIERS), sleep=time.sleep):
+                 now=lambda: dt.datetime.now(ALGIERS), sleep=time.sleep, sound=S.make, sound_ok=S.self_check):
         self.cfg, self.bot, self.masters, self.sb, self.god, self.dry = cfg, bot, masters, state_bucket, god, dry
         self.video_sender, self.now, self.sleep = video_sender, now, sleep
+        self.sound, self.sound_ok = sound, sound_ok
         self.manifest, self.state, self.changed = None, None, False
-        self.log = {'sent': 0, 'empty': 0, 'buttons': 0, 'commands': 0, 'linkedin': 0, 'report': 0, 'week': 0}
+        self.log = {'sent': 0, 'empty': 0, 'buttons': 0, 'commands': 0, 'linkedin': 0, 'report': 0, 'week': 0, 'bad': 0}
         self.shown = []  # dry run --show only
 
     # storage
@@ -358,6 +434,54 @@ class Assistant:
         if self.dry:
             self.shown.append(body.get('text') or '')
         return {'ok': True, 'result': {'message_id': 0}} if self.dry else self.bot.call(method, body)
+
+    # the video with its sound
+    def video(self, v: dict | None) -> tuple[bytes | None, str]:
+        """(the video to send, '') or (None, why it must not be sent). S.NoTool = nothing can be checked right now."""
+        data = self.masters.get(v['key']) if v else None
+        if data is None:
+            return None, 'the file is missing in storage'
+        try:
+            return self.sound(data, v['id']), ''
+        except S.SilentVideo as e:
+            self.sound_ok()  # raises NoTool when even a test video fails: then the tool is wrong, not this video
+            return None, str(e)
+
+    def set_aside(self, v: dict, why: str):
+        self.state['bad'][v['id']] = why
+        self.changed = True
+        self.save()
+        self.log['bad'] += 1
+        self.say(f'Video {v["id"]} was NOT sent: {why}. I take the next one. Nothing to do.')
+
+    def no_tool(self, day: str):
+        """Once a day. The slot stays open, so the next run (15 minutes) tries again."""
+        self.log['no_tool'] = 1
+        if self.state['alerts'].get('no_tool') != day:
+            self.say('The sound check cannot run right now, so no video is sent (never a silent one). I try again every 15 '
+                     'minutes. If this message comes 3 days in a row, see "Sound check" in SOCIAL_VIDEOS_RUNBOOK.md.')
+            self.state['alerts']['no_tool'] = day
+            self.changed = True
+
+    def check_sound(self) -> str:
+        """Every video that can be sent or waits for a teacher: make the sound, listen, send and save nothing. Counts only."""
+        self.load()
+        self.sound_ok()
+        good, bad, size, silent = 0, {}, 0, 0
+        for v in videos(self.manifest):
+            data = self.masters.get(v['key'])
+            if data is not None:
+                try:
+                    silent += S.is_silent(data)
+                except S.SilentVideo:
+                    pass
+            out, why = self.video(v)
+            if out is None:
+                bad[why] = bad.get(why, 0) + 1
+            else:
+                good, size = good + 1, max(size, len(out))
+        return (f'sound check, nothing sent: {good} of {len(videos(self.manifest))} videos pass with sound; {silent} stored files '
+                f'are silent before the music; biggest {size / 1e6:.1f} MB; refused: {bad or "none"}')
 
     # the weekly batch
     def paced(self, call):
@@ -380,6 +504,13 @@ class Assistant:
     def week(self, per_day: int = 3) -> int:
         """Send the next 7 days. The plan is saved first and after every video, so a run that stops halfway is
         finished by the next /week without sending a video twice."""
+        today = self.now().date().isoformat()
+        if not self.dry:
+            try:
+                self.sound_ok()  # before the plan is made
+            except S.NoTool:
+                self.no_tool(today)
+                return 0
         b = self.state.get('batch')
         if b and all(i['sent'] for i in b['items']):
             self.week_question(b, 'This weekly batch is still open. Press a button first, then send /week again.')
@@ -408,13 +539,17 @@ class Assistant:
                 continue
             v = known.get(i['id'])
             when = f'{dt.date.fromisoformat(i["day"]):%a %d %b} · {times[i["code"]]} · {i["id"]}'
-            data = b'' if self.dry else (self.masters.get(v['key']) if v else None)
+            try:
+                data, why = (b'', '') if self.dry else self.video(v)
+            except S.NoTool:
+                self.no_tool(today)
+                return n  # the next /week goes on here
             if data is None:
-                self.say(f'{when}: the video file is missing in storage. Leave this place empty and tell Claude.')
+                self.say(f'{when}: not sent, {why}. Leave this place empty.')
             else:
                 if not self.dry:
                     self.paced(lambda: self.video_sender(self.bot, data, f'{i["day"]}_{i["code"]}_{i["id"]}.mp4', when))
-                self.say_html(kit(v, self.cfg, when))
+                self.say_html(kit(v, self.cfg, when, repeat_note(v, {**self.state, 'planned': {}}, today)))
                 n += 1
             i['sent'] = True
             self.changed = True
@@ -456,9 +591,9 @@ class Assistant:
         file is written back unchanged, which proves the memory works too."""
         self.load()
         v = pick(self.manifest, self.state, self.cfg, self.now().date().isoformat())
-        data = self.masters.get(v['key']) if v else None
+        data, why = self.video(v)
         if data is None:
-            raise RuntimeError('a video file named in the manifest is missing in the private bucket')
+            raise RuntimeError(f'the test video cannot be sent: {why}')
         self.sb.put(self.cfg['state_key'], json.dumps(self.state, ensure_ascii=False, indent=1).encode('utf-8'))
         self.paced(lambda: self.video_sender(self.bot, data, f'TEST_{v["id"]}.mp4', f'TEST · {v["id"]} · do not post'))
         self.say_html(kit(v, self.cfg, 'TEST'))
@@ -471,17 +606,26 @@ class Assistant:
     def offer(self, slot: dict, day: str) -> bool:
         """The slot is saved BEFORE the video goes out: a crash or a lost answer never sends the same slot twice. Only a
         clear "no" from Telegram (an HTTP code) undoes it, so the next run tries again."""
-        v = pick(self.manifest, self.state, self.cfg, day)
-        if v is None:
-            if self.state['alerts'].get('empty') != day:
-                self.say('No video draft left to send. Science videos wait for a teacher: /status shows them.')
-                self.state['alerts']['empty'] = day
-                self.changed = True
-            self.log['empty'] += 1
-            return False
-        data = None if self.dry else self.masters.get(v['key'])
-        if data is None and not self.dry:
-            raise RuntimeError('a video file named in the manifest is missing in the private bucket')
+        data = b''
+        while True:
+            v = pick(self.manifest, self.state, self.cfg, day)
+            if v is None:
+                if (self.state['alerts'].get('empty') or '') <= (self.now().date() - dt.timedelta(days=7)).isoformat():
+                    self.say('No video draft left to send, not even a repeat. ' + teacher_line(self.manifest, self.state))
+                    self.state['alerts']['empty'] = day
+                    self.changed = True
+                self.log['empty'] += 1
+                return False
+            if self.dry:
+                break
+            try:
+                data, why = self.video(v)
+            except S.NoTool:
+                self.no_tool(day)
+                return False
+            if data is not None:
+                break
+            self.set_aside(v, why)
         mine = self.state['offers'].setdefault(day, {}).setdefault(slot['code'], [])
         mine.append(v['id'])
         self.changed = True
@@ -499,7 +643,21 @@ class Assistant:
         self.changed = True
         self.send_owed()
         self.log['sent'] += 1
+        self.stock_alert(day)
         return True
+
+    def stock_alert(self, day: str):
+        """Says it once when few new videos are left, and once when the repeats begin."""
+        n, told = len(new_ones(self.manifest, self.state, self.cfg)), self.state['alerts']
+        stage = 'end' if n == 0 else 'low' if n <= self.cfg['repeat']['warn_at'] else ''
+        if stage != (told.get('stock') or ''):
+            if stage:
+                self.say(('That was the last new video. ' if stage == 'end' else '')
+                         + stock_line(self.manifest, self.state, self.cfg, dt.date.fromisoformat(day))
+                         + ' ' + teacher_line(self.manifest, self.state) + ' Nothing breaks if you do nothing.')
+            told['stock'] = stage
+            self.changed = True
+            self.save()
 
     def send_owed(self):
         """The text of a draft whose video is already sent. If Telegram fails here, the next run sends only the text."""
@@ -509,7 +667,7 @@ class Assistant:
         v = next((x for x in videos(self.manifest) if x['id'] == o['id']), None)
         slot = next((s for s in self.cfg['slots'] if s['code'] == o['code']), None)
         if v and slot:
-            text = kit(v, self.cfg, f'post at {slot["time"]}')
+            text = kit(v, self.cfg, f'post at {slot["time"]}', repeat_note(v, self.state, self.now().date().isoformat()))
             if o.get('unsure'):
                 text += '\n\nThe connection broke while sending the video. If you do not see it above, press Another one.'
             kb = [[{'text': '✅ Posted', 'callback_data': f'pv:p:{v["id"]}:{slot["code"]}'},
@@ -526,7 +684,8 @@ class Assistant:
     def linkedin(self, day: str) -> bool:
         d = next(iter(linkedin_left(self.state, self.cfg)), None)
         if d is None:
-            self.say('No LinkedIn draft left. Ask Claude for new ones (tools/marketing/drafts.json).')
+            self.say('No LinkedIn draft left. No more will come. Nothing to do: you can post an old one again, or write your own.')
+            self.state['alerts']['linkedin_end'] = True
         else:
             self.say_html(linkedin_text(d), reply_markup={'inline_keyboard': [[
                 {'text': '✅ Posted', 'callback_data': f'pv:l:{d["id"]}'}]]})
@@ -629,6 +788,8 @@ class Assistant:
             self.report(now)
         elif not collect_only:
             slot = due_slot(self.cfg, now, self.state)
+            if slot and slot['code'] != self.cfg['repeat']['slot'] and not new_ones(self.manifest, self.state, self.cfg):
+                slot = None  # no new video left: one repeat a day, at one time only
             if slot:
                 self.offer(slot, day)
             if linkedin_due(self.cfg, now, self.state):
@@ -658,7 +819,7 @@ class LocalFile:
 def safe_reason(e: Exception) -> str:
     """Only our own fixed messages are shown (never a library message: it could quote a name or a caption)."""
     import r2
-    if isinstance(e, (RuntimeError, r2.R2Error)):
+    if isinstance(e, (RuntimeError, r2.R2Error, S.NoTool)):
         return str(e)[:160]
     return type(e).__name__
 
@@ -668,6 +829,8 @@ def public_line(log: dict) -> str:
     u = log.get('updates', {})
     slot = f"slot {log['slot']}: {log['sent']} draft(s) sent" + (', none left' if log.get('empty') else '') \
         if log.get('slot') else 'no slot due'
+    slot += f", {log['bad']} without sound (not sent)" if log.get('bad') else ''
+    slot += ', sound tool missing' if log.get('no_tool') else ''
     return (f"posting: {slot}; linkedin {log.get('linkedin', 0)}, report {log.get('report', 0)}, buttons {log['buttons']}, "
             f"commands {log['commands']}, updates done {u.get('done', 0)} / kept for retry {u.get('retry', 0)} / "
             f"ignored {u.get('ignored', 0)}, weekly batch {log.get('week', 0)}{' (' + u['note'] + ')' if u.get('note') else ''}")
@@ -678,6 +841,7 @@ def main(argv=None, env=os.environ) -> int:
     ap.add_argument('--collect-only', action='store_true')
     ap.add_argument('--week', action='store_true')
     ap.add_argument('--test-send', action='store_true')
+    ap.add_argument('--check-sound', action='store_true')
     ap.add_argument('--draft-now', action='store_true')
     ap.add_argument('--linkedin-now', action='store_true')
     ap.add_argument('--report-now', action='store_true')
@@ -690,6 +854,19 @@ def main(argv=None, env=os.environ) -> int:
     now_what = 'draft' if a.draft_now else 'linkedin' if a.linkedin_now else 'report' if a.report_now else ''
     cfg = load_config()
     bot = D.Bot(env)
+    if a.check_sound:
+        import r2
+        acct = env.get('CLOUDFLARE_ACCOUNT_ID', '')
+        bot.chat = ''  # this mode has nobody to write to
+        asst = Assistant(cfg, bot, r2.Bucket(acct, env.get('VIDEO_R2_KEY_ID', ''), env.get('VIDEO_R2_SECRET', ''),
+                                             cfg['masters_bucket'], read_only=True, prefix='social/'), LocalFile(None), dry=True)
+        try:
+            line = asst.check_sound()
+        except Exception as e:
+            print(f'sound check failed: {safe_reason(e)}')
+            return 1
+        print(line)
+        return 0 if line.endswith('refused: none') else 1
     if a.dry_run:
         bot.chat = bot.chat or '0'
         now = (lambda: dt.datetime.fromisoformat(a.at).replace(tzinfo=ALGIERS)) if a.at else \
