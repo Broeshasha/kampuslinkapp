@@ -12,6 +12,8 @@ All the detailed guides are in this folder: `C:\kampuslink\docs\claude`.
 | build and publish a new app version | `RELEASE_FOR_FOUNDER.md` |
 | understand a database message, use a backup, renew a key | `AUTOPILOT_RUNBOOK.md` |
 | handle the social videos | `SOCIAL_VIDEOS_RUNBOOK.md` |
+| connect YouTube, Facebook and Instagram for automatic posting | `AUTO_POST_RUNBOOK.md` |
+| stop or change the blog | `BLOG_FOR_FOUNDER.md` |
 | stop or pause notifications | `NOTIF_RUNBOOK.md` |
 | get found on Google and Bing | `SEARCH_CONSOLE_STEPS.md` |
 | understand the automatic lesson update | `V2_AUTO_UPDATE.md` |
@@ -41,7 +43,9 @@ All the detailed guides are in this folder: `C:\kampuslink\docs\claude`.
 | 05:40 and 14:00 | Night Battle questions | it tries again at 14:00 |
 | 08:00 | your morning report on Telegram | 2 days of silence = something is wrong |
 | 09:00 and 15:00 | check that tomorrow's content is complete | it uses backup content and tells you |
-| 07:00 Monday | marketing pack: a pull request with article drafts. Nothing goes public without your merge | no pack that week |
+| 07:00 Monday | marketing pack: a pull request "Weekly pack" in kampus-site. **Copy the texts you like, but do not merge it**: it would overwrite the page that points to the new blog | no pack that week |
+| Wednesday about 10:23 | one new blog article, when `BLOG_LIVE` = `true` | nothing is published, one Telegram line |
+| 16:13 | automatic posting, when `AUTO_POST_LIVE` = `true` and an account is connected | that platform is skipped, one Telegram line |
 | 12:30, 18:00, 20:30 | a social video with captions on Telegram | it tries again every 15 minutes |
 | Sunday | test that the backup can be restored | a message |
 
@@ -102,6 +106,8 @@ Opening GE or LP sends one notification to the students who asked for it.
 | the old logs delete | `update public.app_config set value = 'false'::jsonb where key = 'auto_delete_logs';` |
 | the social videos | GitHub > kampuslinkapp > Settings > Secrets and variables > Actions > Variables: `POSTING_LIVE` = `false` |
 | one video | send `/hold` and its ID to the bot |
+| all automatic posting (YouTube, Facebook, Instagram) | the same page: `AUTO_POST_LIVE` = `false` |
+| the weekly blog article | the same page: `BLOG_LIVE` = `false` |
 | any GitHub job | GitHub > Actions > the job > "..." > Disable workflow. kl-push does not switch on again a job that you stopped |
 | a bad app version | Play Console > Production > Halt rollout |
 
@@ -182,4 +188,7 @@ This list is updated at the end of the last day.
 | Automatic update of 9 subjects | off. Its SQL (280, 281) has not run |
 | First automatic night backup | not proven before the night of 27 December |
 | Private notes | off. The privacy page must say that notes can hold photos |
-| Blog, automatic posting on social media | not built |
+| Blog: 9 articles and the weekly job | ready as pull requests, not online. The Arabic and French need a native check |
+| Automatic posting on YouTube, Facebook, Instagram | built, off, tested only with fake servers. You must connect the accounts |
+| Automatic TikTok | not built: TikTok's rules refuse apps for private use. Post by hand |
+| Bac 2027 date in the weekly plan article | no official date found. The sentence must change when the ONEC announces it |
