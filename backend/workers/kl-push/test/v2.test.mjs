@@ -136,10 +136,11 @@ test('broadcast mirror: v1/notif/active.json written only when it changes; no co
   await worker.scheduled(at('2026-12-13T17:00:00Z'), w.env, {});
   await worker.scheduled(at('2026-12-13T17:05:00Z'), w.env, {});
   await settle();
-  assert.equal(w.puts.length, 1);
-  const doc = JSON.parse(w.puts[0][1]);
+  const puts = w.puts.filter(([k]) => k === 'v1/notif/active.json'); // not the heartbeat, which follows the real clock
+  assert.equal(puts.length, 1);
+  const doc = JSON.parse(puts[0][1]);
   assert.equal(doc.broadcasts[0].id, 'bc_42');
-  assert.ok(!w.puts[0][1].includes(U1) && !w.puts[0][1].includes('900'));
+  assert.ok(!puts[0][1].includes(U1) && !puts[0][1].includes('900'));
   assert.deepEqual(activeJson([{ ...active[0], ends_at: '2026-12-13T16:30:00Z' }], Date.parse('2026-12-13T17:00:00Z')).broadcasts, []);
 });
 
