@@ -7,3 +7,4 @@
 *.wasm binary
 *.jks binary
 *.keystore binary
+*.m4a binary

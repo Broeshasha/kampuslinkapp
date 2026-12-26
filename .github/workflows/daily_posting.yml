@@ -8,6 +8,7 @@ name: Daily posting assistant
 #   came). The job "Telegram daily posts" is started exactly every 15 min from 06:00 to 21:45 by the kl-push worker, so
 #   this job follows it (workflow_run) and is about 1 minute behind. The schedule below is only a spare.
 #   Running often is safe: posting.py decides what is due and saves each send, so nothing is sent twice.
+# SOUND: every video gets our own music here (video_sound.py); a video that is still silent is not sent.
 # Drafts are sent only when the repo variable POSTING_LIVE is 'true' (Settings > Secrets and variables > Actions >
 #   Variables). Any other value: only buttons and commands are read.
 # PUBLIC REPO: the log shows counts only (no video name, no caption); secrets are never printed. Minutes are free while
@@ -26,6 +27,7 @@ on:
         default: 'dry run (sends nothing)'
         options:
           - 'dry run (sends nothing)'
+          - 'sound check (sends nothing)'
           - 'one draft now'
           - 'LinkedIn draft now'
           - 'daily report now'
@@ -34,7 +36,8 @@ on:
           - 'read my buttons and commands now'
 
 concurrency:
-  group: fhemt-bot-updates   # never two readers of the bot's updates at once
+  # never two readers of the bot's updates at once; the sound check reads no updates and must not hold up a draft
+  group: ${{ startsWith(inputs.action, 'sound check') && 'fhemt-sound-check' || 'fhemt-bot-updates' }}
   cancel-in-progress: false
 
 permissions:
@@ -44,7 +47,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15  # a weekly batch is up to 21 videos + captions (about 2-4 min)
+    timeout-minutes: 30  # a weekly batch is up to 21 videos + captions (about 2-4 min)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,6 +58,13 @@ jobs:
 
       - name: Tests (posting assistant)
         run: cd tools/marketing && python3 -m unittest test_posting
+
+      # The sound tool is ffmpeg. posting.py finds it, or installs it itself, only in a run that sends a video.
+      - name: Tests (sound, with the real tool)
+        if: startsWith(inputs.action, 'sound check')
+        run: |
+          pip install -q --target "$RUNNER_TEMP/snd" imageio-ffmpeg==0.8.2
+          cd tools/marketing && PYTHONPATH="$RUNNER_TEMP/snd" python3 -m unittest -v test_video_sound
 
       - name: Run
         env:
@@ -76,6 +86,7 @@ jobs:
           [ "$LIVE" = "true" ] || flags="--collect-only"
           case "$ACTION" in
             'dry run'*) flags="--dry-run" ;;
+            'sound check'*) flags="--check-sound" ;;
             'one draft'*) flags="--draft-now" ;;
             'LinkedIn'*) flags="--linkedin-now" ;;
             'daily report'*) flags="--report-now" ;;
@@ -86,9 +97,9 @@ jobs:
           python3 tools/marketing/posting.py $flags | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Tell the founder (one line a day at most)
-        if: failure()
+        if: failure() && !startsWith(inputs.action, 'dry run') && !startsWith(inputs.action, 'sound check')
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/autopilot/alert.py --once-per-day "The daily posting assistant failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Nothing was posted anywhere. Tell Claude."
+        run: python3 tools/autopilot/alert.py --once-per-day "The daily posting assistant failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Nothing was posted anywhere. It tries again by itself every 15 minutes. Only if this comes 3 days in a row: SOCIAL_VIDEOS_RUNBOOK.md, part 4."
