@@ -179,8 +179,8 @@ This list is updated at the end of the last day.
 
 | Part | State on 26 December, evening |
 |---|---|
-| App version 23 | code almost finished, not built |
-| Release script | its checks work, no full build yet |
+| App version 23 (1.4.3) | built and checked on 26 December: `C:\kampuslink\build\releases\kampuslink-1.4.3+23.aab`. Next: Internal testing and the phone test |
+| Release script | works: it made version 23 from start to end |
 | LP | 6 subjects in the database, closed. Files not yet on Cloudflare, Daily 5 not yet prepared |
 | Islamic sciences | hidden. 44 points for a teacher |
 | Database autopilot | off, it only reports each night at 04:50. The rehearsal on a real copy passed. Nights count only after SQL 248, 249, 260, 261 have run; then 7 clean nights |
