@@ -200,7 +200,7 @@ class Gates(Base):
         self.waits("update kl_app_seen set build = 21 where user_id in (select id from profiles limit 6);", "under 90 %")
         self.waits("delete from kl_app_seen;", "under 90 %")
         self.waits("update content_v2_releases set cdn_rev = rev - 1;", "not complete on Cloudflare")
-        self.waits("update content_v2_releases set state = 'test';", "not complete on Cloudflare")
+        self.waits("update content_v2_releases set state = 'off';", "not complete on Cloudflare")
         self.waits("update content_v2_settings set value = '50' where key = 'cdn_percent';", "not open for everybody")
         self.waits("update content_v2_settings set value = '23' where key = 'cdn_min_build';", "not open for everybody")
         self.waits("update kl_app_seen set build = 21 where user_id in (select id from profiles limit 2);", "under 98 %", B)
@@ -233,8 +233,8 @@ class Gates(Base):
         self.undo_all()
         for f in ("252_ROLLBACK_SLIM_OLD_V1.sql", "250_ROLLBACK_SLIM_LESSONS.sql"):
             self.assertEqual(test_slim.demo_db.run_file(self.env, f), "t")
-        self.q("update public.learn_lesson_i18n set title = title;")
         self.same_as_first(STATE)
+        self.q("update public.learn_lesson_i18n set title = title;")                    # editing works as before
 
     def test_no_backup(self):
         shutil.rmtree(os.path.join(self.store.path, "db-backup"))
