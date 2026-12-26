@@ -22,6 +22,7 @@ You need: this PC, the charger, internet, about 2 hours (the PC works alone for 
 
 - You can start it again as often as you want. It never overwrites an old file. A skipped number (23, then 25) is normal.
 - To look without building (safe, any time): open PowerShell and type `C:\kampuslink-social\tools\release\release.cmd -CheckOnly`
+- Not enough free memory and you cannot close more: `C:\kampuslink-social\tools\release\release.cmd -MinFreeGb 1.5` (slower; if it fails, restart the PC and use the normal way)
 - To check a finished file again: `C:\kampuslink-social\tools\release\release.cmd -VerifyFile "C:\kampuslink\build\releases\NAME.aab"`
 - **Never delete** `C:\kampuslink`, `C:\kampuslink-social`, `C:\kampuslink-build22`, `C:\src\flutter`, `C:\Android`.
   Do not update Flutter. Keep a copy of the signing key file and `key.properties` on a USB stick at home: without them no update is possible.

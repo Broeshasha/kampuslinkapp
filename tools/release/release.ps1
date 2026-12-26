@@ -16,7 +16,9 @@ param(
   # the highest version code shown in Play Console (asked on screen when missing)
   [int]$PlayHighest = 0,
   # e.g. 1.4.3 (empty = the last one + 1)
-  [string]$VersionName
+  [string]$VersionName,
+  # start with less free memory (slower, can fail; nothing breaks): e.g. 1.5
+  [ValidateRange(1.0, 8.0)][double]$MinFreeGb = 2.5
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,7 +41,7 @@ $CertEnd      = ':59:86'
 $BrainUrl     = 'https://brain.kampus-link.com'
 $Defines      = '--dart-define=FHEMT_CONTENT_V2_RELEASE=true', "--dart-define=KL_BRAIN_URL=$BrainUrl"
 $QuickTest    = 'test/core/server_switches_test.dart'
-$MinRamGb = 2.5; $GoodRamGb = 3.5; $MinDiskGb = 15; $MaxBuildMinutes = 180
+$MinRamGb = $MinFreeGb; $GoodRamGb = 3.5; $MinDiskGb = 15; $MaxBuildMinutes = 180
 $Permissions = @(
   'android.permission.ACCESS_ADSERVICES_AD_ID', 'android.permission.ACCESS_ADSERVICES_ATTRIBUTION',
   'android.permission.ACCESS_NETWORK_STATE', 'android.permission.CAMERA', 'android.permission.FOREGROUND_SERVICE',
