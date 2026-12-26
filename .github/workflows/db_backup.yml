@@ -33,9 +33,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ vars.BACKUP_CODE_REF || 'feat/db-health' }}
+          ref: ${{ vars.BACKUP_CODE_REF || 'main' }}
           persist-credentials: false
 
       - name: What to do
@@ -104,4 +104,4 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
-        run: python3 tools/autopilot/alert.py "The database backup or its restore test failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Students are not affected. The backups of the nights before are still there. Tell Claude."
+        run: python3 tools/autopilot/alert.py "The database backup or its restore test failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Students are not affected. The backups of the nights before are still there. See the runbook, 'No good backup'."
