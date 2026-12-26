@@ -78,9 +78,9 @@ In section 7 of `privacy.html`, the last paragraph now says: "When you delete yo
 | fr | Les sauvegardes sont conservées environ 14 jours. Les réponses de plus de 3 mois environ peuvent être déplacées dans une archive privée sous un numéro aléatoire, sans ton nom, ton e-mail ni l'identifiant de ton compte. Quand tu supprimes ton compte, le lien entre toi et ce numéro est supprimé : une fois les sauvegardes expirées, nous ne pouvons plus relier ces réponses à toi. |
 | ar | نحتفظ بالنسخ الاحتياطية حوالي 14 يومًا. قد تُنقل الإجابات التي مرّ عليها أكثر من 3 أشهر تقريبًا إلى أرشيف خاص تحت رقم عشوائي، دون اسمك أو بريدك الإلكتروني أو معرّف حسابك. عندما تحذف حسابك يُحذف الرابط بينك وبين هذا الرقم، وبعد انتهاء مدة النسخ الاحتياطية لا يمكننا ربط هذه الإجابات بك. |
 
-**Native check needed** (fr, ar) before it goes live.
+Checked by the advisor (fr, ar) on 26 Dec 2026: OK to publish, before the first archive.
 
-Also: the draft privacy text for build 21 promises "Daily feature counts and app version: 60 days". While the switch of SQL 244 is off, that is not true once the oldest row passes 60 days (end of February 2027). Before then: switch on, or change that sentence. Check whether that draft is live.
+Also: the draft privacy text for build 21 promises "Daily feature counts and app version: 60 days". While the switch of SQL 244 is off, that is not true once the oldest row passes 60 days (end of February 2027). The founder approved switching it on (26 Dec 2026, his sentence is in AUTOPILOT_RUNBOOK.md, section 1). The text stays: "up to 60 days".
 
 ### Everything that is deleted by time today
 

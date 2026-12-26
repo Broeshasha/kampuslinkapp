@@ -175,7 +175,7 @@ Do this before 480 MB. Above 500 MB Supabase can restrict the project, and then 
 0. **246, 247, 248 and 249 of before 26 Dec evening are OLD** (they gave the backup user writing functions). Use the files of this branch.
 1. SQL 242 to 249 (RUN, then TEST), in order; part 2 (250-259) when ready; then 260 + 261 (skill D refuses to work without 260).
 2. `privacy.html`: add the text about backups and the archive (`DB_HOT_COLD_PLAN.md`, "Privacy text"; fr and ar need a native check) **before** D or E is switched on.
-3. Code on `main` or a protected tag `autopilot-v1` (Settings > Rules > tag rule: nobody may move or delete it). Set `BACKUP_CODE_REF` and `SLIM_CODE_REF` to it. Not a branch: a deleted branch stops every backup.
+3. The file `.github/workflows/slim_autopilot.yml` on `main` must be the new one (it hands over `SUPABASE_SECRET_KEY`); with the old one every run stops at once. Code on `main` or a protected tag `autopilot-v1` (Settings > Rules > tag rule: nobody may move or delete it). Set `BACKUP_CODE_REF` and `SLIM_CODE_REF` to it. Not a branch: a deleted branch stops every backup.
 4. Deploy kl-push.
 5. By hand, all green: `rehearsal`, `report`, `night` (all switches off). Then repo variable `SLIM_LIVE = true`.
 6. At least 7 nights of reports, read by the advisor. Then one skill at a time, one week apart.
