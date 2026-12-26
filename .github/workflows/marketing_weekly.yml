@@ -43,11 +43,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Libraries (sympy re-checks the worked-example algebra; Pillow draws the "Building Fhemt" PNG)
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check sympy==1.14.0 || echo "no sympy, math check skipped"
+          python3 -m pip install --quiet --disable-pip-version-check pillow==11.0.0 || echo "no Pillow, SVG chart only"
+
       - name: Rule checker + template + agent tests
         run: python3 -m unittest discover -s tools/marketing -p "test_*.py"
-
-      - name: Chart library (Pillow, for the "Building Fhemt" PNG)
-        run: python3 -m pip install --quiet --disable-pip-version-check pillow==11.0.0 || echo "no Pillow, SVG chart only"
 
       - name: Make the weekly pack
         env:

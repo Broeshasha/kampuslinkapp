@@ -457,6 +457,8 @@ def run(args, env=os.environ) -> int:
         journey_in = {'facts': J.facts(snap), 'week': week, 'month': month} if snap else None
         if jnote:
             note = (note + '\n' if note else '') + f'Building Fhemt part skipped: {jnote}.'
+        if not R.mathcheck.HAVE_SYMPY:
+            note = (note + '\n' if note else '') + 'Math re-check skipped (sympy not installed): check every formula by hand.'
         pack = draft(the_ai, config, playbook, topics, social, english, read_videos(), ctx, journey_in)
         if not pack.items:
             raise ai_mod.AIError('every item was dropped: ' + '; '.join(

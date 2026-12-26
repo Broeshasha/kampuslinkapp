@@ -73,3 +73,16 @@ GitHub > Actions > "Marketing weekly pack" > "..." (top right) > **Disable workf
 - Drafts never public: the site's `.assetsignore` hides `packs/` and `*.md`; kampus-site's "Drafts never public"
   check fails on a bad config and checks the live site for 404s after each merge; `test_journey.PacksNeverPublic`
   checks the agent side.
+
+## Advisor review of the first pack (22 Dec): new checks
+
+- `mathcheck.py` (sympy): every chain "A = B = C" in an item is re-computed. Two neighbours must be equal at 6 test
+  points (numbers, no slow simplify). The article's own "f(x) = ..." is used for "f(3)" and "f′(x)". A wrong step =
+  `math_step_mismatch` -> one redraft, then dropped. Limits: only equalities written with "=" in one line, one-letter
+  variables; an equation to solve ("2x + 1 = 7") is not compared (only plain numbers, f(...)/f′(x), or 3+ step chains
+  with the same variables); sign tables, limits, inequalities, units and unparsable parts are skipped. Without sympy
+  the check is skipped and the pack says so. The workflow installs `sympy==1.14.0` (a few seconds).
+- French items must use "tu" (`french_vous`). No real bac session or year for an exercise (`real_bac_claim`:
+  "session spéciale 2017", "bac 2019", "دورة 2017"; "used in the bac between 2008 and 2026" stays allowed).
+- A "common mistakes" section: every bullet must carry its correction (`mistake_without_fix`).
+

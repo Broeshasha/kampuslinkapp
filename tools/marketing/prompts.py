@@ -66,6 +66,14 @@ Return JSON:
  "faq": [{{"q": "...", "a": "..."}}]  (between {limits['faq_min']} and {limits['faq_max']} questions),
  "cta": "one soft sentence inviting to try Fhemt for free on Google Play ({play_url}), no pressure",
  "sources": ["fact ids used"], "native_check": "{NATIVE}"}}
+Rules for this article:
+- French: speak to the student with "tu" (tu, ton, tes, "Lis", "Apprends"), NEVER "vous" / "votre" / "Apprenez".
+- Never name a real bac session or year for an exercise ("session spéciale 2017", "bac 2019", "دورة 2017"): our
+  exercises are our own, "in the style of the bac". Years only as "this skill came up in the bac between ... and ...".
+- A "common mistakes" section: each bullet gives the mistake AND its correction in the same bullet
+  (Arabic "... والتصحيح: ...", French "... Correction : ...").
+- Math: every "=" you write must be exactly true; write each step in full (x² − 2x − 3, not x − 2x − 3). A code
+  checker recomputes the steps.
 Length: the whole article between {limits['article_body_min']} and {limits['article_body_max'] - 1500} characters.
 """
 
