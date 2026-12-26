@@ -32,7 +32,11 @@ import 'package:kampuslink/core/config/phase2_flags.dart';
 import 'package:kampuslink/core/connectivity/connectivity.dart';
 import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/assess/assess_models.dart';
+import 'package:kampuslink/data/assess/assess_store.dart';
+import 'package:kampuslink/data/assess/v2_assess.dart';
+import 'package:kampuslink/data/bundle/bundle_importer.dart';
 import 'package:kampuslink/data/catalog/catalog.dart';
+import 'package:kampuslink/data/content/content_v2_study.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/data/challenge/challenge_repository.dart';
 import 'package:kampuslink/data/channels/channels_repository.dart';
@@ -53,8 +57,11 @@ import 'package:kampuslink/data/reminders/reminder_state.dart';
 import 'package:kampuslink/data/reminders/reminder_texts.dart';
 import 'package:kampuslink/data/sync/outbox_repository.dart';
 import 'package:kampuslink/data/unlock/unlock_stages.dart';
+import 'package:kampuslink/features/assess/assess_entries.dart';
 import 'package:kampuslink/features/assess/exam_pages.dart';
 import 'package:kampuslink/features/assess/exam_step_page.dart';
+import 'package:kampuslink/features/assess/practice_pages.dart';
+import 'package:kampuslink/features/brain/start_here.dart';
 import 'package:kampuslink/features/challenge/challenge_landing.dart';
 import 'package:kampuslink/features/challenge/challenge_pages.dart';
 import 'package:kampuslink/features/channels/channels_pages.dart';
@@ -71,8 +78,10 @@ import 'package:kampuslink/ui/fhemt/channels/channel_screens.dart';
 import 'package:kampuslink/ui/fhemt/core/core_loop.dart';
 import 'package:kampuslink/ui/fhemt/models.dart';
 import 'package:kampuslink/ui/fhemt/streak.dart';
+import 'package:kampuslink/ui/states.dart' show LoadingView;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../test/features/v2_assess_data.dart';
 import 'games_fixtures.dart';
 import 'nb_fixtures.dart';
 import 'old_screens_data.dart';
@@ -207,14 +216,54 @@ class _NoExact implements NbAlarms {
 }
 
 /// One screen of the check: how to build it, and what the fake phone/server has.
+final _v2Practice = v2AssessId(3016, 'chapter_01', 'practice', 'chapter_01/p_01');
+final _v2Paper = v2AssessId(3016, 'exams', 'exam', 'bac_2018_s1');
+
+V2Server _v2Server(int module) => V2Server(module, {
+  'chapter_01': module == 3009
+      ? [frenchPractice('chapter_01/fr01_p01')]
+      : [v2Practice('chapter_01/p_01'), v2Practice('chapter_01/p_02', position: 2)],
+})..exams = module == 3009
+    ? null
+    : [
+        v2Exam('bac_2018_s1'),
+        v2Exam('mock_01', position: 2, ar: 'موضوع على نمط البكالوريا', en: 'Bac-style mock exam'),
+      ];
+
+Future<void> _seedV2(AppDatabase db, int module, {required bool papers}) async {
+  final study = ContentV2Study(db, BundleImporter(db), _v2Server(module).call);
+  final m = (await study.refreshModules()).single;
+  await study.prepare(m);
+  if (!papers) return;
+  await study.examPapers(m);
+  final store = AssessStore(db, OutboxRepository(db));
+  final now = DateTime.now();
+  for (final (id, status) in [('open', AttemptStatus.inProgress), ('done', AttemptStatus.finished)]) {
+    await store.saveAttempt(ExamAttempt(
+      attemptId: id,
+      paperId: _v2Paper,
+      status: status,
+      startedAt: now.subtract(const Duration(minutes: 1)),
+      finishedAt: status == AttemptStatus.finished ? now : null,
+      at: now,
+      scores: status == AttemptStatus.finished ? const {'ex1/q1': 4.5, 'ex2/q1': 8} : const {},
+    ));
+  }
+}
+
 class Screen {
   const Screen(this.build,
-      {this.prefs = const {}, this.challenge = const {}, this.page = false, this.wait = 4, this.seed});
+      {this.prefs = const {}, this.challenge = const {}, this.page = false, this.wait = 4, this.seed,
+      this.v2, this.dark = false});
   final Widget Function(String lang) build;
   final Map<String, Object> prefs;
 
   /// What the fake kl-challenge Worker answers.
   final Map<String, Object?> challenge;
+
+  /// The Content V2 server of a subject without V1 content.
+  final V2Server Function()? v2;
+  final bool dark;
 
   /// A whole page (own Scaffold); otherwise a view put in FhemtFrame + Scaffold.
   final bool page;
@@ -258,7 +307,14 @@ void main() {
 
   final screens = <String, Screen>{
     // onboarding
-    'stream_pick': Screen((_) => const StreamPickView()),
+    'stream_pick': Screen((_) => const StreamPickView(streams: [
+      (code: 'SE', label: 'علوم تجريبية', icon: 'science', open: true, waiting: false),
+      (code: 'M', label: 'رياضيات', icon: 'math', open: true, waiting: false),
+      (code: 'MTM', label: 'تقني رياضي', icon: 'tools', open: true, waiting: false),
+      (code: 'GE', label: 'تسيير واقتصاد', icon: 'trending', open: true, waiting: false),
+      (code: 'LP', label: 'آداب وفلسفة', icon: 'book', open: false, waiting: true),
+      (code: 'LE', label: 'لغات أجنبية', icon: 'languages', open: false, waiting: false),
+    ])),
     'other_streams': Screen((_) => Align(
       alignment: Alignment.bottomCenter,
       child: OtherStreamsSheet(
@@ -267,7 +323,7 @@ void main() {
           (id: 78, label: 'آداب وفلسفة · Lettres et philosophie'),
           (id: 79, label: 'لغات أجنبية · Langues étrangères'),
         ],
-        waitingFor: 78,
+        waiting: const {78},
         onNotify: (_) async => true,
       ),
     )),
@@ -295,6 +351,8 @@ void main() {
     'daily5_done': Screen((_) => const Daily5Page(), page: true, wait: 18, prefs: {
       daily5ProgressKey: jsonEncode({'day': day, 'answers': [0, 0, 0, 0, 1], 'done': true, 'score': 4}),
     }),
+    // nothing to show yet in the skill map / session / level check
+    'start_here': Screen((_) => const StartHereView(moduleId: 3002)),
     // channels
     'join_channels': Screen((lang) => JoinChannelsView(channels: [
       for (final c in asMaps(index['channels']))
@@ -339,6 +397,22 @@ void main() {
         seed: (db) => seedExam(db, status: AttemptStatus.inProgress)),
     'exam_correction': Screen((_) => const ExamPage(paperId: examPaperId, attemptId: 'a1'), page: true,
         seed: (db) => seedExam(db, status: AttemptStatus.finished)),
+    // Practice and papers of the V2-only subjects (results on this phone only)
+    for (final MapEntry(:key, :value) in <String, (int, Widget)>{
+      'v2_entries': (3016, const Scaffold(body: AssessEntries(moduleId: 3016))),
+      'v2_practice_list': (3016, const PracticeChapterPage(moduleId: 3016, chapterRef: 'chapter_01', unitNumber: 1)),
+      'v2_practice_french': (3009, const PracticeChapterPage(moduleId: 3009, chapterRef: 'chapter_01', unitNumber: 1)),
+      'v2_practice_item': (3016, PracticeItemPage(moduleId: 3016, chapterRef: 'chapter_01', practiceId: _v2Practice)),
+      'v2_exam_list': (3016, const ExamListPage(moduleId: 3016)),
+      'v2_exam_offline': (3016, const ExamListPage(moduleId: 3016)),
+      'v2_exam_paper': (3016, ExamPage(paperId: _v2Paper, attemptId: 'open')),
+      'v2_exam_step': (3016, ExamStepPage(paperId: _v2Paper, attemptId: 'open')),
+      'v2_exam_correction': (3016, ExamPage(paperId: _v2Paper, attemptId: 'done')),
+      'v2_exam_correction_dark': (3016, ExamPage(paperId: _v2Paper, attemptId: 'done')),
+    }.entries)
+      key: Screen((_) => value.$2, page: true, wait: 8, dark: key.endsWith('_dark'),
+          v2: () => _v2Server(value.$1)..down = key == 'v2_exam_offline',
+          seed: (db) => _seedV2(db, value.$1, papers: key.startsWith('v2_exam') && key != 'v2_exam_offline')),
     // Night Battle (switch p2_night_battle): Home card, lobby, live game, results, report, replay
     for (final e in nbScreens.entries)
       e.key: Screen(e.value.$1, page: e.value.$2, wait: e.value.$3),
@@ -393,6 +467,8 @@ void main() {
           )),
           if (old) ...[
             appDatabaseProvider.overrideWithValue(db),
+            if (sc.v2 case final v2?)
+              contentV2StudyProvider.overrideWithValue(ContentV2Study(db, BundleImporter(db), v2().call)),
             connectivityProvider.overrideWith((ref) => Stream.value(true)),
             isSignedInProvider.overrideWithValue(true),
             isGuestProvider.overrideWithValue(false),
@@ -410,7 +486,7 @@ void main() {
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: old ? AppTheme.light : null,
+          theme: sc.dark ? AppTheme.dark : old ? AppTheme.light : null,
           locale: Locale(lang),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -453,6 +529,9 @@ void main() {
               t.view.devicePixelRatio = 2;
               final where = '${entry.key} $lang ${size.key} x$scale';
               await pumpScreen(t, entry.key, entry.value, lang, scale);
+              if (entry.value.v2 != null) {
+                expect(find.byType(LoadingView), findsNothing, reason: 'the real screen, not the spinner');
+              }
               for (var e = t.takeException(); e != null; e = t.takeException()) {
                 problems.add('$where: ${'$e'.split('\n').first}');
               }

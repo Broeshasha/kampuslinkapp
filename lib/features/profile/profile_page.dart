@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import '../video/video_settings.dart' show ClearVideoCacheTile;
 import 'clear_pictures_tile.dart';
 import '../../data/notif_v2/notif_admin.dart' show isNotifAdminProvider;
@@ -24,6 +26,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/util/open_link.dart';
 import '../../data/catalog/catalog.dart'
     show isBacProvider, isUniversityProvider;
+import '../../data/catalog/source_credit.dart';
 import '../../data/core_loop/streak_info.dart' show streakProvider;
 import '../../data/learning/feed_repository.dart';
 import '../../data/learning/learning_providers.dart';
@@ -53,11 +56,16 @@ import 'account_actions.dart';
 import 'guest_save.dart';
 import 'language_picker.dart';
 import 'semester_sheet.dart';
+import '../modules/tech_option_sheet.dart';
+import '../onboarding/stream_sheets.dart' show showChangeStreamSheet;
+import '../../data/profile/tech_option.dart';
 import 'share_app.dart';
 import '../../ui/responsive.dart';
 import 'offline_prep_sheet.dart';
 import '../../data/sync/offline_prep.dart' show offlinePrepProvider;
 import '../../ui/fhemt/games_strings.dart';
+import '../social/notes_pages.dart' show NotesProfileSection;
+import '../social/buddy_profile_section.dart';
 import '../../core/device/data_saver.dart' show dataSaverProvider, dataSaverChoiceProvider;
 
 /// Where feedback goes. Change it here only.
@@ -134,6 +142,8 @@ class ProfilePage extends ConsumerWidget {
         const GuestSaveCard(),
         const _StreakCard(),
         const DivisionCard(),
+        const BuddyProfileSection(), // switch social_buddy
+        const NotesProfileSection(), // switch social_notes
         const _ThisWeek(),
         const _BacJourney(),
         const _Library(),
@@ -780,11 +790,11 @@ class _BacJourney extends ConsumerWidget {
     final readiness =
         ref.watch(bacReadinessProvider).value ?? const <SubjectReadiness>[];
     if (countdown == null && readiness.isEmpty) return const SizedBox.shrink();
-    (String, FSubject) subject(String key) => switch (key) {
+    (String?, FSubject) subject(String key) => switch (key) {
       'svt' => (l10n.bacSubjectSvt, FSubject.svt),
       'math' => (l10n.bacSubjectMath, FSubject.maths),
       'phys' => (l10n.bacSubjectPhys, FSubject.physics),
-      _ => (key, FSubject.general),
+      _ => (null, FSubject.general),
     };
     return _Section(
       title: s.bacJourney,
@@ -831,7 +841,7 @@ class _BacJourney extends ConsumerWidget {
                               const SizedBox(width: KSpace.xs + 2),
                               Expanded(
                                 child: Text(
-                                  name,
+                                  name ?? r.subject.title ?? r.subject.key,
                                   style: FType.label.copyWith(color: fc.text),
                                 ),
                               ),
@@ -1222,6 +1232,7 @@ class _AppSettings extends ConsumerWidget {
             title: Text(FhemtStrings.of(context).showEverything),
           ),
         const ShareAppTile(),
+        const RateOnPlayTile(),
       ],
     );
   }
@@ -1374,6 +1385,7 @@ class _AboutGroup extends ConsumerWidget {
     final fc = context.fc;
     final version = ref.watch(appVersionProvider).value ?? '';
     final open = Icon(Icons.open_in_new_rounded, size: 18, color: fc.textFaint);
+    final source = ref.watch(quranSourceProvider);
     return _Group(
       children: [
         _Row(
@@ -1413,6 +1425,15 @@ class _AboutGroup extends ConsumerWidget {
           trailing: open,
           onTap: () => openLegalPage(privacyUrl),
         ),
+        // app_config quran_source; missing = no line
+        if (source != null)
+          _Row(
+            key: const ValueKey('quran-source'),
+            icon: Icons.menu_book_outlined,
+            title: source.text(Localizations.localeOf(context).languageCode),
+            trailing: open,
+            onTap: () => openLink(source.url),
+          ),
         // Founder only (server list, SQL 66): long press = test push.
         // Everybody else gets "Not sent: not_tester" and nothing happens.
         _Row(
@@ -1537,7 +1558,7 @@ class _BacStudiesTile extends ConsumerWidget {
     final stats = ref.watch(serverStatsProvider).value;
     final stream = '${stats?['speciality_name'] ?? ''}';
     final year = '${stats?['academic_year'] ?? ''}';
-    return _Row(
+    final studies = _Row(
       icon: Icons.school_outlined,
       iconColour: fc.brandText,
       title: l10n.myStudiesTitle,
@@ -1546,6 +1567,23 @@ class _BacStudiesTile extends ConsumerWidget {
         stream,
         year,
       ].where((v) => v.isNotEmpty).join(' · '),
+      onTap: () => unawaited(showChangeStreamSheet(context)),
+    );
+    // TM: the technology option, changeable here
+    final tech = ref.watch(techOptionProvider);
+    if (!tech.known) return studies;
+    return Column(
+      children: [
+        studies,
+        _Row(
+          key: const ValueKey('tech-option-profile'),
+          icon: Icons.tune_rounded,
+          iconColour: fc.brandText,
+          title: l10n.techOptionLabel,
+          subtitle: tech.option == null ? l10n.techOptionTitle : techOptionName(l10n, tech.option!),
+          onTap: () => unawaited(showTechOptionSheet(context)),
+        ),
+      ],
     );
   }
 }

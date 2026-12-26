@@ -51,6 +51,26 @@ class Analytics {
     'reminder_scheduled',
     'reminder_fired',
     'nb_joined',
+    // study buddy + notes (no ids, no names)
+    'buddy_accept',
+    'buddy_alerts',
+    'buddy_block',
+    'buddy_code_made',
+    'buddy_code_shared',
+    'buddy_invite_open',
+    'buddy_leave',
+    'buddy_moment',
+    'buddy_nudge',
+    'desk_opened',
+    'desk_posted',
+    'desk_reaction',
+    'note_opened',
+    'note_posted',
+    'note_refused',
+    'note_reaction',
+    'social_follow',
+    'social_report', 'social_rules_ok',
+    'social_block',
     // guest mode (no ids)
     'guest_created',
     'guest_failed', // param code only (e.g. cf_timeout, captcha_failed)
@@ -147,6 +167,11 @@ class Analytics {
     if (p.startsWith('/home')) return 'home';
     if (p.startsWith('/reels')) return 'reels';
     if (p == '/play') return 'play';
+    // never the code or the nickname of the address
+    if (p.startsWith('/buddies') || p.startsWith('/b/')) return 'buddy';
+    if (p.startsWith('/notes')) return 'notes';
+    if (p.startsWith('/desk')) return 'desk';
+    if (p.startsWith('/u/')) return 'student_page';
     if (p.startsWith('/review')) return 'review_session';
     if (p.startsWith('/case/')) return 'case_set';
     if (p.startsWith('/preview')) return 'preview';

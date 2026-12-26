@@ -440,5 +440,18 @@
   "examTotalLeft": "Total {time}",
   "examSummaryTitle": "Sujet terminé",
   "examSummaryLine": "{done} répondues · {skipped} passées · {late} hors temps",
-  "examCorrectNow": "Corriger mes réponses"
+  "examCorrectNow": "Corriger mes réponses",
+  "clipLabel": "Petit clip sans son",
+  "clipPlay": "Lire",
+  "clipPause": "Pause",
+  "clipReplay": "Revoir",
+  "techOptionTitle": "Choisis ton option de technologie",
+  "techOptionBody": "Tu verras les leçons de ton option. Tu peux la changer plus tard dans ton profil.",
+  "techOptionLabel": "Option de technologie",
+  "techOptionFailed": "Choix non enregistré. Vérifie ta connexion et réessaie.",
+  "techCivil": "Génie civil",
+  "techElectrical": "Génie électrique",
+  "techMechanical": "Génie mécanique",
+  "techProcess": "Génie des procédés",
+  "rateOnPlay": "Noter Fhemt sur Google Play"
 }

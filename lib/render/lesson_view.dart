@@ -122,6 +122,7 @@ class LessonViewState extends State<LessonView> {
   @override
   void didUpdateWidget(LessonView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.afterBlock == null && widget.afterBlock != null) _keepPlace();
     _slots.clear();
     if (_built > widget.blocks.length) _built = widget.blocks.length;
     _grow();
@@ -137,6 +138,33 @@ class LessonViewState extends State<LessonView> {
   void dispose() {
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Clips arrived while the lesson is open: the block being read stays
+  /// where it is on the screen.
+  void _keepPlace() {
+    if (!_scroll.hasClients || _scroll.offset <= 0) return;
+    double? top(int i) {
+      final box = _keys[i]?.currentContext?.findRenderObject();
+      final content = _content.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize || content is! RenderBox) return null;
+      return box.localToGlobal(Offset.zero, ancestor: content).dy;
+    }
+
+    var at = -1;
+    for (var i = 0; i < _built; i++) {
+      final y = top(i);
+      if (y == null) continue;
+      if (y > _scroll.offset && at >= 0) break;
+      at = i;
+    }
+    final before = at < 0 ? null : top(at);
+    if (before == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final after = mounted && _scroll.hasClients ? top(at) : null;
+      if (after == null || after == before) return;
+      _scroll.jumpTo((_scroll.offset + after - before).clamp(0, _scroll.position.maxScrollExtent));
+    });
   }
 
   GlobalKey _keyFor(int index) => _keys.putIfAbsent(index, GlobalKey.new);

@@ -4,10 +4,12 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/auth/auth_controller.dart' show authControllerProvider;
 import '../../core/auth/auth_repository.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/logging/logger.dart';
 import '../brain/brain_providers.dart' show brainProvider;
+import '../clips/clip_providers.dart' show clipCountsProvider;
 import '../lessons/lesson_repository.dart';
 import '../profile/study_level.dart';
 import '../providers.dart';
@@ -29,7 +31,14 @@ final quizRepositoryProvider = Provider<QuizRepository>(
     ref.watch(outboxRepositoryProvider),
     ref.watch(progressRepositoryProvider),
     brain: ref.watch(brainProvider),
+    clips: () => ref.read(clipCountsProvider),
   ),
+);
+
+/// The per-student seed of the shuffled answer options (option_order.dart):
+/// the same order in the quiz, the Brain session, the reels...
+final optionSeedProvider = Provider<String>(
+  (ref) => ref.watch(authControllerProvider.select((a) => a.userId)) ?? '',
 );
 
 /// Changes only when a module's downloaded content changes (not on every

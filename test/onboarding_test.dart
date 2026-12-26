@@ -7,6 +7,7 @@ import 'package:kampuslink/core/auth/auth_repository.dart';
 import 'package:kampuslink/core/auth/guest_auth.dart';
 import 'package:kampuslink/core/connectivity/connectivity.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
+import 'package:kampuslink/core/logging/logger.dart' show appLog;
 import 'package:kampuslink/features/auth/guest_start_button.dart';
 import 'package:kampuslink/features/onboarding/onboarding_status.dart';
 import 'package:kampuslink/features/profile/language_picker.dart';
@@ -74,6 +75,9 @@ void main() {
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Start'), findsNothing);
+    // the red strip of debug builds (a log line of another test) lies over Back
+    appLog.lastProblem.value = null;
+    await tester.pump();
     await tester.tap(find.byType(BackButtonIcon));
     await tester.pumpAndSettle();
     expect(find.text('Start'), findsOneWidget);

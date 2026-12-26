@@ -1,0 +1,37 @@
+# Worker kl-media: the student photos (Study Notes, Study Desk). HANDOVER_SOCIAL.md, README.md.
+# Every read checks the login AND the database rule (private = owner only). There is no public link to a photo, ever.
+# Secret (never in this file; the founder types it: npx wrangler secret put SUPABASE_SECRET_KEY --config wrangler.toml): the server key, as kl-push.
+name = "kl-media"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+# Our own address (workers.dev is often blocked in Algeria). The address of the WORKER; the bucket never gets one. Founder OK 25 Dec 2026.
+routes = [{ pattern = "photos.kampus-link.com", custom_domain = true }]
+keep_vars = true   # a deploy never removes values set in the dashboard
+
+[vars]
+SB_URL = "https://fumhbixyhdflfkweabir.supabase.co"   # project URL, not a secret (the app has it too)
+
+# R2: the EXISTING private bucket (founder, 24 Dec 2026), no custom domain, r2.dev address OFF. kl-media works under social/ ONLY
+# (store.js refuses every other key); live/ in the same bucket = the Night Battle answers (kl-live, kl-push).
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "kl-live-private"
+
+# The photo check (check.js): Workers AI, no secret needed. Free: 10,000 neurons a day for the whole account; the database stops kl-media at 9,000.
+[ai]
+binding = "AI"
+
+# The round every 15 minutes + the nightly delete list (EMPTY until app_config.social_file_delete / desk_expiry are true = founder's written OK).
+# An alarm, not a cron: the free account already uses its 5 crons. /health and every request start it if it is not running.
+[[durable_objects.bindings]]
+name = "TICKER"
+class_name = "Ticker"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ticker"]   # SQLite-backed = allowed on the Free plan
+
+[observability]
+enabled = true

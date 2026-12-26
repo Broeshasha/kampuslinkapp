@@ -8,6 +8,7 @@ import '../../core/logging/logger.dart';
 import '../db/app_database.dart';
 import '../sync/outbox_repository.dart';
 import 'assess_models.dart';
+import 'v2_assess.dart' show isLocalAssessId;
 
 /// Practice + mock exams on the phone (contract file 15), in key_values
 /// (no schema change): indexes from the manifest, downloaded chapters and
@@ -172,6 +173,8 @@ class AssessStore {
     // B09: the saved progress and its op are one unit.
     await _db.transaction(() async {
       await _put('practice_prog:$practiceId', merged);
+      // V2-only subjects: the server knows no such item, phone only
+      if (isLocalAssessId(practiceId)) return;
       await _outbox.enqueue(
         'practice_progress',
         merged,
@@ -219,6 +222,8 @@ class AssessStore {
     }
     await _db.transaction(() async {
       await _storeAttempts(attempt.paperId, list);
+      // V2-only subjects: the server knows no such paper, phone only
+      if (isLocalAssessId(attempt.paperId)) return;
       await _outbox.enqueue(
         'exam_attempt',
         merged.toPayload(),

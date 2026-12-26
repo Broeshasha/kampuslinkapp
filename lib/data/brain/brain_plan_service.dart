@@ -12,6 +12,7 @@ import '../../brain/planner.dart' as planner show dayModules;
 import '../../core/device/device_class.dart' show deviceLowEndProvider;
 import '../../core/logging/logger.dart';
 import '../catalog/catalog.dart' show catalogValueProvider;
+import '../content/content_v2_study.dart' show contentV2StudyModuleProvider;
 import '../db/app_database.dart';
 import '../providers.dart' show appDatabaseProvider;
 import '../../brain/skill_levels.dart' show SkillLevelName;
@@ -573,6 +574,9 @@ final brainPlanProvider = AsyncNotifierProvider<BrainPlanController, PlanCardSta
 /// The skill ratings + skills of one module, for the skill map (brain on only).
 final brainSkillMapProvider = FutureProvider.autoDispose.family<BrainRun?, int>((ref, moduleId) async {
   if (!ref.watch(brainEnabledProvider)) return null;
+  // read again when the subject's chapters have arrived (the subject page
+  // downloads them; the map itself never adds a download)
+  ref.watch(contentV2StudyModuleProvider(moduleId).select((v) => v.value));
   return ref.read(brainPlanServiceProvider).run(moduleId);
 });
 

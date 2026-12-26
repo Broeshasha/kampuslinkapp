@@ -16,6 +16,7 @@ import '../../data/core_loop/core_loop_repository.dart';
 import '../../data/core_loop/daily5_progress.dart';
 import '../../data/core_loop/streak_info.dart';
 import '../../data/games/games_providers.dart';
+import '../../data/god/app_seen.dart';
 import '../../data/home/home_repository.dart';
 import '../../data/home/shelves/channel_unread.dart';
 import '../../data/home/shelves/home_item_prefs.dart';
@@ -62,11 +63,18 @@ import '../night_battle/nb_models.dart' show algiersTime;
 import '../night_battle/nb_repository.dart' show nbTonightProvider;
 import '../play/resume_bar.dart' show openResume, resumeLevel;
 import '../prompts/happy_moment.dart' show NotifOffCard, maybePromptAfterWin;
+import '../prompts/play_review_moment.dart';
 import '../profile/profile_button.dart' show openProfile;
 import '../profile/profile_page.dart' show DivisionCard, shownAvatarProvider;
 import '../reminders/reminder_slot_prompt.dart' show changeReminderSlot;
 import 'fhemt_frame.dart';
 import '../../ui/responsive.dart';
+import '../../data/social/buddy.dart' show buddyOnProvider, buddyProvider;
+import '../../data/social/notes.dart' show notesHomeProvider, notesPublicProvider;
+import '../social/buddy_home_card.dart';
+import '../../data/social/desk.dart' show deskOnProvider, deskProvider;
+import '../social/desk_circles.dart';
+import '../social/notes_pages.dart' show NotesHomeShelf;
 
 /// Week strip labels, Monday first (the server's week: freezes, surprise).
 List<String> weekLabelsMonFirst(String lang) => switch (lang) {
@@ -218,7 +226,10 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
         await streak.celebrated(x);
       }
       _celebrating = false;
-      if (mounted) await maybePromptAfterWin(context, ref, happy: true);
+      if (!mounted) return;
+      // the reminder / Telegram sheet first; the Play rating only without them
+      final asked = await maybePromptAfterWin(context, ref, happy: true);
+      if (!asked && mounted) await maybeAskReview(context, ref);
     });
   }
 
@@ -662,6 +673,10 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                 onRefresh: () => Future.wait([
                   ref.read(streakProvider.notifier).refresh(),
                   ref.read(homeProvider.notifier).refresh(lang: lang),
+                  if (ref.read(buddyOnProvider))
+                    ref.read(buddyProvider.notifier).refresh(force: true),
+                  if (ref.read(deskOnProvider)) ref.read(deskProvider.notifier).refresh(force: true),
+                  if (ref.read(notesPublicProvider)) ref.refresh(notesHomeProvider.future).then((_) {}, onError: (_) {}),
                 ]),
                 entrance:
                     DateTime.now().difference(_shownAt) <
@@ -710,7 +725,17 @@ class _FhemtHomePageState extends ConsumerState<FhemtHomePage> {
                     ? const BrainPlanCard()
                     : null,
                 videoCard: const HomeVideoCard(),
+                deskRow: ref.watch(deskOnProvider) ? const DeskCircles() : null, // switch social_desk
+                buddyCard: ref.watch(buddyOnProvider) || ref.watch(notesPublicProvider)
+                    ? Column(
+                        children: [
+                          if (ref.watch(buddyOnProvider)) const BuddyHomeCard(),
+                          const NotesHomeShelf(), // switch social_notes_public
+                        ],
+                      )
+                    : null,
                 noticeCard: const NotifOffCard(),
+                onFirstCard: () => unawaited(AppSeen.bump('home_first')),
                 embeds: {
                   'nb': ?_nbCard(),
                   'league': const DivisionCard(),

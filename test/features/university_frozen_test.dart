@@ -114,12 +114,15 @@ void main() {
           locale: Locale(lang),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: const Scaffold(body: StreamPickView()),
+          home: Scaffold(
+            body: StreamPickView(
+              streams: [(code: 'SE', label: 'SE $lang', icon: 'science', open: true, waiting: false)],
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
-      final s = FhemtStrings(lang);
-      expect(find.text(s.streamSE), findsOneWidget);
+      expect(find.text('SE $lang'), findsOneWidget);
       for (final word in const ['University', 'Université', 'الجامعة']) {
         expect(find.textContaining(word), findsNothing);
       }

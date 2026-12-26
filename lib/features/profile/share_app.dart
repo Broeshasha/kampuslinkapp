@@ -1,7 +1,11 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/util/open_link.dart';
+import '../../data/prompts/play_review.dart' show playReviewProvider;
 
 import '../../l10n/app_localizations.dart';
 import '../../ui/responsive.dart';
@@ -46,6 +50,28 @@ List<({String label, IconData icon, Uri uri})> shareTargets(String text) => [
     uri: Uri.parse('sms:?body=${Uri.encodeComponent(text)}'),
   ),
 ];
+
+/// Profile row, always there: the Play page of Fhemt. A plain link: it
+/// never opens Google's rating sheet (that one is not behind a button).
+class RateOnPlayTile extends ConsumerWidget {
+  const RateOnPlayTile({super.key});
+
+  static final page = Uri.parse('https://play.google.com/store/apps/details?id=com.kampuslink.kampuslink');
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ListTile(
+    key: const ValueKey('me-rate-play'),
+    leading: const Icon(Icons.storefront_outlined),
+    title: Text(AppLocalizations.of(context).rateOnPlay),
+    onTap: () {
+      unawaited(ref.read(playReviewProvider).linkTapped());
+      unawaited(ref.read(openStorePageProvider)(page));
+    },
+  );
+}
+
+/// Tests replace it.
+final openStorePageProvider = Provider<Future<bool> Function(Uri)>((ref) => openLink);
 
 /// Profile row: a small menu (WhatsApp, Telegram, Facebook, SMS, copy).
 class ShareAppTile extends StatelessWidget {

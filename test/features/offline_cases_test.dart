@@ -13,6 +13,7 @@ import 'package:kampuslink/core/connectivity/connectivity.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/data/channels/channels_repository.dart';
 import 'package:kampuslink/data/core_loop/core_loop_repository.dart';
+import 'package:kampuslink/data/core_loop/daily5_progress.dart' show bacStreamProvider, daily5ProgressKey;
 import 'package:kampuslink/data/db/app_database.dart';
 import 'package:kampuslink/data/sync/outbox_repository.dart';
 import 'package:kampuslink/data/unlock/unlock_stages.dart';
@@ -67,7 +68,7 @@ void main() {
     });
     tearDown(() => db.close());
 
-    Future<void> pump(WidgetTester t) async {
+    Future<void> pump(WidgetTester t, {String? stream = 'se'}) async {
       final repo = CoreLoopRepository(
         fetch: (url) async {
           fetches++;
@@ -82,6 +83,7 @@ void main() {
             sharedPrefsProvider.overrideWithValue(prefs),
             connectivityProvider.overrideWith((ref) => Stream.value(false)),
             coreLoopRepositoryProvider.overrideWithValue(repo),
+            bacStreamProvider.overrideWithValue(stream),
           ],
           child: _app(const Daily5Page()),
         ),
@@ -97,12 +99,59 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Start the first lesson'), findsOneWidget);
       final before = fetches;
       await t.tap(find.text('Try again'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));
-      expect(fetches, before + 1);
+      expect(fetches, greaterThan(before));
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('nothing reachable: fits a small phone with big text, upright and lying', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 1.6;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(t.view.reset);
+      for (final size in const [Size(320, 568), Size(640, 320)]) {
+        t.view.physicalSize = size;
+        await pump(t);
+        expect(find.text('Start the first lesson'), findsOneWidget);
+        expect(t.takeException(), isNull, reason: '$size');
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets("stream not known, or without files: never the SE questions", (t) async {
+      final day = CoreLoopRepository(
+        fetch: (_) async => Uint8List(0),
+        outbox: OutboxRepository(db),
+      ).algiersDay();
+      await prefs.setString('core_loop_cache:v1/daily5/se/$day.json', jsonEncode(_daily5Doc()));
+      for (final stream in [null, 'xx']) {
+        await pump(t, stream: stream);
+        expect(find.textContaining('Question number'), findsNothing);
+        expect(find.text('Try again'), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+      }
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('no file of today: yesterday\'s is played, and a closed app resumes the same 5', (t) async {
+      final repo = CoreLoopRepository(fetch: (_) async => Uint8List(0), outbox: OutboxRepository(db));
+      final d = DateTime.parse('${repo.algiersDay()}T00:00:00Z').subtract(const Duration(days: 1));
+      final yesterday = d.toIso8601String().substring(0, 10);
+      await prefs.setString('core_loop_cache:v1/daily5/se/$yesterday.json', jsonEncode(_daily5Doc()));
+      await pump(t);
+      expect(find.textContaining('Question number 0'), findsWidgets);
+      await t.pumpWidget(const SizedBox());
+      // one answer given, then today's file arrives
+      await prefs.setString(daily5ProgressKey, jsonEncode({'day': repo.algiersDay(), 'answers': [0]}));
+      final other = jsonEncode(_daily5Doc()).replaceAll('Question number', 'Other question');
+      await prefs.setString('core_loop_cache:v1/daily5/se/${repo.algiersDay()}.json', other);
+      await pump(t);
+      expect(find.textContaining('Question number 1'), findsWidgets);
+      expect(find.textContaining('Other question'), findsNothing);
     });
 
     testWidgets('already downloaded: plays offline', (t) async {

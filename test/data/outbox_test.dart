@@ -166,4 +166,72 @@ void main() {
     expect(day.seconds, 960);
     expect(await outbox.due(), hasLength(2));
   });
+
+  group('study minutes: one waiting op per day', () {
+    int secondsOf(Iterable<OutboxRow> rows) => rows.fold(
+      0,
+      (sum, r) => sum + (jsonDecode(r.payloadJson)['seconds'] as num).toInt(),
+    );
+
+    test('several pages = one op with the sum, the last moment', () async {
+      final progress = ProgressRepository(db, outbox, now: clock.call);
+      for (final s in [120, 40, 300]) {
+        await progress.logStudySeconds(s);
+        clock.advance(const Duration(minutes: 5));
+      }
+      final rows = await outbox.due();
+      expect(rows, hasLength(1));
+      expect(secondsOf(rows), 460);
+      expect((await db.select(db.studyDays).getSingle()).seconds, 460);
+    });
+
+    test('never more than 900 s in one op, never two days in one op', () async {
+      await outbox.addStudySeconds(800);
+      await outbox.addStudySeconds(200);
+      clock.advance(const Duration(days: 1));
+      await outbox.addStudySeconds(50);
+      final rows = await outbox.due();
+      expect([for (final r in rows) jsonDecode(r.payloadJson)['seconds']], [800, 200, 50]);
+    });
+
+    test('minutes added while a batch is on its way are a new op', () async {
+      await outbox.addStudySeconds(100);
+      final sent = <int>[];
+      final sync = OutboxSync(outbox, (ops) async {
+        if (sent.isEmpty) await outbox.addStudySeconds(30);
+        sent.add((ops.single['payload'] as Map)['seconds'] as int);
+        return [
+          {'op_id': ops.single['op_id'], 'status': 'applied'},
+        ];
+      });
+      expect((await sync.flush()).ok, isTrue);
+      expect(sent, [100, 30]);
+      expect(await outbox.due(), isEmpty);
+    });
+
+    test('killed after sending: the same op goes again, unchanged', () async {
+      final server = <String, int>{}; // op id -> seconds, like client_ops
+      Future<List<dynamic>> apply(List<Map<String, Object?>> ops) async => [
+        for (final o in ops)
+          {
+            'op_id': o['op_id'],
+            'status': server.containsKey(o['op_id']) ? 'duplicate' : 'applied',
+            'x': server.putIfAbsent('${o['op_id']}', () => (o['payload'] as Map)['seconds'] as int),
+          },
+      ];
+      await outbox.addStudySeconds(100);
+      // the server stored it, the answer never arrived
+      await OutboxSync(outbox, (ops) async {
+        await apply(ops);
+        throw TimeoutException('killed');
+      }).flush();
+      // the app starts again and the student studies on
+      final again = OutboxRepository(db, now: clock.call);
+      await again.addStudySeconds(60);
+      clock.advance(const Duration(minutes: 1));
+      expect((await OutboxSync(again, apply).flush()).ok, isTrue);
+      expect(server.values.toList(), [100, 60]);
+      expect(await again.due(), isEmpty);
+    });
+  });
 }

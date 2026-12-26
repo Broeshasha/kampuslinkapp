@@ -21,6 +21,7 @@ import { autopilotTick, circuitBreak, alertOnce } from './autopilot.js';
 import { sbSecret, serviceHeaders } from './sb_key.js';
 import { readConfig, v2Tick, outbox } from './v2.js';
 import { algiersOf } from './planner.js';
+import { buddyNight } from './social.js';
 
 const enc = new TextEncoder();
 const b64url = (buf) =>
@@ -263,7 +264,12 @@ async function notifConfig(env) {
 export default {
   async scheduled(event, env, ctx) {
     if (event && event.cron === CLOSE_CRON) {
-      await closeDay(env); // a failure throws: the run shows as failed in the dashboard
+      // the buddy flames run even when the streak close fails, and never make it fail
+      try {
+        await closeDay(env); // a failure throws: the run shows as failed in the dashboard
+      } finally {
+        console.log('kl-push buddy night', JSON.stringify(await buddyNight(env, rpc)));
+      }
       return;
     }
     const quarter = isQuarterTick(event);

@@ -84,6 +84,15 @@ const notifChannels = [
   }),
 ];
 
+/// The social alerts (Study Buddy, reactions, new followers). NOT one of the
+/// 5 above: made only when the student turns one on (social_prefs.dart), so
+/// nothing new shows in the phone's settings before. Id = kl-push social.js.
+const socialNotifChannel = NotifChannelDef('social_v3', 'social', false, {
+  'ar': 'رفقاء الدراسة', // TODO(native-check): "Study buddies"
+  'fr': 'Study buddies et amis',
+  'en': 'Study buddies and friends',
+});
+
 /// Channels of the old builds, deleted ONCE by the migration (explicit list:
 /// study reminders + server pushes of 1.4.0, Night Battle v1 / v2, waitlist).
 const oldNotifChannelIds = [
@@ -198,7 +207,7 @@ class AndroidNotifPlatform implements NotifPlatform {
     if (!_android) return const [];
     try {
       final all = await _a?.getNotificationChannels() ?? const [];
-      final ours = {for (final c in notifChannels) c.id};
+      final ours = {for (final c in notifChannels) c.id, socialNotifChannel.id};
       return [
         for (final c in all)
           if (ours.contains(c.id) && c.importance == Importance.none) c.id,

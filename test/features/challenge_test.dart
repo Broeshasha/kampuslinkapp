@@ -52,7 +52,7 @@ void main() {
     final picked = await repo.pick(chapters.single, 3, 'fr');
     expect(picked, hasLength(3));
     expect(picked.first.ids.keys, ['module_id', 'lesson_id', 'question_id']);
-    expect(picked.first.game.optionOrder, [0, 1, 2]);
+    expect([...picked.first.game.optionOrder!]..sort(), [0, 1, 2]);
     expect(await repo.pick(chapters.single, 5, 'fr'), hasLength(3)); // not enough: the screen says so
   });
 
@@ -67,8 +67,8 @@ void main() {
       ],
       'questions': [
         {'question_id': 5, 'lesson_id': 2, 'correct': 1, 'option_order': [1, 0],
-         'ar': {'prompt': 'س', 'options': ['أ', 'ب'], 'solution': 'ح'},
-         'en': {'prompt': 'Q', 'options': ['a', 'b'], 'solution': 'S'}},
+         'ar': {'prompt': 'س', 'options': ['قوة', 'طاقة'], 'solution': 'ح'},
+         'en': {'prompt': 'Q', 'options': ['force', 'energy'], 'solution': 'S'}},
       ],
     };
     var online = true;

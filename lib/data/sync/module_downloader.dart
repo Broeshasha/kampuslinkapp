@@ -49,6 +49,7 @@ class ModuleDownloadResult {
 bool isMissingFunction(Object error) =>
     error is PostgrestException &&
     (error.code == 'PGRST202' ||
+        error.code == '404' ||
         error.code == '42883' ||
         error.message.contains('Could not find the function'));
 

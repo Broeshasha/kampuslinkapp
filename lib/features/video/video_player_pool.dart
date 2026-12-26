@@ -50,12 +50,10 @@ class VideoHandle {
 /// oldest one that is not kept.
 class VideoPlayerPool {
   VideoPlayerPool({
-    required VideoCache cache,
-    required VideoFetch fetch,
+    required this._cache,
+    required this._fetch,
     VideoControllerFactory? factory,
-  }) : _cache = cache,
-       _fetch = fetch,
-       _factory = factory ?? defaultVideoController;
+  }) : _factory = factory ?? defaultVideoController;
 
   final VideoCache _cache;
   final VideoFetch _fetch;

@@ -12,7 +12,8 @@ import '../../ui/fhemt/core/core_loop.dart' show GameQuestion;
 import '../../ui/fhemt/models.dart' show asMap, asMaps;
 import '../../ui/fhemt/tokens.dart' show FSubject, subjectForModule;
 import '../db/app_database.dart';
-import '../learning/learning_providers.dart' show quizRepositoryProvider;
+import '../learning/learning_providers.dart' show optionSeedProvider, quizRepositoryProvider;
+import '../learning/option_order.dart';
 import '../learning/quiz_repository.dart';
 import '../providers.dart' show appDatabaseProvider;
 import '../../core/net/host_fallback.dart';
@@ -72,9 +73,14 @@ class PickedQuestion {
     required this.moduleId,
     required this.lessonId,
     required this.question,
+    this.seed = '',
   });
   final int moduleId, lessonId;
   final QuizQuestion question;
+
+  /// The creator's option order. Display only: the Worker gets ids, never
+  /// an order, and gives every friend ONE board of its own (shuffleFor).
+  final String seed;
 
   Map<String, int> get ids => {
     'module_id': moduleId,
@@ -82,16 +88,19 @@ class PickedQuestion {
     'question_id': question.id,
   };
 
+  List<int> get _order =>
+      optionOrder(question.id, seed, question.options.length, options: question.options);
+
   GameQuestion get game => GameQuestion(
     question: question.prompt,
-    options: question.options,
-    correct: question.correctIndex,
+    options: [for (final i in _order) question.options[i]],
+    correct: _order.indexOf(question.correctIndex),
     solution: question.explanation,
     year: question.bacYear,
     questionId: question.id,
     lessonId: lessonId,
-    // shown in the source order here: the answer op sends the index as is
-    optionOrder: [for (var i = 0; i < question.options.length; i++) i],
+    // shown -> source: the answer op sends the source's index
+    optionOrder: _order,
   );
 }
 
@@ -125,7 +134,36 @@ class Challenge {
   Map<String, dynamic>? get mine =>
       results.where((r) => r['me'] == true).firstOrNull;
 
-  List<GameQuestion> questions(String lang) => [
+  /// I played against at least one friend and nobody has a better or the
+  /// same score.
+  bool get won {
+    final me = mine?['score'];
+    final others = results.where((r) => r['me'] != true);
+    return me is num && others.isNotEmpty && others.every((r) => r['score'] is! num || (r['score'] as num) < me);
+  }
+
+  /// The board the Worker made (already shuffled, the same for every
+  /// friend). Only true/false pairs and label options go back to their
+  /// natural order on screen.
+  List<GameQuestion> questions(String lang) => [for (final q in _board(lang)) _natural(q)];
+
+  static GameQuestion _natural(GameQuestion q) {
+    final o = q.optionOrder;
+    final n = q.options.length;
+    if (o == null || o.length != n || o.toSet().length != n || !keepsNaturalOrder(q.options)) return q;
+    final back = [for (var i = 0; i < n; i++) i]..sort((a, b) => o[a].compareTo(o[b]));
+    return GameQuestion(
+      question: q.question,
+      options: [for (final i in back) q.options[i]],
+      correct: back.indexOf(q.correct),
+      solution: q.solution,
+      questionId: q.questionId,
+      lessonId: q.lessonId,
+      optionOrder: [for (final i in back) o[i]],
+    );
+  }
+
+  List<GameQuestion> _board(String lang) => [
     for (final q in questionsRaw)
       GameQuestion(
         question: '${asMap(q[lang])['prompt'] ?? asMap(q['ar'])['prompt'] ?? ''}',
@@ -177,6 +215,7 @@ class ChallengeRepository {
     required this.prefs,
     required this.send,
     required this.token,
+    this.seed = _noSeed,
     Random? random,
   }) : _rnd = random ?? Random();
 
@@ -185,6 +224,10 @@ class ChallengeRepository {
   final SharedPreferences prefs;
   final ChallengeHttp send;
   final String? Function() token;
+
+  /// Per student, for the option order ([optionSeedProvider]).
+  final String Function() seed;
+  static String _noSeed() => '';
   final Random _rnd;
 
   /// Chapters with lessons on this phone, for these modules.
@@ -201,7 +244,8 @@ class ChallengeRepository {
       } catch (_) {}
       final n = unit['number'] is int ? unit['number'] as int : 1;
       final subject = subjectForModule(l.moduleId);
-      final key = '${subject.name}:$n';
+      // by module: subjects without their own colour (GE) share one name
+      final key = '${l.moduleId.abs()}:$n';
       final c = byKey[key];
       byKey[key] = ChallengeChapter(
         subject: subject,
@@ -227,7 +271,7 @@ class ChallengeRepository {
       for (final q in await quiz.questions(lessonId, lang)) {
         if (q.figure != null || q.optionFigures.any((f) => f != null)) continue;
         if (q.options.length < 2 || q.options.length > 6 || q.prompt.trim().isEmpty) continue;
-        all.add(PickedQuestion(moduleId: lesson.moduleId, lessonId: lessonId, question: q));
+        all.add(PickedQuestion(moduleId: lesson.moduleId, lessonId: lessonId, question: q, seed: seed()));
       }
     }
     return all;
@@ -349,6 +393,7 @@ final challengeRepositoryProvider = Provider<ChallengeRepository>(
     quiz: ref.watch(quizRepositoryProvider),
     prefs: ref.watch(sharedPrefsProvider),
     send: ref.watch(challengeHttpProvider),
+    seed: () => ref.read(optionSeedProvider),
     token: () => ref.read(authRepositoryProvider).session?.accessToken,
   ),
 );

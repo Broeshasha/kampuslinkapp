@@ -20,8 +20,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// win, the «Active les rappels» card, the Telegram sheet.
 
 class _Perm implements NotifPermission {
-  _Perm({this.on = false, this.answer = false});
-  bool? on;
+  _Perm({this.answer = false});
+  bool? on = false;
   bool answer;
   var asked = 0, settings = 0;
   @override

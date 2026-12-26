@@ -10,12 +10,80 @@ import '../../render/code_block.dart';
 import '../../render/compact_figure.dart';
 import '../../render/rich_block_text.dart';
 import '../../render/table_block.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
 
 /// The content language of practice / exams = the UI language (the server
 /// sends all three; French as fallback inside pickText).
 String assessLang(BuildContext context) {
+  final own = context
+      .dependOnInheritedWidgetOfExactType<AssessContentLang>()
+      ?.lang;
+  if (own != null) return own;
   final code = Localizations.localeOf(context).languageCode;
   return supportedLanguageCodes.contains(code) ? code : fallbackLanguageCode;
+}
+
+/// Language of one item: the app's, unless the item says which languages it
+/// has (`content_langs`, Content V2) and the app's is not one of them.
+String assessItemLang(BuildContext context, Map<String, dynamic>? item) {
+  final lang = assessLang(context);
+  final has = item?['content_langs'];
+  if (has is! List || has.isEmpty || has.contains(lang)) return lang;
+  return '${has.first}';
+}
+
+TextDirection? assessItemDirection(
+  BuildContext context,
+  Map<String, dynamic>? item,
+) => item?['content_langs'] is! List
+    ? null
+    : assessItemLang(context, item) == 'ar'
+    ? TextDirection.rtl
+    : TextDirection.ltr;
+
+/// Texts below are written in [lang], which may differ from the app's
+/// language: they get its direction too. The buttons keep the app's.
+class AssessContentLang extends InheritedWidget {
+  const AssessContentLang({
+    super.key,
+    required this.lang,
+    required super.child,
+  });
+
+  /// null = the app's language, as before.
+  final String? lang;
+
+  static TextDirection? directionOf(BuildContext context) => switch (context
+      .dependOnInheritedWidgetOfExactType<AssessContentLang>()
+      ?.lang) {
+    null => null,
+    'ar' => TextDirection.rtl,
+    _ => TextDirection.ltr,
+  };
+
+  /// [child] in the direction of its language (nothing to do without one).
+  static Widget directed(BuildContext context, Widget child) {
+    final d = directionOf(context);
+    return d == null ? child : Directionality(textDirection: d, child: child);
+  }
+
+  @override
+  bool updateShouldNotify(AssessContentLang old) => old.lang != lang;
+}
+
+/// One short line where a result is shown that never leaves the phone.
+class PhoneOnlyNote extends StatelessWidget {
+  const PhoneOnlyNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: KSpace.sm),
+    child: Text(
+      FhemtStrings.of(context).savedOnPhoneOnly,
+      key: const ValueKey('phone-only'),
+      style: TextStyle(color: context.kc.textSecondary, fontSize: 12),
+    ),
+  );
 }
 
 BlockStyle assessStyle(BuildContext context, {double scale = 1.0}) {
@@ -40,21 +108,24 @@ class AssessText extends StatelessWidget {
   Widget build(BuildContext context) {
     if (text.trim().isEmpty) return const SizedBox.shrink();
     final style = assessStyle(context);
-    return RichBlockText(
-      text: text,
-      // No shrinking: a long formula was scaled down until unreadable.
-      // Any formula wider than the line scrolls sideways (1.4.1 fix: the
-      // exam correction overflowed on a 320 px phone with big text).
-      scrollMath: true,
-      style: bold
-          ? BlockStyle(
-              language: style.language,
-              scale: style.scale,
-              kc: style.kc,
-              labels: style.labels,
-              base: style.base.copyWith(fontWeight: FontWeight.w700),
-            )
-          : style,
+    return AssessContentLang.directed(
+      context,
+      RichBlockText(
+        text: text,
+        // No shrinking: a long formula was scaled down until unreadable.
+        // Any formula wider than the line scrolls sideways (1.4.1 fix: the
+        // exam correction overflowed on a 320 px phone with big text).
+        scrollMath: true,
+        style: bold
+            ? BlockStyle(
+                language: style.language,
+                scale: style.scale,
+                kc: style.kc,
+                labels: style.labels,
+                base: style.base.copyWith(fontWeight: FontWeight.w700),
+              )
+            : style,
+      ),
     );
   }
 }
@@ -73,34 +144,37 @@ class AssessMedia extends StatelessWidget {
     final fig = figure;
     final tab = table;
     final c = code;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (fig != null)
-          Padding(
-            padding: const EdgeInsets.only(top: KSpace.sm),
-            child: CompactFigure(
-              figure: fig,
-              language: style.language,
-              height: 200,
+    return AssessContentLang.directed(
+      context,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (fig != null)
+            Padding(
+              padding: const EdgeInsets.only(top: KSpace.sm),
+              child: CompactFigure(
+                figure: fig,
+                language: style.language,
+                height: 200,
+              ),
             ),
-          ),
-        if (tab != null)
-          Padding(
-            padding: const EdgeInsets.only(top: KSpace.sm),
-            child: TableBlock(block: tab, style: style),
-          ),
-        if (c != null)
-          Padding(
-            padding: const EdgeInsets.only(top: KSpace.sm),
-            child: CodeBlock(
-              code: c.code,
-              output: c.output,
-              language: 'python',
-              style: style,
+          if (tab != null)
+            Padding(
+              padding: const EdgeInsets.only(top: KSpace.sm),
+              child: TableBlock(block: tab, style: style),
             ),
-          ),
-      ],
+          if (c != null)
+            Padding(
+              padding: const EdgeInsets.only(top: KSpace.sm),
+              child: CodeBlock(
+                code: c.code,
+                output: c.output,
+                language: 'python',
+                style: style,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

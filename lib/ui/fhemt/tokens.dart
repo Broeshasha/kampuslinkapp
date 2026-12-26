@@ -286,13 +286,14 @@ FSubject subjectForModule(int moduleId) => switch (moduleId) {
   3001 || 3011 => FSubject.svt,
   3002 || 3012 => FSubject.physics,
   3003 || 3013 => FSubject.chemistry,
-  3004 || 3014 => FSubject.maths,
-  3005 => FSubject.historyGeo,
-  3006 => FSubject.philosophy,
-  3007 => FSubject.english,
+  3004 || 3014 || 3015 || 3023 || 3027 => FSubject.maths, // SE, M, TM, GE, LP
+  // 3029-3031: the extra chapters of LP, subjects of their own
+  3005 || 3029 => FSubject.historyGeo,
+  3006 || 3020 || 3026 => FSubject.philosophy, // SE, TM + GE, LP
+  3007 || 3030 => FSubject.english,
   // language subjects (SQL 109): their own colour + icon, not «general»
-  3008 => FSubject.arabic,
-  3009 => FSubject.french,
+  3008 || 3025 => FSubject.arabic,
+  3009 || 3031 => FSubject.french,
   _ => FSubject.general,
 };
 

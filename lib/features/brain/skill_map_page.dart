@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../brain/placement.dart' show recheckAllowed;
 import '../../brain/skill_levels.dart';
-import '../../core/theme/palette.dart' show FPalette;
 import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_config.dart' show brainEnabledProvider;
 import '../../data/brain/brain_plan_data.dart';
@@ -12,6 +11,7 @@ import '../../data/content/content_v2_study.dart' show contentV2StudyModuleProvi
 import '../../ui/fhemt/tokens.dart';
 import 'brain_strings.dart';
 import 'placement_page.dart';
+import 'start_here.dart';
 
 /// The 4 calm colours of the skill map (no red, ever): grey, soft blue,
 /// teal, green. Same in light and dark (they sit on the surface).
@@ -40,13 +40,18 @@ class SkillGroup {
 /// Pure (tested): chapters as groups, skills as dots in 4 calm colours, a
 /// small arrow on "ready to learn". No numbers, no red, no comparison.
 class SkillMapView extends StatelessWidget {
-  const SkillMapView({super.key, required this.groups, this.onLevelCheck});
+  const SkillMapView({super.key, required this.groups, this.onLevelCheck, this.moduleId});
 
   final List<SkillGroup> groups;
   final VoidCallback? onLevelCheck;
 
+  /// The subject (its first lesson is offered while the map is empty).
+  final int? moduleId;
+
   @override
   Widget build(BuildContext context) {
+    // nothing to draw yet: things to do, never only a sentence
+    if (groups.isEmpty) return StartHereView(moduleId: moduleId);
     final fc = context.fc;
     final b = BrainStrings.of(context);
     Widget legend(SkillLevel l, String t) => Row(
@@ -79,10 +84,6 @@ class SkillMapView extends StatelessWidget {
             ),
           ],
         ),
-        if (groups.isEmpty) ...[
-          const SizedBox(height: KSpace.xl),
-          Text(b.mapEmpty, style: FType.body.copyWith(color: fc.textSoft)),
-        ],
         for (final g in groups) ...[
           const SizedBox(height: KSpace.lg),
           if (g.title.isNotEmpty) Text(g.title, style: FType.headline.copyWith(color: fc.text)),
@@ -175,8 +176,7 @@ class SkillMapPage extends ConsumerWidget {
             Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => PlacementPage(recheck: again)));
           },
         ),
-        AsyncData() => SkillMapView(groups: const []),
-        AsyncError() => SkillMapView(groups: const []),
+        AsyncData() || AsyncError() => StartHereView(moduleId: moduleId),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );

@@ -5,12 +5,15 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ui/fhemt/models.dart' show asMap, asMaps;
+import '../assess/v2_assess.dart';
 import '../brain/brain_config.dart' show brainEnabledProvider;
 import '../brain/brain_plan_data.dart' show brainSkillsKey;
 import '../bundle/bundle_importer.dart';
 import '../db/app_database.dart';
 import '../providers.dart';
 import 'content_v2.dart';
+import 'content_v2_cdn.dart';
+import '../../core/logging/logger.dart';
 import '../../core/connectivity/net_health.dart';
 
 /// Content V2 inside the Study tab (testers; docs/claude/V2_IN_STUDY.md).
@@ -70,11 +73,77 @@ List<Map<String, dynamic>>? usableLessons(Object? payload) {
 }
 
 class ContentV2Study {
-  ContentV2Study(this._db, this._importer, this._call);
+  ContentV2Study(this._db, this._importer, this._call, {ContentV2Cdn? cdn}) : _cdn = cdn;
 
   final AppDatabase _db;
   final BundleImporter _importer;
   final ContentV2Call _call;
+  final ContentV2Cdn? _cdn;
+
+  /// Practice of the V2-only subjects, kept with their chapters.
+  late final V2AssessStore assess = V2AssessStore(_db);
+
+  /// The practice of one chapter. Kept when the chapter was downloaded; a
+  /// chapter stored by an older app version is fetched once, alone, when
+  /// the student opens its practice. Throws when it cannot be reached.
+  Future<List<Map<String, dynamic>>> practiceChapter(V2Module m, String ref) async {
+    final kept = await assess.practice(m.id, ref);
+    if (kept != null) return kept;
+    await assess.savePractice(m.id, _checked(m, ref, await _chapter(m, ref)));
+    return await assess.practice(m.id, ref) ?? const [];
+  }
+
+  /// The module's exam papers (list rows). Downloads the exams file the
+  /// first time and when it changed; the stored copy is fine offline.
+  /// Call it only when the student opens the papers. Throws when there is
+  /// no copy and the file cannot be reached.
+  Future<List<Map<String, dynamic>>> examPapers(V2Module m) async {
+    final kept = await assess.exams(m.id);
+    if (kept != null && kept.rev == m.rev) return kept.papers;
+    try {
+      final cdn = _cdn, path = m.cdnPath;
+      String? file;
+      if (cdn != null && path != null) {
+        try {
+          file = await cdn.fileOf(m.id, m.rev, path, v2ExamsChapter);
+        } catch (_) {
+          // _chapter below decides (stored copy, or the server for testers)
+        }
+      }
+      if (kept != null && file != null && kept.file == file) {
+        await assess.sameExams(m.id, kept, m.rev);
+        return kept.papers;
+      }
+      final p = _checked(m, v2ExamsChapter, await _chapter(m, v2ExamsChapter));
+      return await assess.saveExams(m.id, m.rev, file, p);
+    } catch (e) {
+      appLog.info('v2 exams ${m.id}: $e');
+      if (kept != null) return kept.papers;
+      rethrow;
+    }
+  }
+
+  static Map<String, dynamic> _checked(V2Module m, String ref, Object? answer) {
+    final p = asMap(answer);
+    if (p['enabled'] != true || p['error'] != null || p['module_id'] != m.id || p['chapter'] != ref) {
+      throw FormatException('content v2: no ${m.id}/$ref');
+    }
+    return p;
+  }
+
+  /// One chapter: the CDN when the module is published there, else the
+  /// server. A CDN failure falls back to the server for testers only.
+  Future<Object?> _chapter(V2Module m, String ref) async {
+    final cdn = _cdn, path = m.cdnPath;
+    if (cdn == null || path == null) return _call(m.id, ref);
+    try {
+      return await cdn.chapter(m.id, m.rev, path, ref);
+    } catch (e) {
+      appLog.info('content v2 cdn ${m.id}/$ref: $e');
+      if (!m.tester) rethrow;
+      return _call(m.id, ref);
+    }
+  }
 
   Future<String?> _get(String key) async => (await (_db.select(
     _db.keyValues,
@@ -111,16 +180,18 @@ class ContentV2Study {
     for (final old in before) {
       if (!keep.contains(old.id)) await forget(old.id);
     }
-    // only what the list needs (not cdn paths, counts)
+    // only what the list needs (not the counts)
     await _put(
       _listKey,
       jsonEncode({
         'enabled': m['enabled'] == true,
+        if (m['tester'] == true) 'tester': true,
         'modules': {
           for (final x in fresh)
             '${x.id}': {
               'rev': x.rev,
               'exams': x.hasExams,
+              'cdn_path': ?x.cdnPath,
               'chapters': [
                 for (final c in x.chapters)
                   {
@@ -156,13 +227,21 @@ class ContentV2Study {
       }
       List<Map<String, dynamic>>? lessons;
       try {
-        final answer = await _call(m.id, c.ref);
+        final answer = await _chapter(m, c.ref);
         lessons = usableLessons(answer);
         // Brain V1 stage 2: the chapter's skills (prerequisites, short
         // titles) for the picker and the skill map; a small JSON
         final skills = asMap(answer)['skills'];
         if (lessons != null && skills is List) {
           await _put(brainSkillsKey(m.id, c.ref), jsonEncode(skills));
+        }
+        if (lessons != null && usesV2Assess(m.id)) {
+          try {
+            await assess.savePractice(m.id, {...asMap(answer), 'chapter': c.ref});
+          } catch (e) {
+            // the lessons still show; the practice is asked again when opened
+            appLog.warn('v2 practice ${m.id}/${c.ref}: $e');
+          }
         }
       } catch (_) {
         lessons = null;
@@ -206,6 +285,7 @@ class ContentV2Study {
         .map((r) => r.read(_db.lessons.id)!)
         .get();
     await _importer.deleteLessons(ids);
+    await assess.forget(moduleId);
     await (_db.delete(_db.keyValues)..where(
           (t) =>
               t.name.like('cv2:ch:$moduleId:%') |
@@ -243,6 +323,7 @@ final contentV2StudyProvider = Provider<ContentV2Study?>((ref) {
     ref.watch(appDatabaseProvider),
     ref.watch(bundleImporterProvider),
     call,
+    cdn: ref.watch(contentV2CdnProvider),
   );
 });
 

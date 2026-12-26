@@ -440,5 +440,18 @@
   "examTotalLeft": "المجموع {time}",
   "examSummaryTitle": "انتهى الموضوع",
   "examSummaryLine": "{done} مُجاب · {skipped} متخطّى · {late} انتهى وقته",
-  "examCorrectNow": "صحّح إجاباتي"
+  "examCorrectNow": "صحّح إجاباتي",
+  "clipLabel": "مقطع قصير بلا صوت",
+  "clipPlay": "تشغيل",
+  "clipPause": "إيقاف مؤقت",
+  "clipReplay": "إعادة",
+  "techOptionTitle": "اختر خيارك في التكنولوجيا",
+  "techOptionBody": "سنعرض لك دروس خيارك فقط. يمكنك تغييره لاحقًا من ملفك.",
+  "techOptionLabel": "خيار التكنولوجيا",
+  "techOptionFailed": "لم يُحفظ الاختيار. تحقّق من الإنترنت وحاول مرة أخرى.",
+  "techCivil": "الهندسة المدنية",
+  "techElectrical": "الهندسة الكهربائية",
+  "techMechanical": "الهندسة الميكانيكية",
+  "techProcess": "هندسة الطرائق",
+  "rateOnPlay": "قيّم Fhemt على Google Play"
 }

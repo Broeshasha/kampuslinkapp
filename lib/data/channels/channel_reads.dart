@@ -87,9 +87,9 @@ bool isUnreadPost(
 ///
 /// - [markRead] moves a channel's mark forward (never back), saves it and
 ///   puts it in a small outbox (one entry per channel: the newest wins).
-/// - The outbox is sent in batches of at most 50 marks, a few seconds after
-///   the last mark (debounced), and right away when the channel closes, the
-///   app goes to the background, the network comes back or the student
+/// - The outbox is sent in batches of at most 50 marks, a minute after the
+///   last mark (debounced: reading several channels = one call), and right
+///   away when the app goes to the background, the network comes back or the student
 ///   signs in. Failures wait (outboxBackoff: 5 s, 30 s, 2 min, 10 min, 15).
 /// - [pull] reads the server's marks (start, sign-in) and merges them:
 ///   the later mark wins, both ways (a mark the phone has ahead of the
@@ -102,7 +102,7 @@ class ChannelReadStore implements ChannelUnreadSource {
     ChannelReadsApi? Function()? api,
     DateTime Function()? now,
     this.onChange,
-    this.debounce = const Duration(seconds: 3),
+    this.debounce = const Duration(minutes: 1),
   }) : _api = api ?? (() => null),
        _now = now ?? DateTime.now {
     _migrate();
@@ -242,7 +242,7 @@ class ChannelReadStore implements ChannelUnreadSource {
   // ------------------------------------------------------------- sync
 
   /// Sends the outbox (one pass at a time). [force]: skip the back-off
-  /// wait (channel closed, app paused, network back, sign-in).
+  /// wait (app paused, network back, sign-in).
   Future<void> flush({bool force = false}) {
     if (force) {
       _notBefore = null;

@@ -15,6 +15,7 @@ import { isPaused, overBudget, expectedDaily, spike, failingKinds, alertText, pa
 import { makeRpc, sbSelect } from './sb.js';
 import { alertOnce } from './autopilot.js';
 import { addDays } from './planner.js';
+import { SOCIAL_KINDS } from './social.js';
 
 export const MAX_SENDS_PER_RUN = 40;
 export const RETRY_DELAY_MS = 2000;
@@ -71,7 +72,7 @@ export class PushOutbox {
   async pause(kind, type, detail) {
     const p = await this.localPaused();
     if (!p.includes(pausedKey(kind))) { p.push(pausedKey(kind)); await this.s.put('m:paused', p); }
-    try { await this.rpc(this.env, 'notif_hold_kind', { p_kind: kind, p_why: `auto ${type}` }); } catch (e) { console.error('outbox pause', String(e).slice(0, 120)); }
+    try { await this.rpc(this.env, SOCIAL_KINDS.includes(kind) ? 'social_hold_kind' : 'notif_hold_kind', { p_kind: kind, p_why: `auto ${type}` }); } catch (e) { console.error('outbox pause', String(e).slice(0, 120)); }
     try { await alertOnce(this.env, this.rpc, `notif_${type}:${kind}`, alertText(type, { kind, ...detail })); } catch { /* never fails a send run */ }
   }
 

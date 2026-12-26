@@ -35,10 +35,12 @@ const defaultReminderTime = '18:30';
 /// [happy] = Daily 5 with 4/5 or more, a streak milestone, a Night Battle
 /// top 3. Never at app start, never over another sheet, never twice in a
 /// session. The rules and counters: [Prompts]. Never throws.
-Future<void> maybePromptAfterWin(BuildContext context, WidgetRef ref, {required bool happy}) async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+///
+/// true = a sheet was shown.
+Future<bool> maybePromptAfterWin(BuildContext context, WidgetRef ref, {required bool happy}) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
   try {
-    if (PromptSession.usedAt(DateTime.now()) || !ref.read(isSignedInProvider)) return;
+    if (PromptSession.usedAt(DateTime.now()) || !ref.read(isSignedInProvider)) return false;
     final prompts = ref.read(promptsProvider);
     final permission = ref.read(notifPermissionProvider);
     final v2 = ref.read(notifV2Provider);
@@ -46,24 +48,26 @@ Future<void> maybePromptAfterWin(BuildContext context, WidgetRef ref, {required 
     bool free() => context.mounted && (ModalRoute.of(context)?.isCurrent ?? true);
     final allowed = await permission.allowed();
     if (allowed == true) await prompts.setBlocked(false);
-    if (!free()) return;
+    if (!free()) return false;
     if (v2 && allowed == false && !prompts.blocked && (happy || prompts.shown(PromptKind.notifSheet) == 0)) {
       final c = await prompts.claim(PromptKind.notifSheet);
-      if (!free()) return;
+      if (!free()) return false;
       if (c.show && context.mounted) {
         PromptSession.use(DateTime.now());
         await _notifSheet(context, ref, prompts, permission);
-        return;
+        return true;
       }
     }
-    if (!happy) return;
+    if (!happy) return false;
     final c = await prompts.claim(PromptKind.telegram);
-    if (!c.show || c.url == null || !free() || !context.mounted) return;
+    if (!c.show || c.url == null || !free() || !context.mounted) return false;
     PromptSession.use(DateTime.now());
     await _telegramSheet(context, prompts, c.url!);
+    return true;
   } catch (e, st) {
     appLog.error(e, st, reason: 'happy moment');
   }
+  return false;
 }
 
 Future<void> _notifSheet(

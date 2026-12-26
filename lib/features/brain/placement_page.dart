@@ -7,9 +7,11 @@ import '../../brain/placement.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_plan_data.dart';
 import '../../data/brain/brain_plan_service.dart';
+import '../../data/learning/learning_providers.dart' show optionSeedProvider;
 import '../../ui/fhemt/tokens.dart';
 import '../home/quick_question_card.dart';
 import 'brain_strings.dart';
+import 'start_here.dart';
 import '../../core/errors/failure_mapper.dart';
 import '../../core/logging/logger.dart';
 import '../../ui/states.dart';
@@ -207,7 +209,7 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
     final Widget body = switch (_stage) {
       _Stage.loading => LoadingView(onRetry: _retryLoad),
       _Stage.failed => ErrorView(failure: mapError(_error ?? 'load'), onRetry: _retryLoad),
-      _Stage.none => Center(child: Text(b.mapEmpty, style: FType.body.copyWith(color: fc.textSoft))),
+      _Stage.none => const StartHereView(),
       _Stage.intro => ListView(
         padding: const EdgeInsets.all(KSpace.xl),
         children: [
@@ -293,6 +295,9 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
             language: b.lang,
             moduleName: '',
             accent: accent,
+            // the bank's ids are text: they go into the seed
+            questionId: 0,
+            shuffleSeed: '${ref.read(optionSeedProvider)}:${q.id}',
             onAnswered: (ok) {
               pl.record(q, ok);
               setState(() => _correct = ok);

@@ -10,6 +10,16 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
     <!-- P1-ANALYTICS: no advertising ID (students, minors on the bac track). -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <!-- Study Notes / Study Desk (behind switches): photos only, so never the microphone (the camera plugin adds it).
+         A phone without a camera still installs the app. The gallery is Android's own photo picker: no storage
+         permission. The photo check runs on the server. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" tools:replace="android:required" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <application
         android:label="@string/app_name"
@@ -42,6 +52,8 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="kampus-link.com" android:pathPrefix="/c/"/>
+                <!-- Study Buddy invitations https://kampus-link.com/b/<code> -->
+                <data android:scheme="https" android:host="kampus-link.com" android:pathPrefix="/b/"/>
             </intent-filter>
         </activity>
         <!-- Incomplete shared copy of the app (no libflutter.so): "install Fhemt from Google Play" instead of a crash. -->

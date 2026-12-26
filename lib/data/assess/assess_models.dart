@@ -88,6 +88,7 @@ class PracticePart {
     this.steps = const [],
     this.answer = '',
     this.figure,
+    this.promptFigure,
     this.code,
   });
 
@@ -102,6 +103,7 @@ class PracticePart {
         ),
         answer: pickText(_first(m, ['final_answer', 'answer']), lang),
         figure: figureMap(m['figure']),
+        promptFigure: figureMap(m['prompt_figure']),
         code: _code(m, lang),
       );
 
@@ -111,6 +113,9 @@ class PracticePart {
   final List<String> steps;
   final String answer;
   final Map<String, dynamic>? figure;
+
+  /// A document of the question itself (Content V2 only).
+  final Map<String, dynamic>? promptFigure;
   final CodeSolution? code;
 }
 
@@ -126,6 +131,7 @@ class PracticeItem {
     this.figure,
     this.table,
     this.parts = const [],
+    this.bacStyle = false,
   });
 
   factory PracticeItem.fromMap(Map<String, dynamic> m, String lang) {
@@ -144,6 +150,7 @@ class PracticeItem {
         for (final p in _list(m['parts']))
           if (p is Map) PracticePart.fromMap(p.cast<String, dynamic>(), lang),
       ],
+      bacStyle: m['bac_style'] == true,
     );
   }
 
@@ -157,6 +164,9 @@ class PracticeItem {
   final Map<String, dynamic>? figure;
   final Map<String, dynamic>? table;
   final List<PracticePart> parts;
+
+  /// Written or reworded by us, although the title names a bac year.
+  final bool bacStyle;
 }
 
 /// One marking line: points may be null (text only).
@@ -187,6 +197,15 @@ List<MarkingLine> _marking(Object? v, String lang) {
   return out;
 }
 
+/// The number a real paper prints before a question ("1أ" is "1a" outside
+/// Arabic).
+String _partLabel(Object? v, String lang) {
+  final s = _s(v);
+  if (lang == 'ar') return s;
+  const letters = {'أ': 'a', 'ب': 'b', 'جـ': 'c', 'ج': 'c', 'د': 'd', 'هـ': 'e', 'ه': 'e', 'و': 'f'};
+  return letters.entries.fold(s, (t, e) => t.replaceAll(e.key, e.value));
+}
+
 class ExamPart {
   const ExamPart({
     required this.id,
@@ -196,6 +215,9 @@ class ExamPart {
     this.answer = '',
     this.marking = const [],
     this.figure,
+    this.promptFigure,
+    this.label = '',
+    this.numbered = false,
     this.code,
   });
 
@@ -210,8 +232,21 @@ class ExamPart {
     answer: pickText(_first(m, ['final_answer', 'answer']), lang),
     marking: _marking(m['marking'], lang),
     figure: figureMap(m['figure']),
+    promptFigure: figureMap(m['prompt_figure']),
+    label: _partLabel(m['label'], lang),
+    numbered:
+        m['label'] != null &&
+        (_s(m['prompt'] is Map ? (m['prompt'] as Map)['ar'] : null)
+            .trimLeft()
+            .startsWith(_s(m['label']))),
     code: _code(m, lang),
   );
+
+  /// Name of the part in lists: the printed number, else its id.
+  String get name => label.isEmpty ? id : label;
+
+  /// Shown before the question; empty when its text starts with the number.
+  String get tag => numbered ? '' : '$name)';
 
   final String id;
   final double points;
@@ -222,6 +257,11 @@ class ExamPart {
 
   /// Solution diagram: correction mode only.
   final Map<String, dynamic>? figure;
+
+  /// A document of the question itself (Content V2 only).
+  final Map<String, dynamic>? promptFigure;
+  final String label;
+  final bool numbered;
   final CodeSolution? code;
 }
 
@@ -233,6 +273,7 @@ class ExamExercise {
     this.statement = '',
     this.figure,
     this.table,
+    this.moreFigures = const [],
     this.parts = const [],
   });
 
@@ -244,6 +285,9 @@ class ExamExercise {
         statement: pickText(m['statement'], lang),
         figure: figureMap(m['figure']),
         table: tableOf(m['table']),
+        moreFigures: [
+          for (final f in _list(m['figures_extra'])) ?figureMap(f),
+        ],
         parts: [
           // Always "parts"; old copies under questions/sections are ignored.
           for (final p in _list(m['parts']))
@@ -257,6 +301,9 @@ class ExamExercise {
   final String statement;
   final Map<String, dynamic>? figure;
   final Map<String, dynamic>? table;
+
+  /// Other documents of the exercise (Content V2 only).
+  final List<Map<String, dynamic>> moreFigures;
   final List<ExamPart> parts;
 }
 

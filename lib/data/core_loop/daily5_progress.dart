@@ -94,10 +94,11 @@ final daily5ProgressProvider =
       Daily5ProgressController.new,
     );
 
-/// The student's bac stream for CDN paths ('se', 'm'); null = not bac.
+/// The student's bac stream for CDN paths ('se', 'm'...); null = not bac.
 final bacStreamProvider = Provider<String?>((ref) {
   final me = ref.watch(catalogValueProvider)?.me;
   final s = '${me?['bac_stream'] ?? ''}'.toLowerCase();
-  // TM (MTM): Daily 5 with its subjects mixed equally (SQL 111)
-  return const ['se', 'm', 'mtm'].contains(s) ? s : null;
+  // any stream the server has (it is part of a file path: letters and digits
+  // only). One without files yet simply has no Daily 5.
+  return RegExp(r'^[a-z0-9_-]{1,16}$').hasMatch(s) ? s : null;
 });

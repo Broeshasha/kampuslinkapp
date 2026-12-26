@@ -7,14 +7,13 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors/background.dart';
 
 import '../../brain/plan_core.dart' show questionP;
-import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_plan_data.dart' show itemNumber;
 import '../../data/brain/brain_plan_service.dart' show brainPlanServiceProvider;
 import '../../data/brain/brain_providers.dart' show brainProvider;
 import '../../data/brain/brain_service.dart' show BrainAnswer, BrainSource;
 import '../../data/content/content_source.dart' show cdnBaseUrl;
-import '../../data/learning/learning_providers.dart' show quizRepositoryProvider;
+import '../../data/learning/learning_providers.dart' show optionSeedProvider, quizRepositoryProvider;
 import '../../data/learning/quiz_repository.dart' show QuizQuestion;
 import '../../data/lessons/lesson_content.dart' show lessonHeadline;
 import '../../data/providers.dart' show appDatabaseProvider, outboxRepositoryProvider;
@@ -294,6 +293,8 @@ class _VideoPracticePageState extends ConsumerState<VideoPracticePage> {
   }
 
   Future<void> _load() async {
+    await null; // the language is read after initState
+    if (!mounted) return;
     List<int> ids;
     try {
       ids = widget.idsOverride ??
@@ -419,6 +420,8 @@ class _VideoPracticePageState extends ConsumerState<VideoPracticePage> {
               accent: accent,
               figure: q.figure,
               optionFigures: q.optionFigures,
+              questionId: q.id,
+              shuffleSeed: ref.read(optionSeedProvider),
               onChosen: (i) => _chosen = i,
               onAnswered: _answer,
             ),

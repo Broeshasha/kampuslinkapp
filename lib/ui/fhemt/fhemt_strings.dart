@@ -589,6 +589,12 @@ class FhemtStrings {
     "Le défi du jour a besoin d'internet une fois, puis il marche hors ligne.",
     "Today's challenge needs the internet once, then it works offline.",
   );
+  // TODO(native-check): "No questions for your stream today."
+  String get daily5NoneToday => _t(
+    'لا توجد أسئلة لشعبتك اليوم.',
+    "Pas de questions pour ta filière aujourd'hui.",
+    'No questions for your stream today.',
+  );
   String daily5Progress(int n) => _t('أنجزت $n/5', '$n/5 faites', '$n/5 done');
   // "Done for today ✅ New questions tomorrow"
   String get daily5Done => _t(
@@ -602,14 +608,14 @@ class FhemtStrings {
   // أنا أحضّر... = "I am preparing..." (onboarding, from the plan)
   String get iPrepare =>
       _t('أنا أحضّر...', 'Je prépare...', "I'm preparing...");
-  // "Bac · Experimental sciences" / "Bac · Mathematics"
-  String get streamSE => _t(
-    'بكالوريا · علوم تجريبية',
-    'Bac · Sciences expérimentales',
-    'Bac · Experimental sciences',
+  // TODO(native-check): "Change my stream" (Me > my studies)
+  String get changeStream => _t('غيّر شعبتك', 'Changer de filière', 'Change my stream');
+  // TODO(native-check): "Your subjects and lessons change. Your progress is kept."
+  String get changeStreamLine => _t(
+    'ستتغيّر موادك ودروسك. يبقى تقدّمك محفوظًا.',
+    'Tes matières et tes leçons changent. Ta progression est gardée.',
+    'Your subjects and lessons change. Your progress is kept.',
   );
-  String get streamM =>
-      _t('بكالوريا · رياضيات', 'Bac · Mathématiques', 'Bac · Mathematics');
   // University = FROZEN (founder, Dec 2026): the calm note a 1.4.0
   // university student sees (Study tab, Me > Settings > My studies).
   // أصبح فهمت يركّز على البكالوريا = "Fhemt now focuses on the bac".
@@ -617,18 +623,6 @@ class FhemtStrings {
     'أصبح فهمت يركّز على البكالوريا. يبقى محتواك الجامعي متاحًا هنا.',
     'Fhemt se concentre désormais sur le bac. Ton contenu universitaire reste disponible ici.',
     'Fhemt is now focused on the bac. Your university content stays available here.',
-  );
-  // "Bac · Technical mathematics" (TM, kl_bac_streams MTM)
-  String get streamTM => _t(
-    'بكالوريا · تقني رياضي',
-    'Bac · Techniques mathématiques',
-    'Bac · Technical mathematics',
-  );
-  // "Other streams · soon" (Management-Economics, Letters-Philosophy, Foreign languages)
-  String get otherStreams => _t(
-    'شعب أخرى · قريبًا',
-    'Autres filières · bientôt',
-    'Other streams · soon',
   );
   // "Not open yet" (sheet title)
   String get otherStreamsTitle =>
@@ -1245,6 +1239,24 @@ class FhemtStrings {
   String get notifDaily =>
       _t('تحدي اليوم', 'Défi du jour', "Today's challenge");
   String get notifStreak => _t('السلسلة', 'Série', 'Streak');
+  // Practice / papers of the subjects whose results stay on the phone.
+  // TODO(native-check): "Saved on this phone only."
+  String get savedOnPhoneOnly => _t(
+    'محفوظ على هذا الهاتف فقط.',
+    'Enregistré sur ce téléphone seulement.',
+    'Saved on this phone only.',
+  );
+  // TODO(native-check): "Tap to download" (small card, one line)
+  String get downloadsOnOpen =>
+      _t('اضغط للتحميل', 'À télécharger', 'Tap to download');
+  // "Bac style (Fhemt)": the wording the content itself uses
+  String get bacStyle => _t('على نمط البكالوريا (فهمت)', 'Style bac (Fhemt)', 'Bac style (Fhemt)');
+  // TODO(native-check): "Could not download this. Check your connection."
+  String get assessLoadFailed => _t(
+    'تعذّر التحميل. تحقّق من اتصالك بالإنترنت.',
+    'Téléchargement impossible. Vérifie ta connexion.',
+    'Could not download this. Check your connection.',
+  );
   String get notifLive => _t('المباشر', 'Direct', 'Live');
   String get notifChannels => _t('القنوات', 'Chaînes', 'Channels');
 }

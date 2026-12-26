@@ -13,7 +13,9 @@ import '../../core/theme/tokens.dart';
 import '../../data/assess/assess_models.dart';
 import '../../data/assess/assess_providers.dart';
 import '../../data/assess/assess_store.dart';
+import '../../data/assess/v2_assess.dart' show isLocalAssessId;
 import '../../l10n/app_localizations.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
 import '../../ui/max_width.dart';
 import '../../ui/states.dart';
 import '../cases/report_sheet.dart';
@@ -30,15 +32,26 @@ class ExamListPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final lang = assessLang(context);
-    final index = ref.watch(examIndexProvider(moduleId)).value;
+    final loaded = ref.watch(examIndexProvider(moduleId));
+    final index = loaded.value;
+    // the module page can now show how many there are
+    ref.listen(examIndexProvider(moduleId), (_, next) {
+      if (next.hasValue) ref.invalidate(examEntryProvider(moduleId));
+    });
     final headers = [
       for (final m in index ?? const <Map<String, dynamic>>[])
-        ExamHeader.fromMap(m, lang),
-    ]..sort((a, b) => a.position.compareTo(b.position));
+        (header: ExamHeader.fromMap(m, assessItemLang(context, m)), row: m),
+    ]..sort((a, b) => a.header.position.compareTo(b.header.position));
     return Scaffold(
       appBar: AppBar(title: Text(l10n.examsTitle)),
-      body: index == null
+      body: index == null && loaded.hasError && !loaded.isLoading
+          ? EmptyView(
+              icon: Icons.cloud_off_rounded,
+              title: FhemtStrings.of(context).assessLoadFailed,
+              actionLabel: l10n.retry,
+              onAction: () => ref.invalidate(examIndexProvider(moduleId)),
+            )
+          : index == null
           ? const LoadingView()
           : headers.isEmpty
           ? EmptyView(
@@ -52,7 +65,11 @@ class ExamListPage extends ConsumerWidget {
                   MaxWidth(
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: KSpace.md),
-                      child: _PaperCard(moduleId: moduleId, header: h),
+                      child: _PaperCard(
+                        moduleId: moduleId,
+                        header: h.header,
+                        row: h.row,
+                      ),
                     ),
                   ),
               ],
@@ -62,10 +79,15 @@ class ExamListPage extends ConsumerWidget {
 }
 
 class _PaperCard extends ConsumerWidget {
-  const _PaperCard({required this.moduleId, required this.header});
+  const _PaperCard({
+    required this.moduleId,
+    required this.header,
+    required this.row,
+  });
 
   final int moduleId;
   final ExamHeader header;
+  final Map<String, dynamic> row;
 
   Future<void> _start(
     BuildContext context,
@@ -85,6 +107,7 @@ class _PaperCard extends ConsumerWidget {
           children: [
             Text(
               paper.title.isEmpty ? l10n.examsTitle : paper.title,
+              textDirection: assessItemDirection(context, row),
               style: Theme.of(sheet).textTheme.titleLarge,
             ),
             const SizedBox(height: KSpace.sm),
@@ -92,7 +115,12 @@ class _PaperCard extends ConsumerWidget {
               l10n.examMeta(paper.durationMin, formatPoints(paper.totalPoints)),
             ),
             const SizedBox(height: KSpace.md),
-            AssessText(paper.instructions),
+            AssessContentLang(
+              lang: assessItemDirection(context, row) == null
+                  ? null
+                  : assessItemLang(context, row),
+              child: AssessText(paper.instructions),
+            ),
             const SizedBox(height: KSpace.md),
             AssessBox(color: sheet.kc.accent, child: Text(l10n.examOnPaper)),
             const SizedBox(height: KSpace.lg),
@@ -156,8 +184,11 @@ class _PaperCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
-    final lang = assessLang(context);
-    final raw = ref.watch(examPaperProvider(header.id)).value;
+    final lang = assessItemLang(context, row);
+    // V2-only subjects: the row has the points, the big paper stays closed
+    final raw = isLocalAssessId(header.id)
+        ? row
+        : ref.watch(examPaperProvider(header.id)).value;
     final paper = raw == null ? null : ExamPaper.fromMap(raw, lang);
     final attempts =
         ref.watch(examAttemptsProvider(header.id)).value ??
@@ -183,6 +214,7 @@ class _PaperCard extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     header.title.isEmpty ? l10n.examsTitle : header.title,
+                    textDirection: assessItemDirection(context, row),
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
@@ -204,6 +236,8 @@ class _PaperCard extends ConsumerWidget {
               ),
               style: TextStyle(color: kc.textSecondary),
             ),
+            if (best != null && isLocalAssessId(header.id))
+              const PhoneOnlyNote(),
             const SizedBox(height: KSpace.md),
             if (paper == null)
               Text(
@@ -309,7 +343,9 @@ class _ExamPageState extends ConsumerState<ExamPage> {
 
   ExamPaper? _paper() {
     final raw = ref.read(examPaperProvider(widget.paperId)).value;
-    return raw == null ? null : ExamPaper.fromMap(raw, assessLang(context));
+    return raw == null
+        ? null
+        : ExamPaper.fromMap(raw, assessItemLang(context, raw));
   }
 
   void _tick() {
@@ -421,7 +457,9 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     if (raw == null || a == null) {
       return Scaffold(appBar: AppBar(), body: const LoadingView());
     }
-    final paper = ExamPaper.fromMap(raw, assessLang(context));
+    final lang = assessItemLang(context, raw);
+    final dir = assessItemDirection(context, raw);
+    final paper = ExamPaper.fromMap(raw, lang);
     final inExam = a.status == AttemptStatus.inProgress;
     final left = examRemaining(a, paper.durationMin, _now());
     final kc = context.kc;
@@ -494,9 +532,21 @@ class _ExamPageState extends ConsumerState<ExamPage> {
                   ),
                 ),
               ),
+            if (!inExam && isLocalAssessId(widget.paperId))
+              const MaxWidth(child: PhoneOnlyNote()),
             for (var e = 0; e < paper.exercises.length; e++)
               MaxWidth(
-                child: _exercise(context, paper, paper.exercises[e], e, inExam),
+                child: AssessContentLang(
+                  lang: dir == null ? null : lang,
+                  child: _exercise(
+                    context,
+                    paper,
+                    paper.exercises[e],
+                    e,
+                    inExam,
+                    dir,
+                  ),
+                ),
               ),
           ],
         ),
@@ -510,6 +560,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     ExamExercise ex,
     int index,
     bool inExam,
+    TextDirection? dir,
   ) {
     final l10n = AppLocalizations.of(context);
     final kc = context.kc;
@@ -523,6 +574,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
               Expanded(
                 child: Text(
                   ex.title.isEmpty ? l10n.exerciseNumber(index + 1) : ex.title,
+                  textDirection: ex.title.isEmpty ? null : dir,
                   style: Theme.of(context).textTheme.titleMedium
                       ?.copyWith(fontWeight: FontWeight.w800),
                 ),
@@ -536,6 +588,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
           const SizedBox(height: KSpace.sm),
           AssessText(ex.statement),
           AssessMedia(figure: ex.figure, table: ex.table),
+          for (final f in ex.moreFigures) AssessMedia(figure: f),
           for (final p in ex.parts) _partView(context, paper, ex, p, inExam),
         ],
       ),
@@ -556,11 +609,13 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     final head = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '${p.id})',
-          style: TextStyle(color: kc.accentText, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(width: KSpace.sm),
+        if (p.tag.isNotEmpty) ...[
+          Text(
+            p.tag,
+            style: TextStyle(color: kc.accentText, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(width: KSpace.sm),
+        ],
         Expanded(child: AssessText(p.prompt)),
         Padding(
           padding: const EdgeInsetsDirectional.only(start: KSpace.sm),
@@ -574,7 +629,12 @@ class _ExamPageState extends ConsumerState<ExamPage> {
     if (inExam) {
       return Padding(
         padding: const EdgeInsets.only(top: KSpace.md),
-        child: head,
+        child: p.promptFigure == null
+            ? head
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [head, AssessMedia(figure: p.promptFigure)],
+              ),
       );
     }
     return Padding(
@@ -584,6 +644,7 @@ class _ExamPageState extends ConsumerState<ExamPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             head,
+            if (p.promptFigure != null) AssessMedia(figure: p.promptFigure),
             const SizedBox(height: KSpace.sm),
             SolutionView(
               steps: p.steps,
@@ -660,7 +721,8 @@ class _ExamPageState extends ConsumerState<ExamPage> {
                     ),
                   ],
                 ),
-                IconButton(
+                // a report names the server's paper: these have none
+                if (!isLocalAssessId(paper.id)) IconButton(
                   tooltip: l10n.reportMistake,
                   visualDensity: VisualDensity.compact,
                   icon: Icon(Icons.flag_outlined, color: kc.textSecondary),

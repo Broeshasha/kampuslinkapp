@@ -40,8 +40,18 @@ dependencies:
   webview_flutter_android: ^4.14.1
   share_plus: ^13.3.1
   play_install_referrer: ^0.6.0
+  # Google Play's own rating sheet after a win (switch review_prompt_on)
+  in_app_review: ^2.0.12
   # Videos (phase D): official player, streaming only (through the local cache proxy)
   video_player: ^2.11.1
+  # Study Notes / Study Desk (behind switches): back camera, Android's own photo
+  # picker (notes only, no storage permission), small JPEG without EXIF. The photo
+  # check runs on the server (backend/workers/kl-media/check.js), never on the phone
+  camera: ^0.12.2
+  image_picker: ^1.2.3
+  image_picker_android: ^0.8.13
+  image_picker_platform_interface: ^2.11.0
+  flutter_image_compress: ^2.5.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -50,6 +60,8 @@ dev_dependencies:
   flutter_native_splash: ^2.4.6
   drift_dev: ^2.35.1
   build_runner: ^2.16.2
+  # tests only: sample photos with and without EXIF
+  image: ^4.5.0
 flutter:
   generate: true
   uses-material-design: true

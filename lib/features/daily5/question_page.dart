@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../data/learning/learning_providers.dart' show quizRepositoryProvider;
+import '../../data/learning/learning_providers.dart' show optionSeedProvider, quizRepositoryProvider;
+import '../../data/learning/option_order.dart';
 import '../../data/learning/quiz_repository.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import 'fhemt_frame.dart';
@@ -24,6 +25,7 @@ class QuestionPage extends ConsumerStatefulWidget {
 
 class _QuestionPageState extends ConsumerState<QuestionPage> {
   Future<({int lessonId, QuizQuestion question})?>? _load;
+  late final String _seed = ref.read(optionSeedProvider);
 
   void _retry() => setState(() {
     _load = null;
@@ -64,14 +66,16 @@ class _QuestionPageState extends ConsumerState<QuestionPage> {
               return const SizedBox.shrink();
             }
             final q = found.question;
+            // shown shuffled; the answer goes out with the source's index
+            final order = optionOrder(q.id, _seed, q.options.length, options: q.options);
             return QuizGameView(
               mode: GameMode.daily5,
               autoAdvance: false,
               questions: [
                 GameQuestion(
                   question: q.prompt,
-                  options: q.options,
-                  correct: q.correctIndex,
+                  options: [for (final i in order) q.options[i]],
+                  correct: order.indexOf(q.correctIndex),
                   solution: q.explanation,
                   year: q.bacYear,
                   questionId: q.id,
@@ -81,7 +85,7 @@ class _QuestionPageState extends ConsumerState<QuestionPage> {
               onAnswer: (_, choice) {
                 // time up = no answer to send
                 if (choice >= 0) {
-                  ref.read(quizRepositoryProvider).answer(found.lessonId, q, choice);
+                  ref.read(quizRepositoryProvider).answer(found.lessonId, q, order[choice]);
                 }
               },
               onAnswers: (_, _) => _home(),

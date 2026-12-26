@@ -31,6 +31,15 @@ class Phase2Flags {
     this.gameModes = false,
     this.smartTimers = false,
     this.botPersonality = false,
+    this.socialBuddy = false,
+    this.socialNotes = false,
+    this.socialNotesPublic = false,
+    this.socialDesk = false,
+    this.socialFollow = false,
+    this.showFollowerCount = false,
+    this.lessonClips = false,
+    this.reviewPrompt = false,
+    this.v2Practice = true,
   });
 
   factory Phase2Flags.fromConfig(Map<String, dynamic>? c, String? userId) {
@@ -57,6 +66,15 @@ class Phase2Flags {
       gameModes: onUnlessOff('p2_game_modes'),
       smartTimers: onUnlessOff('p2_smart_timers'),
       botPersonality: onUnlessOff('p2_bot_personality'),
+      socialBuddy: on('social_buddy'),
+      socialNotes: on('social_notes'),
+      socialNotesPublic: on('social_notes_public'),
+      socialDesk: on('social_desk'),
+      socialFollow: on('social_follow'),
+      showFollowerCount: on('show_follower_count'),
+      lessonClips: on('lesson_clips'),
+      reviewPrompt: on('review_prompt_on'),
+      v2Practice: onUnlessOff('v2_practice_exams'),
     );
   }
 
@@ -100,6 +118,28 @@ class Phase2Flags {
   /// Games D: the bot's short lines, reactions and the «quiet bot» setting.
   /// Off = the bot is only its label and its score.
   final bool botPersonality;
+
+  /// Social (docs/claude/HANDOVER_SOCIAL.md): Study Buddy, Study Notes,
+  /// Study Desk, Following. The server checks the same switches again.
+  final bool socialBuddy, socialNotes, socialDesk, socialFollow;
+
+  /// Notes that others can see: Public, the feed, the Home shelf (SQL 210).
+  /// Off = every note is private and nothing on screen speaks about public.
+  final bool socialNotesPublic;
+
+  /// The number of followers may be shown (never who they are).
+  final bool showFollowerCount;
+
+  /// Silent micro-clips inside lessons (lib/data/clips). Off = no request
+  /// and nothing on screen.
+  final bool lessonClips;
+
+  /// Google Play's rating sheet may be called after a win (SQL 223).
+  final bool reviewPrompt;
+
+  /// Practice and exam papers of the V2-only subjects (3009, 3015-3020, LP).
+  /// ON by itself; only app_config `v2_practice_exams` = false hides them.
+  final bool v2Practice;
 }
 
 /// true, or a list that contains [userId] or its fingerprint

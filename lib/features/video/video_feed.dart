@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/connectivity/connectivity.dart' show isOnlineProvider;
 import '../../core/device/device_class.dart' show deviceLowEndProvider;
-import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/video/video_models.dart';
 import '../../data/video/video_policy.dart';

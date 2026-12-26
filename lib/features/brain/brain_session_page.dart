@@ -12,9 +12,9 @@ import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_plan_data.dart';
 import '../../data/brain/brain_plan_service.dart';
 import '../../data/brain/brain_providers.dart' show brainProvider;
-import '../../data/assess/assess_providers.dart' show examIndexProvider;
+import '../../data/assess/assess_providers.dart' show examEntryProvider;
 import '../../data/brain/brain_service.dart' show BrainSource;
-import '../../data/learning/learning_providers.dart' show quizRepositoryProvider;
+import '../../data/learning/learning_providers.dart' show optionSeedProvider, quizRepositoryProvider;
 import '../../data/learning/quiz_repository.dart' show QuizQuestion;
 import '../../data/lessons/lesson_content.dart' show pickLanguage;
 import '../../data/providers.dart' show appDatabaseProvider, outboxRepositoryProvider, progressRepositoryProvider;
@@ -24,7 +24,10 @@ import '../assess/exam_pages.dart' show ExamListPage;
 import '../home/flash_card.dart';
 import '../home/quick_question_card.dart';
 import '../video/video_pages.dart' show WatchWhyButton;
+import '../../data/prompts/play_review.dart' show playReviewProvider;
+import '../prompts/play_review_moment.dart';
 import 'brain_strings.dart';
+import 'start_here.dart';
 import '../../core/errors/failure_mapper.dart';
 import '../../core/errors/background.dart';
 import '../../core/logging/logger.dart';
@@ -470,11 +473,16 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     await _svc.saveRun(run);
     await _svc.savePicks(_allPicks);
     if (!mounted) return;
+    unawaited(ref.read(playReviewProvider).sessionDone());
     setState(() {
       _note = note;
       _calm = calm;
       _show = _Show.done;
     });
+    // the "done" screen is on: a good session may call Google's rating sheet
+    if (!calm && goodScore(_answers.where((a) => a).length, _answers.length)) {
+      unawaited(maybeAskReview(context, ref));
+    }
   }
 
   Future<void> _more() async {
@@ -498,12 +506,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
       // never an endless spinner: after 5 s words + Try again
       _Show.loading => LoadingView(onRetry: _retryLoad),
       _Show.failed => ErrorView(failure: mapError(_error ?? 'load'), onRetry: _retryLoad),
-      _Show.nothing => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(KSpace.lg),
-          child: Text(b.mapEmpty, textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.textSoft)),
-        ),
-      ),
+      _Show.nothing => StartHereView(moduleId: widget.moduleId),
       _Show.done => _DoneView(
         note: _note,
         calm: _calm,
@@ -555,7 +558,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     // button to the module's past bac papers, only when it has some
     final pastPaper = !_extraMode &&
         (_ses?.currentBlock?.pastPaper ?? false) &&
-        (ref.watch(examIndexProvider(_module)).value?.isNotEmpty ?? false);
+        (ref.watch(examEntryProvider(_module)).value?.any ?? false);
     final top = <Widget>[
       if (pastPaper)
         Padding(
@@ -598,6 +601,8 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
                 accent: accent,
                 figure: q.figure,
                 optionFigures: q.optionFigures,
+                questionId: q.id,
+                shuffleSeed: ref.read(optionSeedProvider),
                 onChosen: (i) => _chosen = i,
                 onAnswered: _answered,
               ),

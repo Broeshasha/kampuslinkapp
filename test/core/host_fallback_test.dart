@@ -77,7 +77,7 @@ void main() {
   });
 
   test('every custom domain has its workers.dev twin', () {
-    expect(hostFallbacks.keys, hasLength(4));
+    expect(hostFallbacks.keys, hasLength(5)); // live, channels, challenge, push, media
     for (final e in hostFallbacks.entries) {
       expect(e.key, endsWith('.kampus-link.com'));
       expect(e.value, endsWith('.chidafarai06.workers.dev'));

@@ -9,7 +9,7 @@ import 'package:kampuslink/core/device/device_class.dart';
 import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/catalog/catalog.dart'
-    show isBacProvider, isUniversityProvider;
+    show Catalog, catalogValueProvider, isBacProvider, isUniversityProvider;
 import 'package:kampuslink/data/learning/feed_repository.dart';
 import 'package:kampuslink/data/learning/learning_providers.dart';
 import 'package:kampuslink/data/motivation/bac_readiness.dart';
@@ -46,6 +46,7 @@ Future<void> _pump(
   double textScale = 1,
   String lang = 'en',
   bool university = false,
+  Map<String, dynamic> config = const {},
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -80,6 +81,7 @@ Future<void> _pump(
         sharedPrefsProvider.overrideWithValue(prefs),
         isSignedInProvider.overrideWithValue(true),
         isGuestProvider.overrideWithValue(guest),
+        catalogValueProvider.overrideWithValue(Catalog(config: config)),
         isBacProvider.overrideWithValue(!university),
         isUniversityProvider.overrideWithValue(university),
         founderToolsProvider.overrideWithValue(founder),
@@ -296,6 +298,40 @@ void main() {
     expect(find.textContaining(frozenNote), findsNothing);
     expect(find.text('My year & semester'), findsNothing);
     expect(find.textContaining('niversit'), findsNothing);
+  });
+
+  testWidgets('source of the Quran text: from the server, no line when missing or wrong', (tester) async {
+    const good = {
+      'ar': 'مصدر النص القرآني: مشروع تنزيل، tanzil.net',
+      'fr': 'Source du texte coranique : Tanzil Project, tanzil.net',
+      'en': 'Quran text source: Tanzil Project, tanzil.net',
+      'url': 'https://tanzil.net',
+    };
+    final line = find.byKey(const ValueKey('quran-source'));
+    for (final lang in ['ar', 'fr', 'en']) {
+      await _pump(tester, lang: lang, config: {'quran_source': good});
+      await _openSettings(tester);
+      await _see(tester, line);
+      expect(find.descendant(of: line, matching: find.text(good[lang]!)), findsOneWidget);
+      expect(tester.widget<ListTile>(find.descendant(of: line, matching: find.byType(ListTile))).onTap, isNotNull);
+    }
+    for (final wrong in <Object?>[
+      null,
+      true,
+      'Tanzil',
+      {...good, 'url': 'http://tanzil.net'},
+      {...good, 'url': 'javascript:alert(1)'},
+      {...good, 'url': null},
+      {...good, 'ar': ''},
+      {...good, 'fr': 3},
+      {'en': 'x', 'url': 'https://tanzil.net'},
+    ]) {
+      await _pump(tester, config: {'quran_source': ?wrong});
+      await _openSettings(tester);
+      await _see(tester, find.byIcon(Icons.privacy_tip_outlined));
+      expect(line, findsNothing, reason: '$wrong');
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('avatar: pick one, it stays (this phone)', (tester) async {

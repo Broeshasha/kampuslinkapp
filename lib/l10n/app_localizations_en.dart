@@ -1496,4 +1496,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get examCorrectNow => 'Correct my answers';
+
+  @override
+  String get clipLabel => 'Short clip, no sound';
+
+  @override
+  String get clipPlay => 'Play';
+
+  @override
+  String get clipPause => 'Pause';
+
+  @override
+  String get clipReplay => 'Replay';
+
+  @override
+  String get techOptionTitle => 'Choose your technology option';
+
+  @override
+  String get techOptionBody =>
+      'You will see the lessons of your option. You can change it later in your profile.';
+
+  @override
+  String get techOptionLabel => 'Technology option';
+
+  @override
+  String get techOptionFailed =>
+      'Not saved. Check your connection and try again.';
+
+  @override
+  String get techCivil => 'Civil engineering';
+
+  @override
+  String get techElectrical => 'Electrical engineering';
+
+  @override
+  String get techMechanical => 'Mechanical engineering';
+
+  @override
+  String get techProcess => 'Process engineering';
+
+  @override
+  String get rateOnPlay => 'Rate Fhemt on Google Play';
 }

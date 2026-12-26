@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/result.dart';
 import '../../core/theme/tokens.dart';
+import '../../data/learning/learning_providers.dart' show optionSeedProvider;
 import '../../data/profile/study_level.dart' show visibleModulesProvider;
 import '../../data/reels/reel_answers.dart';
 import '../../data/resume/resume_store.dart';
@@ -288,6 +289,7 @@ class _ReelsPagerState extends ConsumerState<ReelsPager> {
       key: ValueKey('${quiz ? 'quiz-' : ''}${r.id}'),
       reel: r,
       accent: accent,
+      seed: ref.read(optionSeedProvider),
       saved: quiz ? null : _answers[r.id],
       onAnswer: (choice) => _answerQuestion(r, choice),
       onNext: onNext ?? _next,

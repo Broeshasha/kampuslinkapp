@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../data/notif_v2/notif_admin.dart';
+import '../../data/profile/offers.dart' show BacStream, onboardingOffersProvider;
 import '../../ui/responsive.dart';
 
 /// /founder/notifs (NOTIF_V2_DECISIONS.md section C): compose an
@@ -454,7 +455,12 @@ class _ComposeTabState extends ConsumerState<_ComposeTab> with AutomaticKeepAliv
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final picksFrom = _audience == 'streams' ? notifAdminStreams : notifAdminLangs;
+    final picksFrom = _audience == 'streams'
+        ? switch (ref.watch(onboardingOffersProvider).value?.bacStreams) {
+            final List<BacStream> l when l.isNotEmpty => [for (final b in l) b.code.toLowerCase()],
+            _ => notifAdminStreams,
+          }
+        : notifAdminLangs;
     return _page(
       ListView(
         key: const Key('nf-compose-list'),

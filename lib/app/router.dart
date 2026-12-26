@@ -56,6 +56,18 @@ import '../features/night_battle/nb_game_page.dart';
 import '../features/night_battle/nb_lobby_page.dart';
 import '../features/night_battle/nb_replay_page.dart';
 import '../features/night_battle/nb_report_page.dart';
+import '../data/social/notes.dart' show notesOnProvider, notesPublicProvider;
+import '../ui/fhemt/tokens.dart' show FSubject;
+import '../data/social/desk.dart' show deskOnProvider;
+import '../features/social/desk_camera_page.dart';
+import '../features/social/desk_viewer_page.dart';
+import '../features/social/founder_reports_page.dart';
+import '../features/social/note_camera_page.dart' show NoteCameraPage;
+import '../features/social/note_check_page.dart';
+import '../features/social/notes_feed.dart' show ReelsNotesTab;
+import '../features/social/notes_pages.dart';
+import '../features/social/buddy_pages.dart';
+import '../features/social/post_rules_page.dart';
 import 'app_shell.dart';
 import 'shell_tabs.dart';
 import 'pending_link.dart';
@@ -90,11 +102,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       if (location == '/doctor') return null;
       // the website: a friend without the app sees the challenge landing page
-      if (kIsWeb && isChallengeLink(location)) return null;
+      if (kIsWeb && (isChallengeLink(location) || isBuddyLink(location))) return null;
       final status = ref.read(onboardingStatusProvider);
       // job 6: a challenge link that arrives before sign-in / onboarding is
       // kept and opened right after it (incoming links always open at once)
-      if (isChallengeLink(location) && status != OnboardingStatus.done) {
+      if ((isChallengeLink(location) || isBuddyLink(location)) &&
+          status != OnboardingStatus.done) {
         pendingLink.value = location;
       }
       return switch (status) {
@@ -217,6 +230,66 @@ final routerProvider = Provider<GoRouter>((ref) {
           chapter: int.tryParse(state.uri.queryParameters['chapter'] ?? ''),
         ),
       ),
+      // Study Buddy (switch social_buddy; off = Home, like before)
+      GoRoute(
+        path: '/buddies',
+        redirect: (_, _) => ref.read(phase2FlagsProvider).socialBuddy ? null : '/home',
+        builder: (_, state) => BuddyPage(pair: state.uri.queryParameters['p']),
+      ),
+      GoRoute(
+        path: '/b/:code',
+        redirect: (_, _) =>
+            kIsWeb || ref.read(phase2FlagsProvider).socialBuddy ? null : '/home',
+        builder: (_, state) {
+          final code = (state.pathParameters['code'] ?? '').toUpperCase();
+          return kIsWeb ? BuddyWebPage(code: code) : BuddyJoinPage(code: code);
+        },
+      ),
+      // Study Notes (switch social_notes; off = Home, like before)
+      for (final (path, page) in <(String, Widget Function(GoRouterState))>[
+        ('/notes/new', (_) => const PostRulesGate(child: NoteCameraPage())),
+        ('/notes/check', (_) => const NoteCheckPage()),
+        ('/notes/mine', (_) => const MyNotesPage()),
+        (
+          '/notes/folder/:subject',
+          (s) => NotesFolderPage(
+            subject: FSubject.parse(s.pathParameters['subject']),
+            user: s.uri.queryParameters['u'],
+            filter: switch (s.uri.queryParameters['f']) {
+              'public' => 'public',
+              'private' => 'private',
+              _ => 'all',
+            },
+          ),
+        ),
+        (
+          '/notes/n/:id',
+          (s) => NoteViewPage(
+            id: s.pathParameters['id'] ?? '',
+            page: (int.tryParse(s.uri.queryParameters['p'] ?? '') ?? 1).clamp(1, 10),
+          ),
+        ),
+        ('/u/:name', (s) => StudentPublicPage(nickname: s.pathParameters['name'] ?? '')),
+      ])
+        GoRoute(
+          path: path,
+          // the page of another student only while public notes are open
+          redirect: (_, s) => ref.read(path == '/u/:name' || s.uri.queryParameters.containsKey('u') ? notesPublicProvider : notesOnProvider) ? null : '/home',
+          builder: (_, state) => page(state),
+        ),
+      // Study Desk (switch social_desk; off = Home, like before)
+      GoRoute(
+        path: '/desk/new',
+        redirect: (_, _) => ref.read(deskOnProvider) ? null : '/home',
+        builder: (_, _) => const PostRulesGate(child: DeskCameraPage()),
+      ),
+      GoRoute(
+        path: '/desk',
+        redirect: (_, _) => ref.read(deskOnProvider) ? null : '/home',
+        builder: (_, s) => DeskViewerPage(nickname: s.uri.queryParameters['u']),
+      ),
+      // Eagle Eye > Reports: the server answers the founder account only
+      GoRoute(path: '/founder/god/reports', builder: (_, _) => const FounderReportsPage()),
       // in-app channels (switch p2_channels; reached from the new Home)
       GoRoute(path: '/channels', builder: (_, _) => const ChannelsPage()),
       GoRoute(
@@ -388,7 +461,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/reels-tab',
                 // Videos (phase D): the student's videos when the switch is
                 // on and their stream has a catalog; else the cards as before
-                builder: (_, _) => const ReelsTabPage(),
+                // + «Reels | Notes» above it when social_notes is on
+                builder: (_, _) => const ReelsNotesTab(),
               ),
             ],
           ),

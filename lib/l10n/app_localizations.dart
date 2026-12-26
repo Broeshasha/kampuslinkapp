@@ -2685,6 +2685,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Correct my answers'**
   String get examCorrectNow;
+
+  /// No description provided for @clipLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Short clip, no sound'**
+  String get clipLabel;
+
+  /// No description provided for @clipPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get clipPlay;
+
+  /// No description provided for @clipPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get clipPause;
+
+  /// No description provided for @clipReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay'**
+  String get clipReplay;
+
+  /// No description provided for @techOptionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your technology option'**
+  String get techOptionTitle;
+
+  /// No description provided for @techOptionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You will see the lessons of your option. You can change it later in your profile.'**
+  String get techOptionBody;
+
+  /// No description provided for @techOptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Technology option'**
+  String get techOptionLabel;
+
+  /// No description provided for @techOptionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved. Check your connection and try again.'**
+  String get techOptionFailed;
+
+  /// No description provided for @techCivil.
+  ///
+  /// In en, this message translates to:
+  /// **'Civil engineering'**
+  String get techCivil;
+
+  /// No description provided for @techElectrical.
+  ///
+  /// In en, this message translates to:
+  /// **'Electrical engineering'**
+  String get techElectrical;
+
+  /// No description provided for @techMechanical.
+  ///
+  /// In en, this message translates to:
+  /// **'Mechanical engineering'**
+  String get techMechanical;
+
+  /// No description provided for @techProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Process engineering'**
+  String get techProcess;
+
+  /// No description provided for @rateOnPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate Fhemt on Google Play'**
+  String get rateOnPlay;
 }
 
 class _AppLocalizationsDelegate

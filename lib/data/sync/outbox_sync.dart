@@ -34,7 +34,7 @@ class OutboxSync {
   Future<FlushResult> _flush() async {
     var sent = 0;
     for (var round = 0; round < 200; round++) {
-      final batch = await _outbox.due(limit: batchSize);
+      final batch = await _outbox.take(limit: batchSize);
       if (batch.isEmpty) break;
       final ids = [for (final r in batch) r.opId];
       final ops = [

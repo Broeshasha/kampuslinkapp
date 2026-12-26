@@ -8,6 +8,7 @@ import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import '../../core/logging/logger.dart';
 import '../brain/brain_plan_data.dart' show brainSubjectOf;
 import '../brain/brain_plan_service.dart';
+import '../clips/clip_providers.dart';
 import '../content/content_v2_study.dart';
 import '../core_loop/core_loop_repository.dart' show coreLoopRepositoryProvider;
 import '../core_loop/daily5_progress.dart' show bacStreamProvider;
@@ -23,7 +24,7 @@ import 'sync_controller.dart';
 class OfflinePrepStep {
   const OfflinePrepStep(this.key, this.run, {this.estimate});
 
-  /// lessons / v2 / brain / games / daily5 (also the text key).
+  /// lessons / v2 / clips / brain / games / daily5 (also the text key).
   final String key;
   final Future<void> Function(bool Function() cancelled) run;
 
@@ -96,6 +97,13 @@ final offlinePrepStepsProvider = Provider<List<OfflinePrepStep>>((ref) {
         await v2.prepare(m);
       }
     }, estimate: () async => 0),
+    // after the lessons: the clip posters (not the clips) of what is now on the phone
+    if (ref.watch(lessonClipsOnProvider))
+      OfflinePrepStep(
+        'clips',
+        (cancelled) => ref.read(lessonClipsProvider).saveOffline(stop: cancelled),
+        estimate: () => ref.read(lessonClipsProvider).offlineBytes(),
+      ),
     OfflinePrepStep('brain', (cancelled) async {
       final svc = ref.read(brainPlanServiceProvider);
       final done = <String>{};

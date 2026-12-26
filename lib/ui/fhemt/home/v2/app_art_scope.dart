@@ -19,7 +19,8 @@ class AppArtScope extends ConsumerWidget {
   /// Pure (tested): subject -> the student's module, from their modules.
   static Map<FSubject, int> modulesOf(Iterable<int> moduleIds) {
     final out = <FSubject, int>{};
-    for (final id in moduleIds) {
+    // LP has two modules of one subject: the main one has the lower id
+    for (final id in [...moduleIds]..sort()) {
       final s = subjectForModule(id);
       if (s != FSubject.general) out.putIfAbsent(s, () => id);
     }

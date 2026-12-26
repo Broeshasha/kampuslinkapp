@@ -24,6 +24,7 @@ import '../channels/channels_entry.dart';
 import '../profile/profile_button.dart';
 import '../profile/semester_sheet.dart';
 import 'module_card.dart';
+import 'tech_option_sheet.dart';
 
 /// Modules tab: reads ONLY the local database; pull down = sync.
 class ModulesPage extends ConsumerWidget {
@@ -221,6 +222,8 @@ class _ModuleList extends ConsumerWidget {
           ],
         ),
       ),
+      // TM only: asked once, then a small row until the option is chosen
+      const TechOptionStudyRow(),
       for (final m in modules)
         Padding(
           padding: const EdgeInsets.only(bottom: KSpace.md),

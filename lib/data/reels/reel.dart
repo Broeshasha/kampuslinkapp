@@ -36,8 +36,8 @@ final class FlashReel extends Reel {
 }
 
 /// A multiple-choice question from a lesson. [correct] is the index in
-/// [options] as stored in the lesson file (options are never reordered,
-/// so the saved choice is the source's own index).
+/// [options] as stored in the lesson file (options are never reordered
+/// here, only on screen, so the saved choice is the source's own index).
 final class QuestionReel extends Reel {
   const QuestionReel({
     required this.questionId,

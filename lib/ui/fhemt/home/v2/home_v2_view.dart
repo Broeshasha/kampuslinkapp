@@ -55,8 +55,15 @@ class HomeV2View extends StatelessWidget {
     this.onScroll,
     this.planCard,
     this.videoCard,
+    this.buddyCard,
+    this.deskRow,
     this.noticeCard,
+    this.onFirstCard,
   });
+
+  /// The first card was tapped (plan, else hero, else the first shelf):
+  /// once per tap, before the card's own action. Only counted.
+  final VoidCallback? onFirstCard;
 
   /// Brain V1 stage 2 (brain on only): today's plan card drawn first, in
   /// the hero's place (the server hero then stays out). null = as before.
@@ -65,6 +72,12 @@ class HomeV2View extends StatelessWidget {
   /// Videos (phase D): one recommended video under the plan / hero card
   /// (the widget itself is empty until the catalog has videos).
   final Widget? videoCard;
+
+  /// Study Buddy (switch social_buddy): the common flame, under the plan.
+  final Widget? buddyCard;
+
+  /// Study Desk (switch social_desk): the circles, above everything.
+  final Widget? deskRow;
 
   /// «Turn on reminders» (empty for almost everyone).
   final Widget? noticeCard;
@@ -145,6 +158,7 @@ class HomeV2View extends StatelessWidget {
           avatarId: avatarId,
           onAvatar: onAvatar,
         ),
+        ?deskRow,
         if ((load == FLoad.offline || load == FLoad.error) &&
             shelves.isNotEmpty)
           Padding(
@@ -169,16 +183,20 @@ class HomeV2View extends StatelessWidget {
         if (planCard != null)
           Padding(
             padding: const EdgeInsets.only(top: KSpace.sm, bottom: KSpace.lg),
-            child: planCard,
+            child: FirstCardTap(onTap: onFirstCard, child: planCard!),
           )
         else if (hero != null)
           Padding(
             padding: const EdgeInsets.only(top: KSpace.sm, bottom: KSpace.lg),
             // wide Home column: the card lays its art beside the text (HeroPlanCard.wideFrom)
-            child: HeroPlanCard(shelf: hero, actions: actions),
+            child: FirstCardTap(
+              onTap: onFirstCard,
+              child: HeroPlanCard(shelf: hero, actions: actions),
+            ),
           )
         else
           const SizedBox(height: KSpace.lg),
+        ?buddyCard,
         ?noticeCard,
         ?videoCard,
       ],
@@ -222,7 +240,9 @@ class HomeV2View extends StatelessWidget {
           itemBuilder: (context, i) => StaggeredEntrance(
             index: i,
             play: entrance,
-            child: _shelf(context, rest[i]),
+            child: i == 0 && planCard == null && hero == null
+                ? FirstCardTap(onTap: onFirstCard, child: _shelf(context, rest[i]))
+                : _shelf(context, rest[i]),
           ),
         ),
       );
@@ -538,4 +558,38 @@ List<(HomeChip, String)> homeChips(
       if (subj != FSubject.general && seen.add(subj))
         (HomeChip.subject(subj), name),
   ];
+}
+
+/// Sees a tap on [child] without taking it: a short press that did not
+/// move (a scroll or a long press is not a tap).
+class FirstCardTap extends StatefulWidget {
+  const FirstCardTap({super.key, required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  State<FirstCardTap> createState() => _FirstCardTapState();
+}
+
+class _FirstCardTapState extends State<FirstCardTap> {
+  PointerDownEvent? _down;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.onTap == null) return widget.child;
+    return Listener(
+      onPointerDown: (e) => _down = e,
+      onPointerCancel: (_) => _down = null,
+      onPointerUp: (e) {
+        final d = _down;
+        _down = null;
+        if (d == null || d.pointer != e.pointer) return;
+        if ((e.position - d.position).distance > 18) return; // kTouchSlop
+        if (e.timeStamp - d.timeStamp > const Duration(milliseconds: 500)) return;
+        widget.onTap?.call();
+      },
+      child: widget.child,
+    );
+  }
 }

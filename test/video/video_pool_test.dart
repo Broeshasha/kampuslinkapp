@@ -7,7 +7,7 @@ import 'package:video_player/video_player.dart';
 
 /// No platform player in unit tests: initialize / dispose are counted.
 class FakeController extends VideoPlayerController {
-  FakeController(Uri url) : super.networkUrl(url);
+  FakeController(super.url) : super.networkUrl();
   static var live = 0;
   static var made = 0;
   bool gone = false;
@@ -23,6 +23,7 @@ class FakeController extends VideoPlayerController {
   Future<void> dispose() async {
     if (!gone) live--;
     gone = true;
+    await super.dispose(); // never initialized = no platform call
   }
 }
 

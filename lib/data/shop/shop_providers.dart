@@ -9,7 +9,6 @@ import '../../core/connectivity/connectivity.dart';
 import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../providers.dart';
-import '../remote/kampus_api.dart';
 import 'shop_models.dart';
 
 const _shopKey = 'shop_items';

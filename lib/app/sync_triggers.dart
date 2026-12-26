@@ -122,6 +122,11 @@ class _SyncTriggersState extends ConsumerState<SyncTriggers>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       _saveFeed();
+      // answers and minutes of this session, once ("hidden" comes first and
+      // the study screens save their last minutes there)
+      if (state == AppLifecycleState.paused && mounted) {
+        unawaited(ref.read(syncControllerProvider.notifier).flushOnPause());
+      }
       // Brain V1: events + backup go out now (nothing while it is off)
       if (mounted && ref.read(isSignedInProvider)) {
         unawaited(ref.read(brainRunnerProvider).tick(background: true));

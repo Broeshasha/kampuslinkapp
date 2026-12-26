@@ -24,6 +24,7 @@ import '../../ui/fhemt/tokens.dart';
 import '../../data/unlock/unlock_stages.dart';
 import '../../ui/states.dart' show LoadingView;
 import '../daily5/fhemt_frame.dart';
+import '../prompts/play_review_moment.dart';
 import 'challenge_share.dart';
 import '../../ui/responsive.dart';
 import '../../data/notif_v2/notif_channels.dart' show notifV2Provider;
@@ -831,6 +832,7 @@ class _ChallengePlayPageState extends ConsumerState<ChallengePlayPage> {
           _playing = false;
           _justPlayed = true;
         });
+        if (after.won) unawaited(maybeAskReview(context, ref));
       }
     } catch (e) {
       // offline: the score waits on the phone and is sent next time

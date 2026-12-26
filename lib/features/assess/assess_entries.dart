@@ -7,6 +7,7 @@ import '../../core/theme/tokens.dart';
 import '../../data/assess/assess_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../render/math_text.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
 
 int _n(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 
@@ -22,9 +23,10 @@ class AssessEntries extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final practice =
         ref.watch(practiceIndexProvider(moduleId)).value ?? const [];
-    final exams = ref.watch(examIndexProvider(moduleId)).value ?? const [];
+    final exams = ref.watch(examEntryProvider(moduleId)).value;
+    final hasExams = exams?.any ?? false;
     final count = practice.fold<int>(0, (a, c) => a + _n(c['count']));
-    if (practice.isEmpty && exams.isEmpty) return const SizedBox.shrink();
+    if (practice.isEmpty && !hasExams) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: KSpace.md),
       child: Row(
@@ -35,19 +37,24 @@ class AssessEntries extends ConsumerWidget {
                 key: const ValueKey('entry-practice'),
                 icon: Icons.edit_note_rounded,
                 title: l10n.practiceTitle,
-                subtitle: l10n.practiceCount(count),
+                subtitle: practice.any((c) => c['count'] == null)
+                    ? FhemtStrings.of(context).downloadsOnOpen
+                    : l10n.practiceCount(count),
                 onTap: () => context.push('/modules/$moduleId/practice'),
               ),
             ),
-          if (practice.isNotEmpty && exams.isNotEmpty)
+          if (practice.isNotEmpty && hasExams)
             const SizedBox(width: KSpace.sm),
-          if (exams.isNotEmpty)
+          if (hasExams)
             Expanded(
               child: _Entry(
                 key: const ValueKey('entry-exams'),
                 icon: Icons.assignment_outlined,
                 title: l10n.examsTitle,
-                subtitle: l10n.examCount(exams.length),
+                subtitle: switch (exams?.count) {
+                  final n? => l10n.examCount(n),
+                  null => FhemtStrings.of(context).downloadsOnOpen,
+                },
                 onTap: () => context.push('/modules/$moduleId/exams'),
               ),
             ),

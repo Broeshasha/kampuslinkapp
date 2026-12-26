@@ -1118,9 +1118,14 @@ class _OnboardingSection extends StatelessWidget {
       ? const UsernameView(
           suggestions: ['swift_comet42', 'calm_prism07', 'bold_atom11'],
         )
-      // Bac M open (SQL 91); the real flow still shows "Soon" for a stream
-      // the server does not offer
-      : const StreamPickView();
+      // sample streams; the real flow shows the server's list
+      : const StreamPickView(
+          streams: [
+            (code: 'SE', label: 'علوم تجريبية', icon: 'science', open: true, waiting: false),
+            (code: 'M', label: 'رياضيات', icon: 'math', open: true, waiting: false),
+            (code: 'LP', label: 'آداب وفلسفة', icon: 'book', open: false, waiting: true),
+          ],
+        );
 }
 
 /// extra: '' = question; 'answered' (right, score bar moved); 'won';
