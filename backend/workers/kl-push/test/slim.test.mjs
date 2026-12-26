@@ -27,6 +27,19 @@ test('dead-man alarm: 36 hours, also when it never had a good run; silent before
   assert.equal(slimAlert(null, NOW), null);
 });
 
+test('safe to switch on: yes only with the clean judgement of a good run; never for a skill that is on', () => {
+  const k = (yes, why) => ({ units: 0, would: 0, safe: { yes, why } });
+  const s = state({ last_run: { mode: 'report', status: 'ok', summary: { skills: { slim_raw: k(true, '7 of 7 clean nights'), slim_logs: k(false, '3 of 7 clean nights'), slim_brain: k(true, 'x'), "slim_x'; drop": k(true, 'x') } } } });
+  s.skills.slim_logs = { on: false };
+  assert.deepEqual(slimLines(s, null).slice(1), [
+    "SAFE TO SWITCH ON slim_raw: yes (7 of 7 clean nights). SQL: update public.app_config set value = 'true'::jsonb where key in ('slim_autopilot', 'slim_raw');",
+    'SAFE TO SWITCH ON slim_logs: no (3 of 7 clean nights)']);
+  s.skills.slim_raw.halted = true;
+  assert.match(slimLines(s, null)[1], /slim_raw: no/);
+  s.last_run.status = 'failed';
+  assert.equal(slimLines(s, null).length, 1);
+});
+
 test('SQL not run: no line, no alert, no error', async () => {
   assert.deepEqual(await slimReport({}, () => { throw new Error('404'); }, NOW), { lines: [], alerts: [] });
 });
@@ -93,4 +106,17 @@ test('keepalive: key warning, no key, dead key', async () => {
   assert.deepEqual((await tick({ header: '2027-03-20 04:30:00 UTC' })).sent, []);
   assert.deepEqual(await keepalive({}, null, new Date('2027-03-01T03:20:00Z')), { why: 'no token' });
   assert.deepEqual(await keepalive({ GH_DISPATCH_TOKEN: 'x' }, null, new Date('2027-03-01T03:20:00Z'), async () => new Response('', { status: 401 })), { why: 'github 401' });
+});
+
+test('deployed early (SQL 246 not run, SLIM_LIVE not set): no line, no alarm, the autopilot is never started, the backup keepalive works', async () => {
+  const absent = async () => { throw new Error('404 slim_state'); };
+  for (const h of [0, 40, 24 * 90]) assert.deepEqual(await slimReport({}, absent, NOW + h * 3600_000), { lines: [], alerts: [] });
+  const N = 'Database autopilot (night)';
+  // SLIM_LIVE not set: GitHub writes the timed run as "skipped"; runs by hand have another title
+  const runs = [r('2027-02-28T03:50:00Z', 'skipped', 'completed', N), r('2027-02-27T10:00:00Z', 'success', 'completed', 'Database autopilot (report)'), r('2027-02-27T11:00:00Z', 'success', 'completed', 'Database autopilot (rehearsal)')];
+  const a = await tick({ runs }, '2027-03-01T05:20:00Z');
+  assert.deepEqual([a.log.started, a.log.failed, a.sent], [[], [], []]);
+  assert.ok(!a.calls.some((c) => c.startsWith('POST')));
+  const b = await tick({ states: { 'db_backup.yml': 'disabled_inactivity' } });
+  assert.deepEqual([b.log.enabled, b.log.started.map((x) => x.workflow), b.sent], [['db_backup.yml'], ['db_backup.yml'], []]);
 });

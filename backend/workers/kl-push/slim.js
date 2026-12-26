@@ -12,6 +12,15 @@ const WATCH_HOURS = 36;
 export const WARN_DAYS = [21, 14, 7, 3, 2, 1, 0];
 
 // ------------------------------------------------------------------ 1) + 2) report and dead-man alarm
+/** Per skill, from the last night's own judgement (tools/slim/core.py safe_line): may the founder switch it on? yes = with the one line of SQL. */
+export function safeLines(s) {
+  if (s?.last_run?.status !== 'ok') return [];
+  return Object.entries(s.last_run.summary?.skills || {}).filter(([n, k]) => /^slim_[a-z0-9_]+$/.test(n) && k?.safe && !s.skills?.[n]?.on).map(([n, k]) => {
+    const yes = k.safe.yes === true && !s.skills?.[n]?.halted;
+    return `SAFE TO SWITCH ON ${n}: ${yes ? 'yes' : 'no'} (${String(k.safe.why || '').slice(0, 160)})`
+      + (yes ? `. SQL: update public.app_config set value = 'true'::jsonb where key in ('slim_autopilot', '${n}');` : '');
+  });
+}
 export function slimLines(s, d) {
   const out = [];
   if (d?.db_mb > 0) {
@@ -30,6 +39,7 @@ export function slimLines(s, d) {
     const mode = !s.master ? 'report only' : on ? `on (${on} skills)` : 'on, but every skill is off';
     out.push(`Autopilot: ${mode}, last run ${s.last_run.status === 'ok' ? 'OK' : s.last_run.status}, ${s.last_run.mode === 'live' ? `${done} units done` : `${would} units would go`}`
       + (halted.length ? `. STOPPED until you clear it: ${halted.join(', ')}` : ''));
+    out.push(...safeLines(s));
   }
   return out;
 }
