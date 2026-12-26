@@ -1,0 +1,42 @@
+{
+ "_": "Subjects added to the answer of daily5_sources() (founder, 26 Dec 2026: the whole programme of each stream). coef = how often it is picked, never shown. No cdn_path = taken from another stream's list. variants: TM students also have ONE technology option; the app asks for mtm-<module> first, then mtm. streams = a stream daily5_sources() does not know yet (GE until SQL 229): its files are ready before it opens.",
+ "streams": {
+  "ge": [
+   {"subject": "accounting", "module_id": 3021, "coef": 3, "cdn_path": "v1/m/3021/2336-dbb7c6f3f47edd7c/manifest.json"},
+   {"subject": "economics", "module_id": 3022, "coef": 3, "cdn_path": "v1/m/3022/2006-6a9c0ac12dbb6451/manifest.json"},
+   {"subject": "math", "module_id": 3023, "coef": 3, "cdn_path": "v1/m/3023/1700-dd2592df4d381229/manifest.json"},
+   {"subject": "law", "module_id": 3024, "coef": 2, "cdn_path": "v1/m/3024/1649-ace40dbd2ad05268/manifest.json"}
+  ]
+ },
+ "add": {
+  "se": [
+   {"subject": "hg", "module_id": 3005, "coef": 2, "mix_only": true},
+   {"subject": "philo", "module_id": 3006, "coef": 2, "mix_only": true},
+   {"subject": "eng", "module_id": 3007, "coef": 2, "mix_only": true},
+   {"subject": "arabic", "module_id": 3008, "coef": 2, "mix_only": true}
+  ],
+  "m": [
+   {"subject": "arabic", "module_id": 3008, "coef": 2, "mix_only": true}
+  ],
+  "mtm": [
+   {"subject": "math", "module_id": 3015, "coef": 3, "cdn_path": "v1/daily5/pools/3015/manifest.json"},
+   {"subject": "philo", "module_id": 3020, "coef": 1, "cdn_path": "v1/daily5/pools/3020/manifest.json"},
+   {"subject": "eng", "module_id": 3007, "coef": 1}
+  ],
+  "ge": [
+   {"subject": "hg", "module_id": 3005, "coef": 1},
+   {"subject": "philo", "module_id": 3020, "coef": 1, "cdn_path": "v1/daily5/pools/3020/manifest.json"},
+   {"subject": "eng", "module_id": 3007, "coef": 1},
+   {"subject": "arabic", "module_id": 3008, "coef": 1}
+  ]
+ },
+ "variants": {
+  "mtm": [
+   {"subject": "tech", "module_id": 3016, "coef": 3, "cdn_path": "v1/daily5/pools/3016/manifest.json"},
+   {"subject": "tech", "module_id": 3017, "coef": 3, "cdn_path": "v1/daily5/pools/3017/manifest.json"},
+   {"subject": "tech", "module_id": 3018, "coef": 3, "cdn_path": "v1/daily5/pools/3018/manifest.json"},
+   {"subject": "tech", "module_id": 3019, "coef": 3, "cdn_path": "v1/daily5/pools/3019/manifest.json"}
+  ]
+ },
+ "coef": {"mtm": {"phys": 3}, "ge": {"accounting": 3, "economics": 3, "math": 3, "law": 2}}
+}

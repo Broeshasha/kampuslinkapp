@@ -116,6 +116,29 @@ def load_sources(args) -> dict:
         return json.loads(r.read().decode('utf-8'))
 
 
+def add_extra(sources: dict, extra: dict) -> dict:
+    """The answer of daily5_sources() + extra_sources.json: missing subjects, and one stream per TM technology option."""
+    streams = {s: [dict(m) for m in ms] for s, ms in {**(extra.get('streams') or {}), **(sources.get('streams') or {})}.items()}
+    known = {m['module_id']: m['cdn_path'] for ms in streams.values() for m in ms if m.get('cdn_path')}
+
+    def ready(m: dict) -> dict | None:
+        path = m.get('cdn_path') or known.get(m['module_id'])
+        return dict(m, cdn_path=path) if path else None
+
+    for s, ms in (extra.get('add') or {}).items():
+        if s in streams:
+            have = {m['module_id'] for m in streams[s]}
+            streams[s] += [x for x in map(ready, ms) if x and x['module_id'] not in have]
+    for s, coefs in (extra.get('coef') or {}).items():
+        for m in streams.get(s, []):
+            m['coef'] = coefs.get(m['subject'], m.get('coef'))
+    for s, ms in (extra.get('variants') or {}).items():
+        for m in ms:
+            if s in streams and ready(m):
+                streams[f"{s}-{m['module_id']}"] = [dict(x) for x in streams[s]] + [ready(m)]
+    return dict(sources, streams=streams)
+
+
 # ----------------------------------------------------------------- pool
 
 
@@ -175,9 +198,10 @@ def resolve(entry: dict, manifest: dict, fetch: Fetcher, allow_figure=None) -> d
         return out
     if src == 'card':
         cards = {}
-        for l in manifest['lessons']:
-            for c in fetch.json(l['path']).get('cards', []):
-                cards[c['id']] = (c, l)
+        by_id = {l['id']: l for l in manifest['lessons']}
+        for path, l in {l['path']: l for l in manifest['lessons']}.items():
+            for c in fetch.json(path).get('cards', []):
+                cards[c['id']] = (c, by_id.get(c.get('lesson_id'), l))  # V2 pools: one file for many lessons
         main = cards.get(entry.get('card_id'))
         opts = [cards.get(i) for i in entry.get('option_cards') or []]
         if not main or any(o is None for o in opts):
@@ -379,7 +403,7 @@ class Picker:
         slots = [[('recall', False)], [('recall', False)], [('short_calc', False)], [('short_calc', False)], last]
         used: dict[str, int] = {}
         taken: set[str] = set()
-        items = []
+        items: list[dict] = []
         for kinds in slots:
             item = self._pick_one(rnd, kinds, day, used, taken)
             if item is None:
@@ -390,7 +414,7 @@ class Picker:
                 items.append(item)
                 taken.add(item['id'])
                 self.last_used[item['id']] = day.isoformat()
-        return items
+        return sorted(items, key=lambda q: q['level'])  # easy first (founder, 26 Dec: a new student must not start with the hardest)
 
 
     def starter(self) -> list[dict]:
@@ -436,12 +460,21 @@ def main(argv=None) -> int:
     ap.add_argument('--start', help='first day (YYYY-MM-DD), default today in Algiers')
     ap.add_argument('--days', type=int, default=DAYS)
     ap.add_argument('--stream', action='append', help='only these streams (default: all)')
+    ap.add_argument('--extra', default=str(Path(__file__).with_name('extra_sources.json')), help="more subjects ('' = none)")
+    ap.add_argument('--refresh-from', help='write published days again from this day on (YYYY-MM-DD); must be more than a week '
+                                           'ahead, because phones keep the next 7 days')
     args = ap.parse_args(argv)
 
+    today = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).date()
+    refresh = dt.date.fromisoformat(args.refresh_from) if args.refresh_from else None
+    if refresh and refresh < today + dt.timedelta(days=8):
+        ap.error('--refresh-from must be at least 8 days ahead')
     start = dt.date.fromisoformat(args.start) if args.start else (
         dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).date()
     fetch = Fetcher(args.local_cdn)
     sources = load_sources(args)
+    if args.extra and Path(args.extra).exists():
+        sources = add_extra(sources, json.loads(Path(args.extra).read_text(encoding='utf-8')))
     out = Path(args.out)
     report = [f'# Daily 5 picker report ({start.isoformat()} + {args.days} days)', '']
     written_total = 0
@@ -453,6 +486,8 @@ def main(argv=None) -> int:
         local_idx = out / idx_path
         if local_idx.exists():  # earlier run into the same folder
             index = json.loads(local_idx.read_text(encoding='utf-8'))
+        if refresh:
+            index['days'] = {k: v for k, v in index['days'].items() if k < refresh.isoformat()}
         picker = Picker(stream, modules, fetch, index['days'])
         sizes = {s: len(v) for s, v in picker.pool.items()}
         written, kept = [], []

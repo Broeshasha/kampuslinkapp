@@ -191,6 +191,31 @@ if __name__ == '__main__':
     unittest.main()
 
 
+class ExtraSourcesTest(unittest.TestCase):
+    """founder, 26 Dec 2026: Daily 5 = every subject of the stream; TM also its technology option; GE before it opens."""
+
+    SRC = {'streams': {'se': [{'module_id': 3001, 'subject': 'svt', 'coef': 6, 'cdn_path': 'a'}],
+                       'm': [{'module_id': 3006, 'subject': 'philo', 'coef': 2, 'cdn_path': 'b'}],
+                       'mtm': [{'module_id': 3012, 'subject': 'phys', 'coef': 1, 'cdn_path': 'c'}]}}
+
+    def test_real_file(self):
+        extra = json.loads(Path(p.__file__).with_name('extra_sources.json').read_text(encoding='utf-8'))
+        s = p.add_extra(self.SRC, extra)['streams']
+        self.assertEqual([m['module_id'] for m in s['se']], [3001, 3006])  # 3006 from the M list; subjects nobody has are left out
+        self.assertIn(3015, [m['module_id'] for m in s['mtm']])
+        self.assertEqual(s['mtm'][0]['coef'], 3)
+        for m in (3016, 3017, 3018, 3019):
+            self.assertEqual([x['module_id'] for x in s[f'mtm-{m}'] if x['subject'] == 'tech'], [m])
+        self.assertNotIn('tech', [m['subject'] for m in s['mtm']])
+        self.assertIn(3021, [m['module_id'] for m in s['ge']])
+        self.assertEqual(len(self.SRC['streams']['se']), 1)  # the answer itself is not changed
+
+    def test_database_wins_for_ge(self):
+        src = {'streams': {'ge': [{'module_id': 3021, 'subject': 'accounting', 'coef': 1, 'cdn_path': 'new'}]}}
+        ge = p.add_extra(src, {'streams': {'ge': [{'module_id': 3021, 'subject': 'accounting', 'cdn_path': 'old'}]}})['streams']['ge']
+        self.assertEqual([m['cdn_path'] for m in ge], ['new'])
+
+
 class SupabaseKeyHeadersTest(unittest.TestCase):
     """Key migration (9 Dec): new sb_ keys in `apikey` only; legacy JWT keys also as Bearer."""
 
