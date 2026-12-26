@@ -1,0 +1,7 @@
+{
+  "name": "eagle-eye",
+  "private": true,
+  "type": "module",
+  "description": "Eagle Eye, the Fhemt founder dashboard (static page, no build step). Not part of the Flutter app.",
+  "scripts": { "test": "node --test \"test/*.test.js\"" }
+}
