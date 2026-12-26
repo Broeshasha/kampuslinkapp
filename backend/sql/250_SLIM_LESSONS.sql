@@ -125,6 +125,9 @@ returns text language plpgsql stable security definer set search_path = pg_catal
 -- null = this module may get slim now; else the reason, in words that are safe for a public log
 declare r public.content_v2_releases; v public.module_content_versions; v_share numeric;
 begin
+  -- these nine get their big update first (SQL 280); a slim module could not be updated. Works also when SQL 280 has never run: then they wait.
+  if p_module in (3001, 3002, 3003, 3005, 3007, 3011, 3012, 3014, 3020) and coalesce((select c.value #>> '{}' from public.app_config c where c.key = 'v2_big_update'), 'off') <> 'done' then
+    return 'waits for the big lesson update'; end if;
   select * into r from public.content_v2_releases x where x.module_id = p_module;
   select * into v from public.module_content_versions x where x.module_id = p_module;
   if r.module_id is null or r.state <> 'live' or r.cdn_path is null or r.cdn_rev is distinct from r.rev then return 'new lessons are not complete on Cloudflare'; end if;

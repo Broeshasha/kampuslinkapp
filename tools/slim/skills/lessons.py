@@ -203,7 +203,8 @@ class Lessons(core.Skill):
         return f"{unit}: {r['put_back']} texts are back (from the {source})"
 
     def prepare_copy(self, q):
-        """rehearsal: every student studied today with build 22; the other gates look at the real copy"""
+        """rehearsal: every student studied today with build 22, and the big lesson update counts as done; the other gates look at the real copy"""
+        q("insert into public.app_config (key, value) values ('v2_big_update', '\"done\"') on conflict (key) do update set value = excluded.value;")
         q("insert into public.kl_app_seen (user_id, day, build) select id, (now() at time zone 'Africa/Algiers')::date, 22 from public.profiles on conflict (user_id, day) do update set build = excluded.build;")
 
 

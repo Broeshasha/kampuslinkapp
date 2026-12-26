@@ -203,6 +203,9 @@ class Gates(Base):
         self.waits("update content_v2_settings set value = '50' where key = 'cdn_percent';", "not open for everybody")
         self.waits("update content_v2_settings set value = '23' where key = 'cdn_min_build';", "not open for everybody")
         self.waits("update kl_app_seen set build = 21 where user_id in (select id from profiles limit 2);", "under 98 %", B)
+        self.waits("update app_config set value = '\"on\"' where key = 'v2_big_update'; delete from content_v2_releases where module_id = 3015;", "waits for the big lesson update")
+        self.waits("delete from app_config where key = 'v2_big_update'; delete from content_v2_releases where module_id = 3015;", "waits for the big lesson update")   # SQL 280 never ran
+        self.waits("delete from app_config where key = 'v2_big_update';", "waits for the big lesson update", B)
         self.waits("update app_config set value = '50' where key = 'cdn_percent';", "not open for everybody", B)
         self.waits("update module_content_versions set version = version + 1;", "old lessons are not complete", B)
 
@@ -397,6 +400,7 @@ class Kill(Base):
     def rounds(self, work, check, step=1):
         """Kill before AND after every call to the database, the bucket and Cloudflare; then look and run again."""
         point = 0
+        step = int(os.environ.get("KILL_STEP", step))                                    # a slow computer: 7 = every 7th place (before and after calls in turn)
         while True:
             self.tearDown()
             self.setUp()
@@ -440,11 +444,11 @@ class Kill(Base):
 
     def test_kill_new_lessons(self):
         n = self.rounds(lambda c, arm: (arm(), core.night(c, [SKILLS[A]])), self.after_night(A, "3015/v2/r5"))
-        self.assertGreater(n, 24)
+        self.assertGreater(n, 24, 'too few places')
 
     def test_kill_old_lessons(self):
         n = self.rounds(lambda c, arm: (arm(), core.night(c, [SKILLS[B]])), self.after_night(B, "3001/v1/r41"), step=3)
-        self.assertGreater(n, 24)
+        self.assertGreater(n, 24, 'too few places')
 
     def test_kill_undo(self):
         def work(c, arm):

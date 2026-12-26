@@ -14,7 +14,7 @@ BASE = ["local_test/shim_content_v2.sql", "139_CONTENT_V2_SCHEMA.sql", "141_CONT
 MORE = """
 create table if not exists auth.users (id uuid primary key, email text, created_at timestamptz default now());
 create table public.kl_app_seen (user_id uuid not null references public.profiles(id) on delete cascade, day date not null, build integer not null, flags jsonb not null default '{}', updated_at timestamptz not null default now(), primary key (user_id, day));
-insert into public.app_config (key, value) values ('cdn_percent', '100') on conflict (key) do update set value = excluded.value;
+insert into public.app_config (key, value) values ('cdn_percent', '100'), ('v2_big_update', '"done"') on conflict (key) do update set value = excluded.value;
 """
 # 3001 = both types, 3002 = both types (bigger), 3015 = only the new type
 DATA = r"""
