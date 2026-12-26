@@ -1,0 +1,183 @@
+# Fhemt: founder runbook
+
+Written 26 December 2026. For you, alone, without Claude and without coding.
+
+**The main rule: when in doubt, do nothing.** Students keep learning even when a job stops. Lessons are on Cloudflare, and every night job can miss days without harm.
+
+All the detailed guides are in this folder: `C:\kampuslink\docs\claude`.
+
+| You want to | Read |
+|---|---|
+| know what runs, what is on, what is off | this file |
+| build and publish a new app version | `RELEASE_FOR_FOUNDER.md` |
+| understand a database message, use a backup, renew a key | `AUTOPILOT_RUNBOOK.md` |
+| handle the social videos | `SOCIAL_VIDEOS_RUNBOOK.md` |
+| stop or pause notifications | `NOTIF_RUNBOOK.md` |
+| get found on Google and Bing | `SEARCH_CONSOLE_STEPS.md` |
+| understand the automatic lesson update | `V2_AUTO_UPDATE.md` |
+
+**How to run a SQL line:** Supabase > your project > SQL Editor > New query > paste > Run. Paste one block at a time. Never run a file with ROLLBACK in its name.
+
+---
+
+## 1. Do these first (this week)
+
+1. **Read the end date of the GitHub key `GH_DISPATCH_TOKEN`.** An old note says it may end between 31 December and 3 January. GitHub > your photo > Settings > Developer settings > Fine-grained tokens. How to renew it: `AUTOPILOT_RUNBOOK.md`, section 8. If it ends, jobs start late, but nothing breaks at once.
+2. **Turn on automatic renewal of the domain kampus-link.com**, with a card that works. If the domain ends, the app loses its lessons.
+3. **Keep three things on paper or on a USB stick, in 2 places:** the backup passphrase (`BACKUP_PASSPHRASE`), the app signing key file with `key.properties`, and your account passwords. Without the passphrase every backup is lost. Without the signing key no app update is possible.
+4. Read the other key dates in `AUTOPILOT_RUNBOOK.md`, section 8, and put them in your phone calendar one week early.
+
+---
+
+## 2. What runs by itself (Algiers time)
+
+| When | What | If it fails |
+|---|---|---|
+| every 5 minutes | Cloudflare `kl-push`: reminders, alarms, starts the other jobs | no reminders, no morning report |
+| 02:40 | database backup (GitHub, private Cloudflare folder) | message "No good database backup" |
+| 03:10 and 03:50 | Brain numbers and Eagle Eye numbers | the app uses yesterday's numbers |
+| 04:00 Sunday | Daily 5 and channels, prepared about 60 days ahead | weeks of content are already ready |
+| 05:40 and 14:00 | Night Battle questions | it tries again at 14:00 |
+| 08:00 | your morning report on Telegram | 2 days of silence = something is wrong |
+| 09:00 and 15:00 | check that tomorrow's content is complete | it uses backup content and tells you |
+| 07:00 Monday | marketing pack: a pull request with article drafts. Nothing goes public without your merge | no pack that week |
+| 12:30, 18:00, 20:30 | a social video with captions on Telegram | it tries again every 15 minutes |
+| Sunday | test that the backup can be restored | a message |
+
+GitHub is sometimes hours late. That is normal.
+
+---
+
+## 3. Switches
+
+**How fast:** a phone sees a change when the app opens again, at most 5 minutes later. No new app version is needed.
+
+**To switch ON,** use the line in the table. **To switch OFF,** use the same line with `'false'::jsonb`.
+
+| Feature | Now | When to switch on | Line for ON |
+|---|---|---|---|
+| Lesson clips | **ON** | already on. Switch off if lessons become slow | `insert into public.app_config (key, value) values ('lesson_clips', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
+| Rating window (Google stars) | off | 2 or 3 days after the version is at 100 % on Play with no crash problem | `insert into public.app_config (key, value) values ('review_prompt_on', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
+| Buddy | off | when build 22 or later is on Play for everybody and you tested it with 2 phones | `insert into public.app_config (key, value) values ('social_buddy', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
+| Private notes | off | **not before the privacy page is changed.** It says today that we do not collect photos, and private notes can hold photos | `insert into public.app_config (key, value) values ('social_notes', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
+| Practice and exams of the new subjects | **ON** in build 23 | already on | key `v2_practice_exams` |
+| "New version" card | off | only when the new version is at 100 % on Play | in `RELEASE_FOR_FOUNDER.md`, part 5 |
+| Old logs delete | **ON** since 26 December | already on | key `auto_delete_logs` |
+
+**See all switches:**
+```sql
+select key, value, updated_at from public.app_config
+where key in ('lesson_clips','review_prompt_on','social_buddy','social_notes','social_notes_public','v2_practice_exams','latest_build','auto_delete_logs','slim_autopilot','v2_big_update') order by key;
+```
+A key that is not in the list was never set: the feature is off (practice and exams: on).
+
+**Never switch on:** `social_notes_public`, `social_follow`, `social_desk`, `social_file_delete`. These parts are not finished or not approved.
+
+### Open a stream or a subject
+
+| What | When | How |
+|---|---|---|
+| **GE** | when build 22 or later is on Play at 100 % | run `229_GE_OPEN.sql`, then `230_TEST_GE_OPEN.sql` |
+| **LP** | the same, and after its 6 subjects are on Cloudflare | run `272_LP_OPEN.sql`, then `273_TEST_LP_OPEN.sql` |
+| **Islamic sciences** | only after a teacher read the list of points | not possible alone today: the files must be published first (`LP_IMPORT_STEPS.md`, part 6) |
+
+The files are in `C:\kampuslink\backend\sql`. Copy a file like this in PowerShell, then paste it in the SQL Editor:
+```powershell
+Get-Content -Raw -Encoding UTF8 C:\kampuslink\backend\sql\272_LP_OPEN.sql | Set-Clipboard
+```
+A RUN file must end with `ready = true`. A TEST file ends with a **red message on purpose**: good is `ALL ... PASSED`. If a file says STOPPED, nothing was changed.
+
+Opening GE or LP sends one notification to the students who asked for it.
+
+---
+
+## 4. Stop something
+
+| Stop | How |
+|---|---|
+| all new notifications | `NOTIF_RUNBOOK.md`, R1 |
+| the database autopilot | `update public.app_config set value = 'false'::jsonb where key = 'slim_autopilot';` |
+| the automatic lesson update | `update public.app_config set value = '"off"' where key = 'v2_big_update';` |
+| the old logs delete | `update public.app_config set value = 'false'::jsonb where key = 'auto_delete_logs';` |
+| the social videos | GitHub > kampuslinkapp > Settings > Secrets and variables > Actions > Variables: `POSTING_LIVE` = `false` |
+| one video | send `/hold` and its ID to the bot |
+| any GitHub job | GitHub > Actions > the job > "..." > Disable workflow. kl-push does not switch on again a job that you stopped |
+| a bad app version | Play Console > Production > Halt rollout |
+
+Do not stop the backup.
+
+---
+
+## 5. Telegram messages
+
+| Message | What to do |
+|---|---|
+| `Database: 210 MB of 500` | nothing below 70 % |
+| `Size forecast: ...` | below 8 weeks: section 7 |
+| `Autopilot: report only ...` | nothing |
+| `SAFE TO SWITCH ON ...: no` | nothing |
+| `SAFE TO SWITCH ON ...: yes ... SQL: ...` | you may run that line, one skill at a time, one week apart. You may also leave it off |
+| `... STOPPED itself` | nothing is urgent. Leaving it off is safe |
+| `No good database backup for ... hours` | GitHub > Actions > "Database backup (private)" > Run workflow > `backup`. Red again: section 6 |
+| `The GitHub key ... ends in ... days` | renew it: `AUTOPILOT_RUNBOOK.md`, section 8 |
+| `GitHub switched jobs off ...` | GitHub > Actions > open the named job > Enable workflow |
+| `kl-push has been silent ...` | Cloudflare > Workers > kl-push. Look for an unpaid bill. Go back only to version `e5dfd862-0c7a-49ef-954e-238eae5b59a0`, never "previous version" |
+| `Cloudflare is near a free limit` | watch it 2 or 3 days. If it stays, look at the Workers Paid plan |
+| `Notifications ...` | find the block in `NOTIF_RUNBOOK.md` |
+| `The brain nightly job failed`, `Eagle Eye: ... failed`, `The Night Battle job failed`, `The weekly preparation job ... failed` | nothing the first time. 3 days in a row: open the link, Run workflow again. Still red: a developer must look |
+| `Tomorrow had a problem, backup content is in place` | nothing |
+| `DRAFT ...`, `REPEAT ...`, `New videos left ...` | `SOCIAL_VIDEOS_RUNBOOK.md` |
+
+Some older messages end with "Claude looks at it". From now on this means: do nothing, and act only if it comes 3 days in a row.
+
+---
+
+## 6. Is the backup good?
+
+1. GitHub > kampuslinkapp > Actions > **Database backup (private)**. The newest run must be green and from last night.
+2. Once a month: Run workflow > mode `restore-test`. Good = the last line says `RESTORE TEST: PASSED`.
+
+Nightly backups are kept for 14 days. To put a whole backup back you need a developer and the passphrase. No student can do it and no button does it by mistake.
+
+---
+
+## 7. Limits and costs
+
+**Supabase, free plan: 500 MB database, 5 GB of data out per month.**
+- The database had 203 MB before the LP lessons (26 December).
+- **Above 400 MB:** `AUTOPILOT_RUNBOOK.md`, section 9.
+- **Before 480 MB, or when Supabase says the data out is near 5 GB:** take the Pro plan. It starts at **$25 a month** (price read on 26 December 2026). Supabase > Organization > Billing. The app does not change. Keep the spend cap on.
+- See the data out: Supabase > Organization > Usage > Egress. Students on old versions use much more of it, so getting students to update is the best saving.
+
+**Cloudflare:** free today. The morning report warns at 70 %.
+
+---
+
+## 8. Never do these
+
+- Never paste a key or password in a chat, a file or a message. Only in the prompt or the settings page that asks for it.
+- Never delete rows of `study_modules`, `specialities`, `universities` or lessons.
+- Never cancel kampus-link.com and never rename `files.kampus-link.com`.
+- Never switch off "legacy keys" in Supabase: old apps would stop.
+- Never delete the folders `C:\kampuslink`, `C:\kampuslink-social`, `C:\kampuslink-build22`, `C:\kampuslink-content`, `C:\kampuslink-content-lp`.
+- Never change `BACKUP_PASSPHRASE` or `BRAIN_ID_KEY`.
+- Never run SQL 205 or 209 again.
+- Do not import LP lessons a second time. A correction needs a developer.
+
+---
+
+## 9. What is NOT finished
+
+This list is updated at the end of the last day.
+
+| Part | State on 26 December, evening |
+|---|---|
+| App version 23 | code almost finished, not built |
+| Release script | its checks work, no full build yet |
+| LP | 6 subjects in the database, closed. Files not yet on Cloudflare, Daily 5 not yet prepared |
+| Islamic sciences | hidden. 44 points for a teacher |
+| Database autopilot | off. Rehearsal running, the 7 test nights have not started |
+| Automatic update of 9 subjects | off. Its SQL (280, 281) has not run |
+| First automatic night backup | not proven before the night of 27 December |
+| Private notes | off. The privacy page must change first |
+| Blog, automatic posting on social media | not built |
