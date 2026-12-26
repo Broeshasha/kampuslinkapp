@@ -8,7 +8,7 @@ What waits: 3001 3002 3003 3005 3007 3011 3012 3014 3020. Order of the answer op
 3. A backup under 36 hours old. 4. One module per night (chemistry SE first, maths M last). 5. All prepared files of that module are read from Cloudflare and compared.
 6. ONE database transaction: every chapter must still be exactly the prepared "before", the logged functions change it, every chapter must be exactly the prepared "after",
 and the same transaction points the phones to the new files. 7. The brain file (names of typical mistakes) of the subject. 8. Telegram.
-Why one per night: a mistake would touch one module, and the old phones (at most 10 %) download 0.5 to 1.5 MB on a night, not all nine modules together.
+Why one per night: a mistake would touch one module, and the old phones (at most 10 %) download 0.3 to 1.3 MB on a night (SVT: 5 MB), not all nine modules together (15 MB).
 
 ## Why no phone can be marked wrong
 - Lessons, revision number and file list change in one transaction. A run that dies leaves the old module or the new module (tested: killed before and after every step).
@@ -32,7 +32,7 @@ If the update is never wanted, a person sets the switch to "done" and the autopi
 2. On the founder's PC, in C:\kampuslink-v2auto:
    `python tools/v2auto/send.py --dir C:/kampuslink-content/_cdn_out/_v2auto --files` (finished files to Cloudflare; nothing points to them yet), then the same with `--packages`.
 3. Merge the workflow file to main. Repo variable `V2_UPDATE_CODE_REF` = the tested commit of this branch.
-4. Run the workflow by hand with mode `check`. It does every module on the real database and takes it back. The last lines must be
+4. Run the workflow by hand with mode `check` (on a slow laptop each module took at most 4 seconds). It does every module on the real database and takes it back. The last lines must be
    `SAFE TO SWITCH ON big lesson update: yes` and the arm line.
 5. Repo variable `V2_UPDATE_LIVE` = true. SQL editor: `select public.v2_update_arm();`
 Any V2 change of one of the 9 modules after this = that module is skipped. To include it: switch "off", new export, `freeze.py`, `send.py` again.
@@ -59,3 +59,4 @@ Lines for the SQL editor:
 ## Files
 SQL 280 (run), 281 (test), 280_ROLLBACK (off for good, no DROP). tools/v2auto: `freeze.py` (makes the packages), `send.py` (lead), `run.py` (night), `localdb.py` + `test_v2auto.py` (rehearsal).
 Packages and files with the right answers: C:\kampuslink-content\_cdn_out\_v2auto, and after loading in the closed table kl_v2_update (so also in the nightly backup). Never in this public repo.
+Published Daily 5 days checked 26 Dec: 480 files (26 Dec to 25 Feb, all streams), 0 questions that this update re-orders.

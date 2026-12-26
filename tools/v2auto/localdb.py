@@ -6,7 +6,6 @@ import glob
 import gzip
 import json
 import os
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,15 +22,28 @@ if os.name == "nt":
     os.environ.setdefault("PGBIN", "C:/Program Files/PostgreSQL/18/bin")
 
 
-def psql(env, sql=None, file=None, ok=True):
+OPEN = {}          # one psql per database and role: starting a program is the slow part on a laptop
+
+
+def psql(env, sql=None, file=None, ok=True, role=None):
     """Runs SQL text or a file; gives (output, error text). ok=True: an error stops the program."""
-    r = subprocess.run([pg.tool("psql"), "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", *(["-f", file] if file else [])],
-                       input=None if file else sql.encode("utf-8"), stdin=subprocess.DEVNULL if file else None, capture_output=True,
-                       env={**os.environ, "PGCLIENTENCODING": "UTF8", **env})
-    out, err = r.stdout.decode("utf-8").strip(), r.stderr.decode("utf-8", "replace")
-    if ok and r.returncode:
-        raise SystemExit(f"local SQL failed ({file or sql[:80]}): {err[:600]}")
-    return out, err
+    key = (env["PGPORT"], env["PGDATABASE"], role)
+    if key not in OPEN:
+        OPEN[key] = pg.Session(env)
+        if role:
+            OPEN[key].run(f"set role {role};")
+    try:
+        return "\n".join(OPEN[key].run(open(file, encoding="utf-8").read() if file else sql.rstrip().rstrip(";") + ";")), ""
+    except pg.PgError as e:
+        OPEN.pop(key).close()
+        if ok:
+            raise SystemExit(f"local SQL failed ({file or sql[:80]}): {e}")
+        return "", str(e)
+
+
+def hang_up(database=None):
+    for k in [k for k in OPEN if database in (None, k[1])]:
+        OPEN.pop(k).close()
 
 
 def lit(v):
@@ -96,5 +108,11 @@ def prints_of(env, m, texts):
     return json.loads(psql(env, q)[0])
 
 
-def server(port=55461):
-    return rl.Local(port)
+class Server(rl.Local):
+    def __exit__(self, *x):
+        hang_up()
+        return super().__exit__(*x)
+
+
+def server(port=55463):
+    return Server(port)
