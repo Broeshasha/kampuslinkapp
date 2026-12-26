@@ -113,6 +113,7 @@ void main() {
             'parts': [
               v2Part('q1', figure: v2Figure('وثيقة الإجابة 2', 'Answer document 2')),
               v2Part('q2', figure: v2Figure('✅ الإجابة النموذجية', '✅ Model answer')),
+              v2Part('q3', figure: v2Figure('المخططان (الحل)', 'T(x) and Mf(x) diagrams (solution)')),
             ],
           }),
         ]),
@@ -123,6 +124,8 @@ void main() {
     expect(p.parts[0].figure, isNull);
     expect(p.parts[1].promptFigure, isNull);
     expect(p.parts[1].figure, isNotNull);
+    expect(p.parts[2].promptFigure, isNull);
+    expect(p.parts[2].figure, isNotNull);
   });
 
   test('practice is kept with the chapters: nothing more is downloaded', () async {

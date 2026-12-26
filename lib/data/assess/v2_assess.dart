@@ -58,7 +58,7 @@ bool _figureOk(Object? f) {
 }
 
 final _keyCaption = RegExp(
-  r'✅|النموذجي|التصحيح|المنتظر|\(الإجابة\)|official key|model answer|expected',
+  r'✅|النموذجي|التصحيح|المنتظر|\(الإجابة\)|official key|model answer|expected|\bsolution\b|\(الحل\)',
   caseSensitive: false,
 );
 
