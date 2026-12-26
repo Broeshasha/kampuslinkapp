@@ -300,12 +300,14 @@ declare h jsonb; v_dead numeric; v_day date := (now() at time zone 'UTC')::date;
 begin
   if to_regprocedure('public.db_health()') is not null then execute 'select public.db_health()' into h; end if;
   v_mb := public.slim_db_mb();
-  select coalesce(round(sum(x.dead) / 1048576.0, 1), 0),
-         jsonb_agg(jsonb_build_object('t', x.relname, 'mb', round(x.dead / 1048576.0))) filter (where x.dead > 20 * 1048576 and x.part > 0.3)
+  -- room inside the tables that Postgres keeps for later rows (a careful guess from its own statistics; no table is read)
+  select coalesce(round(sum(x.free) / 1048576.0, 1), 0),
+         jsonb_agg(jsonb_build_object('t', x.relname, 'mb', round(x.free / 1048576.0)) order by x.free desc) filter (where x.free > 20 * 1048576 and x.free > 0.3 * x.size)
     into v_dead, v_bloat
-    from (select relname, n_dead_tup::numeric / greatest(n_live_tup + n_dead_tup, 1) as part,
-                 pg_total_relation_size(relid) * n_dead_tup::numeric / greatest(n_live_tup + n_dead_tup, 1) as dead
-            from pg_stat_all_tables where schemaname in ('public', 'auth')) x;
+    from (select c.relname, pg_total_relation_size(c.oid) as size,
+                 greatest(0, pg_relation_size(c.oid) - greatest(c.reltuples, 0) * 1.1 * (32 + coalesce((select sum(p.avg_width * (1 - p.null_frac)) from pg_stats p where p.schemaname = n.nspname and p.tablename = c.relname), 0)))::numeric
+                 + greatest(0, coalesce(pg_relation_size(nullif(c.reltoastrelid, 0)), 0) - coalesce((select o.n_live_tup from pg_stat_all_tables o where o.relid = c.reltoastrelid), 0) * 2100)::numeric as free
+            from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname in ('public', 'auth') and c.reltuples >= 0) x;
   insert into public.kl_slim_daily as d (day, db_mb, lessons_mb, students_mb, active_7d, dead_mb)
     values (v_day, v_mb, (h ->> 'lessons_mb')::numeric, (h ->> 'students_mb')::numeric, (h ->> 'active_7d')::int, v_dead)
     on conflict (day) do nothing;

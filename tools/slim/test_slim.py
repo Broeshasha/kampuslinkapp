@@ -384,6 +384,18 @@ class Small(unittest.TestCase):
                 if k.name != "slim_brain":
                     self.assertIsNot(getattr(type(k), f), getattr(core.Skill, f), (k.name, f))
 
+    def test_watch(self):
+        import watch
+        now = datetime(2027, 3, 1, 5, tzinfo=timezone.utc)
+        self.assertEqual(watch.heartbeat(200, {"at": "2027-03-01T04:00:00Z"}, now), (None, "kl-push: alive"))
+        self.assertIn("silent for 29 hours", watch.heartbeat(200, {"at": "2027-02-28T00:00:00.000Z"}, now)[0])
+        for x in ((404, None), (0, None), (200, {}), (200, {"at": "x"})):
+            self.assertIsNone(watch.heartbeat(*x, now)[0])
+        self.assertIsNone(watch.cloudflare(200, {"result": {"status": "active"}}, now)[0])
+        self.assertIsNone(watch.cloudflare(500, None, now)[0])
+        self.assertIn("ends in 14 days", watch.cloudflare(200, {"result": {"status": "active", "expires_on": "2027-03-15T06:00:00Z"}}, now)[0])
+        self.assertIn("does not work", watch.cloudflare(401, None, now)[0])
+
     def test_forecast_text(self):
         d = {"db_mb": 210, "bloat": [], "days": 20, "mb_per_week": 5.0, "weeks_to_400": 38}
         self.assertIn("400 MB in about 38 weeks (+5.0 MB a week)", core.forecast_line(d))

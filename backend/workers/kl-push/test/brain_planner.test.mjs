@@ -283,7 +283,11 @@ test('v2 hint pages: read in user-id order, many pages, only up to the plan page
   assert.equal(rd.state.done, true);
 });
 
-test('v2 tick: the brain planner switch is read once per plan; an error = rules_v1; the 08:00 line only after shadow / brain_v1', async () => {
+test('v2 tick: the brain planner switch is read once per plan; an error = rules_v1; the 08:00 line only after shadow / brain_v1', async (t) => {
+  // the 08:00 report asks GitHub and Cloudflare: a test never uses the internet
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('no internet in tests'); };
+  t.after(() => { globalThis.fetch = realFetch; });
   const mkEnv = (f) => ({
     OUTBOX: { idFromName: () => 'id', get: () => ({ fetch: async (u, init) => {
       const b = JSON.parse(init.body);

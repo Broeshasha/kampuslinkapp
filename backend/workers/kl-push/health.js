@@ -2,6 +2,7 @@
 // Every part is optional: SQL 240 not run, no token, workflow not there or a network error = that line is left out, never an error.
 // Secrets (only for the Cloudflare line): CF_ANALYTICS_TOKEN (permission: Account > Account Analytics > Read, nothing else), CF_ACCOUNT_ID.
 import { REPO } from './autopilot.js';
+import { slimReport } from './slim.js';
 
 export const ALERT_AT = 0.7;
 // Free plan limits (Cloudflare docs, read 26 Dec 2026): Workers per UTC day; R2 per month (Standard storage)
@@ -21,7 +22,7 @@ export function dbLines(h, limit) {
   return out.join('\n');
 }
 export const dbAlert = (h, limit) => (h && h.db_mb >= limit * ALERT_AT
-  ? `The Supabase database is ${Math.round(h.db_mb)} MB: ${pct(h.db_mb / limit)} of the ${limit} MB plan. Above the plan Supabase can block the app. Tell Claude.` : null);
+  ? `The Supabase database is ${Math.round(h.db_mb)} MB: ${pct(h.db_mb / limit)} of the ${limit} MB plan. Above the plan Supabase can block the app. See the runbook, "The database comes near 500 MB".` : null);
 
 // ------------------------------------------------------------------ Cloudflare usage
 const FREE_OPS = new Set(['DeleteObject', 'DeleteBucket', 'AbortMultipartUpload']);
@@ -75,7 +76,7 @@ export function cfAlert(u) {
     ['Workers requests yesterday', u.workers / FREE.workers_day], ['R2 storage', u.gb / FREE.r2_gb],
     ['R2 writes this month', u.a / FREE.r2_a], ['R2 reads this month', u.b / FREE.r2_b],
   ].filter(([, x]) => x >= ALERT_AT);
-  return high.length ? `Cloudflare is near a free limit: ${high.map(([n, x]) => `${n} ${pct(x)}`).join(', ')}. Tell Claude.` : null;
+  return high.length ? `Cloudflare is near a free limit: ${high.map(([n, x]) => `${n} ${pct(x)}`).join(', ')}. See the runbook, "Cloudflare near a limit".` : null;
 }
 
 // ------------------------------------------------------------------ last night's backup (.github/workflows/db_backup.yml)
@@ -90,19 +91,20 @@ export async function backupAge(env, nowMs, fetchImpl) {
   return run ? (nowMs - Date.parse(run.run_started_at)) / 3600_000 : null;
 }
 export const backupLine = (h) => (h == null ? null : h <= 36 ? 'Database backup: OK' : `Database backup: the last good one is ${Math.round(h / 24)} days old`);
-export const backupAlert = (h) => (h != null && h > 36 ? `No good database backup for ${Math.round(h)} hours. Older backups are still there. Tell Claude.` : null);
+export const backupAlert = (h) => (h != null && h > 36 ? `No good database backup for ${Math.round(h)} hours. Older backups are still there. See the runbook, "No good backup".` : null);
 
 /** Everything for the report: {lines, alerts: [{key, text}]}. Never throws. */
 export async function healthReport(env, rpc, y, nowMs, fetchImpl = (...a) => fetch(...a)) {
   const quiet = (name, p) => p.catch((e) => { if (!/ 404 /.test(String(e))) console.error('kl-push health', name, String(e?.message || e).slice(0, 80)); return null; });
-  const [h, u, b] = await Promise.all([
+  const [h, u, b, slim] = await Promise.all([
     quiet('database', (async () => rpc(env, 'db_health', {}))()),
     quiet('cloudflare', cfUsage(env, y, fetchImpl)),
     quiet('backup', backupAge(env, nowMs, fetchImpl)),
+    slimReport(env, rpc, nowMs),
   ]);
   const limit = dbLimitOf(env);
   return {
-    lines: [dbLines(h, limit), cfLine(u), backupLine(b)].filter(Boolean),
-    alerts: [['db_size_high', dbAlert(h, limit)], ['cloudflare_usage_high', cfAlert(u)], ['db_backup_old', backupAlert(b)]].filter(([, t]) => t).map(([key, text]) => ({ key, text })),
+    lines: [dbLines(h, limit), cfLine(u), backupLine(b), ...slim.lines].filter(Boolean),
+    alerts: [['db_size_high', dbAlert(h, limit)], ['cloudflare_usage_high', cfAlert(u)], ['db_backup_old', backupAlert(b)]].filter(([, t]) => t).map(([key, text]) => ({ key, text })).concat(slim.alerts),
   };
 }

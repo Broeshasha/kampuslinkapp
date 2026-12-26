@@ -22,6 +22,7 @@ import { sbSecret, serviceHeaders } from './sb_key.js';
 import { readConfig, v2Tick, outbox } from './v2.js';
 import { algiersOf } from './planner.js';
 import { buddyNight } from './social.js';
+import { keepalive } from './slim.js';
 
 const enc = new TextEncoder();
 const b64url = (buf) =>
@@ -285,6 +286,9 @@ export default {
     // Autopilot beside the push job: never waits for it, never fails it (autopilot.js)
     const auto = autopilotTick(env, rpc).then((l) => console.log('kl-push autopilot', JSON.stringify(l)));
     if (ctx && ctx.waitUntil) ctx.waitUntil(auto);
+    // once a night: GitHub jobs that GitHub switched off go on again; a missing backup / database autopilot is started (slim.js)
+    const keep = keepalive(env, rpc, new Date()).then((l) => l && console.log('kl-push keepalive', JSON.stringify(l))).catch((e) => console.error('kl-push keepalive', String(e?.name || 'error')));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(keep);
     await sqlTests(env); // first, so a broken reminder run never hides the founder's test result
     if (conf.mode === 'on') { await v2; return; } // v2 sends; the old push_batch is not called
     const r = await run(env).catch((e) => {

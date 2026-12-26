@@ -26,7 +26,7 @@ test('Cloudflare: classes A and B, deletes are free, unknown = A; alert at 70 %'
   assert.deepEqual(u, { workers: 21400, gb: 2, a: 1201, b: 2_500_000 });
   assert.equal(cfLine(u), 'Cloudflare: Workers 21k requests yesterday (21% of the free day). R2 2.0 of 10 GB, this month 1k writes (0%), 2.5 M reads (25%)');
   assert.equal(cfAlert(u), null);
-  assert.equal(cfAlert({ ...u, workers: 70_000, gb: 8 }), 'Cloudflare is near a free limit: Workers requests yesterday 70%, R2 storage 80%. Tell Claude.');
+  assert.equal(cfAlert({ ...u, workers: 70_000, gb: 8 }), 'Cloudflare is near a free limit: Workers requests yesterday 70%, R2 storage 80%. See the runbook, "Cloudflare near a limit".');
   assert.equal(usageOf({ viewer: { accounts: [] } }), null);
 });
 
@@ -57,7 +57,7 @@ test('backup: only real backup runs count; old = alert; not switched on yet = si
 test('report: everything missing = no line, no alert, no error', async () => {
   const none = await healthReport({}, async () => { throw new Error('db_health 404 x'); }, '2026-12-26', NOW, async () => { throw new Error('network'); });
   assert.deepEqual(none, { lines: [], alerts: [] });
-  const full = await healthReport({ CF_ANALYTICS_TOKEN: 't', CF_ACCOUNT_ID: 'a' }, async () => ({ ...H, db_mb: 400 }), '2026-12-26', NOW,
+  const full = await healthReport({ CF_ANALYTICS_TOKEN: 't', CF_ACCOUNT_ID: 'a' }, async (e, fn) => (fn === 'db_health' ? { ...H, db_mb: 400 } : null), '2026-12-26', NOW,
     async (u) => (String(u).includes('graphql') ? json(ANSWER) : json({ workflow_runs: [run('Database backup (backup)', '2026-12-20T02:00:00Z')] })));
   assert.equal(full.lines.length, 3);
   assert.deepEqual(full.alerts.map((a) => a.key), ['db_size_high', 'db_backup_old']);
