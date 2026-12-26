@@ -73,6 +73,16 @@ class PickerTest(unittest.TestCase):
         d = out / 'v1/daily5/se'
         return {f.stem: json.loads(f.read_text(encoding='utf-8')) for f in sorted(d.glob('2*.json'))}
 
+    def test_missing_extra_subject_never_stops_the_run(self):
+        extra = self.tmp / 'extra.json'
+        gone = {'subject': 'philo', 'module_id': 9999, 'coef': 1, 'cdn_path': 'v1/none/manifest.json'}
+        extra.write_text(json.dumps({'streams': {'ge': [gone]}, 'add': {'se': [gone]}}), encoding='utf-8')
+        out = self.tmp / 'ox'
+        p.main(['--sources-json', str(self.sources), '--local-cdn', str(self.cdn), '--out', str(out),
+                '--start', '2026-12-14', '--days', '3', '--extra', str(extra)])
+        self.assertEqual(len(list((out / 'v1/daily5/se').glob('2*.json'))), 3)
+        self.assertFalse((out / 'v1/daily5/ge').exists())
+
     def test_mix_and_weekend_boss(self):
         days = self.run_picker(self.tmp / 'o1')
         self.assertEqual(len(days), 60)

@@ -472,11 +472,20 @@ def main(argv=None) -> int:
     start = dt.date.fromisoformat(args.start) if args.start else (
         dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).date()
     fetch = Fetcher(args.local_cdn)
+    missing: list[str] = []
     sources = load_sources(args)
     if args.extra and Path(args.extra).exists():
+        base = {(s, m['module_id']) for s, ms in sources['streams'].items() for m in ms}
         sources = add_extra(sources, json.loads(Path(args.extra).read_text(encoding='utf-8')))
+        # an extra subject whose file is missing is left out: it must never stop the other subjects
+        for s, ms in list(sources['streams'].items()):
+            keep = [m for m in ms if (s, m['module_id']) in base or fetch.json(m['cdn_path'], optional=True)]
+            missing += [f"- LEFT OUT {s}: module {m['module_id']} ({m['cdn_path']}) could not be read" for m in ms if m not in keep]
+            sources['streams'][s] = keep
+            if not keep:
+                del sources['streams'][s]
     out = Path(args.out)
-    report = [f'# Daily 5 picker report ({start.isoformat()} + {args.days} days)', '']
+    report = [f'# Daily 5 picker report ({start.isoformat()} + {args.days} days)', '', *missing]
     written_total = 0
     for stream, modules in sorted((sources.get('streams') or {}).items()):
         if args.stream and stream not in args.stream:
