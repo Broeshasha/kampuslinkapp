@@ -16,7 +16,7 @@ database without any change in the app: no +23 is needed for it, the gate stays 
 | `get_exam_paper`, `get_module_extras` | - | unchanged, still full |
 | Content tools (import, publish, fix blocks/texts/order) | guards refuse with `content_on_cdn` | same |
 
-Only-new modules (3009, 3015-3020) have no old type to show on builds 18-21, so they wait for 98 % (30 days) instead of 90 % (7 days).
+Only-new modules (3009, 3015-3020, later LP 3025-3031) have no old type to show on builds 18-21, so they wait for 98 % (30 days) instead of 90 % (7 days). A draft module, or one that is not on Cloudflare (3028), is never slimmed.
 
 ## What changes in a row
 Only cells of 500 bytes and more: V2 blocks, card/question figures, item bodies; V1 blocks and practice texts. The cell becomes `{"_r2": {"sha256", "bytes"}}`.
@@ -33,8 +33,9 @@ To correct a slim module: undo it, correct, publish; the new revision is a new u
 
 ## Room
 Measured on a local copy built from the published files: A about 50 MB, B about 26 MB. Postgres keeps freed room inside the table; the 500 MB counter falls only
-after a rewrite. So after each module the job rewrites that table when 5 MB or more can be won (01:00-06:00 only, 5 s lock wait, rows and checksum compared).
-It needs free disk of the size of the table for a moment. Not possible tonight = another night, nothing is lost.
+after a rewrite. The autopilot does NOT rewrite tables (NOT DONE on purpose: the writing line
+has a time limit and a rewrite closes the table; 54 MB took 11 s on the laptop). Below 400 MB the freed room simply waits inside the lesson tables: new lessons use it,
+student tables cannot. Over 400 MB the nightly report names the table, the MB to win and the one line a person may run at night. It needs free disk of the size of the table for a moment.
 
 ## New content
 Import as today, publish to Cloudflare; the skill then slims the new module by itself, inside the room freed earlier. The importer does not write links directly:

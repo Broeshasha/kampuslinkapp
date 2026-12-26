@@ -21,7 +21,7 @@ set local lock_timeout = '5s';
 do $s$
 declare r record; h text;
 begin
-  if to_regprocedure('public._slim_guard(uuid, text, text)') is null then raise exception '250 STOPPED: run 246 first. Nothing changed.'; end if;
+  if to_regprocedure('public._slim_guard(uuid, text, text)') is null or not exists (select 1 from pg_roles where rolname = 'kl_backup') then raise exception '250 STOPPED: run 238 and 246 first. Nothing changed.'; end if;
   if to_regclass('public.content_v2_releases') is null then raise exception '250 STOPPED: the lesson tables are not here. Nothing changed.'; end if;
   for r in select * from (values
       ('get_my_content_v2', 'd8c697d4f0fa9af50a6660b5f520e593', 'if public._slim_is(p_module, ''v2'')'),
@@ -151,7 +151,7 @@ begin
 end $f$;
 
 create or replace function public.slim_lesson_ready(p_skill text)
-returns setof jsonb language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set statement_timeout = '5min' as $f$
+returns setof jsonb language plpgsql stable security definer set search_path = pg_catalog, pg_temp set statement_timeout = '5min' as $f$
 -- report: every module that is not slim yet: {"unit", "rows" = links to make, "bytes" = size in the database now, "why" = reason it waits, null = ready}. Changes nothing.
 declare v_part text := case p_skill when 'slim_lessons' then 'v2' when 'slim_old_v1' then 'v1' end;
 begin
@@ -164,12 +164,11 @@ begin
      order by z.b, r.module_id;       -- the smallest module first: the first night is the smallest risk
 end $f$;
 
-create or replace function public.slim_lesson_lines(p_token uuid, p_skill text, p_unit text)
-returns setof text language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set timezone = 'UTC' set statement_timeout = '10min' as $f$
+create or replace function public.slim_lesson_lines(p_skill text, p_unit text)
+returns setof text language plpgsql stable security definer set search_path = pg_catalog, pg_temp set timezone = 'UTC' set statement_timeout = '10min' as $f$
 -- first line {..} = facts; lines [table, key, column, exact text] = what goes into the archive; lines ["=", ...] = short texts, only to compare with Cloudflare
 declare u record; v_why text;
 begin
-  perform public._slim_run(p_token, 'live');
   select * into u from public._slim_lesson_unit(p_unit);
   if (p_skill, u.part) not in (('slim_lessons', 'v2'), ('slim_old_v1', 'v1')) then perform public._slim_no('KL007', 'unit of another skill'); end if;
   if not public._slim_on(p_skill) then perform public._slim_no('KL002', 'switched off or halted'); end if;
@@ -268,12 +267,12 @@ end $f$;
 
 create or replace function public.slim_lesson_put(p_token uuid, p_unit text, p_rows jsonb, p_first boolean default false)
 returns bigint language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set statement_timeout = '10min' as $f$
--- undo, part 1: brings the texts [[table, key, column, exact text], ...] into the waiting room, some MB per call. No lesson changes here.
+-- undo, part 1: brings the texts {"rows": [[table, key, column, exact text], ...]} into the waiting room, some MB per call. No lesson changes here.
 begin
   perform public._slim_run(p_token, 'undo');
   perform public._slim_lesson_unit(p_unit);
   if p_first then delete from public.kl_slim_back; end if;
-  insert into public.kl_slim_back (unit, t, k, c, x) select p_unit, r.v ->> 0, r.v ->> 1, r.v ->> 2, (r.v ->> 3)::jsonb::text from jsonb_array_elements(p_rows) r(v)
+  insert into public.kl_slim_back (unit, t, k, c, x) select p_unit, r.v ->> 0, r.v ->> 1, r.v ->> 2, (r.v ->> 3)::jsonb::text from jsonb_array_elements(p_rows -> 'rows') r(v)
     on conflict (unit, t, k, c) do update set x = excluded.x;
   return (select count(*) from public.kl_slim_back b where b.unit = p_unit);
 end $f$;
@@ -316,28 +315,6 @@ begin
     'path', case u.part when 'v2' then (select r.cdn_path from public.content_v2_releases r where r.module_id = u.module) else (select v.cdn_path from public.module_content_versions v where v.module_id = u.module) end);
 end $f$;
 
-create or replace function public.slim_lesson_pack(p_token uuid, p_table text)
-returns jsonb language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set lock_timeout = '3s' set statement_timeout = '3min' as $f$
--- Postgres keeps freed room inside the table. This writes one lesson table anew without the empty room (cluster on its own key) and so gives the room back.
--- Nobody can read this table meanwhile (seconds). Only when it gives back 5 MB or more, only 01:00 to 06:00 in Algiers. No row and no value changes: count + checksum before = after.
-declare v_before bigint; v_live bigint; a record; b record; v_h int := extract(hour from now() at time zone 'Africa/Algiers'); q text;
-begin
-  perform public._slim_run(p_token, 'live');
-  if not (public._slim_on('slim_lessons') or public._slim_on('slim_old_v1')) then perform public._slim_no('KL002', 'switched off or halted'); end if;
-  if p_table is null or p_table not in ('learn_lesson_i18n', 'content_v2_items', 'learn_practice') then perform public._slim_no('KL007', 'this table is not in the list'); end if;
-  v_before := pg_total_relation_size(format('public.%I', p_table)::regclass);
-  execute format('select coalesce(sum(pg_column_size(t.*)), 0) from only public.%I t', p_table) into v_live;
-  if v_before - v_live * 1.35 < 5 * 1048576 then return jsonb_build_object('done', false, 'why', 'little to win'); end if;
-  if v_h not between 1 and 5 then return jsonb_build_object('done', false, 'why', 'only at night'); end if;
-  execute format('lock table only public.%I in access exclusive mode', p_table);
-  q := format('select count(*) as n, sum(hashtextextended(t::text, 0)::numeric) as h from only public.%I t', p_table);
-  execute q into a;
-  execute format('cluster public.%I using %I', p_table, (select c.relname from pg_index i join pg_class c on c.oid = i.indexrelid where i.indrelid = format('public.%I', p_table)::regclass and i.indisprimary));
-  execute format('alter table public.%I set without cluster', p_table);
-  execute q into b;
-  if a is distinct from b then perform public._slim_no('KL006', 'the table is not the same: nothing changed'); end if;
-  return jsonb_build_object('done', true, 'mb_before', round(v_before / 1048576.0, 1), 'mb_after', round(pg_total_relation_size(format('public.%I', p_table)::regclass) / 1048576.0, 1));
-end $f$;
 
 -- ---------------------------------------------------------------- guards: a slim module cannot be changed by any tool
 create or replace function public._slim_keep()
@@ -423,16 +400,16 @@ begin
 end $p$;
 
 do $g$
-declare f text; r text;
+declare f text;
 begin
   for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('_slim_is', '_slim_stop', '_slim_sha', '_slim_lesson_unit', '_slim_cells', '_slim_line', '_slim_lesson_rest',
       '_slim_lesson_gate', '_slim_lesson_write', '_slim_keep', '_slim_keep_release', '_slim_keep_version', 'slim_lesson_ready', 'slim_lesson_lines', 'slim_lesson_change', 'slim_lesson_links', 'slim_lesson_put', 'slim_lesson_restore',
-      'slim_lesson_check', 'slim_lesson_pack') loop
+      'slim_lesson_check') loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated, service_role';
     if f !~ '^(public\.)?_slim' then
-      foreach r in array array['service_role', 'kl_backup'] loop
-        if exists (select 1 from pg_roles where rolname = r) then execute format('grant execute on function %s to %I', f, r); end if;
-      end loop;
+      execute 'revoke all on function ' || f || ' from kl_backup';
+      -- the backup role only looks (these four are "stable": Postgres itself forbids them to write); everything that writes needs the server key
+      execute format('grant execute on function %s to %I', f, case when f ~ 'slim_lesson_(ready|lines|links|check)\(' then 'kl_backup' else 'service_role' end);
     end if;
   end loop;
 end $g$;

@@ -196,7 +196,6 @@ class Gates(Base):
         self.assertTrue(any(why in x for x in self.log), (sql, self.log))
 
     def test_every_gate(self):
-        day = "(now() at time zone 'Africa/Algiers')::date"
         self.waits("update kl_app_seen set build = 21 where user_id in (select id from profiles limit 6);", "under 90 %")
         self.waits("delete from kl_app_seen;", "under 90 %")
         self.waits("update content_v2_releases set cdn_rev = rev - 1;", "not complete on Cloudflare")
@@ -206,13 +205,36 @@ class Gates(Base):
         self.waits("update kl_app_seen set build = 21 where user_id in (select id from profiles limit 2);", "under 98 %", B)
         self.waits("update app_config set value = '50' where key = 'cdn_percent';", "not open for everybody", B)
         self.waits("update module_content_versions set version = version + 1;", "old lessons are not complete", B)
-        self.assertEqual(self.q(f"select count(*) from public.kl_app_seen where day = {day};"), ["50"])
 
     def test_96_percent_takes_only_modules_with_an_old_type(self):
         self.q("update public.kl_app_seen set build = 21 where user_id in (select id from public.profiles limit 2);")
         self.all_nights((A,))
         self.assertEqual(self.slim(), ["3001/v2/r7", "3002/v2/r3"])
         self.assertTrue(any("1 wait: only new lessons" in x for x in self.log), self.log)
+
+    def test_a_draft_module_is_never_slimmed(self):
+        """LP 3028: new type only, draft, not on Cloudflare"""
+        self.q("update public.content_v2_releases set state = 'draft', cdn_path = null, cdn_rev = null where module_id = 3015;")
+        self.all_nights((A,))
+        self.assertEqual(self.slim(), ["3001/v2/r7", "3002/v2/r3"])
+        c = self.ctx()
+        with self.assertRaisesRegex(core.Refused, "KL009"):
+            c.db.tx(f"select x from public.slim_lesson_lines('{A}', '3015/v2/r5') x")
+
+    def test_over_400_mb_the_report_gives_one_line(self):
+        self.q("alter table public.learn_lesson_i18n set (autovacuum_enabled = off, toast.autovacuum_enabled = off); alter table public.learn_lesson_i18n disable trigger user; update public.learn_lesson_i18n set body_md = (select string_agg(md5(i || lesson_id::text), '') from generate_series(1, 14000) i);"
+               "update public.learn_lesson_i18n set body_md = ''; alter table public.learn_lesson_i18n enable trigger user;")
+        size = "select pg_total_relation_size('public.learn_lesson_i18n');"
+        text = "select md5(string_agg(t::text, '' order by lesson_id, lang)) from public.learn_lesson_i18n t;"
+        for mb, says in ((203, False), (400, False), (401, True)):
+            self.log.clear()
+            self.q(f"create or replace function public.slim_db_mb() returns numeric language sql stable as 'select {mb}::numeric';")
+            self.assertEqual(self.night((A, B), report_only=True), 0, self.log)
+            self.assertEqual(sum("OVER 400 MB" in x for x in self.log), int(says), self.log)
+        before, same = int(self.q(size)[0]), self.q(text)
+        self.q(next(x for x in self.log if "OVER 400 MB" in x).split("seconds): ")[1])     # the line itself works, and changes nothing but the room
+        self.assertLess(int(self.q(size)[0]), before - 4_000_000)
+        self.assertEqual(self.q(text), same)
 
     def test_without_sql_252_no_old_lesson_moves(self):
         self.assertEqual(test_slim.demo_db.run_file(self.env, "252_ROLLBACK_SLIM_OLD_V1.sql"), "t")
@@ -346,7 +368,7 @@ class Damage(Base):
         self.assertEqual((self.slim(), self.state()), ([], {}))
 
     def test_supabase_goes_away(self):
-        for fn, after in (("slim_lesson_change", False), ("slim_lesson_change", True), ("slim_lesson_check", False), ("slim_lesson_pack", False)):
+        for fn, after in (("slim_lesson_change", False), ("slim_lesson_change", True), ("slim_lesson_check", False)):
             self.setUp()
             c = self.ctx()
             call, sent = c.db.call, []

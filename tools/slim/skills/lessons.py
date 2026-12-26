@@ -15,7 +15,7 @@ import core
 import pg
 
 CDN = "https://files.kampus-link.com/"
-SPLIT = 3_000_000               # characters per call when texts go back
+SPLIT = 1_000_000               # characters per call when texts go back
 
 
 def public_get(path):
@@ -56,6 +56,27 @@ class Lessons(core.Skill):
         self.last = ctx.db.rows("slim_lesson_ready", self.name)
         return self.last
 
+    def gates(self, ctx):
+        """asked by the core after plan(): the reasons, when no module may go"""
+        if self.last is None:
+            return ["SQL 250 has not run"]
+        return [] if any(x["why"] is None for x in self.last) else sorted({x["why"] for x in self.last})
+
+    def room(self, ctx):
+        """Postgres keeps freed room inside a table. The autopilot never rewrites a table; over 400 MB it tells which one line a person may run."""
+        mb = float(ctx.db.tx("select public.slim_db_mb()", how="read only")[0])
+        if self.part != "v2" or mb <= 400:
+            return ""
+        out = ctx.db.tx("""select jsonb_build_array(z.win, z.t, z.i) from (
+            select round((pg_total_relation_size(c.oid) - case c.relname when 'learn_lesson_i18n' then (select sum(pg_column_size(t.*)) from public.learn_lesson_i18n t)
+                when 'content_v2_items' then (select sum(pg_column_size(t.*)) from public.content_v2_items t) else (select sum(pg_column_size(t.*)) from public.learn_practice t) end * 1.35) / 1048576.0) as win,
+              c.relname as t, (select i.indexrelid::regclass::text from pg_index i where i.indrelid = c.oid and i.indisprimary) as i
+            from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname in ('learn_lesson_i18n', 'content_v2_items', 'learn_practice')) z where z.win >= 5 order by 1 desc limit 1""", how="read only")
+        if not out:
+            return ""
+        win, t, i = json.loads(out[0])
+        return f"; DATABASE OVER 400 MB: about {win:.0f} MB come free when a person runs this one line at night (lessons do not load for some seconds): cluster public.{t} using {i.split('.')[-1]};"
+
     def plan(self, ctx):
         return [core.Unit(x["unit"], x["rows"], x["bytes"]) for x in self.ready(ctx) if x["why"] is None]
 
@@ -67,7 +88,7 @@ class Lessons(core.Skill):
         for x in self.last:
             if x["why"]:
                 why[x["why"]] = why.get(x["why"], 0) + 1
-        return f"{len(self.last)} modules are not slim yet, {core.mb(sum(x['bytes'] for x in self.last))}" + "".join(f"; {n} wait: {w}" for w, n in sorted(why.items()))
+        return f"{len(self.last)} modules are not slim yet, {core.mb(sum(x['bytes'] for x in self.last))}" + "".join(f"; {n} wait: {w}" for w, n in sorted(why.items())) + self.room(ctx)
 
     def stem(self, unit):
         module, part, rev = unit.split("/")
@@ -79,7 +100,7 @@ class Lessons(core.Skill):
         return len(lines), sha("".join(sorted(sha(x.encode("utf-8")) for x in lines)).encode())
 
     def pack(self, ctx, unit):
-        out = ctx.db.tx(f"select x from {core.call_sql('slim_lesson_lines', ctx.token, self.name, unit.name)} x")
+        out = ctx.db.tx(f"select x from {core.call_sql('slim_lesson_lines', self.name, unit.name)} x", how="read only")
         facts, cells, self.short = json.loads(out[0]), [], []
         for x in out[1:]:
             (self.short if x.startswith('["=", ') else cells).append(x)
@@ -160,16 +181,6 @@ class Lessons(core.Skill):
             raise core.Check("the module is not slim after the change")
         if self.sums(ctx.archive_read(step["archive_key"], step["archive_sha"])) != (step["rows"], step["sum_lines"]):
             raise core.Check("the archive does not read back with the same rows")
-        for t in ("learn_lesson_i18n", "content_v2_items") if self.part == "v2" else ("learn_lesson_i18n", "learn_practice"):
-            try:
-                r = ctx.db.call("slim_lesson_pack", ctx.token, t)
-            except (core.Refused, pg.PgError) as e:       # somebody reads the table right now, or the switch went off: another night, nothing is lost
-                if isinstance(e, core.Refused) and e.code != "KL002":
-                    raise
-                ctx.say(f"{self.title}: room of {t} not given back tonight")
-                continue
-            if r["done"]:
-                ctx.say(f"{self.title}: {t} {r['mb_before']} MB -> {r['mb_after']} MB")
 
     # ------------------------------------------------------------ undo
     def undo(self, ctx, step):
@@ -190,7 +201,7 @@ class Lessons(core.Skill):
             part.append(r)
             size += len(r[3])
             if size > SPLIT or i == len(rows) - 1:
-                ctx.db.tx(f"select public.slim_lesson_put({pg.lit(ctx.token)}, {pg.lit(unit)}, {pg.lit(json.dumps(part, ensure_ascii=False))}::jsonb, {'true' if first else 'false'})")
+                ctx.db.call("slim_lesson_put", ctx.token, unit, {"rows": part}, first)
                 first, part, size = False, [], 0
         r = ctx.db.call("slim_lesson_restore", ctx.token, self.name, unit)
         return f"{unit}: {r['put_back']} texts are back (from the {source})"
