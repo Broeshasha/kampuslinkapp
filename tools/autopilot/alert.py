@@ -62,14 +62,14 @@ def already_told_today(env=os.environ, opener=urllib.request.urlopen, now=None) 
     return False
 
 
-def send(text: str, fixed: bool = False) -> bool:
+def send(text: str, fixed: bool = False, info: bool = False) -> bool:
     token = os.environ.get('TELEGRAM_BOT_TOKEN', '').strip()
     chat = os.environ.get('FOUNDER_CHAT_ID', '').strip()
     if not token or not chat:
         print('alert: no FOUNDER_CHAT_ID / TELEGRAM_BOT_TOKEN secret - not sent (GitHub e-mail is the backup)')
         return False
     body = json.dumps({'chat_id': chat, 'disable_web_page_preview': True,
-                       'text': 'Fhemt autopilot\n' + ('✅ Fixed itself: ' if fixed else '⚠ ') + text[:3500]}).encode()
+                       'text': 'Fhemt autopilot\n' + ('ℹ ' if info else '✅ Fixed itself: ' if fixed else '⚠ ') + text[:3500]}).encode()
     req = urllib.request.Request(f'https://api.telegram.org/bot{token}/sendMessage', data=body,
                                  headers={'content-type': 'application/json'})
     try:
@@ -83,9 +83,9 @@ def send(text: str, fixed: bool = False) -> bool:
 
 
 if __name__ == '__main__':
-    flags = {'--fixed', '--once-per-day'}
+    flags = {'--fixed', '--info', '--once-per-day'}  # --info = good news, nothing to do
     args = [a for a in sys.argv[1:] if a not in flags]
     if '--once-per-day' in sys.argv and already_told_today():
         sys.exit(0)
-    send(' '.join(args) or 'A job failed (no details).', '--fixed' in sys.argv)
+    send(' '.join(args) or 'A job failed (no details).', '--fixed' in sys.argv, '--info' in sys.argv)
     sys.exit(0)
