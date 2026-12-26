@@ -30,6 +30,7 @@ While a module is slim, 11 guards stop any edit, delete, unpublish or "Cloudflar
 ## Undo, and correcting a slim lesson
 Undo puts the exact text back; the database refuses a text whose checksum is not the one in the link. If the archive file is lost, the Cloudflare files are used.
 To correct a slim module: undo it, correct, publish; the new revision is a new unit and gets slim again by itself.
+The undo of the big lesson update (v2_update_undo, SQL 280) is refused for a slim module too: put the module back first.
 
 ## Room
 Measured on a local copy built from the published files: A about 50 MB, B about 26 MB. Postgres keeps freed room inside the table; the 500 MB counter falls only
