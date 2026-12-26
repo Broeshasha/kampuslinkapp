@@ -26,6 +26,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/util/open_link.dart';
 import '../../data/catalog/catalog.dart'
     show isBacProvider, isUniversityProvider;
+import '../../data/catalog/source_credit.dart';
 import '../../data/core_loop/streak_info.dart' show streakProvider;
 import '../../data/learning/feed_repository.dart';
 import '../../data/learning/learning_providers.dart';
@@ -1384,6 +1385,7 @@ class _AboutGroup extends ConsumerWidget {
     final fc = context.fc;
     final version = ref.watch(appVersionProvider).value ?? '';
     final open = Icon(Icons.open_in_new_rounded, size: 18, color: fc.textFaint);
+    final source = ref.watch(quranSourceProvider);
     return _Group(
       children: [
         _Row(
@@ -1423,6 +1425,15 @@ class _AboutGroup extends ConsumerWidget {
           trailing: open,
           onTap: () => openLegalPage(privacyUrl),
         ),
+        // app_config quran_source; missing = no line
+        if (source != null)
+          _Row(
+            key: const ValueKey('quran-source'),
+            icon: Icons.menu_book_outlined,
+            title: source.text(Localizations.localeOf(context).languageCode),
+            trailing: open,
+            onTap: () => openLink(source.url),
+          ),
         // Founder only (server list, SQL 66): long press = test push.
         // Everybody else gets "Not sent: not_tester" and nothing happens.
         _Row(
