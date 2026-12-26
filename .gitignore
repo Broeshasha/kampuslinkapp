@@ -78,3 +78,6 @@ backend/sql/local_test/*.log
 # Play Store pictures: made on the PC by tools/store/make_screenshots.ps1 (big files, never committed)
 /store/play/screenshots/
 /store/play/feature_graphic/
+
+# tools/v2auto: scratch of freeze.py (holds right answers)
+tools/v2auto/_tmp/
