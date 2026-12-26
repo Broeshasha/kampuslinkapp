@@ -1,4 +1,5 @@
-"""Monthly cold archive of old raw rows (founder + advisor 26 Dec 2026, point 4). PLAN AND CODE ONLY: no schedule, not switched on.
+"""Monthly cold archive of old raw rows (founder + advisor 26 Dec 2026, point 4). BY HAND ONLY, no schedule.
+The monthly work is done by the autopilot now (tools/slim, SQL 248). Do not use both on the same month.
 
   python tools/backup/archive.py                      dry report: rows and MB per table and month that could go. Writes nothing.
   python tools/backup/archive.py --write --sql DIR    archive -> read back -> check -> writes the delete SQL as a FILE for the advisor
