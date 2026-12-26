@@ -5,11 +5,17 @@
     "_why": "login tokens (never copied: students sign in again), short-lived platform rows, job history",
     "names": ["auth.sessions", "auth.refresh_tokens", "auth.audit_log_entries", "auth.one_time_tokens", "auth.flow_state", "auth.mfa_amr_claims", "auth.mfa_challenges", "auth.saml_relay_states", "auth.oauth_authorizations", "auth.oauth_client_states", "auth.webauthn_challenges", "cron.job_run_details", "storage.s3_multipart_uploads", "storage.s3_multipart_uploads_parts"]
   },
+  "archive": {
+    "_why": "only raw rows that no student screen and no Brain job reads after these days (proof: docs/claude/DB_HOT_COLD_PLAN.md)",
+    "tables": {"public.learn_quiz_attempts": 90, "public.kl_push_log": 90, "public.kl_channel_push_log": 90, "public.kl_nb_push_log": 90}
+  },
   "must_have": ["auth.users", "public.profiles"],
   "split": {
     "public.learn_quiz_attempts": {"by": "day", "col": "created_at"},
     "public.kl_notif_sends": {"by": "day", "col": "created_at"},
     "public.kl_push_log": {"by": "day", "col": "sent_at"},
+    "public.kl_channel_push_log": {"by": "day", "col": "day"},
+    "public.kl_nb_push_log": {"by": "day", "col": "day"},
     "public.kl_app_seen": {"by": "day", "col": "day"},
     "public.study_daily": {"by": "day", "col": "day"},
     "public.client_ops": {"by": "day", "col": "created_at"},

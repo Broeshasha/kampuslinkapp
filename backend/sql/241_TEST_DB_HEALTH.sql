@@ -6,7 +6,7 @@ begin
   if to_regprocedure('public.db_health()') is null then raise exception 'DB HEALTH TEST T1 FAILED: 240 has not run'; end if;
   h := public.db_health();
   -- T1: the size is the size Postgres gives, and the parts fit inside it
-  if abs((h ->> 'db_mb')::numeric - pg_database_size(current_database()) / 1048576.0) > 5
+  if abs((h ->> 'db_mb')::numeric - (select sum(pg_database_size(d.oid)) / 1048576.0 from pg_database d where has_database_privilege(d.oid, 'CONNECT'))) > 5
      or (h ->> 'lessons_mb')::numeric + (h ->> 'students_mb')::numeric > (h ->> 'db_mb')::numeric + 1 then raise exception 'DB HEALTH TEST T1 FAILED: %', h; end if;
   v_ok := v_ok + 1;
   -- T2: five tables, biggest first; totals only (these six keys and nothing else)

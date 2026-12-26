@@ -25,7 +25,8 @@ returns jsonb language sql stable security definer set search_path = pg_catalog,
     select count(distinct d.user_id) as n from public.study_daily d where d.day > (now() at time zone 'Africa/Algiers')::date - 7
   )
   select jsonb_build_object(
-    'db_mb', round(pg_database_size(current_database()) / 1048576.0, 1),
+    -- all databases of the project together: that is what Supabase counts for the 500 MB
+    'db_mb', (select round(sum(pg_database_size(d.oid)) / 1048576.0, 1) from pg_database d where has_database_privilege(d.oid, 'CONNECT')),
     'lessons_mb', round(x.lessons / 1048576.0, 1),
     'students_mb', round(x.students / 1048576.0, 1),
     'active_7d', a.n,

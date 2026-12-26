@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import archive as ar  # noqa: E402
 import backup as bk  # noqa: E402
 import pg  # noqa: E402
 import r2  # noqa: E402
@@ -234,6 +235,46 @@ class Chain(unittest.TestCase):
             with open(hba, "w") as f:
                 f.write(old)
             self.q("select pg_reload_conf();")
+
+
+    def test_9_archive_check_then_sql_only(self):
+        self.q("""insert into public.learn_quiz_attempts (user_id, ok, created_at) select id, true, timestamptz '2026-08-30 12:00+00' + d * interval '1 day' from public.profiles, generate_series(0, 4) d;
+          insert into public.learn_quiz_attempts (user_id, ok, created_at) select id, true, '2026-09-29 12:00+00' from public.profiles;""")
+        count = "select count(*) from public.learn_quiz_attempts"
+        before = int(self.q(count + ";")[0])
+        self.night(0)
+        go = lambda **k: ar.run(self.reader, self.store, self.box, pg.config(), NOW, say=self.log.append, **k)  # noqa: E731
+        dry = go()
+        users = int(self.q("select count(*) from public.profiles;")[0])
+        # 27 Dec - 90 days = 28 Sep: August is ready, September (last day 30 Sep) is not
+        self.assertEqual([(x["month"], x["rows"]) for x in dry], [("2026-08", 2 * users)])
+        self.assertEqual(self.store.list(r2.COLD), [])
+        out = go(write=True, sql_dir=self.dir)
+        self.assertEqual(len(self.store.list(r2.COLD)), 2)
+        self.assertEqual(int(self.q(count + ";")[0]), before)          # nothing deleted by the program
+        with self.assertRaises(r2.StoreError):
+            self.store.delete(out[0]["key"])
+        sql = read(out[0]["sql"]).decode()
+        with self.assertRaises(pg.PgError):                            # the backup user cannot run it
+            self.q(sql, self.reader)
+        self.q("update public.learn_quiz_attempts set ok = false where id = (select min(id) from public.learn_quiz_attempts where created_at < '2026-09-01')")
+        with self.assertRaises(pg.PgError):                            # one changed row: it stops
+            self.q(sql)
+        self.assertEqual(int(self.q(count + ";")[0]), before)
+        self.assertEqual(go(), [])                                     # and the month waits for a new backup
+        self.q("update public.learn_quiz_attempts set ok = true where created_at < '2026-09-01'")
+        self.assertEqual(self.q(sql)[-1], f"{2 * users}|0")
+        self.assertEqual(int(self.q(count + ";")[0]), before - 2 * users)
+        # the archive file alone gives the rows back
+        self.q("create table public.back (like public.learn_quiz_attempts)")
+        f = os.path.join(self.dir, "back").replace("\\", "/")
+        with open(f, "wb") as fh:
+            fh.write(self.box.open(self.store.get(out[0]["key"])))
+        s = pg.Session(self.src.env)
+        s.run(f"\\copy public.back from '{f}'")
+        self.assertEqual(int(s.run("select count(*) from public.back where ok and created_at < '2026-09-01';")[0]), 2 * users)
+        s.run("drop table public.back;")
+        s.close()
 
 
 class Web(unittest.TestCase):

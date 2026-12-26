@@ -21,7 +21,7 @@ export function dbLines(h, limit) {
   return out.join('\n');
 }
 export const dbAlert = (h, limit) => (h && h.db_mb >= limit * ALERT_AT
-  ? `The Supabase database is ${Math.round(h.db_mb)} MB: ${pct(h.db_mb / limit)} of the ${limit} MB plan. When it is full, the app cannot save anything. Tell Claude.` : null);
+  ? `The Supabase database is ${Math.round(h.db_mb)} MB: ${pct(h.db_mb / limit)} of the ${limit} MB plan. Above the plan Supabase can block the app. Tell Claude.` : null);
 
 // ------------------------------------------------------------------ Cloudflare usage
 const FREE_OPS = new Set(['DeleteObject', 'DeleteBucket', 'AbortMultipartUpload']);

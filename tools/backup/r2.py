@@ -13,7 +13,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from nightly.io_live import EMPTY_SHA256, _q, sigv4_headers  # noqa: E402  (same signing code as the brain job)
 
 BUCKET = "kl-db-backup"
-ROOT = "db-backup/v1/"          # the script reads, writes and deletes ONLY below this folder
+ROOT = "db-backup/v1/"          # the backup reads, writes and deletes ONLY below this folder
+COLD = "db-archive/v1/"         # archive.py: old raw rows, kept for good (nothing here ever deletes below it)
 
 
 class StoreError(Exception):
@@ -21,9 +22,15 @@ class StoreError(Exception):
 
 
 def _inside(key):
-    if not key.startswith(ROOT) or ".." in key:
-        raise StoreError("key outside the backup folder")
+    if not key.startswith((ROOT, COLD)) or ".." in key:
+        raise StoreError("key outside the backup folders")
     return key
+
+
+def _deletable(key):
+    if not key.startswith(ROOT):
+        raise StoreError("the archive is never deleted")
+    return _inside(key)
 
 
 class R2:
@@ -58,7 +65,7 @@ class R2:
         return self._call("GET", _inside(key))
 
     def delete(self, key):
-        self._call("DELETE", _inside(key))
+        self._call("DELETE", _deletable(key))
 
     def list(self, prefix):
         out, token = [], None
@@ -96,7 +103,7 @@ class Folder:
             raise StoreError("not found") from None
 
     def delete(self, key):
-        os.remove(self._p(key))
+        os.remove(self._p(_deletable(key)))
 
     def list(self, prefix):
         out = []

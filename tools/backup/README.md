@@ -34,7 +34,10 @@ Every night a GitHub job saves the database, encrypted, in the private Cloudflar
 | `setup_secrets.py` | founder, once: puts the 5 secrets in GitHub |
 | `backup.py` | the nightly job (`--plan` = only sizes) |
 | `restore_local.py` | restores into a throw-away Postgres and compares; also every Sunday on the runner |
+| `archive.py` | monthly cold archive: report, archive, check, delete SQL as a file (not switched on; plan: `docs/claude/DB_HOT_COLD_PLAN.md`) |
 | `test_backup.py` | the whole chain with made-up data |
 | `../../.github/workflows/db_backup.yml` | the schedule |
+
+Do not add a lifecycle rule to the bucket: old backups share parts with new ones, so the job itself removes only what no kept backup needs.
 
 A real restore into Supabase is not automated on purpose: it is decided with the advisor, step by step.
