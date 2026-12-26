@@ -102,4 +102,4 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/autopilot/alert.py --once-per-day "The daily posting assistant failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Nothing was posted anywhere. It tries again by itself every 15 minutes. Only if this comes 3 days in a row: SOCIAL_VIDEOS_RUNBOOK.md, part 4."
+        run: python3 tools/autopilot/alert.py --once-per-day "The daily posting assistant failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Nothing was posted anywhere. It tries again by itself every 15 minutes. Only if this comes 3 days in a row, see SOCIAL_VIDEOS_RUNBOOK.md part 4."
