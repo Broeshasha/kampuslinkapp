@@ -5,8 +5,10 @@ Three proofs before a module changes: the archive was read back; every text of t
 database computes the checksum of its rows again in the moment of the change. The undo takes the archive, and when that file cannot be opened, the
 Cloudflare files: the database takes a text back only when it has exactly the checksum of its link."""
 import hashlib
+import http.client
 import json
 import re
+import time
 import urllib.request
 
 import core
@@ -19,8 +21,14 @@ SPLIT = 3_000_000               # characters per call when texts go back
 def public_get(path):
     """One public file (the same address the phones use). OSError when it does not answer."""
     q = urllib.request.Request(CDN + path, headers={"User-Agent": "KampusLink-publisher/1.0"})
-    with urllib.request.urlopen(q, timeout=120) as r:
-        return r.read()
+    for left in (2, 1, 0):
+        try:
+            with urllib.request.urlopen(q, timeout=60) as r:
+                return r.read()
+        except (OSError, http.client.HTTPException) as e:
+            if not left:
+                raise OSError("Cloudflare did not give a lesson file") from e
+            time.sleep(3)
 
 
 def sha(b):
@@ -172,7 +180,10 @@ class Lessons(core.Skill):
         except (core.Check, core.r2.StoreError, OSError):
             source = "Cloudflare lesson files"
             module, _, rev = unit.split("/")
-            big, _ = self.cdn(int(module), int(rev[1:]), ctx.db.call("slim_lesson_check", unit)["path"])
+            try:
+                big, _ = self.cdn(int(module), int(rev[1:]), ctx.db.call("slim_lesson_check", unit)["path"])
+            except OSError:
+                raise core.Check("the archive and Cloudflare do not answer: try again later") from None
             rows = [[t, k, c, json.dumps(big.get((t, k, c)), ensure_ascii=False)] for t, k, c, _, _ in ctx.db.rows("slim_lesson_links", unit)]
         first, part, size = True, [], 0
         for i, r in enumerate(rows):

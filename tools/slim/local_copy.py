@@ -75,6 +75,8 @@ def main():
     p.add_argument("--modules", type=int, nargs="*"); p.add_argument("--sql", default=os.path.join(ROOT, "backend", "sql")); a = p.parse_args()
     psql(a, "postgres", f"drop database if exists {a.db};"); psql(a, "postgres", f"create database {a.db};")
     for f in BASE: psql(a, a.db, file=os.path.join(a.sql, *f.split("/")))
+    # the made-up lesson of the shim must not stand between the real ones
+    psql(a, a.db, "set search_path = public; delete from learn_lessons where id < 4; delete from learn_card_sets where module_id = 3004; delete from learn_practice where module_id = 3004; delete from module_glossary where module_id = 3004;")
     tmp = tempfile.mkdtemp(prefix="slimcopy"); n = 0
     script = ["set session_replication_role = replica; set client_min_messages = warning;"]
 

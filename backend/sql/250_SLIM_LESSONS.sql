@@ -139,6 +139,8 @@ begin
     end if;
     return null;
   elsif p_skill = 'slim_old_v1' then
+    if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('get_module_manifest', 'get_practice', 'get_lesson_bundle', 'get_module_bundle', 'cdn_module_export') and p.prosrc ~ '_slim_(stop|open)\(') <> 5 then
+      return 'SQL 252 has not run'; end if;                                                        -- the old readers would give half a lesson
     v_share := (public.slim_build_share(22, 30) ->> 'share')::numeric;
     if v_share is null or v_share < 0.98 then return 'under 98 % on build 22 (30 days)'; end if;
     if v.cdn_path is null or v.cdn_version is distinct from v.version then return 'old lessons are not complete on Cloudflare'; end if;
