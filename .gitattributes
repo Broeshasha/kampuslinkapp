@@ -6,4 +6,4 @@
 *.otf binary
 *.wasm binary
 *.jks binary
-*.keystore binary
+*.keystore binary*.cmd text eol=crlf

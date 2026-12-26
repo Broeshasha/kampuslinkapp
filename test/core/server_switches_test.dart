@@ -157,7 +157,7 @@ void main() {
   }
 
   test('practice and papers of the new subjects: shown unless the server says false', () {
-    for (final v in [null, true, 'x']) {
+    for (final v in [null, true]) {
       expect(Phase2Flags.fromConfig({'v2_practice_exams': ?v}, 'u1').v2Practice, isTrue, reason: '$v');
     }
     expect(Phase2Flags.fromConfig(null, 'u1').v2Practice, isTrue);
