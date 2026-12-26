@@ -146,6 +146,12 @@ Some older messages end with "Claude looks at it". From now on this means: do no
 
 Nightly backups are kept for 14 days. To put a whole backup back you need a developer and the passphrase. No student can do it and no button does it by mistake.
 
+**When a subject is "light"** (its big texts are only on Cloudflare; not before the switch `slim_lessons` is on):
+- `content_on_cdn` in an error means: this subject is light, so nobody can change it. A developer puts it back first (undo), corrects it, publishes it. It becomes light again by itself.
+- Never delete lesson files on Cloudflare, and leave `cdn_percent` at 100.
+- LP, French, philosophy and technology wait until 98 % of students have build 22 or later.
+- The undo of the big lesson update does not work for a subject that is light.
+
 ---
 
 ## 7. Limits and costs
@@ -184,7 +190,8 @@ This list is updated at the end of the last day.
 | LP | 6 subjects in the database, closed. Files not yet on Cloudflare, Daily 5 not yet prepared |
 | Islamic sciences | in the database as a hidden draft, Quran text = official Warsh (212 quotations, 0 different letters). Before opening: the advisor accepts quoting that text (no licence found), a teacher reads the 45 points and accepts the missing small signs |
 | Database autopilot | off, it only reports each night at 04:50. The rehearsal on a real copy passed. Nights count only after SQL 248, 249, 260, 261 have run; then 7 clean nights |
-| Lighter lessons (SQL 250 to 253) | off. New lessons: rehearsal passed. Old lessons: SQL 252 must be corrected first. Do not run 250 to 253 |
+| Lighter new lessons (SQL 250, 251) | ready, waits for the advisor. After it ran: 7 clean test nights, then the switch, then look at one light subject on your phone |
+| Lighter old lessons (SQL 252, 253) | not done. Do not run them: the live function `get_module_bundle` is different from our files |
 | Automatic update of 9 subjects | off. Its SQL (280, 281) has not run |
 | First automatic night backup | not proven before the night of 27 December |
 | Private notes | off. The privacy page must say that notes can hold photos |
