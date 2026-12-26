@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ui/fhemt/models.dart' show asMap, asMaps;
+import '../assess/v2_assess.dart';
 import '../brain/brain_config.dart' show brainEnabledProvider;
 import '../brain/brain_plan_data.dart' show brainSkillsKey;
 import '../bundle/bundle_importer.dart';
@@ -78,6 +79,26 @@ class ContentV2Study {
   final BundleImporter _importer;
   final ContentV2Call _call;
   final ContentV2Cdn? _cdn;
+
+  /// Practice of the V2-only subjects, kept with their chapters.
+  late final V2AssessStore assess = V2AssessStore(_db);
+
+  /// The practice of one chapter. Kept when the chapter was downloaded; a
+  /// chapter stored by an older app version is fetched once, alone, when
+  /// the student opens its practice. Throws when it cannot be reached.
+  Future<List<Map<String, dynamic>>> practiceChapter(V2Module m, String ref) async {
+    final kept = await assess.practice(m.id, ref);
+    if (kept != null) return kept;
+    return assess.savePractice(m.id, _checked(m, ref, await _chapter(m, ref)));
+  }
+
+  static Map<String, dynamic> _checked(V2Module m, String ref, Object? answer) {
+    final p = asMap(answer);
+    if (p['enabled'] != true || p['error'] != null || p['module_id'] != m.id || p['chapter'] != ref) {
+      throw FormatException('content v2: no ${m.id}/$ref');
+    }
+    return p;
+  }
 
   /// One chapter: the CDN when the module is published there, else the
   /// server. A CDN failure falls back to the server for testers only.
@@ -183,6 +204,14 @@ class ContentV2Study {
         if (lessons != null && skills is List) {
           await _put(brainSkillsKey(m.id, c.ref), jsonEncode(skills));
         }
+        if (lessons != null && v2AssessModules.contains(m.id)) {
+          try {
+            await assess.savePractice(m.id, {...asMap(answer), 'chapter': c.ref});
+          } catch (e) {
+            // the lessons still show; the practice is asked again when opened
+            appLog.warn('v2 practice ${m.id}/${c.ref}: $e');
+          }
+        }
       } catch (_) {
         lessons = null;
       }
@@ -225,6 +254,7 @@ class ContentV2Study {
         .map((r) => r.read(_db.lessons.id)!)
         .get();
     await _importer.deleteLessons(ids);
+    await assess.forget(moduleId);
     await (_db.delete(_db.keyValues)..where(
           (t) =>
               t.name.like('cv2:ch:$moduleId:%') |

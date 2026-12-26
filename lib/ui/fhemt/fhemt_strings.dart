@@ -1239,6 +1239,27 @@ class FhemtStrings {
   String get notifDaily =>
       _t('تحدي اليوم', 'Défi du jour', "Today's challenge");
   String get notifStreak => _t('السلسلة', 'Série', 'Streak');
+  // Practice / papers of the subjects whose results stay on the phone.
+  // TODO(native-check): "Saved on this phone only."
+  String get savedOnPhoneOnly => _t(
+    'محفوظ على هذا الهاتف فقط.',
+    'Enregistré sur ce téléphone seulement.',
+    'Saved on this phone only.',
+  );
+  // TODO(native-check): "Downloads the first time you open it"
+  String get downloadsOnOpen => _t(
+    'يُحمَّل عند أول فتح',
+    'Se télécharge à la première ouverture',
+    'Downloads the first time you open it',
+  );
+  // "Bac style (Fhemt)": the wording the content itself uses
+  String get bacStyle => _t('على نمط البكالوريا (فهمت)', 'Style bac (Fhemt)', 'Bac style (Fhemt)');
+  // TODO(native-check): "Could not download this. Check your connection."
+  String get assessLoadFailed => _t(
+    'تعذّر التحميل. تحقّق من اتصالك بالإنترنت.',
+    'Téléchargement impossible. Vérifie ta connexion.',
+    'Could not download this. Check your connection.',
+  );
   String get notifLive => _t('المباشر', 'Direct', 'Live');
   String get notifChannels => _t('القنوات', 'Chaînes', 'Channels');
 }

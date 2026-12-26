@@ -7,6 +7,7 @@ import '../../core/theme/tokens.dart';
 import '../../data/assess/assess_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../render/math_text.dart';
+import '../../ui/fhemt/fhemt_strings.dart';
 
 int _n(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 
@@ -35,7 +36,9 @@ class AssessEntries extends ConsumerWidget {
                 key: const ValueKey('entry-practice'),
                 icon: Icons.edit_note_rounded,
                 title: l10n.practiceTitle,
-                subtitle: l10n.practiceCount(count),
+                subtitle: practice.any((c) => c['count'] == null)
+                    ? FhemtStrings.of(context).downloadsOnOpen
+                    : l10n.practiceCount(count),
                 onTap: () => context.push('/modules/$moduleId/practice'),
               ),
             ),

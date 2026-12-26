@@ -88,6 +88,7 @@ class PracticePart {
     this.steps = const [],
     this.answer = '',
     this.figure,
+    this.promptFigure,
     this.code,
   });
 
@@ -102,6 +103,7 @@ class PracticePart {
         ),
         answer: pickText(_first(m, ['final_answer', 'answer']), lang),
         figure: figureMap(m['figure']),
+        promptFigure: figureMap(m['prompt_figure']),
         code: _code(m, lang),
       );
 
@@ -111,6 +113,9 @@ class PracticePart {
   final List<String> steps;
   final String answer;
   final Map<String, dynamic>? figure;
+
+  /// A document of the question itself (Content V2 only).
+  final Map<String, dynamic>? promptFigure;
   final CodeSolution? code;
 }
 
@@ -126,6 +131,7 @@ class PracticeItem {
     this.figure,
     this.table,
     this.parts = const [],
+    this.bacStyle = false,
   });
 
   factory PracticeItem.fromMap(Map<String, dynamic> m, String lang) {
@@ -144,6 +150,7 @@ class PracticeItem {
         for (final p in _list(m['parts']))
           if (p is Map) PracticePart.fromMap(p.cast<String, dynamic>(), lang),
       ],
+      bacStyle: m['bac_style'] == true,
     );
   }
 
@@ -157,6 +164,9 @@ class PracticeItem {
   final Map<String, dynamic>? figure;
   final Map<String, dynamic>? table;
   final List<PracticePart> parts;
+
+  /// Written or reworded by us, although the title names a bac year.
+  final bool bacStyle;
 }
 
 /// One marking line: points may be null (text only).
