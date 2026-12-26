@@ -937,3 +937,12 @@ after a sync: the right answer is no longer mostly the first ones.
 ## 25 Dec (night) - Technology visible, 231 corrected, streams from the server
 227/228 passed on production. 232 found a trigger our files do not have (learn_practice); 231 corrected. SQL 233/234 + kl-push step for "every stream button
 from the server". Phone test: TM account on +21, Study shows technology; after +22: Settings > change my stream lists all 6, closed ones "Bientot".
+
+## 26 Dec 01:15: 1.4.2+22 IS BUILT (not uploaded yet)
+- File: build/releases/kampuslink-1.4.2+22.aab, 92.3 MB, sha256 26af4804013c3004..., from commit 023382b (branch release/1.4.2-22, worktree C:/kampuslink-build22, local).
+- Checked: signature AF:0A:47...59:86, versionCode 22, only new permission CAMERA against +21, production settings same as +21, no secret, no video inside.
+- Tests: Flutter 1683 passed / 3 skipped on 1033852; clips phone test 28/28 and screen checks on 3406a0d. No real phone yet.
+- Clips: SQL 235_CLIPS_ON.sql written, tested locally, NOT run (live lesson_clips = false at 00:10). Build 22+ only.
+- Buddy, notes, rating are OFF. NEXT: a small SQL that opens them for the founder's test accounts (phone checks 10-13).
+- Build took 54 minutes: 8 GB laptop. Close Chrome before a build (the first try with 1.6 GB free never finished).
+

@@ -1,6 +1,14 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
 Updated: 25 Dec 2026 evening. Branch: feat/phase2-design (local commits not pushed). Older detail: ENGINEER_STATE.md (history only).
 
+## 26 Dec 01:15: 1.4.2+22 IS BUILT (not uploaded yet)
+- File: build/releases/kampuslink-1.4.2+22.aab, 92.3 MB, sha256 26af4804013c3004..., from commit 023382b (branch release/1.4.2-22, worktree C:/kampuslink-build22, local).
+- Checked: signature AF:0A:47...59:86, versionCode 22, only new permission CAMERA against +21, production settings same as +21, no secret, no video inside.
+- Tests: Flutter 1683 passed / 3 skipped on 1033852; clips phone test 28/28 and screen checks on 3406a0d. No real phone yet.
+- Clips: SQL 235_CLIPS_ON.sql written, tested locally, NOT run (live lesson_clips = false at 00:10). Build 22+ only.
+- Buddy, notes, rating are OFF. NEXT: a small SQL that opens them for the founder's test accounts (phone checks 10-13).
+- Build took 54 minutes: 8 GB laptop. Close Chrome before a build (the first try with 1.6 GB free never finished).
+
 ## Production now
 - **25 Dec 21:20, order of 21:05:**
   - 231 (corrected) + 232 (8/8), 233 + 234 (9/9) RAN. kl-push DEPLOYED: live 8d87db0a-f273-4db4-95cc-d0dc4b1fdc2a, before 6bf16b05-fad5-4b20-9226-f56c82be634a
