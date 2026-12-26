@@ -35,6 +35,7 @@ All the detailed guides are in this folder: `C:\kampuslink\docs\claude`.
 |---|---|---|
 | every 5 minutes | Cloudflare `kl-push`: reminders, alarms, starts the other jobs | no reminders, no morning report |
 | 02:40 | database backup (GitHub, private Cloudflare folder) | message "No good database backup" |
+| 04:50 | database autopilot, report only | the morning report says it |
 | 03:10 and 03:50 | Brain numbers and Eagle Eye numbers | the app uses yesterday's numbers |
 | 04:00 Sunday | Daily 5 and channels, prepared about 60 days ahead | weeks of content are already ready |
 | 05:40 and 14:00 | Night Battle questions | it tries again at 14:00 |
@@ -176,8 +177,9 @@ This list is updated at the end of the last day.
 | Release script | its checks work, no full build yet |
 | LP | 6 subjects in the database, closed. Files not yet on Cloudflare, Daily 5 not yet prepared |
 | Islamic sciences | hidden. 44 points for a teacher |
-| Database autopilot | off. Rehearsal running, the 7 test nights have not started |
+| Database autopilot | off, it only reports each night at 04:50. The rehearsal on a real copy passed. Nights count only after SQL 248, 249, 260, 261 have run; then 7 clean nights |
+| Lighter lessons (SQL 250 to 253) | off. New lessons: rehearsal passed. Old lessons: SQL 252 must be corrected first. Do not run 250 to 253 |
 | Automatic update of 9 subjects | off. Its SQL (280, 281) has not run |
 | First automatic night backup | not proven before the night of 27 December |
-| Private notes | off. The privacy page must change first |
+| Private notes | off. The privacy page must say that notes can hold photos |
 | Blog, automatic posting on social media | not built |
