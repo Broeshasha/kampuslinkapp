@@ -11,6 +11,7 @@ import '../../data/learning/learning_providers.dart' show optionSeedProvider;
 import '../../ui/fhemt/tokens.dart';
 import '../home/quick_question_card.dart';
 import 'brain_strings.dart';
+import 'start_here.dart';
 import '../../core/errors/failure_mapper.dart';
 import '../../core/logging/logger.dart';
 import '../../ui/states.dart';
@@ -208,7 +209,7 @@ class _PlacementPageState extends ConsumerState<PlacementPage> {
     final Widget body = switch (_stage) {
       _Stage.loading => LoadingView(onRetry: _retryLoad),
       _Stage.failed => ErrorView(failure: mapError(_error ?? 'load'), onRetry: _retryLoad),
-      _Stage.none => Center(child: Text(b.mapEmpty, style: FType.body.copyWith(color: fc.textSoft))),
+      _Stage.none => const StartHereView(),
       _Stage.intro => ListView(
         padding: const EdgeInsets.all(KSpace.xl),
         children: [

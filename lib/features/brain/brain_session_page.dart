@@ -27,6 +27,7 @@ import '../video/video_pages.dart' show WatchWhyButton;
 import '../../data/prompts/play_review.dart' show playReviewProvider;
 import '../prompts/play_review_moment.dart';
 import 'brain_strings.dart';
+import 'start_here.dart';
 import '../../core/errors/failure_mapper.dart';
 import '../../core/errors/background.dart';
 import '../../core/logging/logger.dart';
@@ -505,12 +506,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
       // never an endless spinner: after 5 s words + Try again
       _Show.loading => LoadingView(onRetry: _retryLoad),
       _Show.failed => ErrorView(failure: mapError(_error ?? 'load'), onRetry: _retryLoad),
-      _Show.nothing => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(KSpace.lg),
-          child: Text(b.mapEmpty, textAlign: TextAlign.center, style: FType.body.copyWith(color: fc.textSoft)),
-        ),
-      ),
+      _Show.nothing => StartHereView(moduleId: widget.moduleId),
       _Show.done => _DoneView(
         note: _note,
         calm: _calm,

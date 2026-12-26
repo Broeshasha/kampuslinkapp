@@ -55,6 +55,7 @@ import 'package:kampuslink/data/sync/outbox_repository.dart';
 import 'package:kampuslink/data/unlock/unlock_stages.dart';
 import 'package:kampuslink/features/assess/exam_pages.dart';
 import 'package:kampuslink/features/assess/exam_step_page.dart';
+import 'package:kampuslink/features/brain/start_here.dart';
 import 'package:kampuslink/features/challenge/challenge_landing.dart';
 import 'package:kampuslink/features/challenge/challenge_pages.dart';
 import 'package:kampuslink/features/channels/channels_pages.dart';
@@ -302,6 +303,8 @@ void main() {
     'daily5_done': Screen((_) => const Daily5Page(), page: true, wait: 18, prefs: {
       daily5ProgressKey: jsonEncode({'day': day, 'answers': [0, 0, 0, 0, 1], 'done': true, 'score': 4}),
     }),
+    // nothing to show yet in the skill map / session / level check
+    'start_here': Screen((_) => const StartHereView(moduleId: 3002)),
     // channels
     'join_channels': Screen((lang) => JoinChannelsView(channels: [
       for (final c in asMaps(index['channels']))

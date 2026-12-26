@@ -196,6 +196,23 @@ void main() {
     await finish(t);
   });
 
+  // the only way to reach an empty map from its icon: chapters stored without
+  // their skills (an older copy whose new download failed)
+  testWidgets('chapters stored without skills: icon there, map empty, with things to do', (t) async {
+    server.chapters = {
+      'chapter_01': [v2Lesson(900001)],
+    };
+    await pump(t, const Scaffold(body: SkillMapButton(moduleId: _module)));
+    await t.tap(find.byKey(const ValueKey('skill-map-button')));
+    await wait(t);
+    expect(find.byKey(const ValueKey('skill-map')), findsNothing);
+    expect(daily5, findsOneWidget);
+    await t.tap(lesson);
+    await wait(t);
+    expect(find.text('LESSON $_module/900001'), findsOneWidget);
+    await finish(t);
+  });
+
   final pages = <String, Widget Function()>{
     'map': () => const SkillMapPage(moduleId: _module),
     'session': () => BrainSessionPage(moduleId: _module, runOverride: () async => null),

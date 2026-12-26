@@ -180,12 +180,16 @@ class BrainStrings {
   // "Ready to learn"
   String get readyToLearn => _t('جاهزة للتعلّم', 'Prête à apprendre', 'Ready to learn');
 
-  // "Your map fills in as you study this subject."
-  String get mapEmpty => _t(
-    'تمتلئ خريطتك كلما درست هذه المادة.',
-    'Ta carte se remplit au fil de tes révisions.',
-    'Your map fills in as you study this subject.',
+  // NEEDS NATIVE CHECK: "Start here: every answer helps build your plan."
+  // (skill map, session and level check with nothing to show yet)
+  String get startHereLine => _t(
+    'ابدأ من هنا: كل إجابة تساعد في بناء خطتك.',
+    'Commence ici : chaque réponse aide à construire ton plan.',
+    'Start here: every answer helps build your plan.',
   );
+
+  // NEEDS NATIVE CHECK: "Start the first lesson"
+  String get firstLesson => _t('ابدأ الدرس الأول', 'Commencer la première leçon', 'Start the first lesson');
 
   // ---------------------------------------------------------------- recap + notes
   // "You got 3 right."
