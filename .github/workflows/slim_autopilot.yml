@@ -1,0 +1,109 @@
+name: Database autopilot
+# kl-push reads this title: only "(night)" runs count as the nightly run
+run-name: Database autopilot (${{ inputs.mode || 'night' }})
+
+# Founder + advisor order 26 Dec 2026: keeps the database small without anybody. Runbook: docs/claude/AUTOPILOT_RUNBOOK.md.
+# What it may do is decided by the switches in the database (app_config: slim_autopilot and one per skill). All off = it only reports.
+# THIS LOG IS PUBLIC: totals only. Its database user can read, and call the short list of functions of SQL 246-259. No server key here.
+# The night run starts only when repo variable SLIM_LIVE = true (after a "report" run by hand passed).
+# Code: repo variable SLIM_CODE_REF (a protected tag, for example autopilot-v1), else main.
+on:
+  schedule:
+    - cron: '50 3 * * *'   # 04:50 Algiers, two hours after the backup; kl-push starts it at 06:15 if GitHub forgot
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'night = what the switches allow; report = only say what it would do; rehearsal = everything on a throw-away copy; undo = put one unit back'
+        type: choice
+        options: [report, night, rehearsal, undo]
+        default: report
+      skill:
+        description: 'only for undo: for example slim_raw'
+        default: ''
+      unit:
+        description: 'only for undo: for example learn_quiz_attempts/2026-12-05'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-autopilot
+  cancel-in-progress: false
+
+jobs:
+  autopilot:
+    if: github.event_name == 'workflow_dispatch' || vars.SLIM_LIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'night' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ vars.SLIM_CODE_REF || 'main' }}
+          persist-credentials: false
+
+      - name: Tools (psql and gpg are on the runner; if not, install them)
+        run: |
+          command -v psql > /dev/null || { sudo apt-get update -q > /dev/null; sudo apt-get install -y -q postgresql-client > /dev/null; }
+          command -v gpg > /dev/null
+          psql --version
+
+      - name: Work or report
+        if: env.MODE != 'rehearsal'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          BACKUP_DB_HOST: ${{ secrets.BACKUP_DB_HOST }}
+          BACKUP_DB_PASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET: ${{ secrets.BACKUP_R2_SECRET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          SKILL: ${{ inputs.skill }}
+          UNIT: ${{ inputs.unit }}
+        run: |
+          case "$MODE" in
+            night) python3 tools/slim/autopilot.py ;;
+            report) python3 tools/slim/autopilot.py --report ;;
+            undo) python3 tools/slim/autopilot.py --undo "$SKILL" "$UNIT" ;;
+          esac
+
+      - name: Is kl-push alive? Do keys end soon?
+        if: always() && env.MODE == 'night'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+        run: python3 tools/slim/watch.py
+
+      # The rehearsal needs a Postgres server of Supabase's version, only on this runner. Same steps as db_backup.yml.
+      - name: PostgreSQL server for the rehearsal
+        if: env.MODE == 'rehearsal'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          BACKUP_DB_HOST: ${{ secrets.BACKUP_DB_HOST }}
+          BACKUP_DB_PASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          sudo install -d /etc/postgresql-common
+          echo "create_main_cluster = false" | sudo tee /etc/postgresql-common/createcluster.conf > /dev/null
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          PG="$(python3 tools/backup/backup.py --major || true)"
+          case "$PG" in 1[5-9]|2[0-9]) ;; *) echo "$PG"; exit 1 ;; esac
+          sudo apt-get install -y -q "postgresql-$PG" "postgresql-client-$PG" > /dev/null
+          echo "PGBIN=/usr/lib/postgresql/$PG/bin" >> "$GITHUB_ENV"
+
+      - name: Rehearsal on a throw-away copy (restore, work, undo, compare)
+        if: env.MODE == 'rehearsal'
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET: ${{ secrets.BACKUP_R2_SECRET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 tools/slim/rehearse.py
