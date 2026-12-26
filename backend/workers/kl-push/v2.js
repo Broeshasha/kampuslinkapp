@@ -14,6 +14,7 @@ import { sbSelect } from './sb.js';
 import { reportArgs } from './outbox.js';
 import { sbSecret } from './sb_key.js';
 import { costStep, costOf, costLine, costAlert, planGbOf } from './cost.js';
+import { healthReport } from './health.js';
 import { socialStep, buddyNight, hiddenAlerts } from './social.js';
 import { planDay as brainPlanDay, plannerMode, hintMap, planDiff, addDiff, brainSummaryLine, brainNightLine } from './brain_planner.js';
 
@@ -392,7 +393,8 @@ export async function v2Tick(env, conf, deps) {
       const night = brainNightLine(await rpc(env, 'brain_nightly_summary', { p_last: 1 }).catch(() => null), [day, y]);
       const planGb = planGbOf(env);
       const cost = box ? costOf(await box.get('egress').catch(() => null), y, planGb) : null;
-      const text = [summaryText(s), modeLine(conf.mode, legacy), brainLine, night, costLine(cost, planGb)].filter(Boolean).join('\n');
+      const health = await healthReport(env, rpc, y, nowMs);
+      const text = [summaryText(s), modeLine(conf.mode, legacy), brainLine, night, costLine(cost, planGb), ...health.lines].filter(Boolean).join('\n');
       const key = `notif_summary:${day}`;
       let result = 'already sent';
       if ((await rpc(env, 'autopilot_alert_once', { p_key: key, p_text: text, p_fixed: false }).catch(() => false)) === true) {
@@ -405,6 +407,7 @@ export async function v2Tick(env, conf, deps) {
       }
       for (const p of dailyProblems(s, day, prev)) await alertOnce(env, rpc, p.key, p.text);
       if (costAlert(cost, planGb)) await alertOnce(env, rpc, 'supabase_egress_high', costAlert(cost, planGb));
+      for (const p of health.alerts) await alertOnce(env, rpc, p.key, p.text);
       const errs = box ? await box.get(`errors:${y}`) : null;
       if (errs && errs.n >= 3) await alertOnce(env, rpc, 'notif_worker_errors', alertText('worker_errors', { n: errs.n, what: errs.what.join(', ') }));
       if (box) await box.set(`summary_done:${day}`, true);

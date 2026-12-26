@@ -1,4 +1,6 @@
 name: Database backup (private)
+# kl-push reads this title every morning: only "(backup)" runs count as a backup
+run-name: Database backup (${{ inputs.mode || 'backup' }})
 
 # Founder order 26 Dec 2026. Every night 01:40 UTC (02:40 Algiers): an ENCRYPTED copy of the database goes to the PRIVATE
 # R2 bucket kl-db-backup. How it works, what a restore gives back: tools/backup/README.md.

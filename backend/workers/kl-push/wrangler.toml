@@ -3,6 +3,7 @@
 # keep_vars = true: the SB_URL text variable set in the dashboard stays. Secrets (SUPABASE_SECRET_KEY / SB_SECRET, FCM_SA,
 # ADMIN_TOKEN, GH_DISPATCH_TOKEN, TELEGRAM_BOT_TOKEN, FOUNDER_CHAT_ID) are never in this file:
 # `wrangler secret put NAME` (the founder types the value). Notifications V2 adds NO new secret.
+# health.js (optional, only for the Cloudflare usage line): CF_ANALYTICS_TOKEN (Account Analytics: Read), CF_ACCOUNT_ID.
 name = "kl-push"
 main = "entry.js"          # entry.js = worker.js + the PushOutbox Durable Object + the PushEvents entrypoint
 compatibility_date = "2026-11-01"
