@@ -132,7 +132,7 @@ def new_memory() -> dict:
 
 
 def part(mem: dict, name: str) -> dict:
-    return mem['platforms'].setdefault(name, {'since': None, 'videos': {}})
+    return mem['platforms'].setdefault(name, {'seen': None, 'by_hand': [], 'videos': {}})
 
 
 def used_today(p: dict, day: str) -> int:
@@ -140,15 +140,21 @@ def used_today(p: dict, day: str) -> int:
     return sum(x['day'] == day and x['state'] in ('trying', 'done', 'unclear') for x in p['videos'].values())
 
 
-def maybe_posted_by_hand(vid: str, state: dict, since: str) -> bool:
-    """He got this video on Telegram before the platform was switched on. Posted, or no answer = it may be there already."""
-    if str(state['posted'].get(vid) or '9999')[:10] < since:
-        return True
-    last = P.last_dates({**state, 'posted': {}}, since).get(vid)
-    return bool(last) and (state['skipped'].get(vid) or '') < last
+def maybe_by_hand(state: dict) -> set:
+    """What may be on the platforms already, by hand: posted, scheduled, in a weekly batch, or sent to him without an answer."""
+    offered = P.last_dates({**state, 'posted': {}, 'planned': {}})
+    return set(state['posted']) | P.planned_ids(state) | {i for i, d in offered.items() if (state['skipped'].get(i) or '') < d}
 
 
-def choose(manifest: dict, state: dict, cfg: dict, p: dict, day: str, not_posted=()) -> list[dict]:
+def switched_on(p: dict, state: dict, day: str) -> None:
+    """First day, or again after 3 days without this job: he posted there by hand until now, so remember those videos."""
+    last = p.get('seen')
+    if not last or (dt.date.fromisoformat(day) - dt.date.fromisoformat(last)).days > 3:
+        p['by_hand'] = sorted(set(p.get('by_hand') or []) | maybe_by_hand(state))
+    p['seen'] = day
+
+
+def choose(manifest: dict, state: dict, cfg: dict, p: dict, not_posted=()) -> list[dict]:
     """The videos this platform can still get, best first."""
     never, tries = set(cfg['auto_post']['never']), cfg['auto_post']['tries']
     order = {i: k for k, i in enumerate(cfg['drafts']['order'])}
@@ -159,7 +165,7 @@ def choose(manifest: dict, state: dict, cfg: dict, p: dict, day: str, not_posted
             continue
         if old and (old['state'] != 'no' or old['tries'] >= tries):
             continue
-        if v['id'] not in not_posted and maybe_posted_by_hand(v['id'], state, p['since'] or day):
+        if v['id'] in p['by_hand'] and v['id'] not in not_posted:
             continue
         out.append((order.get(v['id'], 10_000 + k), v))
     return [v for _, v in sorted(out, key=lambda x: x[0])]
@@ -249,7 +255,7 @@ class AutoPost:
         if not self.dry:
             for text in pf.warnings(now):
                 self.tell(f'{pf.label}: {text}', f'{pf.name}:key end')
-        p['since'] = p['since'] or day
+        switched_on(p, self.state, day)
         c = self.cfg['auto_post']
         if not self.dry and used_today(p, day) >= min(c['per_day'].get(pf.name, 1), c['most_per_day']):
             self.log['waiting'] += 1
@@ -258,7 +264,7 @@ class AutoPost:
             self.log['waiting'] += 1
             return
         ids = {x.strip().upper() for x in (self.env.get('AUTO_POST_NOT_POSTED') or '').split(',') if x.strip()}
-        for v in choose(self.manifest, self.state, self.cfg, p, day, ids):
+        for v in choose(self.manifest, self.state, self.cfg, p, ids):
             text = post_text(v, self.cfg, languages(self.env) or ['fr'], pf.max_tags)
             data = self.video(v) if text else None
             if data is None:

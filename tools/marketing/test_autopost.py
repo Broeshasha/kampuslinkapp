@@ -272,16 +272,28 @@ class Common(WithYouTube):
 
     def test_which_videos(self):
         old = {'offers': {'2026-12-24': {'1300': ['FH-A01'], '1830': ['FH-A03'], '2100': ['FH-A04']}}}
-        get = lambda state, ids=(): [v['id'] for v in A.choose(  # noqa: E731
-            manifest(), {**P.new_state(), **state}, CFG, {'since': '2026-12-28', 'videos': {}}, '2026-12-28', ids)]
+
+        def get(state, ids=()):
+            state, p = {**P.new_state(), **state}, {'seen': None, 'by_hand': [], 'videos': {}}
+            A.switched_on(p, state, '2026-12-28')
+            return [v['id'] for v in A.choose(manifest(), state, CFG, p, ids)]
         self.assertEqual(get({}), ['FH-A01', 'FH-A03', 'FH-A04'])  # no science, not the never list
         self.assertEqual(get(old), [])  # he got them before and did not answer: they may be online already
         self.assertEqual(get({**old, 'skipped': {'FH-A03': '2026-12-24'}}), ['FH-A03'])  # skipped = not online
         self.assertEqual(get(old, {'FH-A04'}), ['FH-A04'])  # he said it was never posted
         self.assertEqual(get({'posted': {'FH-A01': '2026-12-25T13:00+01:00'}}), ['FH-A03', 'FH-A04'])
-        # sent and posted after the switch: that was TikTok by hand
-        self.assertEqual(get({'offers': {'2026-12-28': {'1300': ['FH-A01']}}, 'posted': {'FH-A01': '2026-12-28T13:00'}})[0], 'FH-A01')
+        self.assertEqual(get({'posted': {'FH-A01': '2027-01-03 (scheduled)'}}), ['FH-A03', 'FH-A04'])  # he scheduled it for later
+        self.assertEqual(get({'planned': {'2027-01-03': {'1300': 'FH-A01'}}}), ['FH-A03', 'FH-A04'])
         self.assertEqual(get({'held': {'FH-A01': True}, 'bad': {'FH-A03': 'x'}, 'science_ok': {'T-B1': 'x'}}), ['T-B1', 'FH-A04'])
+
+    def test_posted_by_hand_after_the_switch_was_tiktok_but_a_long_pause_starts_again(self):
+        self.start()
+        hand = lambda *i: {'posted': {x: '2026-12-29T13:00' for x in i}}  # noqa: E731
+        self.run_at('2026-12-28T17:00')  # FH-A01
+        self.run_at('2026-12-29T17:00', state=hand('FH-A03'))
+        self.assertIn('FH-A03 is online', self.said[0])
+        self.run_at('2027-01-05T17:00', state=hand('FH-A03', 'FH-A04'))  # a week off: FH-A04 went there by hand
+        self.assertIn('no video left', self.said[0])
 
     def test_a_silent_video_is_passed_over(self):
         self.start()

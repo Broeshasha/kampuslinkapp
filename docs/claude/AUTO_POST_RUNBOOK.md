@@ -54,8 +54,8 @@ YouTube Studio > Customization > Links.
 - One a day on each platform, comedy first. **Never the same video twice on a platform.**
 - Only videos the Telegram drafts may use too. The science videos wait for your `/science-ok`. `/hold ID` stops a video here too.
 - The 9 videos with the old "about 25 weeks before the bac" line are left out. That leaves 27, about 27 days.
-- Videos you got on Telegram **before** you switched a platform on: the ones you posted, or never answered, are left out, because they may be online
-  already. You never posted some of them? On the GitHub page above (Variables), create `AUTO_POST_NOT_POSTED` with their ids: `FH-A05,FH-A08`.
+- Videos you got on Telegram **before** you switched a platform on: the ones you posted, scheduled or never answered are left out, because they may be
+  online already. The same after a pause of more than 3 days. You never posted some of them? On the GitHub page above (Variables), create `AUTO_POST_NOT_POSTED` with their ids: `FH-A05,FH-A08`.
 - After the switch, the Telegram drafts say which platforms are left for you by hand.
 
 ## 5. Messages
@@ -80,7 +80,7 @@ The limit is 100 uploads a day; this uses 1.
 ## 6. By hand (TikTok, or when something is broken)
 
 1. Send `/week 2` to the bot: 14 videos with captions for the next 7 days. In Telegram on your PC, save them in one folder, for example
-   `C:\Fhemt-posts`. Then press **All scheduled**. Those videos are then not posted automatically on platforms you switch on later.
+   `C:\Fhemt-posts`. Then press **All scheduled**.
 2. **TikTok, YouTube:** Buffer (https://buffer.com). Its free plan has 3 accounts and 10 waiting posts for each (buffer.com/pricing, read 26 Dec 2026).
    Add the video, paste the caption, choose the time.
 3. **Facebook, Instagram:** Meta Business Suite (https://business.facebook.com), Planner, create a reel, choose the time.
