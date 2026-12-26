@@ -30,8 +30,8 @@ Hot = stays in Supabase. Cold = older raw rows as encrypted files, by month and 
 | Leaderboard / live | none (`live_results`, `kl_live_profile`) | same |
 | Brain nightly job | none (its events are in R2 + `brain_*`) | same |
 | App | never reads the table | same |
-| "N of 10 got this wrong" (SQL 85, `_refresh_question_stats`) | all first answers | becomes "first answers of the last 90 days": still real numbers, still at least 30 answers. **Small change** |
-| Comeback push "a question you never answered" (SQL 85 to 129) | all | could offer a question answered more than 90 days ago. **Small change** |
+| "N of 10 got this wrong" (SQL 85, `_refresh_question_stats`) | the first answer of every student to every question | **same numbers**: SQL 260 keeps the first answers that left in `kl_answer_memory` |
+| Comeback push "a question you never answered", "a subject you studied" (SQL 129, `_push_batch_at`) | all | **same**: SQL 260 lets it look at rows + memory |
 | Stories: last studied module (SQL 35) | newest row | uses the reading position when there is no newer answer |
 | Founder dashboard (SQL 186) | one day / 30 days | same, as long as days older than 90 are not computed again |
 
@@ -165,4 +165,4 @@ Today's design, same lessons, same habits, same share of inactive accounts. New 
 | 0.3 (today) | 0.006 MB | 6 MB | 58 MB | 23 MB |
 | 5 (the streak rule, every day) | 0.10 MB | 97 MB | 974 MB | 379 MB |
 
-So today the archive frees almost nothing. It matters only if students start to answer much more. The biggest log today is `client_ops` (1.7 MB, 5,562 rows, 30 days). **What fills the database now is lesson text, not students.**
+**With the memory of SQL 260** an answer that leaves still costs about 6 bytes (measured: 191 bytes per raw row with indexes against 6.3, 200 answers per student), or about 20 bytes when a student has only 9 answers. So the archive still saves 90 to 97 % of these rows: about 0.5 MB if all of today's answers left. So today the archive frees almost nothing. It matters only if students start to answer much more. The biggest log today is `client_ops` (1.7 MB, 5,562 rows, 30 days). **What fills the database now is lesson text, not students.**

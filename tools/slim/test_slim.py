@@ -35,7 +35,7 @@ class Base(unittest.TestCase):
         rh.switches(cls.pg.env, ["slim_raw", "slim_logs", "slim_brain"], True)
         cls.at = datetime.now(timezone.utc)
         bk.run(rh.reader(cls.pg.env), r2.Folder(os.path.join(cls.home, "0")), cls.box, pg.config(), cls.at, say=lambda *_: None)
-        cls.first = rh.fingerprint(cls.pg.env)
+        cls.first, cls.seen = rh.fingerprint(cls.pg.env), rh.answers(cls.pg.env)
 
     @classmethod
     def tearDownClass(cls):
@@ -63,7 +63,7 @@ class Base(unittest.TestCase):
         return rh.run_sql(self.env, sql)
 
     def ctx(self, **kw):
-        c = core.Ctx(rh.reader(self.env), kw.pop("store", self.store), self.box, kw.pop("now", datetime.now(timezone.utc)), say=self.log.append, alert=self.alerts.append, **kw)
+        c = core.Ctx(rh.reader(self.env), rh.server(self.env), kw.pop("store", self.store), self.box, kw.pop("now", datetime.now(timezone.utc)), say=self.log.append, alert=self.alerts.append, **kw)
         self.open.append(c)
         return c
 
@@ -117,6 +117,38 @@ class Normal(Base):
         self.assertTrue(any("WOULD do tonight: 3 units, 1440 rows" in x for x in self.log), self.log)
         self.assertEqual(self.q("select mode || status from public.kl_slim_runs;"), ["reportok"])
 
+    def test_safe_to_switch_on(self):
+        """yes only after 7 clean nights, gate open, not halted; a report writes its journal line and the size of the day, nothing else"""
+        self.q("update public.app_config set value = 'false'::jsonb where key like 'slim%';")
+        old = "insert into public.kl_slim_runs (mode, status, started_at, summary) select 'report', '{}', now() - n * interval '1 day', '{}' from generate_series({}, {}) n;"
+        good = '{"skills": {"slim_raw": {"units": 0}, "slim_logs": {"units": 0}, "slim_brain": {"units": 0}}}'
+        says = lambda k: next(x for x in self.log[::-1] if x.startswith(f"SAFE TO SWITCH ON {k}:"))  # noqa: E731
+        self.night(SKILLS)
+        self.assertIn("slim_raw: no (1 of 7 clean nights)", says("slim_raw"))
+        self.night(SKILLS)                                                              # twice on one day = one night
+        self.assertIn("(1 of 7 clean nights)", says("slim_raw"))
+        self.q(old.format("ok", good, 1, 5))
+        self.night(SKILLS)
+        self.assertIn("slim_raw: no (6 of 7 clean nights)", says("slim_raw"))
+        self.q(old.format("ok", good, 6, 6))
+        self.night(SKILLS)
+        self.assertEqual(says("slim_raw"), "SAFE TO SWITCH ON slim_raw: yes (7 of 7 clean nights). SQL: update public.app_config set value = 'true'::jsonb where key in ('slim_autopilot', 'slim_raw');")
+        self.assertIn("slim_brain: no (it has nothing to do", says("slim_brain"))
+        self.assertEqual(self.q("select summary -> 'skills' -> 'slim_raw' -> 'safe' ->> 'yes' from public.kl_slim_runs order by id desc limit 1;"), ["true"])
+        self.assertEqual(self.q("select count(*) from public.kl_slim_steps;"), ["0"])
+        self.assertEqual(self.old_rows(), 1440)
+        # the line that it prints does what it says
+        self.q(says("slim_raw").split("SQL: ")[1])
+        self.assertEqual(self.q("select public._slim_on('slim_raw');"), ["t"])
+        self.q("update public.app_config set value = 'false'::jsonb where key like 'slim%';")
+        self.q("update public.kl_slim_skills set halted = true, halt_reason = 'x' where skill = 'slim_raw';")
+        self.night(SKILLS)
+        self.assertIn("slim_raw: no (it stopped itself", says("slim_raw"))
+        self.assertIn("slim_logs: yes", says("slim_logs"))
+        self.q(old.format("failed", "{}", 2, 2))                                        # one bad night: counting starts again after it
+        self.night(SKILLS)
+        self.assertIn("slim_logs: no (2 of 7 clean nights)", says("slim_logs"))
+
     def test_one_switch_only(self):
         self.q("update public.app_config set value = 'false'::jsonb where key = 'slim_raw';")
         self.assertEqual(self.night(("slim_raw", "slim_logs")), 0, self.log)
@@ -129,6 +161,8 @@ class Normal(Base):
         self.assertEqual(self.old_rows(), 0)
         self.assertEqual(self.alerts, [])
         self.assertEqual(len(self.state()), 8)
+        self.assertEqual(rh.answers(self.env), self.seen)                                # numbers, answered questions, subjects: as before
+        self.assertEqual(self.q("select count(*) from public.kl_answer_memory;"), ["30"])
         ids = self.q("select id from public.profiles;")
         nums = self.q("select num from public.kl_archive_numbers;")
         files = self.store.list(r2.COLD)
@@ -152,7 +186,7 @@ class Normal(Base):
         self.one_unit_only()
         self.night()
         unit = next(iter(self.state()))
-        self.q("delete from auth.users where id = md5('3')::uuid;")
+        self.q("delete from public.profiles where id = md5('3')::uuid; delete from auth.users where id = md5('3')::uuid;")
         self.assertEqual(self.undo("slim_raw", unit), 0, self.log)
         self.assertTrue(any("464 rows are back, 16 rows of deleted accounts stay away" in x for x in self.log), self.log)
 
@@ -214,8 +248,25 @@ class Broken(Base):
         self.assertEqual(c.build_share(23), 0.0)
         self.q("delete from public.kl_app_seen where user_id in (select id from public.profiles limit 6);")       # no report = old app
         self.assertEqual(c.build_share(22), 0.8)
-        self.q("delete from auth.users where id in (select id from public.profiles limit 15);")
+        self.q("delete from public.profiles where id in (select id from public.profiles limit 15);")
         self.assertIsNone(c.build_share(22))                                            # too few students to know
+
+    def test_answers_stay_until_the_memory_is_ready(self):
+        """Without SQL 260, or when a live function was put back to its old text, no answer may go."""
+        for sql in ("alter function public._slim_memory_add(date) rename to gone;",
+                    "alter function public.gone(date) rename to _slim_memory_add; create or replace function public._refresh_question_stats() returns integer language sql as 'select 1';"):
+            self.q(sql)
+            self.assertEqual(self.night(), 0, self.log)
+            self.assertEqual((self.old_rows(), self.state(), self.halted()), (1440, {}, False))
+            self.assertTrue(any("SQL 260 has not run" in x for x in self.log), self.log)
+
+    def test_only_246_has_run(self):
+        """248 and 260 come later: the report still works, says so, and is never 'safe'"""
+        self.q("update public.app_config set value = 'false'::jsonb where key like 'slim%';")
+        self.q("alter function public.slim_ready(text) rename to gone;")
+        self.assertEqual(self.night(SKILLS), 0, self.log)
+        self.assertTrue(any("SAFE TO SWITCH ON slim_raw: no (its SQL has not run; 0 of 7" in x for x in self.log), self.log)
+        self.assertEqual((self.alerts, self.old_rows()), ([], 1440))
 
     def test_two_runs_at_once(self):
         a = self.ctx()
@@ -276,7 +327,7 @@ class Broken(Base):
     def test_account_deleted_at_the_last_moment(self):
         k = SKILLS["slim_raw"]
         self.one_unit_only()
-        k.before = lambda ctx, u, p: self.q("delete from auth.users where id = md5('5')::uuid;")
+        k.before = lambda ctx, u, p: self.q("delete from public.profiles where id = md5('5')::uuid; delete from auth.users where id = md5('5')::uuid;")
         try:
             self.assertEqual(self.night(), 0, self.log)
         finally:
@@ -316,9 +367,8 @@ class Broken(Base):
             raise pg.PgError("psql: timeout")
         for fn in ("slim_prepare", "slim_rows_remove"):
             c = self.ctx()
-            call, tx = c.db.call, c.db.tx
+            call = c.db.call
             c.db.call = lambda f, *a: gone() if f == fn else call(f, *a)
-            c.db.tx = lambda *s, **k: gone() if fn == "slim_prepare" and "slim_prepare" in s[0] else tx(*s, **k)
             self.assertEqual(self.night(ctx=c), 1)
             self.assertEqual((self.old_rows(), self.halted()), (1440, False))
             self.assertIn("broke off", self.alerts[-1])
@@ -327,9 +377,14 @@ class Broken(Base):
         c = self.ctx()
         for sql in ("delete from public.learn_quiz_attempts where true", "update public.app_config set value = 'true'", "update public.kl_slim_skills set halted = false",
                     "insert into public.kl_slim_steps (run_id, skill, unit, state) values (1, 'slim_raw', 'x', 'verified')", "select public.slim_clear('slim_raw')",
-                    "select public._slim_changed(1)", "truncate public.kl_push_log"):
+                    "select public._slim_changed(1)", "truncate public.kl_push_log", "select public.slim_begin('live')", "select public.slim_daily()", "select public.slim_ready('slim_raw')",
+                    "select public.slim_end(null, 'ok')", "select public.slim_fail(null, 'slim_raw', null, 'x')", "select public.slim_step(null, 'slim_raw', 'x', 'planned')",
+                    "select public.slim_prepare(null, 'x')", "select public.slim_rows_remove(null, 'slim_raw', 'x')", "select public.slim_rows_left('x')"):
             with self.assertRaisesRegex(pg.PgError, "42501"):
-                c.db.tx(sql)
+                c.db.tx(sql, how="read write")                                          # also when it switches its own "read only" off
+        for fn, args in (("slim_clear", {"p_skill": "slim_raw"}), ("_slim_changed", {"p_step": 1})):
+            with self.assertRaisesRegex(pg.PgError, "42501"):
+                c.db.server.call(fn, args)                                               # a halt is cleared by a person, not by the server key
 
     def test_kill_at_every_step(self):
         """Kill the job before AND after every single call to the database and the bucket. Then run again: one day is archived, nothing is lost."""
@@ -352,6 +407,7 @@ class Broken(Base):
                     return out
                 return g
             c.db.tx, c.store.put, c.store.get = wrap(c.db.tx), wrap(c.store.put), wrap(c.store.get)
+            c.db.server.send = wrap(c.db.server.send)
             try:
                 core.night(c, [skill])
                 break                                                                    # no kill any more: every point was tried
@@ -365,6 +421,7 @@ class Broken(Base):
             self.expire_lock()
             self.assertEqual(self.night(), 0, (point, self.log))
             self.assertEqual((self.old_rows(), self.halted(), set(self.state().values())), (960, False, {"done"}), point)
+            self.assertEqual(rh.answers(self.env), self.seen, point)
             self.undo_all()
             self.same_as_first()
             point += 1
@@ -372,6 +429,28 @@ class Broken(Base):
 
 
 class Small(unittest.TestCase):
+    def test_server_interface(self):
+        seen = []
+
+        def rest(status, body, key="sb_secret_FAKE"):
+            return core.Rest("https://x.invalid/", key, lambda u, h, b: seen.append((u, h, json.loads(b))) or (status, body))
+        self.assertEqual(rest(200, b'{"ok": true}').call("slim_end", {"p_token": "t"}), {"ok": True})
+        self.assertEqual((seen[0][0], seen[0][2]), ("https://x.invalid/rest/v1/rpc/slim_end", {"p_token": "t"}))
+        self.assertEqual((seen[0][1]["apikey"], "Authorization" in seen[0][1]), ("sb_secret_FAKE", False))
+        rest(200, b"0", "eyJFAKE").call("slim_daily", {})
+        self.assertEqual(seen[1][1]["Authorization"], "Bearer eyJFAKE")
+        for status, body, kind, text in ((400, b'{"code": "KL006", "message": "secret text"}', core.Refused, "KL006"), (404, b'{"code": "PGRST202"}', core.Missing, "slim_x"),
+                                         (403, b'{"code": "42501", "message": "secret text"}', pg.PgError, "SQLSTATE 42501$"), (504, b"<html>secret text", pg.PgError, "HTTP 504"),
+                                         (401, b'{"message": "secret text"}', pg.PgError, "HTTP 401$")):
+            with self.assertRaisesRegex(kind, text) as e:
+                rest(status, body).call("slim_x", {})
+            self.assertNotIn("secret", str(e.exception))
+
+        def lost(*_):
+            raise TimeoutError("x")
+        with self.assertRaises(pg.PgError):
+            core.Rest("https://x.invalid", "k", lost).call("slim_x", {})
+
     def test_copy_text(self):
         import skills.rows as rows
         self.assertEqual(rows.copy_rows(b"a\\tb\t\\N\t\\\\N\t\n\\n\\r\tx\t\t{\"q\": \"\\\\n\"}\r\n"), [["a\tb", None, "\\N", ""], ["\n\r", "x", "", '{"q": "\\n"}']])

@@ -6,7 +6,7 @@ do $r$
 declare f text;
 begin
   for f in select oid::regprocedure::text from pg_proc where pronamespace = 'public'::regnamespace
-      and proname in ('slim_ready', 'slim_prepare', 'slim_lines', 'slim_rows_remove', 'slim_rows_left', 'slim_rows_restore') loop
+      and proname in ('slim_ready', 'slim_prepare', 'slim_rows_remove', 'slim_rows_left', 'slim_rows_restore') loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated, service_role';
     if exists (select 1 from pg_roles where rolname = 'kl_backup') then execute 'revoke all on function ' || f || ' from kl_backup'; end if;
   end loop;

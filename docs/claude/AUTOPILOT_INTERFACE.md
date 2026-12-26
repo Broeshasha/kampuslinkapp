@@ -12,14 +12,40 @@ Order: `C:\kampuslink\docs\claude\AUTOPILOT_ORDER_26DEC.md`. Runbook for the fou
 | Rehearsal on a throw-away copy | `tools/slim/rehearse.py` (`--demo` = made-up data) |
 | Tests | `tools/slim/test_slim.py`, made-up database `demo_db.py` |
 | Switches, lock, journal, halt, guard, gates | SQL 246 (test 247) |
-| Skills D + E | SQL 248 (test 249) |
+| Skills D + E | SQL 248 (test 249); D also needs SQL 260 (test 261) |
+| Memory of first answers (260 is part 1, not part 2) | SQL 260 (test 261) |
 | Part 2 | SQL 250 to 259 (even = RUN, odd = TEST; the rehearsal runs 250-269 even files by itself) |
 
 ## What the program may do
 
-It connects as `kl_backup` (SQL 238: read only) over the same connection as the backup. It has **no** table write right. It can only call the functions
-that are granted to it. So a new changing function must be granted to `kl_backup` (and `service_role`), revoked from everybody else, and must check
-everything itself. Names must start with `slim_` (callable) or `_slim_` (helper, granted to nobody): the tests and rollbacks look for these names.
+**Changed 26 Dec, founder + advisor:** two ways into the database.
+
+- **Read** as `kl_backup` (SQL 238, psql): `ctx.db.tx(...)` for select lines, and exactly four functions: `slim_state`, `slim_db_mb`, `slim_build_share`,
+  `slim_open_steps`. **Never grant `kl_backup` anything else.** SQL 247 fails when it has one function more (it scans all functions and tables).
+- **Write** with the server key (`SUPABASE_SECRET_KEY`, PostgREST): `ctx.db.call("slim_...", ...)`. One call = one request = one transaction.
+
+Rules for a new callable function (`slim_` = callable, `_slim_` = helper):
+
+1. `revoke all on function ... from public, anon, authenticated, service_role`, also `from kl_backup` (when that role exists); then grant execute to
+   `service_role` only. Helpers: granted to nobody.
+2. In your skill file tell the parameter names, in order: `core.PARAMS["slim_xyz_change"] = ("p_token", "p_skill", "p_unit")`. Without this line `call` fails.
+   Also functions that only read or list (like `slim_ready`) go this way.
+3. Return ONE `jsonb` value, never `setof`: PostgREST cuts lists after 1,000 lines without an error. `ctx.db.rows` is only for `slim_open_steps`.
+4. `set statement_timeout = '90s'` on every function that can be slow: without it the server interface stops after about 8 seconds, and after about 100
+   seconds the line is cut. Each request is one unit, so keep units small. If the line breaks during a change, the core asks the journal and never sends it again.
+5. PostgREST works in "read committed": a count and a list that must fit together have to come from ONE statement (see `slim_prepare`).
+6. Big undo data goes in the request as JSON (`slim_rows_restore`). Tested locally with small days only: test your biggest module.
+
+`tools/slim/rehearse.py`, `server(env)` stands for PostgREST in tests and in the rehearsal (same `core.Rest`, runs as `service_role` in the local copy).
+
+## Safe to switch on
+
+Every report ends per skill with `SAFE TO SWITCH ON <skill>: yes/no (reason). SQL ...`. Yes = 7 clean nights in a row (different days, the whole run ok, no `note` on
+the skill), gate open tonight, not halted, SQL there. So `gates()` must be honest in report mode too. `has_work = False` = never yes.
+
+## Test accounts
+
+Production has **no** cascade from `auth.users` to `profiles`. Delete a made-up account with `public.delete_my_account()` or profile first, then `auth.users`. `demo_db.py` has the same key.
 
 ## One unit
 
@@ -45,7 +71,7 @@ everything itself. Names must start with `slim_` (callable) or `_slim_` (helper,
 
 ```sql
 create or replace function public.slim_xyz_change(p_token uuid, p_skill text, p_unit text) returns jsonb
-language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set lock_timeout = '5s' set statement_timeout = '10min' as $f$
+language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set lock_timeout = '5s' set statement_timeout = '90s' as $f$
 declare s public.kl_slim_steps;
 begin
   s := public._slim_guard(p_token, p_skill, p_unit);      -- lock, live, fresh backup, switches, halt, state verified, night limit

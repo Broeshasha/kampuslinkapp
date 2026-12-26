@@ -4,7 +4,8 @@
   python tools/slim/autopilot.py --report        report only, whatever the switches say
   python tools/slim/autopilot.py --undo slim_raw learn_quiz_attempts/2026-09-14
 
-Secrets: the same as the nightly backup (its read-only database user, its private bucket, its passphrase). No server key.
+Secrets: the same as the nightly backup (its read-only database user, its private bucket, its passphrase), and SUPABASE_SECRET_KEY for the calls that
+write: with it this program only calls the slim_ functions of SQL 246 to 259. Never a table.
 """
 import argparse
 import os
@@ -24,12 +25,14 @@ def main():
     a = a.parse_args()
     box = ctx = None
     try:
-        core.bk.need_env(core.bk.NEEDED)
+        core.bk.need_env((*core.bk.NEEDED, "SUPABASE_URL", "SUPABASE_SECRET_KEY"))
         box = core.Box(os.environ["BACKUP_PASSPHRASE"].strip())
-        ctx = core.Ctx(core.bk.db_env(os.environ), core.bk.live_store(os.environ), box, datetime.now(timezone.utc), alert=send)
+        ctx = core.Ctx(core.bk.db_env(os.environ), core.Rest(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"]), core.bk.live_store(os.environ), box, datetime.now(timezone.utc), alert=send)
         return core.undo(ctx, core.skills(), *a.undo) if a.undo else core.night(ctx, core.skills(), a.report)
     except core.Refused as e:
         text = str(e)
+    except core.Missing as e:
+        text = f"{e} is not in the database: SQL 246 has not run"
     except (core.bk.Stop, core.Check, *core.INFRA) as e:
         text = f"{type(e).__name__}: {e}" if not isinstance(e, OSError) else type(e).__name__
     except Exception as e:  # never a traceback in a public log: it can hold data

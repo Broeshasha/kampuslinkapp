@@ -2,7 +2,8 @@
 
 What it promises (founder + advisor order, 26 Dec 2026):
   * archive -> read back -> compare rows + checksum -> only then change. The database checks everything again itself (SQL 246, 248, 250-259).
-  * This program cannot delete or change rows: its database user reads, and may call a short list of functions. Nothing else.
+  * This program cannot delete or change rows: it reads as the backup user kl_backup, and everything that writes is one call of a granted
+    slim_ function with the server key (PostgREST). Each call is one transaction in the database.
   * A failed check halts the skill until a person clears it. A lost connection never counts as "done": the journal in the database tells the truth.
   * LOGS ARE PUBLIC: totals only. No rows, names, ids, addresses, error texts of the database.
 """
@@ -11,8 +12,11 @@ import importlib
 import json
 import os
 import pkgutil
+import re
 import sys
 import time
+import urllib.error
+import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +33,14 @@ CODES = {"KL001": "another run took over", "KL002": "switched off", "KL003": "ha
          "KL006": "rows or checksums differ", "KL007": "not in the allowed list", "KL008": "no fresh backup", "KL009": "the gate is closed", "KL010": "wrong mode"}
 
 
+NIGHTS = 7                      # clean nights before the report says "safe to switch on"
+READS = {"slim_state", "slim_db_mb", "slim_build_share", "slim_open_steps"}         # the only functions the backup user may call
+# everything else goes with the server key: names of the parameters, in order. A skill adds its own: core.PARAMS["slim_x"] = ("p_token", ...)
+PARAMS = {"slim_begin": ("p_mode", "p_backup_at"), "slim_end": ("p_token", "p_status", "p_summary"), "slim_step": ("p_token", "p_skill", "p_unit", "p_state", "p_data"),
+          "slim_fail": ("p_token", "p_skill", "p_unit", "p_reason"), "slim_daily": (), "slim_ready": ("p_skill",), "slim_prepare": ("p_token", "p_unit"),
+          "slim_rows_remove": ("p_token", "p_skill", "p_unit"), "slim_rows_left": ("p_unit",), "slim_rows_restore": ("p_token", "p_skill", "p_unit", "p_cols", "p_rows")}
+
+
 class Refused(Exception):
     """The database said no (KL001 to KL010). Nothing was changed."""
 
@@ -41,6 +53,10 @@ class Check(Exception):
     """A check failed: the skill is halted and the founder is told. Text safe for a public log."""
 
 
+class Missing(Exception):
+    """A function is not in the database: that SQL file has not run. Nothing is wrong."""
+
+
 class Wait(Exception):
     """This unit is not ready tonight; nothing is wrong. Text safe for a public log."""
 
@@ -48,13 +64,52 @@ class Wait(Exception):
 INFRA = (pg.PgError, r2.StoreError, BoxError, OSError)      # network, Supabase or R2 away, damaged file
 
 
+def http_send(url, headers, body, timeout=120):
+    """(status, bytes) of one POST. Never sent a second time: the journal in the database tells what happened."""
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+class Rest:
+    """The writing calls: one function = one request = one transaction. Errors: codes only, never the text of the server."""
+
+    def __init__(self, url, key, send=http_send):
+        self.url, self.send = url.strip().rstrip("/"), send
+        key = key.strip()
+        self.headers = {"apikey": key, "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "kl-slim"}
+        if key.startswith("eyJ"):                                  # an old key is a JWT and also goes as Bearer; a new sb_ key must not
+            self.headers["Authorization"] = f"Bearer {key}"
+
+    def call(self, fn, args):
+        try:
+            status, raw = self.send(f"{self.url}/rest/v1/rpc/{fn}", self.headers, json.dumps(args, ensure_ascii=False).encode("utf-8"))
+        except OSError:
+            raise pg.PgError("server: connection lost or refused") from None
+        try:
+            out = json.loads(raw) if raw else None
+        except ValueError:
+            raise pg.PgError(f"server: HTTP {status}, no readable answer") from None
+        if 200 <= status < 300:
+            return out
+        code = str(out.get("code", "")) if isinstance(out, dict) else ""
+        if code in CODES:
+            raise Refused(code)
+        if code == "PGRST202":
+            raise Missing(fn)
+        raise pg.PgError(f"server: SQLSTATE {code}" if re.fullmatch(r"[0-9A-Z]{5,8}", code) else f"server: HTTP {status}")
+
+
 class Db:
-    """One psql connection, opened again after an error. Every call is its own transaction."""
+    """Reads: one psql connection as the backup user, opened again after an error. Writes: Rest. Every call is its own transaction."""
 
-    def __init__(self, env):
-        self.env, self.s = env, None
+    def __init__(self, env, server):
+        self.env, self.server, self.s = env, server, None
 
-    def tx(self, *sql, how="read write"):
+    def tx(self, *sql, how="read only"):
         """Runs the statements in one transaction; gives the lines of all of them."""
         try:
             if self.s is None:
@@ -72,10 +127,13 @@ class Db:
             raise
 
     def call(self, fn, *args):
-        """select public.fn(args) -> the JSON answer."""
+        """public.fn(args) -> the JSON answer. The four reading functions as the backup user, all others with the server key."""
+        if fn not in READS:
+            return self.server.call(fn, dict(zip(PARAMS[fn], args, strict=False)))
         return json.loads(self.tx(f"select to_jsonb({call_sql(fn, *args)})")[0])
 
     def rows(self, fn, *args):
+        """Only for the reading functions: with the server key a list would be cut after 1,000 lines. There a function gives ONE JSON list."""
         return [json.loads(x) for x in self.tx(f"select to_jsonb(x) from {call_sql(fn, *args)} x")]
 
     def close(self):
@@ -122,6 +180,7 @@ class Skill:
     name = ""                   # = the switch in app_config and the line in kl_slim_skills, e.g. "slim_raw"
     title = ""                  # for people, in the report
     order = 100
+    has_work = True             # False: a skill that never has work (F), so there is nothing to switch on
 
     def gates(self, ctx):
         """Reasons why this skill may not work tonight (empty list = open). The fresh backup is checked by the core."""
@@ -169,8 +228,9 @@ class Skill:
 
 
 class Ctx:
-    def __init__(self, env, store, box, now=None, say=print, alert=None, clock=time.monotonic):
-        self.db, self.store, self.box, self.say = Db(env), store, box, say
+    def __init__(self, env, server, store, box, now=None, say=print, alert=None, clock=time.monotonic):
+        """env = the backup user, only reads. server = Rest, the server key."""
+        self.db, self.store, self.box, self.say = Db(env, server), store, box, say
         self.now = now or datetime.now(timezone.utc)
         self._alert, self.alerts = alert or (lambda text: None), []
         self.token = self.manifest = None
@@ -299,7 +359,11 @@ def one_skill(ctx, skill, state, live):
     if st["halted"]:
         ctx.say(f"{skill.title}: HALTED ({st['why']})")
         return {**out, "note": "halted"}
-    todo = [u for u in skill.plan(ctx) if u.name not in closed]
+    try:
+        todo = [u for u in skill.plan(ctx) if u.name not in closed]
+    except Missing as e:
+        ctx.say(f"{skill.title}: {e} is not in the database (its SQL has not run): left alone")
+        return {**out, "note": "sql missing"}
     why = ([] if ctx.backup_fresh() else ["no fresh backup"]) + skill.gates(ctx)
     used, take, r, b = st["used"], [], st["used"]["rows"], st["used"]["bytes"]
     for u in todo:
@@ -342,6 +406,24 @@ def one_skill(ctx, skill, state, live):
     return {**out, "ready": len(todo), "waits": waits}
 
 
+def judge(skill, st, line, today):
+    """{"yes", "why"}: may the founder switch this skill on? Yes only after NIGHTS clean nights, with an open gate and no halt."""
+    if not skill.has_work:
+        return {"yes": False, "why": "it has nothing to do, leave it off"}
+    no = {"unknown": "its SQL has not run", "sql missing": "its SQL has not run", "halted": "it stopped itself", "failed": "a check failed tonight", "broken line": "tonight broke off",
+          "not ready": ""}
+    note = line.get("note")
+    clean = (st or {}).get("clean") or {"nights": 0, "last": None}
+    nights = 0 if note else clean["nights"] + (clean["last"] != today)
+    why = [x for x in (no.get(note, note) if note else "", *line.get("gate", [])) if x] + [f"{min(nights, NIGHTS)} of {NIGHTS} clean nights"]
+    return {"yes": note is None and not line.get("gate") and nights >= NIGHTS, "why": "; ".join(why)[:160]}
+
+
+def safe_line(name, j):
+    return f"SAFE TO SWITCH ON {name}: {'yes' if j['yes'] else 'no'} ({j['why']}). SQL{'' if j['yes'] else ', only after a yes'}: " \
+           f"update public.app_config set value = 'true'::jsonb where key in ('slim_autopilot', '{name}');"
+
+
 def night(ctx, all_skills, report_only=False):
     """One run. Live only when the master switch is on; a skill works only when its own switch is on too. Gives 0 when all is well."""
     state = ctx.db.call("slim_state")
@@ -371,6 +453,10 @@ def night(ctx, all_skills, report_only=False):
             if live and state["skills"].get(k.name, {}).get("on"):
                 ctx.db.call("slim_fail", ctx.token, k.name, getattr(e, "unit", None), text)
                 ctx.alert(f"{k.title} STOPPED itself: {text}. Nothing is lost and students are not affected. It stays off until you clear it. See the runbook, 'A skill stopped itself'.")
+        except Missing as e:                                 # half of the SQL is there: a person must run the rest
+            bad = True
+            result[k.name] = {"note": "sql missing"}
+            ctx.say(f"{k.title}: {e} is not in the database")
         except INFRA as e:                                   # nothing is wrong with the data: tomorrow it goes on from the journal
             bad = True
             result[k.name] = {"note": "broken line"}
@@ -378,8 +464,21 @@ def night(ctx, all_skills, report_only=False):
             ctx.alert(f"{k.title} broke off tonight (network, Supabase or Cloudflare did not answer). Nothing is lost. It goes on by itself tomorrow night.")
             break
     status = "failed" if bad else "ok"
+    lines = []
+    for k in all_skills:
+        st = state["skills"].get(k.name) or {}
+        if live and st.get("on"):
+            lines.append(f"{k.name} is ON")
+            continue
+        j = judge(k, st, result.get(k.name, {"note": "broken line"}), ctx.now.date().isoformat())
+        if bad:
+            j = {"yes": False, "why": j["why"] if not j["yes"] else "tonight was not clean"}
+        result.setdefault(k.name, {"note": "broken line"})["safe"] = j
+        lines.append(safe_line(k.name, j))
     ctx.db.call("slim_end", ctx.token, status, {"skills": result, "db_mb": daily["db_mb"], "weeks_to_400": daily["weeks_to_400"], "backup_ok": ctx.backup_fresh()})
     ctx.say(f"RUN: {status.upper()}")
+    for x in lines:
+        ctx.say(x)
     return 1 if bad else 0
 
 
@@ -403,7 +502,7 @@ def undo(ctx, all_skills, name, unit):
         ctx.say(f"UNDONE: {skill.undo(ctx, step)}")
         status = "ok"
         return 0
-    except (Check, Refused, Wait) as e:
+    except (Check, Refused, Wait, Missing) as e:
         ctx.say(f"UNDO REFUSED, nothing changed: {e}")
         return 1
     finally:

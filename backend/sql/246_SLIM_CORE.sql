@@ -8,11 +8,12 @@
 --   * kl_slim_daily  : one small line a day with the sizes, for "400 MB in about N weeks".
 --   * _slim_guard()  : every function that changes something (SQL 248, 250-259) must call it first, in the same transaction. It checks again:
 --     lock, live run, fresh backup, both switches, not halted, step "verified", night limits.
--- Who may call: the server key and the read-only backup user (if SQL 238 has run). Clearing a halt: only the SQL editor.
+-- Who may call: everything that writes = ONLY the server key (service_role). The backup user kl_backup (SQL 238) = only the four functions that
+--   read: slim_state, slim_db_mb, slim_build_share, slim_open_steps; every other right is taken away from it here. Clearing a halt: only the SQL editor.
 -- STOPS (changes nothing) if a table with one of these names exists with another shape.
 -- Safe to run twice (switches, limits and halts that exist keep their value). Test: 247_TEST_SLIM_CORE.sql. Rollback: 246_ROLLBACK_SLIM_CORE.sql.
 -- Stop everything, any time:  update public.app_config set value = 'false'::jsonb where key = 'slim_autopilot';
--- Expected result: switches_on = 0 | halted = 0 | students_blocked = true | ready = true
+-- Expected result: switches_on = 0 | halted = 0 | students_blocked = true | server_ok = true | clear_is_human = true | backup_reads_only = true | ready = true
 begin;
 set local lock_timeout = '5s';
 
@@ -327,6 +328,12 @@ returns jsonb language sql stable security definer set search_path = pg_catalog,
         'halted', s.halted, 'why', s.halt_reason, 'since', s.halted_at, 'max_units', s.max_units, 'max_rows', s.max_rows, 'max_mb', s.max_mb,
         'used', (select jsonb_build_object('units', count(*), 'rows', coalesce(sum(t.rows_n), 0), 'bytes', coalesce(sum(t.bytes_n), 0))
                    from public.kl_slim_steps t where t.skill = s.skill and t.changed_at > now() - interval '20 hours'),
+        -- nights in a row (last 30 days) that were clean for this skill: the whole run ok, and nothing noted against the skill. For "safe to switch on"
+        'clean', (select jsonb_build_object('nights', count(*), 'last', max(z.d)) from
+            (select w.d, bool_and(w.ok) over (order by w.d desc) as ok from
+              (select (r.started_at at time zone 'UTC')::date as d,
+                      bool_and(r.status = 'ok' and jsonb_typeof(r.summary -> 'skills' -> s.skill) = 'object' and r.summary -> 'skills' -> s.skill ->> 'note' is null) as ok
+                 from public.kl_slim_runs r where r.mode <> 'undo' and r.status <> 'running' and r.started_at > now() - interval '30 days' group by 1) w) z where z.ok),
         'states', (select coalesce(jsonb_object_agg(y.state, y.n), '{}'::jsonb) from (select t.state, count(*) as n from public.kl_slim_steps t where t.skill = s.skill group by 1) y)))
       from public.kl_slim_skills s),
     'last_run', (select to_jsonb(r) from (select id, mode, status, started_at, finished_at, summary from public.kl_slim_runs where mode <> 'undo' order by id desc limit 1) r),
@@ -342,27 +349,28 @@ $f$;
 
 -- ---------------------------------------------------------------- rights
 do $g$
-declare f text; r text;
+declare f text;
 begin
   for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace
       and p.proname in ('_slim_no', '_slim_on', '_slim_run', '_slim_guard', '_slim_changed', '_slim_undo_guard', '_slim_undone', 'slim_clear',
                         'slim_db_mb', 'slim_build_share', 'slim_begin', 'slim_end', 'slim_step', 'slim_fail', 'slim_daily', 'slim_state', 'slim_open_steps') loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated, service_role';
-    if f not like '\_slim%' and f not like 'public.\_slim%' and f not like '%slim\_clear(%' then
-      foreach r in array array['service_role', 'kl_backup'] loop
-        if exists (select 1 from pg_roles where rolname = r) then execute format('grant execute on function %s to %I', f, r); end if;
-      end loop;
-    end if;
+    if exists (select 1 from pg_roles where rolname = 'kl_backup') then execute 'revoke all on function ' || f || ' from kl_backup'; end if;
+    if f !~ '^(public\.)?_slim' and f !~ '^(public\.)?slim_clear\(' then execute 'grant execute on function ' || f || ' to service_role'; end if;
+    if f ~ '^(public\.)?(slim_state|slim_db_mb|slim_build_share|slim_open_steps)\(' and exists (select 1 from pg_roles where rolname = 'kl_backup') then
+      execute 'grant execute on function ' || f || ' to kl_backup'; end if;
   end loop;
 end $g$;
 commit;
 
-select x.*, (x.students_blocked and x.server_ok and x.clear_is_human) as ready from (select
+select x.*, (x.students_blocked and x.server_ok and x.clear_is_human and x.backup_reads_only) as ready from (select
   (select count(*) from public.app_config where key like 'slim\_%' and value = 'true'::jsonb) as switches_on,
   (select count(*) from public.kl_slim_skills where halted) as halted,
   (select bool_and(relrowsecurity and not has_table_privilege('anon', oid, 'select') and not has_table_privilege('authenticated', oid, 'select')) from pg_class
     where relnamespace = 'public'::regnamespace and relname like 'kl\_slim\_%' and relkind = 'r')
    and not exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^_?slim_'
      and (has_function_privilege('anon', oid, 'execute') or has_function_privilege('authenticated', oid, 'execute'))) as students_blocked,
-  has_function_privilege('service_role', 'public.slim_state()', 'execute') as server_ok,
-  not has_function_privilege('service_role', 'public.slim_clear(text)', 'execute') as clear_is_human) x;
+  has_function_privilege('service_role', 'public.slim_state()', 'execute') and has_function_privilege('service_role', 'public.slim_begin(text, timestamptz)', 'execute') as server_ok,
+  not has_function_privilege('service_role', 'public.slim_clear(text)', 'execute') as clear_is_human,
+  not exists (select 1 from pg_roles r, pg_proc p where r.rolname = 'kl_backup' and p.pronamespace = 'public'::regnamespace and p.proname ~ '^_?slim_'
+     and has_function_privilege(r.oid, p.oid, 'execute') <> (p.proname in ('slim_state', 'slim_db_mb', 'slim_build_share', 'slim_open_steps'))) as backup_reads_only) x;

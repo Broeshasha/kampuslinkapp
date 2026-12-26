@@ -14,6 +14,19 @@ begin
        and (has_function_privilege('anon', oid, 'execute') or has_function_privilege('authenticated', oid, 'execute')
             or ((proname like '\_%' or proname = 'slim_clear') and has_function_privilege('service_role', oid, 'execute'))))
     then raise exception 'SLIM CORE TEST T1 FAILED'; end if;
+  -- T1b: exact lists. Server key = every slim_ function but slim_clear, no helper. Backup user = the four that read, no other right anywhere
+  if exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^_?slim_'
+       and has_function_privilege('service_role', oid, 'execute') <> (proname !~ '^_' and proname <> 'slim_clear')) then raise exception 'SLIM CORE TEST T1 FAILED: server list'; end if;
+  if exists (select 1 from pg_roles where rolname = 'kl_backup') then
+    if (select array_agg(proname::text order by proname) from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^_?slim_' and has_function_privilege('kl_backup', oid, 'execute'))
+         is distinct from array['slim_build_share', 'slim_db_mb', 'slim_open_steps', 'slim_state'] then raise exception 'SLIM CORE TEST T1 FAILED: backup list'; end if;
+    -- a function with owner rights that students cannot call, but the backup user can: only those four and the size report (SQL 240)
+    if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and has_function_privilege('kl_backup', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')
+         and p.proname not in ('slim_build_share', 'slim_db_mb', 'slim_open_steps', 'slim_state', 'db_health')) then raise exception 'SLIM CORE TEST T1 FAILED: backup user, other function'; end if;
+    if exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p', 'v') and n.nspname in ('public', 'auth', 'storage') and has_table_privilege('kl_backup', c.oid, 'insert, update, delete, truncate'))
+       or exists (select 1 from pg_auth_members m where m.member = 'kl_backup'::regrole and m.roleid <> 'pg_read_all_data'::regrole)
+       or (select rolsuper or rolcreaterole or rolcreatedb from pg_roles where rolname = 'kl_backup') then raise exception 'SLIM CORE TEST T1 FAILED: backup user can write'; end if;
+  end if;
   v_ok := v_ok + 1;
   -- T2: everything off, missing or odd = off; only the exact value true is on
   update public.kl_slim_skills set halted = false, max_units = 2, max_rows = 100, max_mb = 1 where skill = 'slim_raw';
