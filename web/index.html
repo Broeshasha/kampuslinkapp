@@ -45,12 +45,15 @@
         "@type": "Organization",
         "@id": "https://kampus-link.com/#org",
         "name": "Fhemt",
+        "alternateName": ["فهمت", "KampusLink"],
         "url": "https://kampus-link.com/",
         "logo": "https://kampus-link.com/icons/Icon-512.png",
         "email": "kampuslink.team@kampus-link.com",
         "sameAs": [
           "https://www.facebook.com/kampuslink",
-          "https://www.instagram.com/kampuslink.dz/"
+          "https://www.instagram.com/kampuslink.dz/",
+          "https://site.kampus-link.com/",
+          "https://play.google.com/store/apps/details?id=com.kampuslink.kampuslink"
         ]
       },
       {
@@ -58,17 +61,22 @@
         "@id": "https://kampus-link.com/#website",
         "url": "https://kampus-link.com/",
         "name": "Fhemt",
-        "inLanguage": ["fr", "ar", "en"],
+        "alternateName": ["فهمت", "KampusLink"],
+        "inLanguage": ["ar", "fr", "en"],
         "publisher": { "@id": "https://kampus-link.com/#org" }
       },
       {
         "@type": "MobileApplication",
+        "@id": "https://kampus-link.com/#app",
         "name": "Fhemt",
+        "alternateName": ["فهمت", "KampusLink"],
         "operatingSystem": "Android",
         "applicationCategory": "EducationalApplication",
-        "url": "https://play.google.com/store/apps/details?id=com.kampuslink.kampuslink",
-        "inLanguage": ["fr", "ar", "en"],
-        "description": "L'appli de révision du bac en Algérie : leçons courtes, flashcards (méthode Leitner), quiz sur les pièges du bac, exercices corrigés pas à pas, mode hors-ligne.",
+        "url": "https://kampus-link.com/",
+        "installUrl": "https://play.google.com/store/apps/details?id=com.kampuslink.kampuslink",
+        "inLanguage": ["ar", "fr", "en"],
+        "description": "Free bac 2027 revision app for students in Algeria: short lessons, quizzes that explain common mistakes, spaced-repetition flashcards, a personal daily plan, Daily 5 and the Night Battle live quiz. Works offline, no ads.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "DZD" },
         "audience": { "@type": "EducationalAudience", "educationalRole": "student" },
         "publisher": { "@id": "https://kampus-link.com/#org" }
       }
@@ -85,7 +93,7 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Fhemt – Révise le bac : cours, flashcards, exercices corrigés</title>
+  <title>Fhemt (فهمت) – free bac 2027 revision app for Algeria</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
