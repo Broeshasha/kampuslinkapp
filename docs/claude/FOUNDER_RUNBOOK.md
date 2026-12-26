@@ -182,7 +182,7 @@ This list is updated at the end of the last day.
 | App version 23 (1.4.3) | built and checked on 26 December: `C:\kampuslink\build\releases\kampuslink-1.4.3+23.aab`. Next: Internal testing and the phone test |
 | Release script | works: it made version 23 from start to end |
 | LP | 6 subjects in the database, closed. Files not yet on Cloudflare, Daily 5 not yet prepared |
-| Islamic sciences | hidden. 44 points for a teacher |
+| Islamic sciences | in the database as a hidden draft, Quran text = official Warsh (212 quotations, 0 different letters). Before opening: the advisor accepts quoting that text (no licence found), a teacher reads the 45 points and accepts the missing small signs |
 | Database autopilot | off, it only reports each night at 04:50. The rehearsal on a real copy passed. Nights count only after SQL 248, 249, 260, 261 have run; then 7 clean nights |
 | Lighter lessons (SQL 250 to 253) | off. New lessons: rehearsal passed. Old lessons: SQL 252 must be corrected first. Do not run 250 to 253 |
 | Automatic update of 9 subjects | off. Its SQL (280, 281) has not run |

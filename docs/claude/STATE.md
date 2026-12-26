@@ -4,7 +4,7 @@
 - **+23 BUILT**: build/releases/kampuslink-1.4.3+23.aab, sha256 feb745f9...835cbb2, code e1c015b (app code = f61c053, tests green), all script checks OK. NEXT: founder uploads to Internal testing, phone test (RELEASE_FOR_FOUNDER.md parts 2-3).
 - Release script proven end to end (-MinFreeGb 1.2, Claude open, about 80 min).
 - LIVE today: website (PR 18, 12), privacy text (13), blog + 9 articles + weekly job BLOG_LIVE=true (22, 23, 24, 14), posting code off (21), autopilot workflow (20), SLIM_LIVE=true report only, SLIM_CODE_REF a05ccb5.
-- LP: 6 modules imported as DRAFT; founder must run the set_state block; watcher lprel.py then exports + uploads. 3028 not imported.
+- LP: 6 modules imported as DRAFT; founder must run the set_state block; watcher lprel.py then exports + uploads. 3028 imported as DRAFT 26 Dec 19:59 (rev 21, 61 lessons, no cdn_path), Warsh text, LP repo 64b1f7e pushed; lp_check.py alone fails on 3028: use tools/check_islamic/gate.py.
 - SQL waiting for the advisor: 248/249, 260/261, 272-276, 280/281. 250/251 after the last tests; 252 must be rebuilt on the live get_module_bundle text (query given to founder).
 - Runbook: docs/claude/FOUNDER_RUNBOOK.md.
 Updated: 25 Dec 2026 evening. Branch: feat/phase2-design (local commits not pushed). Older detail: ENGINEER_STATE.md (history only).
