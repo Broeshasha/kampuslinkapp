@@ -215,6 +215,18 @@ class Gates(Base):
         self.assertEqual(self.slim(), ["3001/v2/r7", "3002/v2/r3"])
         self.assertTrue(any("1 wait: only new lessons" in x for x in self.log), self.log)
 
+    def test_sql_251(self):
+        """the TEST file for the founder: every line true, whether the big update (SQL 280) never ran, waits, or is done"""
+        self.q("update public.app_config set value = 'false'::jsonb where key like 'slim%';")
+        for sql, says in (("delete from public.app_config where key = 'v2_big_update';", "waits for the big lesson update"),
+                          ("insert into public.app_config (key, value) values ('v2_big_update', '\"armed\"');", "waits for the big lesson update"),
+                          ("update public.app_config set value = '\"done\"' where key = 'v2_big_update';", "3 modules, 0.1 MB|t|ready")):
+            self.q(sql)
+            out = test_slim.demo_db.psql(self.env, "-f", os.path.join(test_slim.demo_db.SQL, "251_TEST_SLIM_LESSONS.sql"))
+            lines = [x for x in out.splitlines() if x.strip()]
+            self.assertEqual([x.split("|")[2] for x in lines], ["t"] * 9, out)
+            self.assertIn(says, out)
+
     def test_a_draft_module_is_never_slimmed(self):
         """LP 3028: new type only, draft, not on Cloudflare"""
         self.q("update public.content_v2_releases set state = 'draft', cdn_path = null, cdn_rev = null where module_id = 3015;")

@@ -22,7 +22,7 @@ begin perform public._slim_stop(p_module, p_part); return true; end $f$;
 revoke all on function public._slim_open(bigint, text) from public, anon, authenticated, service_role;
 
 do $p$
-declare r record; v_def text; v_new text; h text; v_acl text;
+declare r record; v_def text; v_new text; h text; v_acl text; v_bad text := '';
 begin
   for r in select * from (values
       ('get_module_manifest(bigint, text[], boolean)', '5dbfe838147b14f742da8608672bb06e', 'if not public.user_in_module(p_module) and not prev then raise exception ''not_in_module''; end if;', 'p_module'),
@@ -34,12 +34,13 @@ begin
     select md5(replace(p.prosrc, chr(13), '')), p.proacl::text into h, v_acl from pg_proc p where p.oid = to_regprocedure('public.' || r.f);
     v_def := replace(pg_get_functiondef(to_regprocedure('public.' || r.f)), chr(13), '');
     if position('public._slim_stop(' in v_def) > 0 or position('public._slim_open(' in v_def) > 0 then continue; end if;
-    if h <> r.md5 then raise exception '252 STOPPED: % is not the known text (md5 %). Nothing changed. Send this line to Claude.', r.f, h; end if;
+    if h <> r.md5 then v_bad := v_bad || ' ' || split_part(r.f, '(', 1) || '=' || h; continue; end if;                 -- look at all five, then stop
     if (length(v_def) - length(replace(v_def, r.a, ''))) <> length(r.a) then raise exception '252 STOPPED: % has another shape. Nothing changed.', r.f; end if;
     v_new := replace(v_def, r.a, r.a || case when r.v = '' then ' and public._slim_open(p_module, ''v1'')' else chr(10) || '  perform public._slim_stop(' || r.v || ', ''v1'');' end);
     execute v_new;
     if v_acl is distinct from (select p.proacl::text from pg_proc p where p.oid = to_regprocedure('public.' || r.f)) then raise exception '252 STOPPED: the rights of % changed. Nothing changed.', r.f; end if;
   end loop;
+  if v_bad <> '' then raise exception '252 STOPPED, not the known text:%. Nothing changed. Send this line to Claude.', v_bad; end if;
 end $p$;
 commit;
 
