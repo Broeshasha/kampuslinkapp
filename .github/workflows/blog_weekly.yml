@@ -1,0 +1,109 @@
+name: Blog weekly article
+
+# Every Wednesday, about 10:23 Algiers: puts ONE new article (Arabic + French) on kampus-link.com/blog/.
+# The text comes from tools/site/queue.json (our checked lesson notes) and fixed sentences. No AI, nothing from the private pools.
+# If a check fails, nothing is published and the founder gets one Telegram line.
+#
+# SWITCH: repository variable BLOG_LIVE = true. Anything else, or no variable = nothing is published.
+# By hand: Actions > "Blog weekly article" > Run workflow: dry-run (default, publishes nothing) or publish (needs the switch).
+#
+# The push uses GitHub's own token for this repo (no extra key). It touches only web/blog, web/fr/blog, web/sitemap.xml and
+# tools/site/published.json. Such a push starts no other GitHub Action; it starts the normal Cloudflare website build.
+on:
+  schedule:
+    - cron: '23 9 * * 3'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run publishes nothing'
+        type: choice
+        options: [dry-run, publish]
+        default: dry-run
+
+permissions:
+  contents: write  # commit the new article on main
+  actions: read    # alert.py --once-per-day reads this job's runs
+
+concurrency:
+  group: blog-weekly
+  cancel-in-progress: false
+
+jobs:
+  article:
+    if: github.ref == 'refs/heads/main' && (vars.BLOG_LIVE == 'true' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Make and check the next article
+        id: make
+        shell: bash
+        run: |
+          python -m unittest discover -s tools/site
+          args=(web); [ "$DRY" = true ] && args+=(--dry-run)
+          code=0; python tools/site/weekly.py "${args[@]}" || code=$?
+          [ "$code" = 3 ] && exit 0
+          exit "$code"
+
+      - name: Publish (commit on main)
+        id: push
+        if: env.DRY != 'true' && steps.make.outputs.result == 'written'
+        shell: bash
+        env:
+          SLUG: ${{ steps.make.outputs.slug }}
+        run: |
+          git add web/blog web/fr/blog web/sitemap.xml tools/site/published.json
+          test -z "$(git diff --name-only)" || { echo "::error::another file changed"; git diff --name-only; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Blog: weekly article $SLUG"
+          for i in 1 2 3; do
+            git push -q origin HEAD:main && exit 0
+            sleep 10; git pull -q --rebase origin main
+          done
+          echo "::error::could not save the article"; exit 1
+
+      - name: Wait until the article is online
+        id: live
+        continue-on-error: true  # the article is saved: only the message changes
+        if: steps.push.outcome == 'success'
+        env:
+          SLUG: ${{ steps.make.outputs.slug }}
+        run: python tools/site/weekly.py --wait "$SLUG"
+
+      - name: Tell the founder
+        if: env.DRY != 'true' && steps.make.outcome == 'success'
+        shell: bash
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          SLUG: ${{ steps.make.outputs.slug }}
+          LEFT: ${{ steps.make.outputs.left }}
+          RESULT: ${{ steps.make.outputs.result }}
+          ONLINE: ${{ steps.live.outputs.online }}
+        run: |
+          link="https://kampus-link.com/fr/blog/$SLUG/"
+          if [ "$RESULT" = empty ]; then
+            msg="BLOG: all prepared articles are published. Nothing new this week. The blog stays online."
+          elif [ "$RESULT" != written ]; then
+            exit 0
+          elif [ "$ONLINE" = yes ]; then
+            msg="BLOG: new article online: $link ($LEFT more prepared)"
+          else
+            msg="BLOG: new article saved, but I could not see it online after 20 minutes. Open $link later today. If you see the app and not an article, look at BLOG_FOR_FOUNDER.md, part 3."
+          fi
+          python tools/autopilot/alert.py "$msg" --info
+
+      - name: Tell the founder (failed)
+        if: failure() && env.DRY != 'true' && steps.push.outcome != 'success'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/autopilot/alert.py --once-per-day "BLOG: this week's article was not published (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). The website is unchanged. The job tries again next week."
