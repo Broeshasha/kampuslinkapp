@@ -1,5 +1,7 @@
 # Daily posting assistant: what it does
 
+**The founder's guide is now `docs/claude/SOCIAL_VIDEOS_RUNBOOK.md`** (26 Dec: sound, repeats, every message).
+
 It sends YOU (only you, on Telegram) ready-to-post drafts. **It never posts anywhere itself.** You post by hand.
 
 | When (Algiers) | What you get |
@@ -10,17 +12,18 @@ It sends YOU (only you, on Telegram) ready-to-post drafts. **It never posts anyw
 | Tuesday + Friday 09:00 | a LinkedIn draft (English + French, no numbers) |
 | 21:30 | a short report: sent, posted, waiting for you |
 
+Every video gets our own music and is checked before sending (`tools/marketing/video_sound.py`); a silent one is not sent.
 Each video draft is 2 messages: the video (long-press > Save to gallery), then the French caption, the Arabic caption
 (⚠️ needs native check), the hashtags and the platforms. **Tap a grey box to copy it.** Until a native reader has checked
 the Arabic, use the French caption.
 
-Buttons: ✅ **Posted** (never comes back), ⏭ **Skip** (stays for another day), 🔁 **Another one** (sends the next video).
+Buttons: ✅ **Posted** (comes back only as a marked REPEAT, when no new video is left), ⏭ **Skip** (stays for another day), 🔁 **Another one** (sends the next video).
 
 ## Commands (type them in the chat with the bot; only your own private chat counts)
 
 | Command | What it does |
 | --- | --- |
-| `/done FH-A02` | posted: never sent again (`/undone FH-A02` takes it back). Works for LinkedIn too: `/done LI-01` |
+| `/done FH-A02` | posted (`/undone FH-A02` takes it back). Works for LinkedIn too: `/done LI-01` |
 | `/science-ok T-B1` | a teacher said this science video is right: it can be sent now. Several ids are fine |
 | `/hold FH-A02`, `/unhold FH-A02` | do not send it / send it again |
 | `/status`, `/report` | what is left / the daily report now |
@@ -32,7 +35,8 @@ Buttons: ✅ **Posted** (never comes back), ⏭ **Skip** (stays for another day)
 
 1. The comedy videos FH-A01 to A20, then the general cartoons and app videos: 36 in all, 12 days at 3 a day.
 2. Science videos (71) only after `/science-ok`. The 2 history questions need it too (Q videos marked hold).
-3. A draft you never answered comes back only when every other video was sent as often.
+3. When no new video is left: one a day at 18:30, marked REPEAT. First the ones never marked as posted, then the posted ones
+   (at least 10 days later). `/hold` keeps one away for good.
 
 ## How late can it be?
 

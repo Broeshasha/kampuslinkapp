@@ -33,6 +33,8 @@ posts the social texts by hand.
 - Its videos and `social/manifest.json` come from the private bucket `fhemt-video-masters` (read-only key).
 - Its state is `social_state/state.json` in the private bucket `kl-brain-private` (the existing BRAIN_R2 key; the client
   refuses any object outside `social_state/`).
+- **Sound:** `video_sound.py` puts our own music (`sound/`, computed by `sound/make_music.py`) under every video, sets about
+  -15 LUFS and listens to the result. A silent video is never sent. "sound check (sends nothing)" tests all stored videos.
 - `/week` (or `/week 2`) sends the next 7 days in one go.
 - `r2.py` is a stdlib S3 SigV4 client. Its signature is tested against AWS's published example.
 - `bot_updates.py` is the ONLY reader of the bot's updates. It handles posting buttons, `/ready` `/hold` `/status` `/week`, and
