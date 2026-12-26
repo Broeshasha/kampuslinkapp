@@ -1,6 +1,16 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
 Updated: 25 Dec 2026 evening. Branch: feat/phase2-design (local commits not pushed). Older detail: ENGINEER_STATE.md (history only).
 
+## 26 Dec 2026, 13:15 - Daily 5, content, database (newest)
+- +22 is on Internal testing. App fixes below need a NEW build 1.4.x+23 (only when the founder asks).
+- Empty "your map will fill" text = 3 Brain screens (skill map, session, level check), only lessons already on the phone. Fixed on feat/social-phase1 d27a41f (1726 tests), with Daily 5 fallback chain and mtm-<option> files. Not in +22.
+- Daily 5: 60 days online for se, m, mtm, ge, mtm-3016..3019 (+ starters); every main subject except French. Days from 3 Jan rewritten. Branch fix/daily5-all-subjects = PR 16 (also carries db_backup.yml); pools v1/daily5/pools/<module>. Tool: tools/daily5/make_v2_pools.py.
+- V1 content: 3012 v1531, 3013 v1507, 3002 + 3011 summaries published (tool kampuslink-content/tools/v1_changes_only.py: only real differences, refuses deletes and moved right answers; moved answers go through reorder_live.py first).
+- V2 on the CDN: 19 modules, content_v2_rollout(100), build 22+ only. Off = content_v2_rollout(0). Tool: v2_cdn_publish.py --dir <saved export>. After any V2 revision change: export + publish again.
+- STILL TO DO after the new build is on Play: ONE V2 publish for 3001 3002 3003 3005 3007 3011 3012 3014 3020 (order + texts + summaries of 3002/3012) then v2_cdn_publish.
+- V2-only modules (3009, 3015-3020) show no practice / exams in the app (assessment running).
+- Database: C:\kampuslink-infra, branch feat/db-health. SQL 237 (size, read only) given to founder. SQL 238-241 (backup user, db_health) to advisor. Bucket kl-db-backup made (private). kl-push live e5dfd862-0c7a-49ef-954e-238eae5b59a0 (rollback only to 8d87db0a-f273-4db4-95cc-d0dc4b1fdc2a). Next: secrets (tools/backup/setup_secrets.py), workflow plan -> backup -> restore-test, then repo variable BACKUP_LIVE=true. Archive plan: docs/claude/DB_HOT_COLD_PLAN.md there.
+
 ## 26 Dec 01:15: 1.4.2+22 IS BUILT (not uploaded yet)
 - File: build/releases/kampuslink-1.4.2+22.aab, 92.3 MB, sha256 26af4804013c3004..., from commit 023382b (branch release/1.4.2-22, worktree C:/kampuslink-build22, local).
 - Checked: signature AF:0A:47...59:86, versionCode 22, only new permission CAMERA against +21, production settings same as +21, no secret, no video inside.
