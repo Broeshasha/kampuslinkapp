@@ -12,7 +12,7 @@ import '../../core/theme/tokens.dart';
 import '../../data/brain/brain_plan_data.dart';
 import '../../data/brain/brain_plan_service.dart';
 import '../../data/brain/brain_providers.dart' show brainProvider;
-import '../../data/assess/assess_providers.dart' show examIndexProvider;
+import '../../data/assess/assess_providers.dart' show examEntryProvider;
 import '../../data/brain/brain_service.dart' show BrainSource;
 import '../../data/learning/learning_providers.dart' show optionSeedProvider, quizRepositoryProvider;
 import '../../data/learning/quiz_repository.dart' show QuizQuestion;
@@ -558,7 +558,7 @@ class _BrainSessionPageState extends ConsumerState<BrainSessionPage> {
     // button to the module's past bac papers, only when it has some
     final pastPaper = !_extraMode &&
         (_ses?.currentBlock?.pastPaper ?? false) &&
-        (ref.watch(examIndexProvider(_module)).value?.isNotEmpty ?? false);
+        (ref.watch(examEntryProvider(_module)).value?.any ?? false);
     final top = <Widget>[
       if (pastPaper)
         Padding(

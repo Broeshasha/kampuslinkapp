@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/json/json_isolate.dart';
-import 'content_providers.dart' show cdnBytesProvider;
+import 'content_providers.dart' show cdnBigBytesProvider, cdnBytesProvider;
 import 'content_source.dart';
 
 final _manifest = RegExp(r'^v2/m/([0-9]+)/([0-9]+)-[0-9a-f]{16}/manifest\.json$');
 final _blob = RegExp(r'^v2/b/([0-9a-f]{64})\.json$');
+
+/// The chapter that holds the exam papers.
+const v2ExamsChapter = 'exams';
 
 /// [path] when it is a manifest of [moduleId], else null.
 String? v2CdnPath(Object? path, int moduleId) =>
@@ -18,9 +21,12 @@ String? v2CdnPath(Object? path, int moduleId) =>
 /// exactly the JSON of get_my_content_v2(module, chapter). Any problem
 /// throws [CdnError]; the caller decides what to show instead.
 class ContentV2Cdn {
-  ContentV2Cdn(this._get);
+  ContentV2Cdn(this._get, {CdnGet? big}) : _big = big ?? _get;
 
   final CdnGet _get;
+
+  /// For the exams file (up to 12 MB of drawings).
+  final CdnGet _big;
   final _manifests = <String, Future<Map<String, String>>>{};
 
   Uri _url(String path) => Uri.parse('$cdnBaseUrl$path');
@@ -51,13 +57,20 @@ class ContentV2Cdn {
     return f;
   }
 
+  /// The file name (its sha256) of one chapter: the same name in a new
+  /// revision = the same content.
+  Future<String?> fileOf(int module, int rev, String manifestPath, String chapter) async {
+    if (v2CdnPath(manifestPath, module) == null) throw CdnError('v2 path $manifestPath');
+    return (await _chapters(module, rev, manifestPath))[chapter];
+  }
+
   Future<Map<String, dynamic>> chapter(int module, int rev, String manifestPath, String chapter) async {
     if (v2CdnPath(manifestPath, module) == null) throw CdnError('v2 path $manifestPath');
     final path = (await _chapters(module, rev, manifestPath))[chapter];
     if (path == null) throw CdnError('v2 $module/$chapter is not in the manifest');
     final Object? v;
     try {
-      v = await decodeJsonBytes(await _get(_url(path)), sha: _blob.firstMatch(path)!.group(1));
+      v = await decodeJsonBytes(await (chapter == v2ExamsChapter ? _big : _get)(_url(path)), sha: _blob.firstMatch(path)!.group(1));
     } on JsonHashMismatch {
       throw CdnError('hash mismatch $path');
     }
@@ -68,4 +81,7 @@ class ContentV2Cdn {
   }
 }
 
-final contentV2CdnProvider = Provider<ContentV2Cdn>((ref) => ContentV2Cdn(ref.watch(cdnBytesProvider)));
+final contentV2CdnProvider = Provider<ContentV2Cdn>((ref) => ContentV2Cdn(
+  ref.watch(cdnBytesProvider),
+  big: ref.watch(cdnBigBytesProvider),
+));

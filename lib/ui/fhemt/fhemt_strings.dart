@@ -1246,12 +1246,9 @@ class FhemtStrings {
     'Enregistré sur ce téléphone seulement.',
     'Saved on this phone only.',
   );
-  // TODO(native-check): "Downloads the first time you open it"
-  String get downloadsOnOpen => _t(
-    'يُحمَّل عند أول فتح',
-    'Se télécharge à la première ouverture',
-    'Downloads the first time you open it',
-  );
+  // TODO(native-check): "Tap to download" (small card, one line)
+  String get downloadsOnOpen =>
+      _t('اضغط للتحميل', 'À télécharger', 'Tap to download');
   // "Bac style (Fhemt)": the wording the content itself uses
   String get bacStyle => _t('على نمط البكالوريا (فهمت)', 'Style bac (Fhemt)', 'Bac style (Fhemt)');
   // TODO(native-check): "Could not download this. Check your connection."

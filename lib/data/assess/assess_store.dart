@@ -222,6 +222,8 @@ class AssessStore {
     }
     await _db.transaction(() async {
       await _storeAttempts(attempt.paperId, list);
+      // V2-only subjects: the server knows no such paper, phone only
+      if (isLocalAssessId(attempt.paperId)) return;
       await _outbox.enqueue(
         'exam_attempt',
         merged.toPayload(),

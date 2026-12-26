@@ -89,7 +89,38 @@ class ContentV2Study {
   Future<List<Map<String, dynamic>>> practiceChapter(V2Module m, String ref) async {
     final kept = await assess.practice(m.id, ref);
     if (kept != null) return kept;
-    return assess.savePractice(m.id, _checked(m, ref, await _chapter(m, ref)));
+    await assess.savePractice(m.id, _checked(m, ref, await _chapter(m, ref)));
+    return await assess.practice(m.id, ref) ?? const [];
+  }
+
+  /// The module's exam papers (list rows). Downloads the exams file the
+  /// first time and when it changed; the stored copy is fine offline.
+  /// Call it only when the student opens the papers. Throws when there is
+  /// no copy and the file cannot be reached.
+  Future<List<Map<String, dynamic>>> examPapers(V2Module m) async {
+    final kept = await assess.exams(m.id);
+    if (kept != null && kept.rev == m.rev) return kept.papers;
+    try {
+      final cdn = _cdn, path = m.cdnPath;
+      String? file;
+      if (cdn != null && path != null) {
+        try {
+          file = await cdn.fileOf(m.id, m.rev, path, v2ExamsChapter);
+        } catch (_) {
+          // _chapter below decides (stored copy, or the server for testers)
+        }
+      }
+      if (kept != null && file != null && kept.file == file) {
+        await assess.sameExams(m.id, kept, m.rev);
+        return kept.papers;
+      }
+      final p = _checked(m, v2ExamsChapter, await _chapter(m, v2ExamsChapter));
+      return await assess.saveExams(m.id, m.rev, file, p);
+    } catch (e) {
+      appLog.info('v2 exams ${m.id}: $e');
+      if (kept != null) return kept.papers;
+      rethrow;
+    }
   }
 
   static Map<String, dynamic> _checked(V2Module m, String ref, Object? answer) {

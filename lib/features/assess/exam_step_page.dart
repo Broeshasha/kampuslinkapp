@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/assess/assess_models.dart';
 import '../../data/assess/assess_providers.dart';
+import '../../data/assess/v2_assess.dart' show isLocalAssessId;
 import '../../l10n/app_localizations.dart';
 import '../../ui/max_width.dart';
 import '../../ui/states.dart';
@@ -156,7 +157,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
 
   ExamPaper? _paper() {
     final raw = ref.read(examPaperProvider(widget.paperId)).value;
-    return raw == null ? null : ExamPaper.fromMap(raw, assessLang(context));
+    return raw == null ? null : ExamPaper.fromMap(raw, assessItemLang(context, raw));
   }
 
   Future<void> _persist() async {
@@ -288,7 +289,9 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
     if (raw == null || a == null || s == null) {
       return Scaffold(appBar: AppBar(), body: const LoadingView());
     }
-    final paper = ExamPaper.fromMap(raw, assessLang(context));
+    final lang = assessItemLang(context, raw);
+    final own = assessItemDirection(context, raw) == null ? null : lang;
+    final paper = ExamPaper.fromMap(raw, lang);
     final steps = examSteps(paper);
     if (_done || s.index >= steps.length) return _summary(context, steps);
 
@@ -352,7 +355,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
             ),
           ),
         ),
-        body: ListView(
+        body: AssessContentLang(lang: own, child: ListView(
           padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.md, KSpace.lg, KSpace.xxl),
           children: [
             MaxWidth(
@@ -373,7 +376,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
                   ),
                 ),
               ),
-            if (ex.statement.trim().isNotEmpty || ex.figure != null || ex.table != null)
+            if (ex.statement.trim().isNotEmpty || ex.figure != null || ex.table != null || ex.moreFigures.isNotEmpty)
               MaxWidth(
                 child: Card(
                   margin: const EdgeInsets.only(top: KSpace.md),
@@ -389,6 +392,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
                     children: [
                       AssessText(ex.statement),
                       AssessMedia(figure: ex.figure, table: ex.table),
+                      for (final f in ex.moreFigures) AssessMedia(figure: f),
                     ],
                   ),
                 ),
@@ -402,22 +406,26 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
                     : Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            '${step.part!.id})',
-                            style: TextStyle(color: kc.accentText, fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(width: KSpace.sm),
+                          if (step.part!.tag.isNotEmpty) ...[
+                            Text(
+                              step.part!.tag,
+                              style: TextStyle(color: kc.accentText, fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(width: KSpace.sm),
+                          ],
                           Expanded(child: AssessText(step.part!.prompt, bold: true)),
                         ],
                       ),
               ),
             ),
+            if (step.part?.promptFigure != null)
+              MaxWidth(child: AssessMedia(figure: step.part!.promptFigure)),
             const SizedBox(height: KSpace.sm),
             MaxWidth(
               child: Text(l10n.examOnPaper, style: TextStyle(color: kc.textSecondary, fontSize: 12)),
             ),
           ],
-        ),
+        )),
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(KSpace.md),
@@ -469,6 +477,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
               ),
             ),
           ),
+          if (isLocalAssessId(widget.paperId)) const MaxWidth(child: PhoneOnlyNote()),
           const SizedBox(height: KSpace.md),
           for (var i = 0; i < steps.length; i++)
             MaxWidth(
@@ -489,7 +498,7 @@ class _ExamStepPageState extends ConsumerState<ExamStepPage> {
                 ),
                 title: Text(
                   '${l10n.exerciseNumber(steps[i].exerciseIndex + 1)}'
-                  '${steps[i].part == null ? '' : '  ${steps[i].part!.id})'}',
+                  '${steps[i].part == null ? '' : '  ${steps[i].part!.name})'}',
                 ),
                 trailing: Text(l10n.examPoints(formatPoints(steps[i].points))),
               ),

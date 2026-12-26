@@ -2,15 +2,16 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show compute;
 
 import '../../core/json/json_isolate.dart';
 import '../../render/figure_block.dart' show isSafeSvg;
 import '../../ui/fhemt/models.dart' show asMap, asMaps;
 import '../db/app_database.dart';
 
-/// Practice of the subjects that exist in Content V2 only (no V1 practice
-/// on the server for them): read from the V2 chapter files, shown in the
-/// normal practice screens. The progress stays on this phone: the server
+/// Practice and exam papers of the subjects that exist in Content V2 only
+/// (the server has no V1 ones for them): read from the V2 files, shown in the
+/// normal practice and exam screens. The progress stays on this phone: the server
 /// knows no id of these items, so their (negative) ids never go into the
 /// outbox (see [isLocalAssessId]).
 const v2AssessModules = {3009, 3015, 3016, 3017, 3018, 3019, 3020};
@@ -57,7 +58,7 @@ bool _figureOk(Object? f) {
 }
 
 final _keyCaption = RegExp(
-  '✅|النموذجي|التصحيح|المنتظر|official key|model answer|expected',
+  r'✅|النموذجي|التصحيح|المنتظر|\(الإجابة\)|official key|model answer|expected',
   caseSensitive: false,
 );
 
@@ -71,18 +72,32 @@ Map<String, dynamic>? _part(Map<String, dynamic> p) {
   final id = '${p['id'] ?? ''}';
   final steps = p['solution_steps'], answer = p['final_answer'];
   if (id.isEmpty || _empty(p['prompt'])) return null;
-  if (_empty(steps) && _empty(answer)) return null;
   final fig = p['figure'];
   if (!_figureOk(fig)) return null;
-  final ofQuestion = fig != null && !_isAnswerFigure(asMap(fig));
+  final key = fig == null || !_isAnswerFigure(asMap(fig)) ? null : fig;
+  if (_empty(steps) && _empty(answer) && key == null) return null;
   return {
     'id': id,
+    'label': ?p['number'],
+    'points': ?p['points'],
     'prompt': p['prompt'],
     'hints': ?p['hints'],
     'solution_steps': ?steps,
     'final_answer': ?answer,
-    if (fig != null) (ofQuestion ? 'prompt_figure' : 'figure'): fig,
+    'marking': ?p['marking'],
+    'figure': ?key,
+    'prompt_figure': ?(key == null ? fig : null),
   };
+}
+
+/// Every part of [raw], or null when one is incomplete or doubled.
+List<Map<String, dynamic>>? _parts(Object? raw) {
+  final all = asMaps(raw);
+  final out = [for (final p in all) ?_part(p)];
+  final ids = {for (final p in out) p['id']};
+  return out.isEmpty || out.length != all.length || ids.length != all.length
+      ? null
+      : out;
 }
 
 /// The languages every text of the item has.
@@ -106,14 +121,10 @@ List<Map<String, dynamic>> v2PracticeItems(
   for (final i in asMaps(payload['items'])) {
     if (i['kind'] != 'practice') continue;
     final ref = i['ref'], b = asMap(i['body']);
-    if (ref is! String || ref.isEmpty) continue;
-    final raw = asMaps(b['parts']);
-    final parts = [for (final p in raw) ?_part(p)];
-    final ids = {for (final p in parts) p['id']};
-    if (parts.isEmpty || parts.length != raw.length || ids.length != raw.length)
-      continue;
-    if (_empty(b['title']) || _empty(b['statement']) || !_figureOk(b['figure']))
-      continue;
+    final parts = _parts(b['parts']);
+    if (ref is! String || ref.isEmpty || parts == null) continue;
+    if (_empty(b['title']) || _empty(b['statement'])) continue;
+    if (!_figureOk(b['figure'])) continue;
     final langs = _languages(moduleId, [
       b['title'],
       b['statement'],
@@ -121,6 +132,7 @@ List<Map<String, dynamic>> v2PracticeItems(
     ]);
     final id = v2AssessId(moduleId, chapter, 'practice', ref);
     if (langs.isEmpty || !seen.add(id)) continue;
+    final original = asMap(b['source'])['type'] != 'bac';
     out.add({
       'id': id,
       'ref': ref,
@@ -135,15 +147,141 @@ List<Map<String, dynamic>> v2PracticeItems(
       'parts': parts,
       'content_langs': langs,
       // a reworded exercise that names a bac year in its title
-      if (asMap(b['source'])['type'] != 'bac' &&
-          _yearInTitle.hasMatch('${b['title']}'))
-        'bac_style': true,
+      if (original && _yearInTitle.hasMatch('${b['title']}')) 'bac_style': true,
     });
   }
   return out;
 }
 
-/// What the phone keeps of it (key_values, wiped with the account's data).
+double _points(Object? v) =>
+    v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
+
+/// The exam papers of the "exams" file as the exam screens read them. A
+/// paper is shown whole or not at all: every exercise and part complete,
+/// and the points of its parts give the full 20.
+List<Map<String, dynamic>> v2ExamPapers(
+  int moduleId,
+  Map<String, dynamic> payload,
+) {
+  final chapter = '${payload['chapter'] ?? ''}';
+  final out = <Map<String, dynamic>>[];
+  final seen = <int>{};
+  for (final i in asMaps(payload['items'])) {
+    if (i['kind'] != 'exam') continue;
+    final ref = i['ref'], b = asMap(i['body']);
+    if (ref is! String || ref.isEmpty || _empty(b['title'])) continue;
+    final minutes = b['duration_min'];
+    if (minutes is! num || minutes <= 0) continue;
+    final raw = asMaps(b['exercises']);
+    final exercises = <Map<String, dynamic>>[];
+    for (final e in raw) {
+      final parts = _parts(e['parts']);
+      final extra = asMaps(e['figures_extra']);
+      if (parts == null || '${e['id'] ?? ''}'.isEmpty) break;
+      if (_empty(e['statement']) && _empty(e['title'])) break;
+      if (!_figureOk(e['figure']) || !extra.every(_figureOk)) break;
+      exercises.add({
+        'id': e['id'],
+        'points': e['points'],
+        'title': ?e['title'],
+        'statement': ?e['statement'],
+        'figure': ?e['figure'],
+        if (extra.isNotEmpty) 'figures_extra': extra,
+        'table': ?e['table'],
+        'parts': parts,
+      });
+    }
+    if (exercises.isEmpty || exercises.length != raw.length) continue;
+    if ({for (final e in exercises) e['id']}.length != raw.length) continue;
+    final total = _points(b['total_points']);
+    var sum = 0.0;
+    for (final e in exercises) {
+      for (final p in asMaps(e['parts'])) {
+        sum += _points(p['points']);
+      }
+    }
+    if (total < 20 || (sum - total).abs() > 0.01) continue;
+    final langs = _languages(moduleId, [
+      b['title'],
+      b['instructions'],
+      for (final e in exercises) ...[
+        e['title'],
+        e['statement'],
+        for (final p in asMaps(e['parts'])) ...[p['prompt'], p['final_answer']],
+      ],
+    ]);
+    final id = v2AssessId(moduleId, chapter, 'exam', ref);
+    if (langs.isEmpty || !seen.add(id)) continue;
+    out.add({
+      'id': id,
+      'ref': ref,
+      'module_id': moduleId,
+      'position': i['position'],
+      'title': b['title'],
+      'instructions': ?b['instructions'],
+      'duration_min': minutes,
+      'total_points': total,
+      'content_langs': langs,
+      'exercises': exercises,
+    });
+  }
+  return out;
+}
+
+/// What the list of papers needs (title, points of every part): the list
+/// never reads the big papers themselves.
+Map<String, dynamic> examRow(Map<String, dynamic> paper) => {
+  ...paper,
+  'exercises': [
+    for (final e in asMaps(paper['exercises']))
+      {
+        'id': e['id'],
+        'points': e['points'],
+        'parts': [
+          for (final p in asMaps(e['parts']))
+            {'id': p['id'], 'points': p['points']},
+        ],
+      },
+  ],
+};
+
+typedef _Job = (int, Map<String, dynamic>);
+
+(String, int) _encodePractice(_Job job) {
+  final items = v2PracticeItems(job.$1, job.$2);
+  return (jsonEncode(items), items.length);
+}
+
+List<(Map<String, dynamic>, String)> _encodePapers(_Job job) => [
+  for (final p in v2ExamPapers(job.$1, job.$2)) (examRow(p), jsonEncode(p)),
+];
+
+/// Checking and encoding megabytes of drawings: not on the screen's thread.
+Future<R> _off<R>(R Function(_Job) f, _Job job) async {
+  var drawings = 0;
+  void count(Object? v) {
+    if (v is Map) {
+      for (final e in v.entries) {
+        final x = e.value;
+        if (e.key == 'svg' && x is String) {
+          drawings += x.length;
+        } else {
+          count(x);
+        }
+      }
+    } else if (v is List) {
+      v.forEach(count);
+    }
+  }
+
+  count(job.$2['items']);
+  if (drawings < isolateJsonMinBytes) return f(job);
+  return compute(f, job, debugLabel: 'v2-assess');
+}
+
+typedef V2Exams = ({int rev, String? file, List<Map<String, dynamic>> papers});
+
+/// What the phone keeps of them (key_values, wiped with the account's data).
 class V2AssessStore {
   V2AssessStore(this._db);
 
@@ -151,29 +289,37 @@ class V2AssessStore {
 
   static String _items(int m, String chapter) => 'cv2:pr:$m:$chapter';
   static String _count(int m, String chapter) => 'cv2:prn:$m:$chapter';
+  static String _exams(int m) => 'cv2:ex:$m';
+  static String _paper(int id) => 'cv2:exp:$id';
 
   Future<String?> _get(String key) async => (await (_db.select(
     _db.keyValues,
   )..where((t) => t.name.equals(key))).getSingleOrNull())?.value;
 
-  Future<void> _put(String key, Object? value) => _db
+  Future<void> _put(String key, String value) => _db
       .into(_db.keyValues)
       .insertOnConflictUpdate(
-        KeyValuesCompanion(name: Value(key), value: Value(jsonEncode(value))),
+        KeyValuesCompanion(name: Value(key), value: Value(value)),
       );
 
+  Future<Object?> _json(String key) async {
+    final raw = await _get(key);
+    if (raw == null) return null;
+    try {
+      return await decodeJsonText(raw);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Keeps the practice of a chapter that was just downloaded.
-  Future<List<Map<String, dynamic>>> savePractice(
-    int moduleId,
-    Map<String, dynamic> payload,
-  ) async {
+  Future<void> savePractice(int moduleId, Map<String, dynamic> payload) async {
     final chapter = '${payload['chapter'] ?? ''}';
-    final items = v2PracticeItems(moduleId, payload);
+    final (items, count) = await _off(_encodePractice, (moduleId, payload));
     await _db.transaction(() async {
       await _put(_items(moduleId, chapter), items);
-      await _put(_count(moduleId, chapter), items.length);
+      await _put(_count(moduleId, chapter), '$count');
     });
-    return items;
   }
 
   /// null = this chapter was stored by an older app version: not known yet.
@@ -185,22 +331,74 @@ class V2AssessStore {
     int moduleId,
     String chapter,
   ) async {
-    final raw = await _get(_items(moduleId, chapter));
-    if (raw == null) return null;
-    try {
-      return asMaps(await decodeJsonText(raw));
-    } on FormatException {
-      return null;
-    }
+    final v = await _json(_items(moduleId, chapter));
+    return v == null ? null : asMaps(v);
+  }
+
+  /// The papers' list; null = never downloaded.
+  Future<V2Exams?> exams(int moduleId) async {
+    final m = asMap(await _json(_exams(moduleId)));
+    final rev = m['rev'], file = m['file'];
+    if (rev is! int) return null;
+    return (
+      rev: rev,
+      file: file is String ? file : null,
+      papers: asMaps(m['papers']),
+    );
+  }
+
+  Future<Map<String, dynamic>?> paper(int id) async {
+    final v = await _json(_paper(id));
+    return v is Map ? v.cast<String, dynamic>() : null;
+  }
+
+  Future<void> _putExams(int moduleId, V2Exams e) => _put(
+    _exams(moduleId),
+    jsonEncode({'rev': e.rev, 'file': ?e.file, 'papers': e.papers}),
+  );
+
+  /// The same file under a new revision: nothing to download again.
+  Future<void> sameExams(int moduleId, V2Exams old, int rev) =>
+      _putExams(moduleId, (rev: rev, file: old.file, papers: old.papers));
+
+  /// Replaces the module's papers, all or nothing.
+  Future<List<Map<String, dynamic>>> saveExams(
+    int moduleId,
+    int rev,
+    String? file,
+    Map<String, dynamic> payload,
+  ) async {
+    final papers = await _off(_encodePapers, (moduleId, payload));
+    final rows = [for (final p in papers) p.$1];
+    await _db.transaction(() async {
+      await _forgetExams(moduleId);
+      for (final (row, text) in papers) {
+        await _put(_paper(row['id'] as int), text);
+      }
+      await _putExams(moduleId, (rev: rev, file: file, papers: rows));
+    });
+    return rows;
+  }
+
+  Future<void> _forgetExams(int moduleId) async {
+    final old = await exams(moduleId);
+    final keys = [
+      _exams(moduleId),
+      for (final p in old?.papers ?? const <Map<String, dynamic>>[])
+        if (p['id'] case final int id) _paper(id),
+    ];
+    await (_db.delete(_db.keyValues)..where((t) => t.name.isIn(keys))).go();
   }
 
   /// The module is not V2 any more here: the texts go, the student's own
   /// progress stays.
-  Future<void> forget(int moduleId) =>
-      (_db.delete(_db.keyValues)..where(
-            (t) =>
-                t.name.like('cv2:pr:$moduleId:%') |
-                t.name.like('cv2:prn:$moduleId:%'),
-          ))
-          .go();
+  Future<void> forget(int moduleId) => _db.transaction(() async {
+    await _forgetExams(moduleId);
+    await (_db.delete(_db.keyValues)..where(
+          (t) =>
+              t.name.like('cv2:pr:$moduleId:%') |
+              t.name.like('cv2:prn:$moduleId:%'),
+        ))
+        .go();
+  });
 }

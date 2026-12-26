@@ -19,6 +19,10 @@ final assessStoreProvider = Provider<AssessStore>(
 void _afterSync(Ref ref) =>
     ref.watch(syncControllerProvider.select((s) => s.lastSyncedAt));
 
+final v2AssessStoreProvider = Provider<V2AssessStore>(
+  (ref) => V2AssessStore(ref.watch(appDatabaseProvider)),
+);
+
 /// The module when its practice comes from Content V2 (the V2-only
 /// subjects, once their chapters are on the phone); else null.
 final _v2ModuleProvider = FutureProvider.family<V2Module?, int>((
@@ -53,11 +57,43 @@ final practiceIndexProvider =
       return out;
     });
 
+/// The papers of a module, for the list of papers. A V2-only subject
+/// downloads its exams file here (several MB): watch it only on that page,
+/// and [examEntryProvider] everywhere else.
 final examIndexProvider =
-    FutureProvider.family<List<Map<String, dynamic>>, int>((ref, moduleId) {
+    FutureProvider.family<List<Map<String, dynamic>>, int>((
+      ref,
+      moduleId,
+    ) async {
       _afterSync(ref);
-      return ref.watch(assessStoreProvider).examIndex(moduleId);
-    });
+      final v1 = await ref.watch(assessStoreProvider).examIndex(moduleId);
+      if (v1.isNotEmpty || !v2AssessModules.contains(moduleId)) return v1;
+      final m = await ref.watch(_v2ModuleProvider(moduleId).future);
+      final study = ref.watch(contentV2StudyProvider);
+      if (m == null || study == null || !m.hasExams) return const [];
+      return study.examPapers(m);
+    }, retry: (_, _) => null);
+
+/// Does the module have papers? Never downloads anything. [count] null =
+/// not known before the first opening.
+typedef ExamEntry = ({bool any, int? count});
+
+final examEntryProvider = FutureProvider.family<ExamEntry, int>((
+  ref,
+  moduleId,
+) async {
+  _afterSync(ref);
+  final v1 = await ref.watch(assessStoreProvider).examIndex(moduleId);
+  if (v1.isNotEmpty || !v2AssessModules.contains(moduleId)) {
+    return (any: v1.isNotEmpty, count: v1.length);
+  }
+  final m = await ref.watch(_v2ModuleProvider(moduleId).future);
+  if (m == null || !m.hasExams) return (any: false, count: 0);
+  final n = (await ref.watch(v2AssessStoreProvider).exams(moduleId))
+      ?.papers
+      .length;
+  return (any: n != 0, count: n);
+});
 
 final practiceChapterProvider =
     FutureProvider.family<List<Map<String, dynamic>>, (int, String)>((
@@ -80,6 +116,9 @@ final examPaperProvider = FutureProvider.family<Map<String, dynamic>?, int>((
   paperId,
 ) {
   _afterSync(ref);
+  if (isLocalAssessId(paperId)) {
+    return ref.watch(v2AssessStoreProvider).paper(paperId);
+  }
   return ref.watch(assessStoreProvider).examPaper(paperId);
 });
 

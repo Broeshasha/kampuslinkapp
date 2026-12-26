@@ -2,6 +2,8 @@
 /// shape as modules 3009 and 3015-3020), used by tests and screen checks.
 library;
 
+import '../data/content_v2_study_test.dart' show v2Lesson, v2ModuleList;
+
 const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120">'
     '<rect x="20" y="30" width="260" height="60" fill="none" stroke="{{fg}}"/>'
@@ -99,6 +101,63 @@ Map<String, dynamic> v2Practice(
   },
 };
 
+/// One paper out of 20: two exercises, a question document, an extra
+/// drawing, a table and an answer key drawing.
+Map<String, dynamic> v2Exam(
+  String ref, {
+  int position = 1,
+  String ar = 'بكالوريا 2018 - تقني رياضي (هندسة مدنية) - الموضوع الأول',
+  String en = 'Bac 2018 - technical maths (civil engineering) - subject 1',
+  Map<String, dynamic>? body,
+}) => {
+  'kind': 'exam',
+  'ref': ref,
+  'v1_id': null,
+  'position': position,
+  'body': {
+    'title': {'ar': ar, 'en': en},
+    'duration_min': 270,
+    'total_points': 20,
+    'exercises': [
+      {
+        'id': 'ex1',
+        'number': 1,
+        'points': 12,
+        'title': {'ar': 'دراسة رافدة معدنية', 'en': 'Study of a steel beam'},
+        'statement': {
+          'ar': 'رافدة خاضعة لحمولة موزعة \\(q = 5\\) kN/m.',
+          'en': 'A beam under a load \\(q = 5\\) kN/m.',
+        },
+        'figure': v2Figure('الرافدة', 'The beam'),
+        'figures_extra': [v2Figure('المقطع العرضي', 'Cross-section')],
+        'table': v2Table,
+        'parts': [
+          v2Part('q1', number: '1أ', points: 6, figure: v2Figure('وثيقة الإجابة 1', 'Answer document 1')),
+          {
+            ...v2Part('q2', number: '2', points: 6, figure: v2Figure('✅ الإجابة النموذجية', '✅ Model answer')),
+            'prompt': {'ar': '2) ارسم منحنى العزم.', 'en': '2) Draw the moment diagram.'},
+            'marking': [
+              {
+                'points': 1.5,
+                'criterion': {'ar': 'سلم التنقيط: 4×0.25', 'en': 'Marking scale: 4 × 0.25'},
+              },
+            ],
+          },
+        ],
+      },
+      {
+        'id': 'ex2',
+        'number': 2,
+        'points': 8,
+        'title': {'ar': 'رسم الطريق', 'en': 'Road drawing'},
+        'statement': {'ar': 'أكمل المظهر الطولي.', 'en': 'Complete the long profile.'},
+        'parts': [v2Part('q1', number: '1', points: 8)],
+      },
+    ],
+    ...?body,
+  },
+};
+
 /// The French subject: French texts; the English ones only describe them.
 Map<String, dynamic> frenchPractice(String ref) => {
   'kind': 'practice',
@@ -128,3 +187,42 @@ Map<String, dynamic> frenchPractice(String ref) => {
     ],
   },
 };
+
+/// get_my_content_v2 with items; chapters: ref -> items.
+class V2Server {
+  V2Server(this.module, this.items);
+  final int module;
+  Map<String, List<Map<String, dynamic>>> items;
+  int rev = 1;
+  bool down = false;
+
+  /// The "exams" chapter; null = the module has none.
+  List<Map<String, dynamic>>? exams;
+  bool enabled = true;
+  final calls = <String?>[];
+
+  Future<Object?> call(int? m, String? ch) async {
+    calls.add(ch);
+    if (down) throw Exception('offline');
+    if (!enabled) return {'enabled': false};
+    if (m == null) {
+      var n = 0;
+      final list = v2ModuleList(module, rev, [for (final c in items.keys) (c, ++n)]);
+      ((list['modules'] as Map)['$module'] as Map)['exams'] = exams != null;
+      return list;
+    }
+    if (ch == 'exams') {
+      return {'enabled': true, 'module_id': m, 'rev': rev, 'chapter': ch, 'lessons': const [], 'items': exams};
+    }
+    final n = items.keys.toList().indexOf(ch!) + 1;
+    return {
+      'enabled': true,
+      'module_id': m,
+      'rev': rev,
+      'chapter': ch,
+      'lessons': [v2Lesson(900 + n, chapter: ch, number: n)],
+      'items': items[ch],
+      'skills': const [],
+    };
+  }
+}
