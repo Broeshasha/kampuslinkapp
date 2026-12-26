@@ -586,7 +586,11 @@ void main() {
       // twice a day at most
       await brain.answers([const BrainAnswer(questionId: 201, correct: false, source: 'free')]);
       expect((await backup().run()).status, 'too_soon');
-      // background with a change: sent, rev 2
+      // background again soon after: the change waits on the phone
+      expect((await backup().run(force: true)).status, 'too_soon');
+      expect(await brain.dirtyModules(), {3013});
+      clock.now = clock.now.add(brainBackupPauseGap);
+      // background with a change, 3 hours later: sent, rev 2
       expect((await backup().run(force: true)).status, 'ok');
       expect((calls.last['p_items'] as List).map((i) => i['rev']).toSet(), {2});
       // background without a change: no call

@@ -208,8 +208,6 @@ class _ChannelFeedPageState extends ConsumerState<ChannelFeedPage> {
   @override
   void dispose() {
     _tick?.cancel();
-    // channel closed: its read marks go out now (batched with the others)
-    unawaited(_reads.flush(force: true));
     super.dispose();
   }
 

@@ -526,6 +526,25 @@ class SyncController extends Notifier<SyncState> {
     }
   }
 
+  /// The app goes to the background: what waits goes out now, in one batch
+  /// (nothing waiting = no call). Killed meanwhile = the ops stay on the
+  /// phone and go again with the same ids (the server answers "duplicate").
+  Future<void> flushOnPause() async {
+    if (state.running ||
+        !autoFlushDue(
+          now: DateTime.now(),
+          lastPass: _lastPassAt,
+          serverFailures: _serverFailures,
+        )) {
+      return;
+    }
+    try {
+      await _flushOnly();
+    } catch (error, stack) {
+      appLog.error(error, stack, reason: 'flush on pause');
+    }
+  }
+
   /// B04: between two full passes only unsent answers go out (no call at
   /// all when the outbox is empty).
   Future<void> _flushOnly() async {

@@ -176,11 +176,7 @@ class ProgressRepository {
               seconds: Value((row?.seconds ?? 0) + capped),
             ),
           );
-      // B09: never a replace key (each minute counts); the day travels too.
-      await _outbox.enqueue('study_time', {
-        'seconds': capped,
-        'at': _now().toUtc().toIso8601String(),
-      });
+      await _outbox.addStudySeconds(capped);
     });
   }
 }

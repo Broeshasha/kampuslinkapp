@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/logging/logger.dart';
 import '../db/app_database.dart';
+import '../reminders/exact_plan.dart' show algiersDayKey;
 
 const _backoff = [
   Duration(seconds: 5),
@@ -71,6 +72,55 @@ class OutboxRepository {
         );
     return opId;
   }
+
+  /// Study minutes of one day grow ONE waiting op instead of a new one per
+  /// page (max [studyOpMax] s each, the server's limit). Only an op that was
+  /// never sent grows: [take] closes it first, so a resend can neither lose
+  /// nor double count seconds.
+  Future<void> addStudySeconds(int seconds) => _db.transaction(() async {
+    final at = _now();
+    final open = await (_db.select(
+      _db.outbox,
+    )..where((t) => t.replaceKey.equals(_studyOpen))).getSingleOrNull();
+    if (open != null) {
+      final old = jsonDecode(open.payloadJson) as Map<String, dynamic>;
+      final sum = (old['seconds'] as num).toInt() + seconds;
+      final sameDay =
+          algiersDayKey(DateTime.parse('${old['at']}')) == algiersDayKey(at);
+      final row = _db.update(_db.outbox)
+        ..where((t) => t.opId.equals(open.opId));
+      if (sameDay && sum <= studyOpMax) {
+        await row.write(
+          OutboxCompanion(
+            payloadJson: Value(
+              jsonEncode({'seconds': sum, 'at': at.toUtc().toIso8601String()}),
+            ),
+          ),
+        );
+        return;
+      }
+      await row.write(const OutboxCompanion(replaceKey: Value(null)));
+    }
+    await enqueue('study_time', {
+      'seconds': seconds,
+      // B09: the day travels too.
+      'at': at.toUtc().toIso8601String(),
+    }, replaceKey: _studyOpen);
+  });
+
+  static const studyOpMax = 900;
+  static const _studyOpen = 'study_time:open';
+
+  /// [due] for sending: what is returned here never changes any more.
+  Future<List<OutboxRow>> take({int limit = 200}) => _db.transaction(() async {
+    final rows = await due(limit: limit);
+    if (rows.any((r) => r.replaceKey == _studyOpen)) {
+      await (_db.update(_db.outbox)
+            ..where((t) => t.replaceKey.equals(_studyOpen)))
+          .write(const OutboxCompanion(replaceKey: Value(null)));
+    }
+    return rows;
+  });
 
   /// Ops ready to send now, oldest first. B09: STRICT order - an op that is
   /// still waiting holds back every newer op (a review never overtakes the

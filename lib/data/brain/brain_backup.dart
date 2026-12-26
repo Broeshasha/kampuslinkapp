@@ -13,6 +13,11 @@ import 'brain_service.dart';
 /// 'off' / 'not_in_module' / 'too_big' are handled quietly.
 
 const brainBackupEvery = Duration(hours: 12);
+
+/// Going to the background again and again (a message, a call) does not
+/// rewrite the whole state each time: at most every 3 hours. What changed
+/// stays marked on the phone and goes with a later backup.
+const brainBackupPauseGap = Duration(hours: 3);
 const brainBackupMaxItems = 40;
 const brainBackupAtKey = 'brain_backup_at';
 const brainBackupResultKey = 'brain_backup_result';
@@ -54,13 +59,19 @@ class BrainBackup {
     return r;
   }
 
-  /// [force]: the app goes to the background (sent only if something changed).
+  /// [force]: the app goes to the background (sent only if
+  /// something changed, at most every [brainBackupPauseGap]).
   Future<BrainBackupResult> run({bool force = false}) async {
     if (!brain.on) return const BrainBackupResult('off');
     final call = rpc();
     if (call == null) return const BrainBackupResult('no_backend');
     final last = lastRun;
     if (!force && last != null && _now().difference(last).abs() < brainBackupEvery) {
+      return const BrainBackupResult('too_soon');
+    }
+    // after an error or a refusal the next pause tries again at once
+    final lastOk = (prefs.getString(brainBackupResultKey) ?? '').startsWith('ok');
+    if (force && lastOk && last != null && _now().difference(last).abs() < brainBackupPauseGap) {
       return const BrainBackupResult('too_soon');
     }
     if (_running) return const BrainBackupResult('too_soon');
