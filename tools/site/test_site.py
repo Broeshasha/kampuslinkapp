@@ -1,5 +1,6 @@
 """python -m unittest discover -s tools/site   (no internet, writes nothing)"""
 import datetime as dt
+import re
 import unittest
 from pathlib import Path
 
@@ -80,6 +81,17 @@ class Weekly(unittest.TestCase):
         self.assertIn(f'blog/{slug}/index.html', files)
         self.assertIn(f'/fr/blog/{slug}/', files['sitemap.xml'])
         self.assertTrue(all(n == 'sitemap.xml' or n.startswith(('blog/', 'fr/blog/')) for n in files))
+
+
+class WorkflowFiles(unittest.TestCase):
+    def test_one_line_run_has_no_colon(self):
+        """`run: x "A: b"` without quotes makes GitHub refuse the whole file (26 Dec 2026)."""
+        root = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
+        for f in root.glob('*.yml'):
+            for n, line in enumerate(f.read_text(encoding='utf-8').splitlines(), 1):
+                m = re.match(r'\s*(?:- )?(?:run|if|name): ([^|>\'"].*)', line)
+                if m:
+                    self.assertNotRegex(re.sub(r' #.*', '', m[1]), r':(\s|$)', f'{f.name}:{n}')
 
 
 if __name__ == '__main__':
