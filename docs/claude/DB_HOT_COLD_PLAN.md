@@ -1,6 +1,8 @@
 # Database: hot, cold, and how big it gets (plan, 26 Dec 2026)
 
-Nothing here has run. Any delete needs the founder's written OK. "237" = the read-only size check; its numbers fill the empty cells.
+Any delete needs the founder's written OK. No archive and no delete has run. Numbers: production, 26 Dec 2026 (SQL 237 + 240).
+
+**Decision (advisor + founder, 26 Dec):** raw answers stay 90 days; 35 days when the database passes 350 MB. No new automatic delete without the founder's written OK (SQL 244 puts the new ones behind one switch, off).
 
 ## 1. Hot and cold, per table
 
@@ -10,9 +12,9 @@ Hot = stays in Supabase. Cold = older raw rows as encrypted files, by month and 
 |---|---|---|---|
 | `learn_quiz_attempts` | every answer | **hot 90 days, then cold** | see the proof below |
 | `kl_push_log`, `kl_channel_push_log`, `kl_nb_push_log` | old push logs | **hot 90 days, then cold** | push functions look only at `day = today`; the founder dashboard at one day |
-| `kl_notif_sends` | new push log | 90 days, then deleted (**already so**, SQL 153, approved) | its totals stay in `kl_notif_daily_stats`; the Brain job reads 60 days |
-| `client_ops` | "already received" marks | 30 days, then deleted (**already so**, SQL 44) | only against double sending |
-| `kl_app_seen` | app version per day | 60 days, then deleted (**already so**, SQL 186) | dashboard only |
+| `kl_notif_sends` | new push log | **stays until the founder says yes** (switch of SQL 244); then 90 days | its totals stay in `kl_notif_daily_stats`; the Brain job reads 60 days |
+| `client_ops` | "already received" marks | 30 days, then deleted (**already so** since November, SQL 44) | only against double sending |
+| `kl_app_seen` | app version per day | **stays until the founder says yes** (switch of SQL 244); then 60 days | dashboard only |
 | `study_daily` | one line per student and day | **hot for good** | streak, total study time, first-week invite rule and the review prompt add up all days |
 | `kl_daily5_results`, `live_results`, `kl_freeze_ledger`, `kl_xp_spend`, `learn_exam_attempts` | results the student sees | **hot for good** | last 10 games (any age), coin balance = sum of all lines, exam marks; "did Daily 5 once" |
 | progress, card boxes, `brain_*`, streak, accounts, settings, buddies, notes, notifications | current state | **hot for good** | the app shows it |
@@ -37,15 +39,67 @@ The live functions can differ from the files: before the first delete, run one r
 
 ## 2. The month job (code ready: `tools/backup/archive.py`, not scheduled)
 
-1. **Report** (default): rows and MB per table and month. Writes nothing. The first run stops here: the founder sees the numbers.
-2. **Archive** (`--write`): only whole months whose last day is older than 90 days. The rows are taken from the nightly backup in R2, so Supabase sends almost nothing. Every day is compared with a checksum Supabase computes at that moment.
-3. **Check**: read the file back, count the rows, compare sha256.
-4. **Only then** it writes a delete SQL **as a file** for the advisor. The founder runs it. The SQL locks the table, computes every day again, and stops without deleting if one row differs from the archive.
+1. **Report** (default): rows and MB per table and month. Writes nothing, makes no number. The first run stops here: the founder sees the numbers.
+2. **Archive** (`--write`): only whole months whose last day is older than 90 days, and only when a fresh nightly backup holds the same rows. SQL 242 gives each student of that month a random number; the database puts it in place of the student id **before** the rows leave it.
+3. **Check**: read the file back; count and checksum per day must equal what Supabase computes on the same lines without ids.
+4. **Only then** it writes a delete SQL **as a file** for the advisor. The founder runs it. The SQL locks the table, makes every archive line again from the live rows, and stops without deleting if one line differs.
 5. The program cannot delete: its database user can only read, and the code refuses to delete below `db-archive/`.
+
+### What an archived row holds
+
+| Table | Kept | Left out |
+|---|---|---|
+| `learn_quiz_attempts` | number, day, lesson, question, chosen answer, right or wrong, try (1st, 2nd ... that day) | student id, row id, exact time |
+| `kl_push_log` | number, day, step, kind | student id, row id, exact time, number of phones |
+| `kl_channel_push_log` | number, day, channel | student id, exact time, number of phones |
+| `kl_nb_push_log` | number, day | student id, exact time, number of phones |
+
+Days are UTC days. Lines are sorted by the random number, so their order tells nothing.
+
+**This makes the delete final:** the archive answers "how did students do with this question", but it cannot put the exact rows back. The exact rows are in the nightly backups for about 14 more days, then gone.
 
 First possible month: the first month whose last day is more than 90 days old. After a delete Postgres reuses the space; the file itself gets smaller only after `vacuum full` of that table (it locks the table for a moment: at night, advisor decides).
 
-**Deleted accounts:** the archive keeps old answers under a number, without a name, and nothing ever links it back once the account is gone. If the founder wants these rows gone too, the archive must be rewritten when an account is deleted: a decision for the founder.
+### Privacy: who can link an archived row to a student
+
+- The link student -> number is only in the table `kl_archive_numbers` (SQL 242): server only, no date, never shown. It is deleted with the account (on delete cascade). After that, nothing in the database says whose archived rows they were.
+- **Honest limit 1:** the nightly backups hold this table too, encrypted. A deleted account's link is therefore gone everywhere only when those backups have expired: normally 14 days, longer if the backup job is broken (it always keeps the last 7).
+- **Honest limit 2:** while the account exists, the link exists: archived rows are then still personal data, only under a number.
+- **Honest limit 3:** all rows of one number stay together. Somebody who already knows exactly what a student answered on which days could recognise the pattern. No name, e-mail, wilaya or time of day is there to help.
+- If a month is archived again before its delete, the rows of accounts deleted since leave the file too.
+
+### Privacy text: what should change (proposal, live page not touched)
+
+In section 7 of `privacy.html`, the last paragraph now says: "When you delete your account, we delete your account and the data linked to it. Copies in our backups disappear when those backups expire." Put this after it, **before the first archive**:
+
+| | Text |
+|---|---|
+| en | Backups are kept for about 14 days. Answers older than about 3 months may be moved to a private archive under a random number, without your name, email or account ID. When you delete your account, the link between you and that number is deleted, so once the backups have expired we can no longer connect those answers to you. |
+| fr | Les sauvegardes sont conservées environ 14 jours. Les réponses de plus de 3 mois environ peuvent être déplacées dans une archive privée sous un numéro aléatoire, sans ton nom, ton e-mail ni l'identifiant de ton compte. Quand tu supprimes ton compte, le lien entre toi et ce numéro est supprimé : une fois les sauvegardes expirées, nous ne pouvons plus relier ces réponses à toi. |
+| ar | نحتفظ بالنسخ الاحتياطية حوالي 14 يومًا. قد تُنقل الإجابات التي مرّ عليها أكثر من 3 أشهر تقريبًا إلى أرشيف خاص تحت رقم عشوائي، دون اسمك أو بريدك الإلكتروني أو معرّف حسابك. عندما تحذف حسابك يُحذف الرابط بينك وبين هذا الرقم، وبعد انتهاء مدة النسخ الاحتياطية لا يمكننا ربط هذه الإجابات بك. |
+
+**Native check needed** (fr, ar) before it goes live.
+
+Also: the draft privacy text for build 21 promises "Daily feature counts and app version: 60 days". While the switch of SQL 244 is off, that is not true once the oldest row passes 60 days (end of February 2027). Before then: switch on, or change that sentence. Check whether that draft is live.
+
+### Everything that is deleted by time today
+
+| What | After | Where | Since | State |
+|---|---|---|---|---|
+| `kl_notif_sends` (push log) | 90 days | SQL 153, pg_cron `notif-retention` + kl-push at 00:10 | Dec 2026 | 0 rows so far; first would be 17 March 2027; **switch SQL 244** |
+| `kl_app_seen` | 60 days | SQL 186, inside `god_compute_day` | Dec 2026 | 0 rows so far; **switch SQL 244** |
+| `client_ops` ("already received") | 30 days | SQL 44, pg_cron `purge-client-ops` | Nov 2026 | works, stays |
+| Note and desk drafts + their photos | 3 days | SQL 204 / 206 `media_delete_due`, kl-media | Dec 2026 | behind its own switch `social_file_delete` (created as off) |
+| Desk photos after they expire (24 h) | at expiry | SQL 206, kl-media | Dec 2026 | behind its own switch `desk_expiry` (created as off) |
+| Brain events (anonymous, R2 `kl-brain-private`) | 60 days | R2 lifecycle rule `brain-events-60d` | Dec 2026 | works; promised in the privacy text |
+| A challenge between friends | 9 days (48 h + 7) | kl-challenge, in its own memory | 5 Dec 2026 | works |
+| League groups of old weeks | 8 weeks | kl-live, in its own memory | 29 Nov 2026 | works |
+| Player card copy | 24 hours | kl-live, KV | 29 Nov 2026 | works (only a copy) |
+| Traffic numbers per day | 31 days | kl-push, in its own memory | Dec 2026 | no student data |
+| "Posted today" list | 30 days | `telegram_post.py`, GitHub | 1 Dec 2026 | no student data |
+| Nightly backups | 14 days, at least 7 kept | `tools/backup/backup.py` | when switched on | ordered 26 Dec |
+
+Days for Workers and scripts = when the code was first saved, not when it was switched on. The switch states of the social tables are what the SQL files create, not a check of production.
 
 ## 3. Lesson text out of the database (plan only, later)
 
@@ -65,36 +119,50 @@ First possible month: the first month whose last day is more than 90 days old. A
 
 Order: tools first, then builds 18 to 21 under about 2 % of active students, then a private full copy of the text in R2 with a tested restore, then thin rows, one module as a test, then the rest. The nightly backup already keeps the text per module.
 
-**MB freed** = `content_v2_items` + the three `_i18n` tables + `learn_practice` + `learn_exam_papers` + `learn_card_sets` (column `mb` of 237), minus about 5 % for the thin rows. Known so far: 12 V2 modules took the database from 106 to 156 MB, about 4 MB per V2 module.
+**MB freed: about 128 MB** (database 203.5 -> about 75 MB). The 5 % for the thin rows that stay is a guess.
 
-| Table | MB (237) |
+| Table | MB |
 |---|---|
-| `content_v2_items` | |
-| `learn_lesson_i18n` + `learn_card_i18n` + `learn_question_i18n` | |
-| `learn_practice` + `learn_exam_papers` + `learn_card_sets` | |
-| **Freed (sum x 0.95)** | |
+| `learn_lesson_i18n` | 67.9 |
+| `content_v2_items` | 27.5 |
+| `learn_question_i18n` | 16.4 |
+| `learn_practice` | 8.6 |
+| `learn_card_i18n` | 7.3 |
+| `learn_exam_papers` | 5.1 |
+| `learn_card_sets` | 2.4 |
+| **Sum** | **135.2** |
+| **Freed (sum x 0.95)** | **about 128** |
+
+`learn_cards` (8.1) and `learn_questions` (8.1) stay: they hold the ids and the right answers.
 
 ## 4. How big it gets
 
-**Today's MB per active student** = m = student MB / students active in 7 days. SQL 240 gives both every morning (student MB = all of `public` + `auth` that is not lessons).
+| Today (26 Dec 2026) | MB |
+|---|---|
+| Lessons | 157.0 |
+| Students (`public` + `auth`) | 15.6 |
+| System and the rest | 30.9 |
+| **Database as Supabase counts it** | **203.5** (41 % of 500) |
 
-**Size with N active students** = lessons MB + system MB + N x m
+608 accounts; 267 students active in 7 days, 309 in 30 days.
 
-- lessons MB, m: from SQL 240. System MB = database MB - lessons MB - student MB.
-- m includes old, inactive accounts. That is right as long as the share of inactive accounts stays the same.
+**MB per active student** = 15.6 / 267 = **0.058 MB**. **Size** = 157.0 + 30.9 + active x 0.058
 
-| Active students | Formula | MB |
+| Active students (7 days) | MB | 500 MB plan |
 |---|---|---|
-| 1,000 | L + S + 1,000 x m | |
-| 10,000 | L + S + 10,000 x m | |
-| 50,000 | L + S + 50,000 x m | |
+| 1,000 | about 246 | fits |
+| 2,800 | about 350 | alert, 35-day rule starts |
+| 5,300 | about 500 | full |
+| 10,000 | about 770 | too big |
+| 50,000 | about 3,100 | too big |
 
-**m will still grow**, because the app is young and few students have 90 days of answers yet. Raw answers of one student, full 90 days:
+Today's design, same lessons, same habits, same share of inactive accounts. New lessons (LP, LE) come on top. With the lesson text out (section 3), 10,000 active students would be about 640 MB: still over the free plan.
 
-answers a day x 90 x bytes per answer, where bytes per answer = MB of `learn_quiz_attempts` x 1,048,576 / its rows (237).
+**Raw answers are small today.** `learn_quiz_attempts` = 2,774 rows, 0.6 MB, so about 227 bytes per answer with indexes. That is at most 9 answers per student active in the last 30 days, **about 0.3 a day** (my first example assumed 20 a day: far too high).
 
-Example, **assumed** 20 answers a day and 200 bytes (from the table design: about 90 for the row, 100 for its indexes): 20 x 90 x 200 = 0.36 MB per student who studies every day. Then 1,000 such students = 360 MB of answers alone. So:
+| Answers a day per active student | 90 days, per student | 1,000 students | 10,000 students | 35 days, 10,000 students |
+|---|---|---|---|---|
+| 0.3 (today) | 0.006 MB | 6 MB | 58 MB | 23 MB |
+| 5 (the streak rule, every day) | 0.10 MB | 97 MB | 974 MB | 379 MB |
 
-- 90 days of raw answers is comfortable for a few hundred daily students, not for thousands, on the 500 MB plan.
-- Nothing the student sees needs more than the same day, and the dashboard needs 30 days. **Keeping 35 days instead of 90 cuts this part by about 60 %.** Recommendation: start with 90 as ordered, change the number in `tables.json` when the database passes 350 MB.
-- At 10,000 active students the free plan is not realistic with today's design, with or without the archive.
+So today the archive frees almost nothing. It matters only if students start to answer much more. The biggest log today is `client_ops` (1.7 MB, 5,562 rows, 30 days). **What fills the database now is lesson text, not students.**
