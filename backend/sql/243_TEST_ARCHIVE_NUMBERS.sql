@@ -28,8 +28,11 @@ begin
   select num into nb from public.kl_archive_numbers where user_id = b;
   if nb is null or nb = na or (select num from public.kl_archive_numbers where user_id = a) <> na then raise exception 'ARCHIVE NUMBERS TEST T3 FAILED'; end if;
   v_ok := v_ok + 1;
-  -- T4: account deleted = the link is gone, the other one stays; no other table or column holds the number
-  delete from auth.users where id = a;
+  -- T4: account deleted THE REAL WAY (the app calls delete_my_account: profile first, then the login) = the link is gone, the other one stays
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', a, 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', a::text, true);
+  if auth.uid() is distinct from a then raise exception 'ARCHIVE NUMBERS TEST T4 FAILED: could not act as the made-up account'; end if;
+  perform public.delete_my_account();
+  if exists (select 1 from public.profiles where id = a) or exists (select 1 from auth.users where id = a) then raise exception 'ARCHIVE NUMBERS TEST T4 FAILED: the account is still there'; end if;
   if exists (select 1 from public.kl_archive_numbers where user_id = a or num = na) or not exists (select 1 from public.kl_archive_numbers where num = nb)
      or (select count(*) from public.kl_archive_numbers) <> n0 + 1 then raise exception 'ARCHIVE NUMBERS TEST T4 FAILED'; end if;
   v_ok := v_ok + 1;
