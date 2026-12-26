@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kampuslink/core/auth/auth_controller.dart';
 import 'package:kampuslink/core/config/app_config.dart';
 import 'package:kampuslink/core/config/phase2_flags.dart';
-import 'package:kampuslink/core/l10n/locale_controller.dart' show sharedPrefsProvider;
 import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/catalog/catalog.dart';
 import 'package:kampuslink/data/clips/clip_providers.dart';
