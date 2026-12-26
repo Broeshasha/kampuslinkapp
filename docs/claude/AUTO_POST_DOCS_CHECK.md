@@ -41,3 +41,14 @@
 | Access key 2 hours, renewal key 180 days, and it changes at each renewal | https://developers.tiktok.com/doc/oauth-user-access-token-management | none |
 
 **Decision, 26 December 2026:** nothing is built for TikTok. We never describe the app to a platform as something it is not.
+
+## Instagram login without a Facebook Page (read 27 Dec 2026)
+| Point | Page |
+|---|---|
+| Login address, scopes `instagram_business_basic`, `instagram_business_content_publish`, code to key, 60-day key | https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/business-login |
+| Renewal: key at least 24 h old, not ended, gives 60 more days | https://developers.facebook.com/docs/instagram-platform/reference/refresh_access_token |
+| `upload_type=resumable` only for Facebook Login; here `video_url`; `is_ai_generated` exists; 100 posts in 24 h | https://developers.facebook.com/docs/instagram-platform/content-publishing |
+| Own account only: Standard Access is enough | https://developers.facebook.com/docs/instagram-platform/overview |
+
+Not on these pages: whether `https://localhost/` is accepted as redirect address, how to accept a tester invitation, whether posts of an app in development are public.
+Check the last one on the first post, from another account.

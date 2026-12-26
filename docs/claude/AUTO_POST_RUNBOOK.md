@@ -65,6 +65,35 @@ its own team needs no review; another says to go Live only after a review. So:
   well. They do not: number 4 in the window, `AUTO_POST_FACEBOOK` and `AUTO_POST_INSTAGRAM` off, and post there by hand (part 6).
 - If Meta asks for a review, describe the app exactly as it is. If Meta refuses, post by hand.
 
+## 2c. Connect Instagram alone (app "Fhemt Poster", about 10 minutes, once)
+
+No Facebook Page needed. The Instagram account must be **Professional** and **public**.
+
+**In the Meta dashboard** (https://developers.facebook.com/apps > Fhemt Poster):
+1. **App roles > Roles** > add people > **Instagram Tester** > type the Instagram name of Fhemt. Then accept on Instagram, logged in as Fhemt:
+   https://www.instagram.com/accounts/manage_access/ > **Tester invites** > Accept.
+   (Menus change: in the Instagram app look under Settings > Website permissions > Apps and websites.)
+2. **Instagram > API setup with Instagram login** > step **3. Set up Instagram business login** > **Business login settings**.
+   In **OAuth redirect URIs** add exactly this, then save: `https://localhost/`
+3. On the same page you see the **Instagram App ID** and the **Instagram app secret**. They are NOT the Meta App ID and secret.
+
+**On the PC:** open the window, type **5**.
+1. Paste the Instagram App ID and the Instagram app secret (nothing is shown, and they are not kept anywhere).
+2. The browser opens: log in as Fhemt, press Allow.
+3. The browser then says it cannot open "localhost". **That is right.** Click the address at the top, press Ctrl+C. The window sees it by itself.
+4. Check the account name, type `yes`.
+
+The key lives 60 days and renews itself every week, also while posting is switched off. If that fails, Telegram warns you 7 days before the end.
+
+| You see | Do |
+|---|---|
+| "Invalid redirect_uri" | the address in step 2 must be exactly `https://localhost/`, with the last `/` |
+| "Insufficient developer role" or a similar sentence | step 1: the tester invitation is not accepted yet |
+| Instagram refused the App ID, the app secret ... | you took the Meta App ID or secret. Take the Instagram ones |
+
+**One post now, as a test:** https://github.com/Broeshasha/kampuslinkapp/actions/workflows/auto_post.yml > Run workflow > `ONE post on Instagram now`.
+It is a real, public post. It works while the switches are off, and at most once a day. Your choices (part 1) must be set first.
+
 ## 3. Test, then switch on
 
 1. Open https://github.com/Broeshasha/kampuslinkapp/actions/workflows/auto_post.yml , press **Run workflow**, keep **dry run**, press the green button.
@@ -94,7 +123,8 @@ its own team needs no review; another says to go Live only after a review. So:
 | not posting. Please choose first ... | part 1 |
 | not connected yet ... / the connection has ended ... | YouTube: part 2, steps 5 to 7. Facebook + Instagram: part 2b, steps 4 to 6 |
 | Facebook + Instagram: the key ends on ... / the access to your data ends on ... | before that day: part 2b, steps 4 to 6 |
-| Meta says a permission is missing | part 2b, step 4: tick all five |
+| Meta says a permission is missing | part 2b, step 4: tick all five (Instagram alone: part 2c again) |
+| Instagram: the key ends on ... / the Instagram key does not work any more | part 2c, on the PC |
 | Meta has blocked this action for now | open your Page, read Meta's message. Switch both off until it is solved |
 | ... was not posted: ... Nothing is online. It tries again | nothing. 3 days in a row: read the reason, then part 2 |
 | ... I leave this video out from now on | nothing |
@@ -119,9 +149,9 @@ The Facebook + Instagram key normally has no end date, but it stops if you chang
 
 ## 7. For a developer
 
-- `tools/marketing/autopost.py` (common), `ap_youtube.py`, `ap_meta.py`, job `.github/workflows/auto_post.yml` at 16:13, 17:43 and 20:27 Algiers; the last two are spares.
+- `tools/marketing/autopost.py` (common), `ap_youtube.py`, `ap_meta.py`, `ap_ig_login.py` (Instagram login: secrets `IG_LOGIN_TOKEN`, `IG_LOGIN_USER_ID`, variable `IG_LOGIN_ENDS`; renewed key encrypted in `social_state/ig_login.bin`), job `.github/workflows/auto_post.yml` at 16:13, 17:43 and 20:27 Algiers; the last two are spares.
 - Memory: private bucket `kl-brain-private`, `social_state/auto_post.json`. States: `trying` (written before the upload), `done`, `no` (nothing
   published), `unclear` (never again). It only reads the drafts' memory.
 - Number a day, hours and the left-out videos: `tools/marketing/config.json` > `posting` > `auto_post`.
-- Tests with fake servers: `python -m unittest test_autopost test_ap_meta` in `tools/marketing`. The official pages: `AUTO_POST_DOCS_CHECK.md`.
+- Tests with fake servers: `python -m unittest test_autopost test_ap_meta test_ap_ig_login` in `tools/marketing`. The official pages: `AUTO_POST_DOCS_CHECK.md`.
 - The public log shows totals only.
