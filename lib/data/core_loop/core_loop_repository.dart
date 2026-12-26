@@ -6,13 +6,16 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/l10n/locale_controller.dart' show sharedPrefsProvider;
+import '../../core/logging/logger.dart';
 import '../../ui/fhemt/core/core_loop.dart';
 import '../brain/brain_providers.dart' show brainProvider;
 import '../brain/brain_service.dart';
 import '../content/content_source.dart' show cdnBaseUrl;
+import '../profile/tech_option.dart' show techOptionModules, techOptionProvider;
 import '../providers.dart';
 import '../sync/outbox_repository.dart';
 import '../../core/connectivity/net_health.dart';
+import 'daily5_phone.dart';
 
 typedef CdnFetch = Future<Uint8List> Function(Uri url);
 
@@ -38,22 +41,32 @@ class PrefsCoreLoopCache implements CoreLoopCache {
   /// forever). Android rewrites the WHOLE settings file on every save and
   /// waits for it when the app goes to the background: a settings file
   /// that only grows is a classic "app not responding" on slow phones.
+  /// The newest past copy of each folder stays: it is what a student who is
+  /// offline for days plays (see [CoreLoopRepository.loadDaily5]).
   /// Returns how many copies were dropped.
   static Future<int> prune(SharedPreferences prefs, DateTime now) async {
     final today = DateTime.utc(now.year, now.month, now.day);
-    final day = RegExp(r'/(\d{4})-(\d{2})-(\d{2})\.json$');
+    final day = RegExp(r'^(.*/)(\d{4})-(\d{2})-(\d{2})\.json(\.miss)?$');
     var dropped = 0;
-    for (final k in prefs.getKeys().toList()) {
+    final past = <(String key, String folder, DateTime day, bool miss)>[];
+    final newest = <String, DateTime>{};
+    for (final k in prefs.getKeys()) {
       if (!k.startsWith('${_prefix}v1/daily5/')) continue;
       final m = day.firstMatch(k);
       if (m == null) continue;
-      final d = DateTime.utc(
-        int.parse(m.group(1)!),
-        int.parse(m.group(2)!),
-        int.parse(m.group(3)!),
-      );
-      if (today.difference(d).inDays > 2) {
-        await prefs.remove(k);
+      final d = DateTime.utc(int.parse(m.group(2)!), int.parse(m.group(3)!), int.parse(m.group(4)!));
+      if (d.isAfter(today)) continue;
+      final folder = m.group(1)!, miss = m.group(5) != null;
+      past.add((k, folder, d, miss));
+      final best = newest[folder];
+      if (!miss && (best == null || d.isAfter(best))) newest[folder] = d;
+    }
+    // the set being played today is never taken away
+    final set = prefs.getString('$_prefix${CoreLoopRepository._setKey}') ?? '';
+    for (final (key, folder, d, miss) in past) {
+      if (set.contains('"${key.substring(_prefix.length)}"')) continue;
+      if (today.difference(d).inDays > 2 && (miss || d != newest[folder])) {
+        await prefs.remove(key);
         dropped++;
       }
     }
@@ -70,6 +83,8 @@ class CoreLoopRepository {
     required this.outbox,
     this.cache,
     this.brain,
+    this.techModule,
+    this.phoneQuestions,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -79,13 +94,23 @@ class CoreLoopRepository {
 
   /// Brain V1 (no-op while its switch is off).
   final Brain? brain;
+
+  /// The technology module of a TM student (3016-3019), null = not chosen.
+  final int? Function()? techModule;
+
+  /// A Daily 5 made of what is on the phone (daily5_phone.dart).
+  final Future<Map<String, Object?>?> Function(String day)? phoneQuestions;
   final DateTime Function() _now;
 
   static const timeout = Duration(seconds: 12);
 
   /// Today in Algiers (UTC+1, no summer time).
-  String algiersDay() {
-    final d = _now().toUtc().add(const Duration(hours: 1));
+  String algiersDay() => _dayAt(0);
+
+  /// Today + [offset] days, in Algiers.
+  String _dayAt(int offset) {
+    final t = _now().toUtc().add(const Duration(hours: 1));
+    final d = DateTime.utc(t.year, t.month, t.day + offset);
     return '${d.year.toString().padLeft(4, '0')}-'
         '${d.month.toString().padLeft(2, '0')}-'
         '${d.day.toString().padLeft(2, '0')}';
@@ -112,10 +137,19 @@ class CoreLoopRepository {
         _fetchedAt[path] = _now();
       }
       return text;
-    } catch (_) {
+    } catch (e) {
+      // not published: remembered for today (see [_missedToday])
+      if (e is http.ClientException && e.message == '404' && path.startsWith('v1/daily5/')) {
+        await cache?.write(_missKey(path), algiersDay());
+      }
       return cache?.read(path);
     }
   }
+
+  static String _missKey(String path) => '$path.miss';
+
+  /// The CDN already said "no such file" today: not asked again before tomorrow.
+  bool _missedToday(String path) => cache?.read(_missKey(path)) == algiersDay();
 
   static List<GameQuestion>? _parse(String text, String lang) {
     try {
@@ -151,23 +185,98 @@ class CoreLoopRepository {
       await _questions('v1/starter/$stream.json', lang) ??
       await _questions('v1/daily5/$stream/${algiersDay()}.json', lang);
 
+  /// The folders of [stream]'s Daily 5, best first. TM (mtm): the student's
+  /// technology option has its own files (`mtm-3017`), then the shared ones.
+  List<String> _folders(String stream) {
+    final m = stream == 'mtm' ? techModule?.call() : null;
+    return [if (m != null) '$stream-$m', stream];
+  }
+
+  static const _setKey = 'daily5_set';
+
+  /// How far back an older day's file is looked for on the phone.
+  static const _lookBackDays = 60;
+
   /// Today's «تحدي اليوم» of [stream]; works offline once fetched (the
   /// week ahead is kept by [prefetchDaily5Ahead]).
-  Future<List<GameQuestion>?> loadDaily5(String stream, String lang) =>
-      _questions('v1/daily5/$stream/${algiersDay()}.json', lang);
+  ///
+  /// Never empty when anything at all is reachable: today's file, else the
+  /// newest older one on the phone, else the starter file, else questions of
+  /// the lessons on the phone. Always this stream's. The file chosen first is
+  /// kept for the whole day: the answers are saved by their place in it.
+  Future<List<GameQuestion>?> loadDaily5(String stream, String lang) async {
+    final day = algiersDay();
+    final kept = _setOf(stream, day);
+    if (kept != null) {
+      final saved = _parse(cache?.read(kept) ?? '', lang);
+      if (saved != null) return saved;
+    }
+    Future<List<GameQuestion>?> take(String path, List<GameQuestion>? qs) async {
+      // only a file that is on the phone can be kept for the day
+      if (qs != null && cache?.read(path) != null) {
+        await cache?.write(_setKey, jsonEncode({'day': day, 'stream': stream, 'path': path}));
+      }
+      return qs;
+    }
+
+    final folders = _folders(stream);
+    for (final f in folders) {
+      final path = 'v1/daily5/$f/$day.json';
+      if (f != stream && _missedToday(path)) continue;
+      final qs = await _questions(path, lang);
+      if (qs != null) return take(path, qs);
+    }
+    for (var back = 1; back <= _lookBackDays; back++) {
+      for (final f in folders) {
+        final path = 'v1/daily5/$f/${_dayAt(-back)}.json';
+        final qs = _parse(cache?.read(path) ?? '', lang);
+        if (qs != null) return take(path, qs);
+      }
+    }
+    final starter = 'v1/starter/$stream.json';
+    final first = _parse(cache?.read(starter) ?? '', lang) ?? await _questions(starter, lang);
+    if (first != null) return take(starter, first);
+    try {
+      final doc = await phoneQuestions?.call(day);
+      if (doc == null) return null;
+      final path = 'v1/daily5/phone-$stream/$day.json';
+      final text = jsonEncode(doc);
+      final qs = _parse(text, lang);
+      if (qs != null) await cache?.write(path, text);
+      return take(path, qs);
+    } catch (e) {
+      appLog.info('daily5 from the phone: ${e.runtimeType}');
+      return null;
+    }
+  }
+
+  /// The file already used today for [stream], or null.
+  String? _setOf(String stream, String day) {
+    try {
+      final v = jsonDecode(cache?.read(_setKey) ?? 'null');
+      return v is Map && v['day'] == day && v['stream'] == stream && v['path'] is String ? v['path'] as String : null;
+    } on FormatException {
+      return null;
+    }
+  }
 
   /// The next 7 days (a few KB each) so tomorrow's set is ready offline.
-  /// A day not published yet is simply skipped.
+  /// A day not published yet is simply skipped (asked once a day at most).
+  /// A TM option's folder stops at its first missing day: its files are
+  /// published in order, and the shared file of that day is kept instead.
   Future<void> prefetchDaily5Ahead(String stream, {int days = 7}) async {
-    final base = _now().toUtc().add(const Duration(hours: 1));
+    final folders = _folders(stream);
+    var option = folders.length > 1;
     for (var i = 0; i < days; i++) {
-      final d = base.add(Duration(days: i));
-      final day =
-          '${d.year.toString().padLeft(4, '0')}-'
-          '${d.month.toString().padLeft(2, '0')}-'
-          '${d.day.toString().padLeft(2, '0')}';
+      final day = _dayAt(i);
+      if (option) {
+        final path = 'v1/daily5/${folders.first}/$day.json';
+        if (cache?.read(path) == null && !_missedToday(path)) await _file(path);
+        if (cache?.read(path) != null) continue;
+        if (_missedToday(path)) option = false;
+      }
       final path = 'v1/daily5/$stream/$day.json';
-      if (cache?.read(path) != null) continue;
+      if (cache?.read(path) != null || _missedToday(path)) continue;
       await _file(path);
     }
   }
@@ -255,5 +364,7 @@ final coreLoopRepositoryProvider = Provider<CoreLoopRepository>((ref) {
     outbox: ref.watch(outboxRepositoryProvider),
     cache: PrefsCoreLoopCache(ref.watch(sharedPrefsProvider)),
     brain: ref.watch(brainProvider),
+    techModule: () => techOptionModules[ref.read(techOptionProvider).option],
+    phoneQuestions: (day) => daily5FromPhone(ref.read(appDatabaseProvider), day),
   );
 });

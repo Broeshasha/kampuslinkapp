@@ -16,6 +16,9 @@ import '../sync/sync_controller.dart';
 /// The technology options of the "technique mathématique" stream.
 const techOptionCodes = ['civil', 'electrical', 'mechanical', 'process'];
 
+/// The module of each option.
+const techOptionModules = {'civil': 3016, 'electrical': 3017, 'mechanical': 3018, 'process': 3019};
+
 /// What the server says (get_my_tech_option). The question is asked ONCE;
 /// [option] can be changed later in the profile.
 class TechOption {

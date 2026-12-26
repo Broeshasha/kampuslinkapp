@@ -21,6 +21,7 @@ import '../../ui/states.dart' show LoadingView;
 import '../../data/unlock/unlock_stages.dart';
 import '../reminders/reminder_slot_prompt.dart';
 import '../brain/brain_daily5.dart';
+import '../brain/start_here.dart' show FirstLessonButton;
 import '../prompts/happy_moment.dart' show maybePromptAfterWin;
 import 'fhemt_frame.dart';
 import '../cases/report_sheet.dart' show reportPlayedItem;
@@ -292,7 +293,7 @@ class _Unavailable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -307,7 +308,11 @@ class _Unavailable extends StatelessWidget {
             label: Text(FhemtStrings.of(context).tryAgain),
           ),
           const SizedBox(height: 8),
-          OutlinedButton(
+          // never a dead end: a lesson works without the internet too
+          const FirstLessonButton(anySubject: true),
+          const SizedBox(height: 8),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => backOrHome(context),
             child: Text(FhemtStrings.of(context).backHome),
           ),
