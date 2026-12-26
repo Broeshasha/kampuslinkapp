@@ -41,7 +41,7 @@ class Bucket(Store):
 class FakeInstagram:
     def __init__(self, store, **say):
         self.store, self.say = store, {k: list(v) for k, v in say.items()}
-        self.token, self.published, self.sent, self.fake = FIRST, 0, {}, Fake(self.answer)
+        self.token, self.published, self.before, self.sent, self.fake = FIRST, 0, 0, {}, Fake(self.answer)
 
     def answer(self, r):
         path, _, query = r['path'].partition('?')
@@ -62,11 +62,12 @@ class FakeInstagram:
         if step == 'refresh':
             self.token = NEW
         if step == 'box':
+            self.before = self.published
             assert form['video_url'] == LINK and self.store.files[L.VIDEO_FILE] == VIDEO
         if step == 'publish':
             self.published += 1
         return 200, {}, {'refresh': {'access_token': NEW, 'token_type': 'bearer', 'expires_in': 5184000}, 'box': {'id': '666'}, 'publish': {'id': '888'},
-                         'status': {'status_code': 'PUBLISHED' if self.published else 'FINISHED'},
+                         'status': {'status_code': 'PUBLISHED' if self.published > self.before else 'FINISHED'},
                          'limit': {'data': [{'quota_usage': 0, 'config': {'quota_total': 100}}]},
                          'link': {'permalink': 'https://www.instagram.com/reel/XYZ/'}}[step]
 
@@ -102,7 +103,6 @@ class IgCase(Case):
         self.assertEqual(self.run_at('2026-12-29T17:00')['posted'], 1)  # with the new key, no second refresh
         self.assertEqual(len(self.ig.sent['refresh']), 1)
         self.assertEqual(self.run_at('2027-01-05T17:00')['failed'], 0)
-        self.ig.token = NEW
         self.assertEqual(len(self.ig.sent['refresh']), 2)  # a week later
 
     def test_a_new_login_wins_over_the_kept_key(self):
