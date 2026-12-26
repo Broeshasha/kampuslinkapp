@@ -78,6 +78,7 @@ import 'package:kampuslink/ui/fhemt/channels/channel_screens.dart';
 import 'package:kampuslink/ui/fhemt/core/core_loop.dart';
 import 'package:kampuslink/ui/fhemt/models.dart';
 import 'package:kampuslink/ui/fhemt/streak.dart';
+import 'package:kampuslink/ui/states.dart' show LoadingView;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/features/v2_assess_data.dart';
@@ -528,6 +529,9 @@ void main() {
               t.view.devicePixelRatio = 2;
               final where = '${entry.key} $lang ${size.key} x$scale';
               await pumpScreen(t, entry.key, entry.value, lang, scale);
+              if (entry.value.v2 != null) {
+                expect(find.byType(LoadingView), findsNothing, reason: 'the real screen, not the spinner');
+              }
               for (var e = t.takeException(); e != null; e = t.takeException()) {
                 problems.add('$where: ${'$e'.split('\n').first}');
               }
