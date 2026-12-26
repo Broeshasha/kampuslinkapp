@@ -74,11 +74,11 @@ In section 7 of `privacy.html`, the last paragraph now says: "When you delete yo
 
 | | Text |
 |---|---|
-| en | Backups are kept for about 14 days. Answers older than about 3 months may be moved to a private archive under a random number, without your name, email or account ID. When you delete your account, the link between you and that number is deleted, so once the backups have expired we can no longer connect those answers to you. |
-| fr | Les sauvegardes sont conservées environ 14 jours. Les réponses de plus de 3 mois environ peuvent être déplacées dans une archive privée sous un numéro aléatoire, sans ton nom, ton e-mail ni l'identifiant de ton compte. Quand tu supprimes ton compte, le lien entre toi et ce numéro est supprimé : une fois les sauvegardes expirées, nous ne pouvons plus relier ces réponses à toi. |
+| en | Backups are kept for about 14 days. After about 1 to 3 months, answers may be moved to a private archive under a random number, without your name, email or account ID. When you delete your account, the link between you and that number is deleted, so once the backups have expired we can no longer connect those answers to you. |
+| fr | Les sauvegardes sont conservées environ 14 jours. Après environ 1 à 3 mois, les réponses peuvent être déplacées dans une archive privée sous un numéro aléatoire, sans ton nom, ton e-mail ni l'identifiant de ton compte. Quand tu supprimes ton compte, le lien entre toi et ce numéro est supprimé : une fois les sauvegardes expirées, nous ne pouvons plus relier ces réponses à toi. |
 | ar | نحتفظ بالنسخ الاحتياطية حوالي 14 يومًا. قد تُنقل الإجابات التي مرّ عليها أكثر من 3 أشهر تقريبًا إلى أرشيف خاص تحت رقم عشوائي، دون اسمك أو بريدك الإلكتروني أو معرّف حسابك. عندما تحذف حسابك يُحذف الرابط بينك وبين هذا الرقم، وبعد انتهاء مدة النسخ الاحتياطية لا يمكننا ربط هذه الإجابات بك. |
 
-Checked by the advisor (fr, ar) on 26 Dec 2026: OK to publish, before the first archive.
+Advisor + founder, 26 Dec 2026: publish before the first archive, with "after about 1 to 3 months" (35 days when the database is above 350 MB). The Arabic line above still says 3 months: use the wording of the live page.
 
 Also: the draft privacy text for build 21 promises "Daily feature counts and app version: 60 days". While the switch of SQL 244 is off, that is not true once the oldest row passes 60 days (end of February 2027). The founder approved switching it on (26 Dec 2026, his sentence is in AUTOPILOT_RUNBOOK.md, section 1). The text stays: "up to 60 days".
 

@@ -176,14 +176,22 @@ Do this before 480 MB. Above 500 MB Supabase can restrict the project, and then 
 1. SQL 242 to 249 (RUN, then TEST), in order; part 2 (250-259) when ready; then 260 + 261 (skill D refuses to work without 260).
 2. `privacy.html`: add the text about backups and the archive (`DB_HOT_COLD_PLAN.md`, "Privacy text"; fr and ar need a native check) **before** D or E is switched on.
 3. The file `.github/workflows/slim_autopilot.yml` on `main` must be the new one (it hands over `SUPABASE_SECRET_KEY`); with the old one every run stops at once. Code on `main` or a protected tag `autopilot-v1` (Settings > Rules > tag rule: nobody may move or delete it). Set `BACKUP_CODE_REF` and `SLIM_CODE_REF` to it. Not a branch: a deleted branch stops every backup.
-4. Deploy kl-push.
+4. Deploy kl-push (done 26 Dec).
 5. By hand, all green: `rehearsal`, `report`, `night` (all switches off). Then repo variable `SLIM_LIVE = true`.
 6. At least 7 nights of reports, read by the advisor. Then one skill at a time, one week apart.
 
-## 11. NOT DONE (26 Dec 2026)
+## 11. What is live and what is NOT DONE (26 Dec 2026, evening)
 
-- Nothing of the autopilot runs in production: SQL 246-249, 260, 261 have not run, the GitHub job is not started, all switches are off. If this stays so, nothing bad happens: the backup works alone and the database only grows.
-- The rehearsal on a copy of the REAL database with the new files: run mode `rehearsal` once and see `PASSED, identical`.
-- The calls that write were tested against a stand-in of Supabase's server interface, not the real one. The first real proof is mode `report`.
-- The 7 test nights start when `SLIM_LIVE = true` is set and the job is on `main`.
-- Very big days or modules (several MB in one undo) were not tested over the server interface.
+**Live:** nightly backup; SQL 242-247; the simple delete of two logs (`auto_delete_logs` = true since 26 Dec 15:41: notification log 90 days, app version log 60 days); kl-push with the watcher and "switch sleeping jobs on again".
+
+**Not done until somebody writes "done" here:**
+
+- [ ] SQL 248 + 249 (skills D and E) and 260 + 261 (memory for skill D). Until they have run, the report says "its SQL has not run" and **these nights do not count** for the 7 clean nights.
+- [ ] The job in GitHub: workflow file with the server key on `main`, variable `SLIM_CODE_REF`, then by hand `rehearsal` (real copy, must say `PASSED, identical`), `report`, `night`; then `SLIM_LIVE = true`.
+- [ ] 7 clean nights, then the line `SAFE TO SWITCH ON ...: yes`. All skill switches are off until you paste that SQL.
+- [ ] `privacy.html` with the archive text ("after about 1 to 3 months") before D or E is switched on.
+- [ ] Skills A, B, C (part 2, SQL 250-259).
+
+The calls that write were tested against a stand-in of Supabase's server interface; the first real proof is mode `report`. Very big days or modules (several MB in one undo) were not tested over the server interface.
+
+If the open points are never done, nothing bad happens: the backup works alone and the database only grows (section 9).
