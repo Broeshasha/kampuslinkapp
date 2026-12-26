@@ -598,6 +598,7 @@ void main() {
       expect((calls.last['p_items'] as List).map((i) => i['rev']).toSet(), {3});
       // background without a change: no call
       final before = calls.length;
+      clock.now = clock.now.add(brainBackupPauseGap);
       expect((await backup().run(force: true)).status, 'nothing');
       expect(calls.length, before);
     });
