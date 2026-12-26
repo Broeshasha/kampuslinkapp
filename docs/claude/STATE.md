@@ -2,11 +2,11 @@
 
 ## 26 Dec 21:55 (newest)
 - +23 is uploaded to Internal testing (founder). Phone test next.
-- LP: six modules `live` (founder ran set_state), 6 of 6 on the CDN (cdn_rev = rev, 3028 no path). Daily 5 pools of 3009, 3025-3027, 3029-3031 online. PR 25 (feat/daily5-lp) dry run green, no LEFT OUT; waits for the founder's merge, then start daily5.yml. LP stays closed.
+- LP: six modules `live` (founder ran set_state), 6 of 6 on the CDN (cdn_rev = rev, 3028 no path). Daily 5 pools of 3009, 3025-3027, 3029-3031 online. PR 25 merged (3b1e2eb7), daily5.yml ran: 60 LP days + starter online. LP stays closed.
 - ADVISOR: approved to run now 248, 249, 260, 261, 280, 281, 276 (approved copies now in backend/sql of this branch; the 248/249 in C:\kampuslink-v2auto are OLD). 250/251 only after READ_ONLY_FUNCTIONS_QUERY.sql was read. NOT 252/253. NOT 272-275 yet.
 - 3028: Warsh text with the source named = OK. Missing Quran signs = NOT accepted: hidden until an app build has a proper Quran font for verses (not built).
 - Coefficients: article already cites decision 186 (2006) and 36 (9 Sept 2026). TikTok by hand or Buffer (FOUNDER_RUNBOOK section 10).
-- After 280/281 passed: v2auto send.py --files, --packages, workflow to main, V2_UPDATE_CODE_REF, mode check, then arm.
+- 248, 249, 260, 261, 280, 281 RAN, all passed (26 Dec 22:10). Autopilot counts: 1 of 7 clean nights. V2 update: send.py --files then --packages running; PR 26 = job file only; then V2_UPDATE_CODE_REF=4ff0b57 (full sha), mode check, V2_UPDATE_LIVE=true + select public.v2_update_arm(). 276 not run yet.
 
 ## 26 Dec 19:45
 - **+23 BUILT**: build/releases/kampuslink-1.4.3+23.aab, sha256 feb745f9...835cbb2, code e1c015b (app code = f61c053, tests green), all script checks OK. NEXT: founder uploads to Internal testing, phone test (RELEASE_FOR_FOUNDER.md parts 2-3).
