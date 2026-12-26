@@ -1,0 +1,26 @@
+name: Website and blog tests
+
+# Checks the public pages made by tools/site (home, FAQ, blog). Plain Python, no secrets, publishes nothing.
+on:
+  pull_request:
+    paths: ['tools/site/**', 'tools/marketing/rules**', 'web/**', '.github/workflows/blog_*.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Tests
+        run: python -m unittest discover -s tools/site -v
+      - name: The pages in web/ are the ones the code makes
+        run: |
+          python tools/site/build.py web
+          test -z "$(git status --porcelain web)" || { git status --porcelain web; exit 1; }
