@@ -187,7 +187,7 @@ This list is updated at the end of the last day.
 |---|---|
 | App version 23 (1.4.3) | built and checked, uploaded to Internal testing by the founder on 26 December. Next: the phone test, then Production 100 % |
 | Release script | works: it made version 23 from start to end |
-| LP | 6 subjects in the database, closed. Files not yet on Cloudflare, Daily 5 not yet prepared |
+| LP | its 6 subjects are on Cloudflare (26 December), closed for students. Daily 5 for LP is tested; it starts when pull request 25 is merged. Do not run 272 and 273 before the advisor approves them |
 | Islamic sciences | hidden draft. Text = official Warsh of the King Fahd Quran Complex (212 quotations, 0 different letters). The advisor accepts it with the source named. **Not done: the Quran font in the app.** Today some small signs are missing, and the advisor does not accept that |
 | Database autopilot | off, it only reports each night at 04:50. SQL 248, 249, 260, 261 are approved. The 7 clean nights count only after you ran them |
 | Lighter new lessons (SQL 250, 251) | the advisor approves them after the read-only query. Not run yet. After it ran: 7 clean test nights, then the switch, then look at one light subject on your phone |
