@@ -11,7 +11,7 @@ Updated: 25 Dec 2026 evening. Branch: feat/phase2-design (local commits not push
 - V2-only modules (3009, 3015-3020) show no practice / exams in the app (assessment running).
 - PR 16 merged. +23 also has (feat/social-phase1 cf39ac6, 1738 tests): BrainCdn retry, fewer writes, version card closes for 7 days.
 - "New version" card for builds 13-22 = app_config latest_build = versionCode (number), ONLY when that build is live on Play for everybody. Never min_supported_build (blocking screen).
-- V2-only practice/exams: plan A (phone only, +23) waits for the founder; plan B (server) later. Advisor text: docs/claude/ADVISOR_UPDATE_26DEC.md.
+- V2-only practice (826) + exam papers (124) for 3009, 3015-3020: BUILT for +23, feat/social-phase1 4a27587, tests + screen checks green, no phone yet. Phone-only progress (negative ids, never sent). 9 papers of 3016-3018 skipped (points do not reach 20: complete the content). Phone test: 3018 papers on mobile data, then airplane mode. Native check of 3 Arabic strings. Plan B (server progress) later. Advisor text: docs/claude/ADVISOR_UPDATE_26DEC.md.
 - 26 Dec 13:40 (advisor + founder): SQL 237-241 RAN, all passed. Sizes: 203.5 MB total, lessons 157, students 15.6 (267 studied in 7 days, 608 accounts) = 0.058 MB per active student.
   Decisions: raw answers 90 days, 35 above 350 MB. Big V2 publish only when MOST ACTIVE students are on build 22+. Archive with a random number, link dies with the account. No new auto-delete without written OK: SQL 242-245 in work (infra agent).
   Waiting: founder types the backup secrets (setup_secrets.py); then plan, backup, restore-test, BACKUP_LIVE=true. Phone test +22 = RELEASE_1.4.2_22.md part 3.
