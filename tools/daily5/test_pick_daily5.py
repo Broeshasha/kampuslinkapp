@@ -73,6 +73,16 @@ class PickerTest(unittest.TestCase):
         d = out / 'v1/daily5/se'
         return {f.stem: json.loads(f.read_text(encoding='utf-8')) for f in sorted(d.glob('2*.json'))}
 
+    def test_missing_extra_subject_never_stops_the_run(self):
+        extra = self.tmp / 'extra.json'
+        gone = {'subject': 'philo', 'module_id': 9999, 'coef': 1, 'cdn_path': 'v1/none/manifest.json'}
+        extra.write_text(json.dumps({'streams': {'ge': [gone]}, 'add': {'se': [gone]}}), encoding='utf-8')
+        out = self.tmp / 'ox'
+        p.main(['--sources-json', str(self.sources), '--local-cdn', str(self.cdn), '--out', str(out),
+                '--start', '2026-12-14', '--days', '3', '--extra', str(extra)])
+        self.assertEqual(len(list((out / 'v1/daily5/se').glob('2*.json'))), 3)
+        self.assertFalse((out / 'v1/daily5/ge').exists())
+
     def test_mix_and_weekend_boss(self):
         days = self.run_picker(self.tmp / 'o1')
         self.assertEqual(len(days), 60)
@@ -189,6 +199,31 @@ class PickerTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ExtraSourcesTest(unittest.TestCase):
+    """founder, 26 Dec 2026: Daily 5 = every subject of the stream; TM also its technology option; GE before it opens."""
+
+    SRC = {'streams': {'se': [{'module_id': 3001, 'subject': 'svt', 'coef': 6, 'cdn_path': 'a'}],
+                       'm': [{'module_id': 3006, 'subject': 'philo', 'coef': 2, 'cdn_path': 'b'}],
+                       'mtm': [{'module_id': 3012, 'subject': 'phys', 'coef': 1, 'cdn_path': 'c'}]}}
+
+    def test_real_file(self):
+        extra = json.loads(Path(p.__file__).with_name('extra_sources.json').read_text(encoding='utf-8'))
+        s = p.add_extra(self.SRC, extra)['streams']
+        self.assertEqual([m['module_id'] for m in s['se']], [3001, 3006])  # 3006 from the M list; subjects nobody has are left out
+        self.assertIn(3015, [m['module_id'] for m in s['mtm']])
+        self.assertEqual(s['mtm'][0]['coef'], 3)
+        for m in (3016, 3017, 3018, 3019):
+            self.assertEqual([x['module_id'] for x in s[f'mtm-{m}'] if x['subject'] == 'tech'], [m])
+        self.assertNotIn('tech', [m['subject'] for m in s['mtm']])
+        self.assertIn(3021, [m['module_id'] for m in s['ge']])
+        self.assertEqual(len(self.SRC['streams']['se']), 1)  # the answer itself is not changed
+
+    def test_database_wins_for_ge(self):
+        src = {'streams': {'ge': [{'module_id': 3021, 'subject': 'accounting', 'coef': 1, 'cdn_path': 'new'}]}}
+        ge = p.add_extra(src, {'streams': {'ge': [{'module_id': 3021, 'subject': 'accounting', 'cdn_path': 'old'}]}})['streams']['ge']
+        self.assertEqual([m['cdn_path'] for m in ge], ['new'])
 
 
 class SupabaseKeyHeadersTest(unittest.TestCase):
