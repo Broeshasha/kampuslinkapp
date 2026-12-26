@@ -44,7 +44,7 @@ All the detailed guides are in this folder: `C:\kampuslink\docs\claude`.
 | 08:00 | your morning report on Telegram | 2 days of silence = something is wrong |
 | 09:00 and 15:00 | check that tomorrow's content is complete | it uses backup content and tells you |
 | 07:00 Monday | marketing pack: a pull request "Weekly pack" in kampus-site. **Copy the texts you like, but do not merge it**: it would overwrite the page that points to the new blog | no pack that week |
-| Wednesday about 10:23 | one new blog article, when `BLOG_LIVE` = `true` | nothing is published, one Telegram line |
+| Wednesday about 10:23 | one new blog article (`BLOG_LIVE` = `true` since 26 December) | nothing is published, one Telegram line |
 | 16:13 | automatic posting, when `AUTO_POST_LIVE` = `true` and an account is connected | that platform is skipped, one Telegram line |
 | 12:30, 18:00, 20:30 | a social video with captions on Telegram | it tries again every 15 minutes |
 | Sunday | test that the backup can be restored | a message |
@@ -188,7 +188,7 @@ This list is updated at the end of the last day.
 | Automatic update of 9 subjects | off. Its SQL (280, 281) has not run |
 | First automatic night backup | not proven before the night of 27 December |
 | Private notes | off. The privacy page must say that notes can hold photos |
-| Blog: 9 articles and the weekly job | ready as pull requests, not online. The Arabic and French need a native check |
+| Blog | online: 9 articles, and one new article every Wednesday (35 are prepared, about 8 months). An Algerian reader has not checked the Arabic yet. The first real Wednesday run is not proven: look for the Telegram line on 30 December |
 | Automatic posting on YouTube, Facebook, Instagram | built, off, tested only with fake servers. You must connect the accounts |
 | Automatic TikTok | not built: TikTok's rules refuse apps for private use. Post by hand |
 | Bac 2027 date in the weekly plan article | no official date found. The sentence must change when the ONEC announces it |
