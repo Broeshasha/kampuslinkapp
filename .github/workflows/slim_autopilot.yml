@@ -4,7 +4,8 @@ run-name: Database autopilot (${{ inputs.mode || 'night' }})
 
 # Founder + advisor order 26 Dec 2026: keeps the database small without anybody. Runbook: docs/claude/AUTOPILOT_RUNBOOK.md.
 # What it may do is decided by the switches in the database (app_config: slim_autopilot and one per skill). All off = it only reports.
-# THIS LOG IS PUBLIC: totals only. Its database user can read, and call the short list of functions of SQL 246-259. No server key here.
+# THIS LOG IS PUBLIC: totals only. It reads as the backup user (read only). Only the step "Work or report" gets the server
+# key, and uses it only to call the slim_ functions of SQL 246-259 (tools/slim/core.py, Rest). The rehearsal never gets it.
 # The night run starts only when repo variable SLIM_LIVE = true (after a "report" run by hand passed).
 # Code: repo variable SLIM_CODE_REF (a protected tag, for example autopilot-v1), else main.
 on:
@@ -54,6 +55,7 @@ jobs:
         if: env.MODE != 'rehearsal'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           BACKUP_DB_HOST: ${{ secrets.BACKUP_DB_HOST }}
           BACKUP_DB_PASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
