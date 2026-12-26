@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kampuslink/core/l10n/locale_controller.dart';
 import 'package:kampuslink/core/theme/app_theme.dart';
 import 'package:kampuslink/data/assess/assess_models.dart';
 import 'package:kampuslink/data/assess/assess_store.dart';
@@ -283,7 +284,7 @@ void main() {
     expect(find.byIcon(Icons.flag_outlined), findsNothing);
     expect(find.byKey(const ValueKey('phone-only')), findsNothing);
     final l10n = AppLocalizations.of(t.element(find.byType(PracticeItemPage)));
-    await t.tap(find.text(l10n.showSolution));
+    await t.tap(find.text(l10n.practiceShowSolution));
     for (var i = 0; i < 8; i++) {
       await t.pump(const Duration(milliseconds: 50));
     }
