@@ -219,7 +219,7 @@ class Gates(Base):
         self.assertEqual(self.slim(), ["3001/v2/r7", "3002/v2/r3"])
         c = self.ctx()
         with self.assertRaisesRegex(core.Refused, "KL009"):
-            c.db.tx(f"select x from public.slim_lesson_lines('{A}', '3015/v2/r5') x")
+            c.db.call("slim_lesson_lines", A, "3015/v2/r5", 1)
 
     def test_over_400_mb_the_report_gives_one_line(self):
         self.q("alter table public.learn_lesson_i18n set (autovacuum_enabled = off, toast.autovacuum_enabled = off); alter table public.learn_lesson_i18n disable trigger user; update public.learn_lesson_i18n set body_md = (select string_agg(md5(i || lesson_id::text), '') from generate_series(1, 14000) i);"
@@ -246,7 +246,7 @@ class Gates(Base):
     def test_without_sql_250_the_night_goes_on(self):
         self.q("alter function public.slim_lesson_ready(text) rename to x;")
         self.assertEqual(self.night((A, B)), 0, self.log)
-        self.assertTrue(any("not installed yet" in x for x in self.log))
+        self.assertTrue(any("slim_lesson_ready is not in the database" in x for x in self.log))
 
     def test_rollbacks(self):
         self.night((A, B))
@@ -267,9 +267,10 @@ class Gates(Base):
     def test_the_job_cannot_write_by_itself(self):
         c = self.ctx()
         for sql in ("update public.learn_lesson_i18n set blocks = null", "insert into public.kl_slim_modules (module_id, part, unit, cells, bytes) values (3001, 'v2', 'x', 1, 1)",
-                    "select public._slim_lesson_write('kl_slim_now')", "update public.content_v2_items set body = null"):
+                    "select public._slim_lesson_write('kl_slim_now')", "update public.content_v2_items set body = null", "select public.slim_lesson_ready('slim_lessons')",
+                    "select public.slim_lesson_change(null, 'slim_lessons', '3015/v2/r5', 'x')", "select public.slim_lesson_put(null, 'x', '{}')", "select public.slim_lesson_restore(null, 'slim_lessons', 'x')"):
             with self.assertRaisesRegex(pg.PgError, "42501"):
-                c.db.tx(sql)
+                c.db.tx(sql, how="read write")
 
 
 class Damage(Base):
@@ -415,6 +416,7 @@ class Kill(Base):
 
             def arm():
                 c.db.tx, c.store.put, c.store.get = wrap(c.db.tx), wrap(c.store.put), wrap(c.store.get)
+                c.db.server.send = wrap(c.db.server.send)
                 for k in SKILLS.values():
                     k.get = wrap(self.get)
             try:

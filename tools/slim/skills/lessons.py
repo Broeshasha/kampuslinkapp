@@ -16,6 +16,8 @@ import pg
 
 CDN = "https://files.kampus-link.com/"
 SPLIT = 1_000_000               # characters per call when texts go back
+core.PARAMS.update(slim_lesson_ready=("p_skill",), slim_lesson_lines=("p_skill", "p_unit", "p_part"), slim_lesson_change=("p_token", "p_skill", "p_unit", "p_rest"), slim_lesson_check=("p_unit",),
+                   slim_lesson_links=("p_unit",), slim_lesson_put=("p_token", "p_unit", "p_rows", "p_first"), slim_lesson_restore=("p_token", "p_skill", "p_unit"))
 
 
 def public_get(path):
@@ -50,21 +52,16 @@ class Lessons(core.Skill):
 
     # ------------------------------------------------------------ what could be done
     def ready(self, ctx):
-        self.last = None
-        if ctx.db.tx("select to_regprocedure('public.slim_lesson_ready(text)') is not null", how="read only") != ["t"]:
-            return []                                     # SQL 250 has not run
-        self.last = ctx.db.rows("slim_lesson_ready", self.name)
+        self.last = ctx.db.call("slim_lesson_ready", self.name)      # core.Missing when SQL 250 has not run: the core says so
         return self.last
 
     def gates(self, ctx):
         """asked by the core after plan(): the reasons, when no module may go"""
-        if self.last is None:
-            return ["SQL 250 has not run"]
         return [] if any(x["why"] is None for x in self.last) else sorted({x["why"] for x in self.last})
 
     def room(self, ctx):
         """Postgres keeps freed room inside a table. The autopilot never rewrites a table; over 400 MB it tells which one line a person may run."""
-        mb = float(ctx.db.tx("select public.slim_db_mb()", how="read only")[0])
+        mb = float(ctx.db.call("slim_db_mb"))
         if self.part != "v2" or mb <= 400:
             return ""
         out = ctx.db.tx("""select jsonb_build_array(z.win, z.t, z.i) from (
@@ -82,8 +79,6 @@ class Lessons(core.Skill):
 
     def note(self, ctx):
         """for the report; the core asks it after plan()"""
-        if self.last is None:
-            return "not installed yet (SQL 250)"
         why = {}
         for x in self.last:
             if x["why"]:
@@ -100,12 +95,13 @@ class Lessons(core.Skill):
         return len(lines), sha("".join(sorted(sha(x.encode("utf-8")) for x in lines)).encode())
 
     def pack(self, ctx, unit):
-        out = ctx.db.tx(f"select x from {core.call_sql('slim_lesson_lines', self.name, unit.name)} x", how="read only")
-        facts, cells, self.short = json.loads(out[0]), [], []
-        for x in out[1:]:
-            (self.short if x.startswith('["=", ') else cells).append(x)
+        facts = ctx.db.call("slim_lesson_lines", self.name, unit.name, 0)
+        cells, self.short = [], []
+        for part in range(1, facts["parts"] + 1):
+            for x in ctx.db.call("slim_lesson_lines", self.name, unit.name, part):
+                (self.short if x.startswith('["=", ') else cells).append(x)
         raw = "".join(x + "\n" for x in cells).encode("utf-8")
-        if not cells or self.sums(raw) != (facts["rows"], facts["sum_lines"]):
+        if not cells or len(self.short) != facts["short"] or self.sums(raw) != (facts["rows"], facts["sum_lines"]):
             raise core.Check("the lines that arrived are not the lines the database counted")
         return core.Pack(raw, facts["rows"], facts["sum_lines"], size=facts["bytes"], backup_night=ctx.backup()["night"], info={"rest": facts["rest"], "path": facts["path"]})
 
@@ -195,7 +191,7 @@ class Lessons(core.Skill):
                 big, _ = self.cdn(int(module), int(rev[1:]), ctx.db.call("slim_lesson_check", unit)["path"])
             except OSError:
                 raise core.Check("the archive and Cloudflare do not answer: try again later") from None
-            rows = [[t, k, c, json.dumps(big.get((t, k, c)), ensure_ascii=False)] for t, k, c, _, _ in ctx.db.rows("slim_lesson_links", unit)]
+            rows = [[t, k, c, json.dumps(big.get((t, k, c)), ensure_ascii=False)] for t, k, c, _, _ in ctx.db.call("slim_lesson_links", unit)]
         first, part, size = True, [], 0
         for i, r in enumerate(rows):
             part.append(r)

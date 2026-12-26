@@ -151,22 +151,23 @@ begin
 end $f$;
 
 create or replace function public.slim_lesson_ready(p_skill text)
-returns setof jsonb language plpgsql stable security definer set search_path = pg_catalog, pg_temp set statement_timeout = '5min' as $f$
--- report: every module that is not slim yet: {"unit", "rows" = links to make, "bytes" = size in the database now, "why" = reason it waits, null = ready}. Changes nothing.
+returns jsonb language plpgsql stable security definer set search_path = pg_catalog, pg_temp set statement_timeout = '90s' as $f$
+-- report: a list of every module that is not slim yet: {"unit", "rows" = links to make, "bytes" = size in the database now, "why" = reason it waits, null = ready}. Only looks.
 declare v_part text := case p_skill when 'slim_lessons' then 'v2' when 'slim_old_v1' then 'v1' end;
 begin
   if v_part is null then perform public._slim_no('KL007', 'unknown skill'); end if;
-  return query
-    select jsonb_build_object('unit', r.module_id || '/' || v_part || '/r' || coalesce(case v_part when 'v2' then r.rev else v.version end, 0), 'rows', z.n, 'bytes', z.b, 'why', public._slim_lesson_gate(p_skill, r.module_id))
+  return (select coalesce(jsonb_agg(jsonb_build_object('unit', r.module_id || '/' || v_part || '/r' || coalesce(case v_part when 'v2' then r.rev else v.version end, 0), 'rows', z.n, 'bytes', z.b,
+                                                       'why', public._slim_lesson_gate(p_skill, r.module_id)) order by z.b, r.module_id), '[]')      -- the smallest module first: the first night is the smallest risk
       from public.content_v2_releases r left join public.module_content_versions v on v.module_id = r.module_id
       cross join lateral (select count(*) as n, coalesce(sum(pg_column_size(y.x)), 0) as b from public._slim_cells(r.module_id, v_part) y) z
-     where not public._slim_is(r.module_id, v_part) and z.n > 0
-     order by z.b, r.module_id;       -- the smallest module first: the first night is the smallest risk
+     where not public._slim_is(r.module_id, v_part) and z.n > 0);
 end $f$;
 
-create or replace function public.slim_lesson_lines(p_skill text, p_unit text)
-returns setof text language plpgsql stable security definer set search_path = pg_catalog, pg_temp set timezone = 'UTC' set statement_timeout = '10min' as $f$
--- first line {..} = facts; lines [table, key, column, exact text] = what goes into the archive; lines ["=", ...] = short texts, only to compare with Cloudflare
+create or replace function public.slim_lesson_lines(p_skill text, p_unit text, p_part int default 0)
+returns jsonb language plpgsql stable security definer set search_path = pg_catalog, pg_temp set timezone = 'UTC' set statement_timeout = '90s' as $f$
+-- part 0 = facts (numbers, checksums, how many parts). part 1, 2 ... = a list of lines, about 2 MB each:
+--   [table, key, column, exact text] = what goes into the archive;  ["=", ...] = short texts, only to compare with Cloudflare.
+-- Each part is its own request. A lesson that changes between two parts gives another checksum than part 0, and nothing happens.
 declare u record; v_why text;
 begin
   select * into u from public._slim_lesson_unit(p_unit);
@@ -174,22 +175,25 @@ begin
   if not public._slim_on(p_skill) then perform public._slim_no('KL002', 'switched off or halted'); end if;
   v_why := public._slim_lesson_gate(p_skill, u.module);
   if v_why is not null or public._slim_is(u.module, u.part) then perform public._slim_no('KL009', 'this module may not get slim now'); end if;
-  return query select jsonb_build_object('rows', count(*), 'bytes', coalesce(sum(y.b), 0), 'sum_lines', public._slim_sha(string_agg(y.h, '' order by y.h collate "C")), 'rest', public._slim_lesson_rest(u.module, u.part),
-      'path', case u.part when 'v2' then (select r.cdn_path from public.content_v2_releases r where r.module_id = u.module) else (select v.cdn_path from public.module_content_versions v where v.module_id = u.module) end)::text
-    from (select public._slim_sha(public._slim_line(z.t, z.k, z.c, z.x)) as h, pg_column_size(z.x) as b from public._slim_cells(u.module, u.part) z) y;
-  return query select public._slim_line(z.t, z.k, z.c, z.x) from public._slim_cells(u.module, u.part) z;
-  return query select jsonb_build_array('=', 'i18n', i.lesson_id || '/' || i.lang, jsonb_build_object('title', i.title, 'summary', i.summary))::text
-    from public.learn_lesson_i18n i join public.learn_lessons l on l.id = i.lesson_id where l.module_id = u.module and case u.part when 'v2' then l.v2_state = 'v2' else l.v2_state is null and l.status = 'published' end;
-  return query select jsonb_build_array('=', 'card', d.id || '/' || i.lang, jsonb_build_object('front', i.front, 'back', i.back))::text
-    from public.learn_card_i18n i join public.learn_cards d on d.id = i.card_id join public.learn_lessons l on l.id = d.lesson_id
-   where l.module_id = u.module and not d.hidden and d.v2_state is distinct from 'v2_removed' and case u.part when 'v2' then l.v2_state = 'v2' else l.v2_state is null and l.status = 'published' end;
-  return query select jsonb_build_array('=', 'question', q.id || '/' || i.lang, jsonb_build_object('prompt', i.prompt, 'options', i.options, 'explanation', i.explanation, 'correct_index', q.correct_index))::text
-    from public.learn_question_i18n i join public.learn_questions q on q.id = i.question_id join public.learn_lessons l on l.id = q.lesson_id
-   where l.module_id = u.module and not q.hidden and q.v2_state is distinct from 'v2_removed' and case u.part when 'v2' then l.v2_state = 'v2' else l.v2_state is null and l.status = 'published' end;
+  return (with lines as materialized (
+      select public._slim_line(z.t, z.k, z.c, z.x) as x, pg_column_size(z.x) as b, true as big from public._slim_cells(u.module, u.part) z
+      union all select jsonb_build_array('=', 'i18n', i.lesson_id || '/' || i.lang, jsonb_build_object('title', i.title, 'summary', i.summary))::text, 0, false
+        from public.learn_lesson_i18n i join public.learn_lessons l on l.id = i.lesson_id where l.module_id = u.module and case u.part when 'v2' then l.v2_state = 'v2' else l.v2_state is null and l.status = 'published' end
+      union all select jsonb_build_array('=', 'card', d.id || '/' || i.lang, jsonb_build_object('front', i.front, 'back', i.back))::text, 0, false
+        from public.learn_card_i18n i join public.learn_cards d on d.id = i.card_id join public.learn_lessons l on l.id = d.lesson_id
+       where l.module_id = u.module and not d.hidden and d.v2_state is distinct from 'v2_removed' and case u.part when 'v2' then l.v2_state = 'v2' else l.v2_state is null and l.status = 'published' end
+      union all select jsonb_build_array('=', 'question', q.id || '/' || i.lang, jsonb_build_object('prompt', i.prompt, 'options', i.options, 'explanation', i.explanation, 'correct_index', q.correct_index))::text, 0, false
+        from public.learn_question_i18n i join public.learn_questions q on q.id = i.question_id join public.learn_lessons l on l.id = q.lesson_id
+       where l.module_id = u.module and not q.hidden and q.v2_state is distinct from 'v2_removed' and case u.part when 'v2' then l.v2_state = 'v2' else l.v2_state is null and l.status = 'published' end),
+    cut as (select y.x, y.b, y.big, 1 + (sum(octet_length(y.x)) over (order by y.x collate "C") - octet_length(y.x)) / 2000000 as part from lines y)
+    select case when p_part = 0 then jsonb_build_object('rows', count(*) filter (where c.big), 'short', count(*) filter (where not c.big), 'bytes', coalesce(sum(c.b), 0), 'parts', max(c.part),
+        'sum_lines', (select public._slim_sha(string_agg(h.h, '' order by h.h collate "C")) from (select public._slim_sha(l.x) as h from lines l where l.big) h), 'rest', public._slim_lesson_rest(u.module, u.part),
+        'path', case u.part when 'v2' then (select r.cdn_path from public.content_v2_releases r where r.module_id = u.module) else (select v.cdn_path from public.module_content_versions v where v.module_id = u.module) end)
+      else coalesce(jsonb_agg(c.x order by c.x collate "C") filter (where c.part = p_part), '[]') end from cut c);
 end $f$;
 
 create or replace function public.slim_lesson_change(p_token uuid, p_skill text, p_unit text, p_rest text)
-returns jsonb language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set timezone = 'UTC' set lock_timeout = '5s' set statement_timeout = '10min' as $f$
+returns jsonb language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set timezone = 'UTC' set lock_timeout = '5s' set statement_timeout = '90s' as $f$
 -- ONE module, all or nothing. p_rest = the checksum of everything else, from the moment the archive was made.
 declare s public.kl_slim_steps; u record; v_why text; n bigint; h text; b bigint; m bigint; v_n bigint;
 begin
@@ -250,23 +254,23 @@ begin
 end $f$;
 
 create or replace function public.slim_lesson_links(p_unit text)
-returns setof jsonb language plpgsql stable security definer set search_path = pg_catalog, pg_temp set statement_timeout = '5min' as $f$
+returns jsonb language plpgsql stable security definer set search_path = pg_catalog, pg_temp set statement_timeout = '90s' as $f$
 -- the links of one slim module: [table, key, column, sha256, bytes]. No lesson text.
 declare u record;
 begin
   select * into u from public._slim_lesson_unit(p_unit);
-  return query select jsonb_build_array(z.t, z.k, z.c, z.x #>> '{_r2,sha256}', (z.x #>> '{_r2,bytes}')::bigint) from (
+  return (select coalesce(jsonb_agg(jsonb_build_array(z.t, z.k, z.c, z.x #>> '{_r2,sha256}', (z.x #>> '{_r2,bytes}')::bigint)), '[]') from (
       select 'i18n', i.lesson_id || '/' || i.lang, 'blocks', i.blocks from public.learn_lesson_i18n i join public.learn_lessons l on l.id = i.lesson_id where l.module_id = u.module and (l.v2_state is not null) = (u.part = 'v2')
       union all select 'card', d.id::text, 'figure', d.figure from public.learn_cards d join public.learn_lessons l on l.id = d.lesson_id where l.module_id = u.module and (l.v2_state is not null) = (u.part = 'v2')
       union all select 'question', q.id::text, y.c, y.x from public.learn_questions q join public.learn_lessons l on l.id = q.lesson_id cross join lateral (values ('figure', q.figure), ('option_figures', q.option_figures)) y(c, x)
         where l.module_id = u.module and (l.v2_state is not null) = (u.part = 'v2')
       union all select 'item', b.kind || '/' || b.ref, 'body', b.body from public.content_v2_items b where u.part = 'v2' and b.module_id = u.module
       union all select 'practice', p.id::text, y.c, y.x from public.learn_practice p cross join lateral (values ('statement', p.statement), ('figure', p.figure), ('table_data', p.table_data), ('parts', p.parts)) y(c, x)
-        where u.part = 'v1' and p.module_id = u.module) z(t, k, c, x) where z.x ? '_r2';
+        where u.part = 'v1' and p.module_id = u.module) z(t, k, c, x) where z.x ? '_r2');
 end $f$;
 
 create or replace function public.slim_lesson_put(p_token uuid, p_unit text, p_rows jsonb, p_first boolean default false)
-returns bigint language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set statement_timeout = '10min' as $f$
+returns bigint language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set statement_timeout = '90s' as $f$
 -- undo, part 1: brings the texts {"rows": [[table, key, column, exact text], ...]} into the waiting room, some MB per call. No lesson changes here.
 begin
   perform public._slim_run(p_token, 'undo');
@@ -278,7 +282,7 @@ begin
 end $f$;
 
 create or replace function public.slim_lesson_restore(p_token uuid, p_skill text, p_unit text)
-returns jsonb language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set timezone = 'UTC' set lock_timeout = '5s' set statement_timeout = '10min' as $f$
+returns jsonb language plpgsql volatile security definer set search_path = pg_catalog, pg_temp set timezone = 'UTC' set lock_timeout = '5s' set statement_timeout = '90s' as $f$
 -- undo, part 2: ONE module back, all or nothing: every text must have exactly the checksum of its link
 declare s public.kl_slim_steps; u record; n bigint; m bigint; h text; v_rest text;
 begin
@@ -288,7 +292,7 @@ begin
   perform 1 from public.kl_slim_modules m where m.module_id = u.module and m.part = u.part and m.unit = p_unit for update;
   if not found then perform public._slim_no('KL006', 'this module is not slim'); end if;
   select count(*), count(*) filter (where b.x is not null and public._slim_sha(b.x) = l.v ->> 3 and octet_length(b.x) = (l.v ->> 4)::bigint) into n, m
-    from public.slim_lesson_links(p_unit) l(v) left join public.kl_slim_back b on b.unit = p_unit and b.t = l.v ->> 0 and b.k = l.v ->> 1 and b.c = l.v ->> 2;
+    from jsonb_array_elements(public.slim_lesson_links(p_unit)) l(v) left join public.kl_slim_back b on b.unit = p_unit and b.t = l.v ->> 0 and b.k = l.v ->> 1 and b.c = l.v ->> 2;
   if n <> s.rows_n or m <> n or (select count(*) from public.kl_slim_back b where b.unit = p_unit) <> n then perform public._slim_no('KL006', 'the texts are not complete: nothing put back'); end if;
   v_rest := public._slim_lesson_rest(u.module, u.part);
 
@@ -297,7 +301,7 @@ begin
   if public._slim_lesson_write('kl_slim_now') <> n then perform public._slim_no('KL006', 'another number of rows changed'); end if;
   drop table pg_temp.kl_slim_now;
   delete from public.kl_slim_modules x where x.module_id = u.module and x.part = u.part;
-  if exists (select 1 from public.slim_lesson_links(p_unit)) or v_rest is distinct from public._slim_lesson_rest(u.module, u.part) then perform public._slim_no('KL006', 'the result is not as expected: nothing put back'); end if;
+  if public.slim_lesson_links(p_unit) <> '[]' or v_rest is distinct from public._slim_lesson_rest(u.module, u.part) then perform public._slim_no('KL006', 'the result is not as expected: nothing put back'); end if;
   perform set_config('kampus.slim', '', true);
   delete from public.kl_slim_back b where b.unit = p_unit;
   perform public._slim_undone(s.id, jsonb_build_object('put_back', n));
@@ -305,13 +309,13 @@ begin
 end $f$;
 
 create or replace function public.slim_lesson_check(p_unit text)
-returns jsonb language plpgsql stable security definer set search_path = pg_catalog, pg_temp set statement_timeout = '5min' as $f$
+returns jsonb language plpgsql stable security definer set search_path = pg_catalog, pg_temp set statement_timeout = '90s' as $f$
 -- after the change: what is there now (numbers only)
 declare u record;
 begin
   select * into u from public._slim_lesson_unit(p_unit);
   return jsonb_build_object('slim', exists (select 1 from public.kl_slim_modules m where m.module_id = u.module and m.part = u.part and m.unit = p_unit),
-    'links', (select count(*) from public.slim_lesson_links(p_unit)), 'left', (select count(*) from public._slim_cells(u.module, u.part)),
+    'links', jsonb_array_length(public.slim_lesson_links(p_unit)), 'left', (select count(*) from public._slim_cells(u.module, u.part)),
     'path', case u.part when 'v2' then (select r.cdn_path from public.content_v2_releases r where r.module_id = u.module) else (select v.cdn_path from public.module_content_versions v where v.module_id = u.module) end);
 end $f$;
 
@@ -407,9 +411,8 @@ begin
       'slim_lesson_check') loop
     execute 'revoke all on function ' || f || ' from public, anon, authenticated, service_role';
     if f !~ '^(public\.)?_slim' then
-      execute 'revoke all on function ' || f || ' from kl_backup';
-      -- the backup role only looks (these four are "stable": Postgres itself forbids them to write); everything that writes needs the server key
-      execute format('grant execute on function %s to %I', f, case when f ~ 'slim_lesson_(ready|lines|links|check)\(' then 'kl_backup' else 'service_role' end);
+      execute 'revoke all on function ' || f || ' from kl_backup';                                     -- the backup role gets nothing here (founder + advisor)
+      execute 'grant execute on function ' || f || ' to service_role';
     end if;
   end loop;
 end $g$;
