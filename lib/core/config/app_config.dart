@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/catalog/catalog.dart';
 import '../../data/sync/sync_controller.dart';
@@ -154,8 +155,23 @@ Future<void> openUpdate(WidgetRef ref) async {
   if (id.isNotEmpty) await openLink(Uri.parse('market://details?id=$id'));
 }
 
-/// "New version available": build < latest_build (not blocking), hidden
-/// with "x" until the next start.
+const _closedKey = 'update_card_closed';
+
+/// Closed with "x": not shown again for 7 days, unless a newer version is out.
+const updateCardQuiet = Duration(days: 7);
+
+bool updateCardClosed(SharedPreferences prefs, int latest, DateTime now) {
+  final v = (prefs.getString(_closedKey) ?? '').split('|');
+  final closed = int.tryParse(v.first);
+  final at = v.length == 2 ? DateTime.tryParse(v[1]) : null;
+  return closed != null &&
+      at != null &&
+      latest <= closed &&
+      now.difference(at).abs() < updateCardQuiet;
+}
+
+/// "New version available": build < app_config latest_build (0 / missing =
+/// off). Never blocks; "x" keeps it away for [updateCardQuiet].
 class UpdateAvailableBanner extends ConsumerStatefulWidget {
   const UpdateAvailableBanner({super.key, this.margin = EdgeInsets.zero});
 
@@ -167,12 +183,14 @@ class UpdateAvailableBanner extends ConsumerStatefulWidget {
 }
 
 class _UpdateAvailableBannerState extends ConsumerState<UpdateAvailableBanner> {
-  bool _hidden = false;
-
   @override
   Widget build(BuildContext context) {
     final latest = ref.watch(versionConfigProvider).value?.latest ?? 0;
-    if (_hidden || kIsWeb || !needsUpdate(_build(ref), latest)) {
+    if (kIsWeb || !needsUpdate(_build(ref), latest)) {
+      return const SizedBox.shrink();
+    }
+    final prefs = ref.watch(sharedPrefsProvider);
+    if (updateCardClosed(prefs, latest, DateTime.now())) {
       return const SizedBox.shrink();
     }
     final l10n = AppLocalizations.of(context);
@@ -208,7 +226,15 @@ class _UpdateAvailableBannerState extends ConsumerState<UpdateAvailableBanner> {
           IconButton(
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
             visualDensity: VisualDensity.compact,
-            onPressed: () => setState(() => _hidden = true),
+            onPressed: () {
+              prefs
+                  .setString(
+                    _closedKey,
+                    '$latest|${DateTime.now().toIso8601String()}',
+                  )
+                  .ignore();
+              setState(() {});
+            },
             icon: Icon(Icons.close_rounded, color: kc.textSecondary),
           ),
         ],
