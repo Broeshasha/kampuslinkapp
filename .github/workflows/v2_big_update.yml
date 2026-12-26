@@ -1,0 +1,49 @@
+name: Big lesson update
+run-name: Big lesson update (${{ inputs.mode || 'night' }})
+
+# Founder order 26 Dec 2026: 9 corrected modules publish themselves when 90 % of the active students have build 22+. Text: docs/claude/V2_AUTO_UPDATE.md.
+# What it may do is decided by the switch in the database (app_config v2_big_update: off, armed, halted, done). Off or done = it does nothing.
+# THIS LOG IS PUBLIC: module numbers and totals only. The changes themselves are in a closed table, not in this repo.
+# The night run starts only when repo variable V2_UPDATE_LIVE = true. Code: repo variable V2_UPDATE_CODE_REF (a tested commit), else main.
+on:
+  schedule:
+    - cron: '40 4 * * *'   # 05:40 Algiers, three hours after the backup, after the database autopilot
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check = rehearse everything, change nothing; night = what the switch allows'
+        type: choice
+        options: [check, night]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v2-big-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.event_name == 'workflow_dispatch' || vars.V2_UPDATE_LIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ vars.V2_UPDATE_CODE_REF || 'main' }}
+          persist-credentials: false
+
+      - name: Work or rehearse
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET: ${{ secrets.BACKUP_R2_SECRET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          ARG: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'check' && '--check' || '' }}
+        run: python3 tools/v2auto/run.py $ARG
