@@ -57,8 +57,17 @@ HELP = ('Commands:\n/done FH-A02 = posted\n/undone FH-A02 = put it back\n/hold F
         '/unhold FH-A02 = send it again\n/science-ok T-B1 = a teacher said this science video is right\n/status\n/report\n/week or /week 2')
 
 
-def load_config() -> dict:
+def by_hand(cfg: dict, env) -> str:
+    """The platforms he posts on himself: not the ones that autopost.py serves (else the same video goes there twice)."""
+    is_on = lambda n: (env.get(n) or '').strip().lower() == 'true'  # noqa: E731
+    auto = [n for n, s in cfg['auto_switches'].items() if is_on('AUTO_POST_LIVE') and is_on(s)]
+    left = ', '.join(p for p in cfg['platforms'].split(', ') if p not in auto)
+    return left + (f'. NOT {", ".join(auto)}: posted automatically' if auto else '')
+
+
+def load_config(env=os.environ) -> dict:
     cfg = json.loads((HERE / 'config.json').read_text(encoding='utf-8'))['posting']
+    cfg['platforms'] = by_hand(cfg, env)
     return {**cfg, 'drafts': json.loads((HERE / 'drafts.json').read_text(encoding='utf-8'))}
 
 
@@ -852,7 +861,7 @@ def main(argv=None, env=os.environ) -> int:
     ap.add_argument('--show', action='store_true', help='dry run on your laptop: print the messages')
     a = ap.parse_args(argv)
     now_what = 'draft' if a.draft_now else 'linkedin' if a.linkedin_now else 'report' if a.report_now else ''
-    cfg = load_config()
+    cfg = load_config(env)
     bot = D.Bot(env)
     if a.check_sound:
         import r2

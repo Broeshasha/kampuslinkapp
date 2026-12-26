@@ -79,6 +79,10 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           JOURNEY_KEY: ${{ secrets.JOURNEY_KEY }}
           LIVE: ${{ vars.POSTING_LIVE }}
+          AUTO_POST_LIVE: ${{ vars.AUTO_POST_LIVE }}  # auto_post.yml: these platforms are then not in the "post by hand" line
+          AUTO_POST_YOUTUBE: ${{ vars.AUTO_POST_YOUTUBE }}
+          AUTO_POST_FACEBOOK: ${{ vars.AUTO_POST_FACEBOOK }}
+          AUTO_POST_INSTAGRAM: ${{ vars.AUTO_POST_INSTAGRAM }}
           ACTION: ${{ inputs.action }}
         run: |
           set -euo pipefail  # without pipefail, a failure before `| tee` shows as green

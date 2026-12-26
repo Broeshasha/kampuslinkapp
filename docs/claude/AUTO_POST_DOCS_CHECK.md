@@ -11,6 +11,7 @@
 | Title at most 100 characters, description 5,000, no `<` or `>` | https://developers.google.com/youtube/v3/docs/videos | 3 Dec 2026 |
 | Consent screen in "Testing": the key dies after 7 days. Key unused for 6 months: it dies | https://developers.google.com/identity/protocols/oauth2 | 19 Nov 2026 |
 | "Personal mode" (only your own Google account) or under 100 users: no Google verification needed | https://support.google.com/cloud/answer/13464323 | none |
+| Personal mode has no 7-day end for the key and no user limit; only the Google account that made the project can use it | https://support.google.com/cloud/answer/15549945 | none |
 | Upright or square, up to 3 minutes = a Short | https://support.google.com/youtube/answer/15424877 | none |
 | Links in Shorts descriptions cannot be clicked | https://support.google.com/youtube/answer/13748639 | none |
 | `containsSyntheticMedia` = REALISTIC altered or synthetic content | https://developers.google.com/youtube/v3/docs/videos , https://support.google.com/youtube/answer/14328491 | 3 Dec 2026, none |
@@ -38,3 +39,5 @@
 | Sandbox (your own accounts, no review) is for trying; it has no "Content Posting API for public videos". Drafts are not named | https://developers.tiktok.com/doc/add-a-sandbox | none |
 | At most 5 drafts not yet posted per 24 h, 6 requests a minute; no caption can be sent with a draft | https://developers.tiktok.com/doc/content-posting-api-reference-upload-video | none |
 | Access key 2 hours, renewal key 180 days, and it changes at each renewal | https://developers.tiktok.com/doc/oauth-user-access-token-management | none |
+
+**Decision, 26 December 2026:** nothing is built for TikTok. We never describe the app to a platform as something it is not.
