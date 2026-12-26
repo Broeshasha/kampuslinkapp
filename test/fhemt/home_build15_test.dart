@@ -253,6 +253,9 @@ void main() {
       // exact-alarm sheet already asked once on this phone
       SharedPreferences.setMockInitialValues({exactAskedKey: true});
       final prefs = await SharedPreferences.getInstance();
+      // a real date: a saved reminder of a past day is dropped after 3 days
+      final now = DateTime.now();
+      final today = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       await t.pumpWidget(
         ProviderScope(
           overrides: [
@@ -265,7 +268,7 @@ void main() {
               (ref) async => NbTonight(
                 status: NbStatus.game,
                 game: _game(),
-                day: '2026-12-13',
+                day: today,
               ),
             ),
           ],
@@ -276,7 +279,7 @@ void main() {
       await t.tap(find.text('Remind me'));
       await t.pump();
       await t.pump();
-      expect(prefs.getStringList(nbRemindTonightKey), ['2026-12-13']);
+      expect(prefs.getStringList(nbRemindTonightKey), [today]);
       // compact card (9 Dec): the pill shows the time + ✓
       expect(find.text('20:20 ✓'), findsOneWidget);
       await t.pumpWidget(const SizedBox());

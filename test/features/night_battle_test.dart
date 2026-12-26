@@ -140,13 +140,17 @@ void main() {
     final c = ProviderContainer(overrides: [sharedPrefsProvider.overrideWithValue(prefs)]);
     addTearDown(c.dispose);
     final n = c.read(nbReminderPrefsProvider.notifier);
-    await n.setTonight('2026-12-13', true);
-    expect(c.read(nbReminderPrefsProvider).remindOn('2026-12-13'), isTrue);
-    expect(c.read(nbReminderPrefsProvider).remindOn('2026-12-14'), isFalse);
+    // Real dates: setTonight drops days older than 3 days, so a fixed date broke this test after 16 Dec.
+    String day(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final today = day(DateTime.now());
+    final tomorrow = day(DateTime.now().add(const Duration(days: 1)));
+    await n.setTonight(today, true);
+    expect(c.read(nbReminderPrefsProvider).remindOn(today), isTrue);
+    expect(c.read(nbReminderPrefsProvider).remindOn(tomorrow), isFalse);
     await n.setEveryNight(true);
-    expect(c.read(nbReminderPrefsProvider).remindOn('2026-12-14'), isTrue);
+    expect(c.read(nbReminderPrefsProvider).remindOn(tomorrow), isTrue);
     expect(prefs.getBool(nbRemindEveryNightKey), isTrue);
-    expect(prefs.getStringList(nbRemindTonightKey), ['2026-12-13']);
+    expect(prefs.getStringList(nbRemindTonightKey), [today]);
   });
 
   group('lobby', () {
