@@ -220,6 +220,26 @@ class ExtraSourcesTest(unittest.TestCase):
         self.assertIn(3021, [m['module_id'] for m in s['ge']])
         self.assertEqual(len(self.SRC['streams']['se']), 1)  # the answer itself is not changed
 
+    def test_lp_before_and_after_it_opens_never_3028(self):
+        text = Path(p.__file__).with_name('extra_sources.json').read_text(encoding='utf-8')
+        self.assertNotIn('3028', text)  # Islamic sciences stays unseen
+        base = {'m': [{'module_id': 3005, 'subject': 'hg', 'coef': 2, 'cdn_path': 'h'}, {'module_id': 3007, 'subject': 'eng', 'coef': 2, 'cdn_path': 'e'}]}
+        opened = dict(base, lp=[{'module_id': 3005, 'subject': 'hg', 'coef': 4, 'cdn_path': 'h'}, {'module_id': 3007, 'subject': 'eng', 'coef': 3, 'cdn_path': 'e'}])
+        for src in (base, opened):
+            lp = p.add_extra({'streams': src}, json.loads(text))['streams']['lp']
+            self.assertEqual(sorted(m['module_id'] for m in lp), [3005, 3007, 3009, 3025, 3026, 3027, 3029, 3030, 3031])
+            self.assertEqual({m['subject']: m['coef'] for m in lp}, {'arabic': 6, 'philo': 6, 'hg': 4, 'eng': 3, 'french': 3, 'math': 2})
+
+    def test_french_question_has_fr_and_en(self):
+        q = {'id': 5, 'correct_index': 1, 'i18n': {'fr': {'prompt': 'Q ?', 'options': ['a', 'b'], 'explanation': 'x'}, 'en': {'prompt': 'Q?', 'options': ['c', 'd'], 'explanation': 'y'}}}
+        fetch = type('F', (), {'json': lambda self, path: {'questions': [q]}})()
+        out = p.resolve({'src': 'quiz', 'lesson_id': 1, 'question_id': 5}, {'lessons': [{'id': 1, 'path': 'z'}]}, fetch)
+        self.assertIsNone(p.check(p.clean(out)))
+        self.assertNotIn('ar', out)
+        item = {'correct': out['correct'], 'fr': out['fr'], 'en': out['en']}
+        p.shuffle_options(item, p.random.Random(1))
+        self.assertEqual((item['fr']['options'][item['correct']], item['en']['options'][item['correct']]), ('b', 'd'))
+
     def test_database_wins_for_ge(self):
         src = {'streams': {'ge': [{'module_id': 3021, 'subject': 'accounting', 'coef': 1, 'cdn_path': 'new'}]}}
         ge = p.add_extra(src, {'streams': {'ge': [{'module_id': 3021, 'subject': 'accounting', 'cdn_path': 'old'}]}})['streams']['ge']
