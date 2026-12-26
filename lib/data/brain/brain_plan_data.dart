@@ -71,8 +71,9 @@ String? pickLang(Object? m, String lang) {
 typedef BrainFetch = Future<http.Response> Function(Uri url);
 
 class BrainCdn {
-  BrainCdn(this._db, {BrainFetch? fetch, required this.today, this.weekly})
-    : _fetch = fetch ??
+  BrainCdn(this._db, {BrainFetch? fetch, required this.today, this.weekly, DateTime Function()? now})
+    : _now = now ?? DateTime.now,
+      _fetch = fetch ??
           ((u) => NetHealth.instance.guard(() {
                 // the stored copy is used: no waiting while "no data"
                 NetHealth.instance.skipIfNoData();
@@ -86,42 +87,69 @@ class BrainCdn {
   /// Data saver on mobile data (polish 8): a stored file is checked again
   /// after 7 days instead of every day.
   final Future<bool> Function()? weekly;
-  final Map<String, Object?> _mem = {};
+  final DateTime Function() _now;
+
+  /// Final answers only (a file, or "not published" = 404), with their day.
+  /// A failed download is never kept here: it is asked again.
+  final Map<String, ({int day, Map<String, dynamic>? body})> _mem = {};
+
+  /// After a failed download (no network, server error, broken file) the same
+  /// file waits this long, so one screen never waits for it many times.
+  static const retryAfter = Duration(seconds: 30);
+  final Map<String, DateTime> _failedAt = {};
 
   static String key(String path) => 'brain:cdn:$path';
 
-  /// The decoded file, or null when it is not published (404) / never reached.
+  bool _justFailed(String path) {
+    final at = _failedAt[path];
+    return at != null && _now().difference(at).abs() < retryAfter;
+  }
+
+  /// The decoded file, or null when it is not published (404, remembered for
+  /// the day) or not reached yet (asked again after [retryAfter]).
   Future<Map<String, dynamic>?> json(String path) async {
-    if (_mem.containsKey(path)) return _mem[path] as Map<String, dynamic>?;
+    final day = today();
+    final kept = _mem[path];
+    if (kept != null && kept.day == day) return kept.body;
     final row = await (_db.select(_db.keyValues)..where((t) => t.name.equals(key(path)))).getSingleOrNull();
     final stored = _map(_decode(row?.value));
-    Map<String, dynamic>? body = stored['body'] is Map ? _map(stored['body']) : null;
-    final day = stored['day'];
-    var stale = day != today();
-    if (stale && body != null && day is int && today() - day < 7 && weekly != null) {
+    final old = stored['body'] is Map ? _map(stored['body']) : null;
+    final storedDay = stored['day'];
+    var stale = storedDay != day;
+    if (stale && old != null && storedDay is int && day - storedDay < 7 && weekly != null) {
       stale = !await weekly!();
     }
-    if (stale) {
-      try {
-        final r = await _fetch(Uri.parse('$cdnBaseUrl$path'));
-        if (r.statusCode == 200) {
-          // polish 12: a big file (ladder, placement bank) is decoded off
-          // the main thread, so the screen never stutters
-          final v = r.bodyBytes.length > 64 * 1024
-              ? await compute(_decodeBytes, r.bodyBytes)
-              : jsonDecode(utf8.decode(r.bodyBytes));
-          body = v is Map ? v.cast<String, dynamic>() : null;
-        } else if (r.statusCode == 404) {
-          body = null;
-        }
-        await _db.into(_db.keyValues).insertOnConflictUpdate(
-          KeyValuesCompanion(name: Value(key(path)), value: Value(jsonEncode({'day': today(), 'body': body}))),
-        );
-      } catch (_) {
-        // offline: the stored copy (or nothing) for now
-      }
+    if (!stale) {
+      _mem[path] = (day: day, body: old);
+      return old;
     }
-    _mem[path] = body;
+    if (_justFailed(path)) return old;
+    final Map<String, dynamic>? body;
+    try {
+      final r = await _fetch(Uri.parse('$cdnBaseUrl$path'));
+      if (r.statusCode == 200) {
+        // polish 12: a big file (ladder, placement bank) is decoded off
+        // the main thread, so the screen never stutters
+        final v = r.bodyBytes.length > 64 * 1024
+            ? await compute(_decodeBytes, r.bodyBytes)
+            : jsonDecode(utf8.decode(r.bodyBytes));
+        if (v is! Map) throw const FormatException('not a brain file');
+        body = v.cast<String, dynamic>();
+      } else if (r.statusCode == 404) {
+        body = null;
+      } else {
+        throw http.ClientException('brain file: http ${r.statusCode}');
+      }
+    } catch (_) {
+      // offline / server trouble: the stored copy (or nothing) for now
+      _failedAt[path] = _now();
+      return old;
+    }
+    _failedAt.remove(path);
+    _mem[path] = (day: day, body: body);
+    await _db.into(_db.keyValues).insertOnConflictUpdate(
+      KeyValuesCompanion(name: Value(key(path)), value: Value(jsonEncode({'day': day, 'body': body}))),
+    );
     return body;
   }
 
