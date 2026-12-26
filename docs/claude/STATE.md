@@ -9,6 +9,9 @@ Updated: 25 Dec 2026 evening. Branch: feat/phase2-design (local commits not push
 - V2 on the CDN: 19 modules, content_v2_rollout(100), build 22+ only. Off = content_v2_rollout(0). Tool: v2_cdn_publish.py --dir <saved export>. After any V2 revision change: export + publish again.
 - STILL TO DO after the new build is on Play: ONE V2 publish for 3001 3002 3003 3005 3007 3011 3012 3014 3020 (order + texts + summaries of 3002/3012) then v2_cdn_publish.
 - V2-only modules (3009, 3015-3020) show no practice / exams in the app (assessment running).
+- PR 16 merged. +23 also has (feat/social-phase1 cf39ac6, 1738 tests): BrainCdn retry, fewer writes, version card closes for 7 days.
+- "New version" card for builds 13-22 = app_config latest_build = versionCode (number), ONLY when that build is live on Play for everybody. Never min_supported_build (blocking screen).
+- V2-only practice/exams: plan A (phone only, +23) waits for the founder; plan B (server) later. Advisor text: docs/claude/ADVISOR_UPDATE_26DEC.md.
 - Database: C:\kampuslink-infra, branch feat/db-health. SQL 237 (size, read only) given to founder. SQL 238-241 (backup user, db_health) to advisor. Bucket kl-db-backup made (private). kl-push live e5dfd862-0c7a-49ef-954e-238eae5b59a0 (rollback only to 8d87db0a-f273-4db4-95cc-d0dc4b1fdc2a). Next: secrets (tools/backup/setup_secrets.py), workflow plan -> backup -> restore-test, then repo variable BACKUP_LIVE=true. Archive plan: docs/claude/DB_HOT_COLD_PLAN.md there.
 
 ## 26 Dec 01:15: 1.4.2+22 IS BUILT (not uploaded yet)
