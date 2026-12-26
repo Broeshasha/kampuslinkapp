@@ -1,6 +1,14 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
 
-## 26 Dec 19:45 (newest)
+## 26 Dec 21:55 (newest)
+- +23 is uploaded to Internal testing (founder). Phone test next.
+- LP: six modules `live` (founder ran set_state), CDN upload running (/tmp/x/lpup.py). Then Daily 5 pools (LP_IMPORT_STEPS part 5.2). LP stays closed.
+- ADVISOR: approved to run now 248, 249, 260, 261, 280, 281, 276 (approved copies now in backend/sql of this branch; the 248/249 in C:\kampuslink-v2auto are OLD). 250/251 only after READ_ONLY_FUNCTIONS_QUERY.sql was read. NOT 252/253. NOT 272-275 yet.
+- 3028: Warsh text with the source named = OK. Missing Quran signs = NOT accepted: hidden until an app build has a proper Quran font for verses (not built).
+- Coefficients: article already cites decision 186 (2006) and 36 (9 Sept 2026). TikTok by hand or Buffer (FOUNDER_RUNBOOK section 10).
+- After 280/281 passed: v2auto send.py --files, --packages, workflow to main, V2_UPDATE_CODE_REF, mode check, then arm.
+
+## 26 Dec 19:45
 - **+23 BUILT**: build/releases/kampuslink-1.4.3+23.aab, sha256 feb745f9...835cbb2, code e1c015b (app code = f61c053, tests green), all script checks OK. NEXT: founder uploads to Internal testing, phone test (RELEASE_FOR_FOUNDER.md parts 2-3).
 - Release script proven end to end (-MinFreeGb 1.2, Claude open, about 80 min).
 - LIVE today: website (PR 18, 12), privacy text (13), blog + 9 articles + weekly job BLOG_LIVE=true (22, 23, 24, 14), posting code off (21), autopilot workflow (20), SLIM_LIVE=true report only, SLIM_CODE_REF a05ccb5.

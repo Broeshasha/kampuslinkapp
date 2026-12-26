@@ -84,7 +84,7 @@ A key that is not in the list was never set: the feature is off (practice and ex
 |---|---|---|
 | **GE** | when build 22 or later is on Play at 100 % | run `229_GE_OPEN.sql`, then `230_TEST_GE_OPEN.sql` |
 | **LP** | the same, and after its 6 subjects are on Cloudflare | run `272_LP_OPEN.sql`, then `273_TEST_LP_OPEN.sql` |
-| **Islamic sciences** | only after a teacher read the list of points | not possible alone today: the files must be published first (`LP_IMPORT_STEPS.md`, part 6) |
+| **Islamic sciences** | **stays hidden.** Three conditions, all needed: 1) an app version with a proper Quran font for the verses is on Play at 100 %, 2) a teacher read the 45 points, 3) your written word | not possible alone: a developer must build the font and publish the files (`LP_IMPORT_STEPS.md`, part 6) |
 
 The files are in `C:\kampuslink\backend\sql`. Copy a file like this in PowerShell, then paste it in the SQL Editor:
 ```powershell
@@ -185,17 +185,39 @@ This list is updated at the end of the last day.
 
 | Part | State on 26 December, evening |
 |---|---|
-| App version 23 (1.4.3) | built and checked on 26 December: `C:\kampuslink\build\releases\kampuslink-1.4.3+23.aab`. Next: Internal testing and the phone test |
+| App version 23 (1.4.3) | built and checked, uploaded to Internal testing by the founder on 26 December. Next: the phone test, then Production 100 % |
 | Release script | works: it made version 23 from start to end |
 | LP | 6 subjects in the database, closed. Files not yet on Cloudflare, Daily 5 not yet prepared |
-| Islamic sciences | in the database as a hidden draft, Quran text = official Warsh (212 quotations, 0 different letters). Before opening: the advisor accepts quoting that text (no licence found), a teacher reads the 45 points and accepts the missing small signs |
-| Database autopilot | off, it only reports each night at 04:50. The rehearsal on a real copy passed. Nights count only after SQL 248, 249, 260, 261 have run; then 7 clean nights |
-| Lighter new lessons (SQL 250, 251) | ready, waits for the advisor. After it ran: 7 clean test nights, then the switch, then look at one light subject on your phone |
+| Islamic sciences | hidden draft. Text = official Warsh of the King Fahd Quran Complex (212 quotations, 0 different letters). The advisor accepts it with the source named. **Not done: the Quran font in the app.** Today some small signs are missing, and the advisor does not accept that |
+| Database autopilot | off, it only reports each night at 04:50. SQL 248, 249, 260, 261 are approved. The 7 clean nights count only after you ran them |
+| Lighter new lessons (SQL 250, 251) | the advisor approves them after the read-only query. Not run yet. After it ran: 7 clean test nights, then the switch, then look at one light subject on your phone |
 | Lighter old lessons (SQL 252, 253) | not done. Do not run them: the live function `get_module_bundle` is different from our files |
-| Automatic update of 9 subjects | off. Its SQL (280, 281) has not run |
+| Automatic update of 9 subjects | off. SQL 280 and 281 are approved, not run yet. After them a developer sends the prepared files and arms it |
 | First automatic night backup | not proven before the night of 27 December |
 | Private notes | off. The privacy page must say that notes can hold photos |
 | Blog | online: 9 articles, and one new article every Wednesday (35 are prepared, about 8 months). An Algerian reader has not checked the Arabic yet. The first real Wednesday run is not proven: look for the Telegram line on 30 December |
 | Automatic posting on YouTube, Facebook, Instagram | built, off, tested only with fake servers. You must connect the accounts |
-| Automatic TikTok | not built: TikTok's rules refuse apps for private use. Post by hand |
+| Automatic TikTok | not built: TikTok's rules refuse apps for private use. Post by hand or with Buffer (section 10) |
 | Bac 2027 date in the weekly plan article | no official date found. The sentence must change when the ONEC announces it |
+
+---
+
+## 10. TikTok with Buffer (free)
+
+Buffer puts your video on TikTok at the hour you choose. The free plan has 3 accounts and 10 waiting posts for each (read on 26 December 2026).
+
+**Once, about 5 minutes**
+1. Open https://buffer.com and make an account.
+2. Choose to connect a channel, take **TikTok**, sign in with the Fhemt account and allow.
+
+**Once a week, about 15 minutes**
+1. Send `/week 2` to the Telegram bot. It sends 14 videos with their captions and hours: 2 a day for 7 days.
+2. Save the videos on the PC in one folder.
+3. In Buffer: new post > TikTok > add the video > paste the caption > choose the day and hour > schedule. Do the first 10. The free plan holds 10 at a time, so add the last 4 about three days later.
+4. Back in Telegram, press **All scheduled** when all 14 are in Buffer, so the bot does not send these videos again.
+
+**The next day:** look on TikTok that the video is there **with sound**. If Buffer sends a reminder to your phone instead of posting, open it and finish the post there.
+
+- If TikTok asks whether the video is made with AI, answer truthfully: yes, mark it.
+- Do not add YouTube, Facebook or Instagram in Buffer when they already post by themselves: the same video would go out twice.
+- Buffer closed or paid only one day? Post in the TikTok app by hand. Nothing else depends on Buffer.
