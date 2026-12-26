@@ -589,10 +589,13 @@ void main() {
       // background again soon after: the change waits on the phone
       expect((await backup().run(force: true)).status, 'too_soon');
       expect(await brain.dirtyModules(), {3013});
+      // ... unless the student signs out (the phone is wiped)
+      expect((await backup().run(leaving: true)).status, 'ok');
+      await brain.answers([const BrainAnswer(questionId: 201, correct: true, source: 'free')]);
       clock.now = clock.now.add(brainBackupPauseGap);
-      // background with a change, 3 hours later: sent, rev 2
+      // background with a change, 3 hours later: sent, rev 3
       expect((await backup().run(force: true)).status, 'ok');
-      expect((calls.last['p_items'] as List).map((i) => i['rev']).toSet(), {2});
+      expect((calls.last['p_items'] as List).map((i) => i['rev']).toSet(), {3});
       // background without a change: no call
       final before = calls.length;
       expect((await backup().run(force: true)).status, 'nothing');

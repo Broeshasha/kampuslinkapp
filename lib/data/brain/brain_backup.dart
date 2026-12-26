@@ -61,17 +61,18 @@ class BrainBackup {
 
   /// [force]: the app goes to the background (sent only if
   /// something changed, at most every [brainBackupPauseGap]).
-  Future<BrainBackupResult> run({bool force = false}) async {
+  /// [leaving]: signing out wipes the phone, so what changed goes now.
+  Future<BrainBackupResult> run({bool force = false, bool leaving = false}) async {
     if (!brain.on) return const BrainBackupResult('off');
     final call = rpc();
     if (call == null) return const BrainBackupResult('no_backend');
     final last = lastRun;
-    if (!force && last != null && _now().difference(last).abs() < brainBackupEvery) {
+    if (!force && !leaving && last != null && _now().difference(last).abs() < brainBackupEvery) {
       return const BrainBackupResult('too_soon');
     }
     // after an error or a refusal the next pause tries again at once
     final lastOk = (prefs.getString(brainBackupResultKey) ?? '').startsWith('ok');
-    if (force && lastOk && last != null && _now().difference(last).abs() < brainBackupPauseGap) {
+    if (force && !leaving && lastOk && last != null && _now().difference(last).abs() < brainBackupPauseGap) {
       return const BrainBackupResult('too_soon');
     }
     if (_running) return const BrainBackupResult('too_soon');

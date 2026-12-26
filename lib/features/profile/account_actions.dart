@@ -4,6 +4,7 @@ import '../../core/auth/auth_repository.dart';
 import '../../core/errors/app_failure.dart';
 import '../../core/errors/result.dart';
 import '../../core/l10n/locale_controller.dart';
+import '../../data/brain/brain_providers.dart' show brainBackupProvider;
 import '../../data/local_data.dart';
 import '../../data/providers.dart';
 
@@ -19,11 +20,14 @@ Future<void> signOutEverywhere(WidgetRef ref) async {
   final prefs = ref.read(sharedPrefsProvider);
   final outbox = ref.read(outboxRepositoryProvider);
   final outboxSync = ref.read(outboxSyncProvider);
+  final backup = ref.read(brainBackupProvider);
   // Read everything now: the page is gone once the sign-out lands.
   final auth = ref.read(authRepositoryProvider);
   if (outboxSync != null) {
     await guard(() => outboxSync.flush().timeout(const Duration(seconds: 15)));
   }
+  // the brain's state of the last hours (nothing changed / off = no call)
+  await guard(() => backup.run(leaving: true).timeout(const Duration(seconds: 10)));
   await guard(auth.signOut);
   final pending = await guard(() => outbox.watchPendingCount().first);
   if (pending case Ok(:final value) when value == 0) {
