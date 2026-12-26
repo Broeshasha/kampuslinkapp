@@ -243,7 +243,7 @@ class CoreLoopRepository {
       final text = jsonEncode(doc);
       final qs = _parse(text, lang);
       if (qs != null) await cache?.write(path, text);
-      return take(path, qs);
+      return await take(path, qs);
     } catch (e) {
       appLog.info('daily5 from the phone: ${e.runtimeType}');
       return null;
