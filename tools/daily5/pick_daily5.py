@@ -147,6 +147,11 @@ def chapter_no(ref: str | None) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def langs_of(i18n: dict | None) -> tuple[str, str]:
+    """The two texts of a question: ar + en; the French subject has no Arabic text: fr + en (the app falls back to fr)."""
+    return ('fr', 'en') if (i18n or {}).get('fr') and not (i18n or {}).get('ar') else ('ar', 'en')
+
+
 def card_answer(back: str) -> str:
     """A card back is 'answer\\nexplanation': the option is the first line."""
     return (back or '').split('\n', 1)[0].strip()
@@ -168,9 +173,10 @@ def resolve(entry: dict, manifest: dict, fetch: Fetcher, allow_figure=None) -> d
             return None
         if q.get('option_figures') or (q.get('figure') and not (allow_figure and allow_figure(q['figure']))):
             return {'skip': 'figure'}
+        out = {l: {} for l in langs_of(q.get('i18n'))}
         if q.get('figure'):
             out['figure'] = q['figure']
-        for lang in ('ar', 'en'):
+        for lang in langs_of(q.get('i18n')):
             t = (q.get('i18n') or {}).get(lang) or {}
             out[lang] = {'prompt': t.get('prompt', ''), 'options': t.get('options') or [], 'solution': t.get('explanation', '')}
         out['correct'] = q.get('correct_index', entry.get('correct'))
@@ -208,9 +214,10 @@ def resolve(entry: dict, manifest: dict, fetch: Fetcher, allow_figure=None) -> d
             return None
         if main[0].get('figure') and not (allow_figure and allow_figure(main[0]['figure'])):
             return {'skip': 'figure'}
+        out = {l: {} for l in langs_of(main[0].get('i18n'))}
         if main[0].get('figure'):
             out['figure'] = main[0]['figure']
-        for lang in ('ar', 'en'):
+        for lang in langs_of(main[0].get('i18n')):
             t = (main[0].get('i18n') or {}).get(lang) or {}
             out[lang] = {
                 'prompt': t.get('front', ''),
@@ -231,7 +238,7 @@ def check(q: dict) -> str | None:
     """None = OK, else the reason it fails (it is then swapped and logged)."""
     if q.get('skip'):
         return q['skip']
-    ar = q.get('ar') or {}
+    ar = q.get('ar') or q.get('fr') or {}
     opts = ar.get('options') or []
     c = q.get('correct')
     if not (2 <= len(opts) <= 6):
@@ -260,7 +267,7 @@ def check(q: dict) -> str | None:
 def clean(q: dict) -> dict:
     """Strips tatweel and zero-width characters (PHASE2_PLAN renderer rule 5)
     from every text before the checks."""
-    for lang in ('ar', 'en'):
+    for lang in ('ar', 'fr', 'en'):
         t = q.get(lang) or {}
         for k in ('prompt', 'solution'):
             if isinstance(t.get(k), str):
@@ -273,10 +280,10 @@ def clean(q: dict) -> dict:
 def shuffle_options(item: dict, rnd: random.Random) -> None:
     """Pools often keep the right answer first: shuffle (same order in every
     language, from the day's seed, so a re-run gives the same file)."""
-    n = len(item['ar']['options'])
+    n = len((item.get('ar') or item['fr'])['options'])
     order = list(range(n))
     rnd.shuffle(order)
-    for lang in ('ar', 'en'):
+    for lang in [l for l in ('ar', 'fr', 'en') if l in item]:
         opts = item[lang].get('options') or []
         if len(opts) == n:
             item[lang]['options'] = [opts[i] for i in order]
@@ -382,8 +389,7 @@ class Picker:
             'level': e.get('level', 2),
             'timer': e.get('timer'),
             'correct': q['correct'],
-            'ar': q['ar'],
-            'en': q['en'],
+            **{lang: q[lang] for lang in ('ar', 'fr', 'en') if lang in q},
             'lesson_id': q.get('lesson_id'),
         }
         if e.get('src') == 'quiz' and isinstance(e.get('question_id'), int):

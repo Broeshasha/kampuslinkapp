@@ -11,8 +11,17 @@ Only texts every student of the stream already gets. No database access here.
 import argparse, glob, gzip, hashlib, json, os, sys
 
 
+HIDDEN = {3028}  # Islamic sciences (founder, 26 Dec 2026): pool files are public, so none before the founder opens it
+
+
+def langs_of(i18n):
+    """ar + en; the French subject has no Arabic text: fr + en."""
+    return ('fr', 'en') if (i18n or {}).get('fr') and not i18n.get('ar') else ('ar', 'en')
+
+
 def slim(i18n, keys):
-    return {l: {k: t[k] for k in keys if t.get(k)} for l, t in (i18n or {}).items() if l in ('ar', 'en') and isinstance(t, dict)}
+    langs = langs_of(i18n)
+    return {l: {k: t[k] for k in keys if t.get(k)} for l, t in (i18n or {}).items() if l in langs and isinstance(t, dict)}
 
 
 def build(module, folder, build_pools):
@@ -32,7 +41,7 @@ def build(module, folder, build_pools):
             'entries': entries}
     text = json.dumps(blob, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
     path = f'v1/daily5/pools/{module}/{hashlib.sha256(text.encode()).hexdigest()[:16]}.json'
-    man = {'lessons': [{'id': l['id'], 'path': path, 'titles': {g: t.get('title') for g, t in l['i18n'].items() if g in ('ar', 'en')}} for l in lessons],
+    man = {'lessons': [{'id': l['id'], 'path': path, 'titles': {g: t.get('title') for g, t in l['i18n'].items() if g in langs_of(l['i18n'])}} for l in lessons],
            'duels': [{'chapter_ref': ch, 'path': path} for ch in sorted(pools)]}
     return path, text, man, entries
 
@@ -41,6 +50,8 @@ def main():
     a = argparse.ArgumentParser(); a.add_argument('modules', nargs='+', type=int)
     for k in ('--chapters', '--duel-pool', '--out'): a.add_argument(k, required=True)
     a = a.parse_args(); sys.path.insert(0, a.duel_pool)
+    if HIDDEN & set(a.modules):
+        raise SystemExit(f'REFUSED: {sorted(HIDDEN & set(a.modules))} is hidden, its questions must not become public')
     from duel_pool import build_pools
     for m in a.modules:
         path, text, man, entries = build(m, a.chapters, build_pools)
