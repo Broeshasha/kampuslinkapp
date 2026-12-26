@@ -42,7 +42,7 @@ jobs:
             .github/workflows
 
       - name: Tests (fake servers only)
-        run: cd tools/marketing && python3 -m unittest test_autopost
+        run: cd tools/marketing && python3 -m unittest test_autopost test_ap_meta
 
       - name: Run
         env:
@@ -50,6 +50,10 @@ jobs:
           AUTO_POST_YOUTUBE: ${{ vars.AUTO_POST_YOUTUBE }}
           AUTO_POST_MADE_FOR_KIDS: ${{ vars.AUTO_POST_MADE_FOR_KIDS }}  # the founder's choices: no default, missing = no post
           AUTO_POST_AI_YOUTUBE: ${{ vars.AUTO_POST_AI_YOUTUBE }}
+          AUTO_POST_FACEBOOK: ${{ vars.AUTO_POST_FACEBOOK }}
+          AUTO_POST_INSTAGRAM: ${{ vars.AUTO_POST_INSTAGRAM }}
+          AUTO_POST_AI_FACEBOOK: ${{ vars.AUTO_POST_AI_FACEBOOK }}
+          AUTO_POST_AI_INSTAGRAM: ${{ vars.AUTO_POST_AI_INSTAGRAM }}
           AUTO_POST_CAPTIONS: ${{ vars.AUTO_POST_CAPTIONS }}
           AUTO_POST_NOT_POSTED: ${{ vars.AUTO_POST_NOT_POSTED }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -62,6 +66,11 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          FB_APP_ID: ${{ secrets.FB_APP_ID }}
+          FB_APP_SECRET: ${{ secrets.FB_APP_SECRET }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
           ACTION: ${{ inputs.action }}
         run: |
           set -euo pipefail

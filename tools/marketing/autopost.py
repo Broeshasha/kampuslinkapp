@@ -253,8 +253,9 @@ class AutoPost:
             self.tell(f'{pf.label}: not connected yet (missing: {", ".join(keys)}). See AUTO_POST_RUNBOOK.md, "Connect".', f'{pf.name}:keys')
             return
         if not self.dry:
-            for text in pf.warnings(now):
-                self.tell(f'{pf.label}: {text}', f'{pf.name}:key end')
+            ends = pf.warnings(now)
+            if ends:  # Facebook and Instagram share one key: said once a day for both
+                self.tell(f'{pf.key_label}: {" ".join(ends)}', f'{pf.key_name}:key end')
         switched_on(p, self.state, day)
         c = self.cfg['auto_post']
         if not self.dry and used_today(p, day) >= min(c['per_day'].get(pf.name, 1), c['most_per_day']):
@@ -334,8 +335,9 @@ def public_line(log: dict) -> str:
 
 
 def platforms(env) -> list:
+    import ap_meta
     import ap_youtube
-    return [ap_youtube.YouTube(env)]
+    return [ap_youtube.YouTube(env), ap_meta.Facebook(env), ap_meta.Instagram(env)]
 
 
 def main(argv=None, env=os.environ) -> int:

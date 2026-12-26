@@ -33,6 +33,7 @@ class YouTube:
     secrets = ('YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN')
     look = 'https://studio.youtube.com (Content)'
     max_tags = 15
+    key_name, key_label = 'youtube', 'YouTube'
 
     def __init__(self, env, token_url=TOKEN_URL, upload_url=UPLOAD_URL, sleep=time.sleep):
         self.env, self.token_url, self.upload_url, self.sleep = env, token_url, upload_url, sleep

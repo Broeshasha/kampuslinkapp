@@ -87,6 +87,40 @@ function Connect-YouTube {
   Write-Host 'YouTube is connected. Nothing is posted until you switch it on.'
 }
 
+function Get-Meta([string]$path, [hashtable]$q, [string]$what) {
+  # the error text of Windows can hold the address with the key: never show it
+  try { return Invoke-RestMethod -Uri "https://graph.facebook.com/v27.0/$path" -Body $q } catch { throw "$what Nothing changed." }
+}
+
+function Connect-Meta {
+  Write-Host "`nFacebook + Instagram. You need the App ID, the App secret and a token from the Graph API Explorer (guide, part 2b)."
+  $id = Read-Hidden 'App ID'
+  $secret = Read-Hidden 'App secret'
+  $short = Read-Hidden 'Token from the Graph API Explorer'
+  $long = (Get-Meta 'oauth/access_token' @{ grant_type = 'fb_exchange_token'; client_id = $id; client_secret = $secret; fb_exchange_token = $short } `
+      'Meta refused the App ID, the App secret or the token. The token lives only about an hour: make a new one.').access_token
+  $pages = @((Get-Meta 'me/accounts' @{ access_token = $long; fields = 'id,name,access_token' } 'Meta did not give the list of your Pages.').data)
+  if ($pages.Count -eq 0) { throw 'Meta shows no Page. In the Explorer, make the token again and tick your Fhemt Page. Nothing changed.' }
+  for ($i = 0; $i -lt $pages.Count; $i++) { Write-Host "  $($i + 1) = $($pages[$i].name)" }
+  $n = 0
+  if (-not [int]::TryParse((Read-Host 'Number of the Fhemt Page'), [ref]$n) -or $n -lt 1 -or $n -gt $pages.Count) { throw 'No such number. Nothing changed.' }
+  $page = $pages[$n - 1]
+  $info = (Get-Meta 'debug_token' @{ input_token = $page.access_token; access_token = "$id|$secret" } 'Meta did not check the key.').data
+  foreach ($p in 'pages_read_engagement', 'pages_manage_posts') {
+    if ($info.scopes -notcontains $p) { throw "The token has no '$p'. Make it again with every permission of the guide. Nothing changed." }
+  }
+  $ig = (Get-Meta $page.id @{ fields = 'instagram_business_account'; access_token = $page.access_token } 'Meta did not answer about Instagram.').instagram_business_account.id
+  Set-Secret 'FB_APP_ID' $id; Set-Secret 'FB_APP_SECRET' $secret; Set-Secret 'FB_PAGE_ID' $page.id; Set-Secret 'FB_PAGE_TOKEN' $page.access_token
+  if ($ig -and $info.scopes -contains 'instagram_content_publish') { Set-Secret 'IG_USER_ID' $ig; Write-Host '  Instagram: found.' }
+  elseif ($ig) { Write-Host "  Instagram: found, but the token has no 'instagram_content_publish'. Make the token again to connect it." -ForegroundColor Yellow }
+  else { Write-Host '  Instagram: no professional account is linked to this Page. Facebook alone is connected.' -ForegroundColor Yellow }
+  foreach ($d in @(@('expires_at', 'The key ends'), @('data_access_expires_at', 'The access to your data ends'))) {
+    $t = $info.($d[0])
+    if ($t) { Write-Host ("  {0} on {1:d MMMM yyyy}. Telegram warns you 7 days before." -f $d[1], [DateTimeOffset]::FromUnixTimeSeconds($t).LocalDateTime) }
+  }
+  Write-Host 'Connected. Nothing is posted until you switch it on.'
+}
+
 function Set-YesNo([string]$name, [string]$question) {
   do { $a = (Read-Host "$question (yes / no / Enter = leave it)").Trim().ToLower() } until ($a -in 'yes', 'no', '')
   if ($a) { Set-Choice $name $a }
@@ -96,13 +130,15 @@ function Set-Choices {
   Write-Host "`nYour choices (guide, part 1). A platform with a missing choice does not post."
   Set-YesNo 'AUTO_POST_MADE_FOR_KIDS' 'YouTube: are the videos made for kids (aimed at children)?'
   Set-YesNo 'AUTO_POST_AI_YOUTUBE' 'YouTube: do they show REALISTIC altered or AI content?'
+  Set-YesNo 'AUTO_POST_AI_FACEBOOK' 'Facebook: were the videos created with AI?'
+  Set-YesNo 'AUTO_POST_AI_INSTAGRAM' 'Instagram: was AI used to make the videos?'
   do { $a = (Read-Host 'Captions: fr, or fr+ar (Enter = leave it)').Trim().ToLower() } until ($a -in 'fr', 'fr+ar', '')
   if ($a) { Set-Choice 'AUTO_POST_CAPTIONS' $a }
 }
 
 function Set-Switches {
   Write-Host "`nSwitches. The main one stops or starts everything."
-  foreach ($n in 'AUTO_POST_LIVE', 'AUTO_POST_YOUTUBE') {
+  foreach ($n in 'AUTO_POST_LIVE', 'AUTO_POST_YOUTUBE', 'AUTO_POST_FACEBOOK', 'AUTO_POST_INSTAGRAM') {
     do { $a = (Read-Host "$n (on / off / Enter = leave it)").Trim().ToLower() } until ($a -in 'on', 'off', '')
     if ($a) { Set-Choice $n $(if ($a -eq 'on') { 'true' } else { 'false' }) }
   }
@@ -111,10 +147,11 @@ function Set-Switches {
 if ($LoadOnly) { return }
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw 'The GitHub program (gh) is not on this PC.' }
 while ($true) {
-  Write-Host "`n1 = connect YouTube   3 = my choices   4 = switches on / off   0 = finish"
+  Write-Host "`n1 = connect YouTube   2 = connect Facebook + Instagram   3 = my choices   4 = switches on / off   0 = finish"
   try {
     switch ((Read-Host 'Number').Trim()) {
       '1' { Connect-YouTube }
+      '2' { Connect-Meta }
       '3' { Set-Choices }
       '4' { Set-Switches }
       '0' { return }
