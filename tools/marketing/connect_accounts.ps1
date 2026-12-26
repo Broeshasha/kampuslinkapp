@@ -121,6 +121,68 @@ function Connect-Meta {
   Write-Host 'Connected. Nothing is posted until you switch it on.'
 }
 
+$igBack = 'https://localhost/'  # must be in the app, letter for letter: "OAuth redirect URIs"
+
+function Find-IgCode([string]$text, [string]$state) {
+  # the address that Instagram opens at the end; only the one of THIS login counts
+  if ($text -notmatch '^\s*https://localhost/\?' -or $text -notmatch '[?&]state=([^&#\s]+)' -or $Matches[1] -cne $state) { return $null }
+  if ($text -match '[?&]error=') { throw 'Instagram says you did not allow it. Nothing changed.' }
+  if ($text -match '[?&]code=([^&#\s]+)') { return [Uri]::UnescapeDataString($Matches[1]) }
+  return $null
+}
+
+function Wait-IgCode([string]$state, [int]$minutes = 8) {
+  $end = (Get-Date).AddMinutes($minutes)
+  while ((Get-Date) -lt $end) {
+    $t = ''
+    try { $t = [string](Get-Clipboard -Raw) } catch { }
+    $code = Find-IgCode $t $state
+    if ($code) { try { Set-Clipboard -Value ' ' } catch { }; return $code }
+    Start-Sleep -Milliseconds 700
+  }
+  throw "I saw no address in $minutes minutes. Start again. Nothing changed."
+}
+
+function Get-Ig([string]$method, [string]$url, [hashtable]$q, [string]$what) {
+  # the error text of Windows can hold the address with the key: never show it
+  try { return Invoke-RestMethod -Method $method -Uri $url -Body $q } catch { throw "$what Nothing changed." }
+}
+
+function Connect-Instagram {
+  Write-Host "`
+Instagram with its own login (app `"Fhemt Poster`"). Guide, part 2c."
+  Write-Host 'In the Meta dashboard: Instagram > API setup with Instagram login > 3. Set up Instagram business login > Business login settings.'
+  Write-Host "There, OAuth redirect URIs must hold exactly:  $igBack"
+  $id = Read-Hidden 'INSTAGRAM App ID (on that page, not the Meta App ID)'
+  if ($id -notmatch '^\d{6,25}$') { throw 'An App ID has only digits. Nothing changed.' }
+  $secret = Read-Hidden 'INSTAGRAM app secret (on that page)'
+  $state = New-Random
+  $url = "https://www.instagram.com/oauth/authorize?client_id=$id&redirect_uri=" + [Uri]::EscapeDataString($igBack) +
+    '&response_type=code&scope=instagram_business_basic%2Cinstagram_business_content_publish&enable_fb_login=false&force_reauth=true' + "&state=$state"
+  Write-Host "`
+1. Your browser opens. Log in as the Fhemt account and press Allow."
+  Write-Host '2. Then the browser says that it cannot open the page "localhost". THAT IS RIGHT.'
+  Write-Host '3. Click the address at the top (it starts with https://localhost/?code=) and press Ctrl+C. Do not send it to anyone.'
+  Write-Host 'I wait up to 8 minutes and see the copied address by myself.'
+  Start-Process $url
+  $code = Wait-IgCode $state
+  $r = Get-Ig 'Post' 'https://api.instagram.com/oauth/access_token' @{ client_id = $id; client_secret = $secret; grant_type = 'authorization_code'
+    redirect_uri = $igBack; code = $code } 'Instagram refused the App ID, the app secret or the address. Check them on that page and start again.'
+  if ($r.data) { $r = @($r.data)[0] }
+  if (-not $r.access_token) { throw 'Instagram gave no key. Start again. Nothing changed.' }
+  if (("$($r.permissions)" -replace '\s', ',') -notmatch 'instagram_business_content_publish') { throw 'The right to post was not allowed. Start again and leave everything ticked. Nothing changed.' }
+  $l = Get-Ig 'Get' 'https://graph.instagram.com/access_token' @{ grant_type = 'ig_exchange_token'; client_secret = $secret; access_token = $r.access_token } `
+    'Instagram did not give the 60-day key.'
+  if (-not $l.access_token -or [long]$l.expires_in -lt 86400) { throw 'Instagram did not give the 60-day key. Start again. Nothing changed.' }
+  $me = Get-Ig 'Get' 'https://graph.instagram.com/v27.0/me' @{ fields = 'user_id,username'; access_token = $l.access_token } 'Instagram did not say which account this is.'
+  if ("$($me.user_id)" -notmatch '^\d+$') { throw 'Instagram did not say which account this is. Nothing changed.' }
+  if ((Read-Host "Connected account: @$($me.username). Is this the right one? (yes / no)").Trim().ToLower() -ne 'yes') { throw 'Stopped. Nothing changed.' }
+  $ends = (Get-Date).AddSeconds([long]$l.expires_in)
+  Set-Secret 'IG_LOGIN_USER_ID' "$($me.user_id)"; Set-Choice 'IG_LOGIN_ENDS' $ends.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+  Set-Secret 'IG_LOGIN_TOKEN' $l.access_token
+  Write-Host 'Instagram is connected. The key is renewed by itself every week. Nothing is posted until you switch it on.'
+}
+
 function Set-YesNo([string]$name, [string]$question) {
   do { $a = (Read-Host "$question (yes / no / Enter = leave it)").Trim().ToLower() } until ($a -in 'yes', 'no', '')
   if ($a) { Set-Choice $name $a }
@@ -147,13 +209,14 @@ function Set-Switches {
 if ($LoadOnly) { return }
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw 'The GitHub program (gh) is not on this PC.' }
 while ($true) {
-  Write-Host "`n1 = connect YouTube   2 = connect Facebook + Instagram   3 = my choices   4 = switches on / off   0 = finish"
+  Write-Host "`n1 = connect YouTube   2 = connect Facebook + Instagram   3 = my choices   4 = switches on / off   5 = connect Instagram alone (Fhemt Poster)   0 = finish"
   try {
     switch ((Read-Host 'Number').Trim()) {
       '1' { Connect-YouTube }
       '2' { Connect-Meta }
       '3' { Set-Choices }
       '4' { Set-Switches }
+      '5' { Connect-Instagram }
       '0' { return }
     }
   } catch { Write-Host $_.Exception.Message -ForegroundColor Yellow }

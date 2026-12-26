@@ -43,14 +43,39 @@ class Bucket:
         canonical = '\n'.join([method, path, '', ''.join(f'{n}:{str(headers[n]).strip()}\n' for n in names),
                                ';'.join(names), payload_hash])
         scope = f'{day}/{self.region}/s3/aws4_request'
+        sig = self._signature(canonical, amz, day, scope)
+        headers['authorization'] = (f'AWS4-HMAC-SHA256 Credential={self.key_id}/{scope}, '
+                                    f'SignedHeaders={";".join(names)}, Signature={sig}')
+        return headers
+
+    def _signature(self, canonical: str, amz: str, day: str, scope: str) -> str:
         to_sign = '\n'.join(['AWS4-HMAC-SHA256', amz, scope, hashlib.sha256(canonical.encode()).hexdigest()])
         k = hmac.new(('AWS4' + self.secret).encode(), day.encode(), hashlib.sha256).digest()
         for part in (self.region, 's3', 'aws4_request'):
             k = hmac.new(k, part.encode(), hashlib.sha256).digest()
-        sig = hmac.new(k, to_sign.encode(), hashlib.sha256).hexdigest()
-        headers['authorization'] = (f'AWS4-HMAC-SHA256 Credential={self.key_id}/{scope}, '
-                                    f'SignedHeaders={";".join(names)}, Signature={sig}')
-        return headers
+        return hmac.new(k, to_sign.encode(), hashlib.sha256).hexdigest()
+
+    def link(self, key: str, seconds: int) -> str:
+        """An address that lets anyone who has it read this ONE object, for a short time. Never print it."""
+        path, t = self._path(key), self.now()
+        amz, day = t.strftime('%Y%m%dT%H%M%SZ'), t.strftime('%Y%m%d')
+        scope = f'{day}/{self.region}/s3/aws4_request'
+        q = urllib.parse.urlencode(sorted({'X-Amz-Algorithm': 'AWS4-HMAC-SHA256', 'X-Amz-Credential': f'{self.key_id}/{scope}', 'X-Amz-Date': amz,
+                                           'X-Amz-Expires': str(int(seconds)), 'X-Amz-SignedHeaders': 'host'}.items()),
+                                   quote_via=urllib.parse.quote, safe='-_.~')
+        canonical = '\n'.join(['GET', path, q, f'host:{self.host}\n', 'host', 'UNSIGNED-PAYLOAD'])
+        return f'https://{self.host}{path}?{q}&X-Amz-Signature={self._signature(canonical, amz, day, scope)}'
+
+    def delete(self, key: str) -> None:
+        if self.read_only:
+            raise R2Error('R2: this bucket is read only for the assistant')
+        path = self._path(key)
+        req = urllib.request.Request(f'https://{self.host}{path}', headers=self._sign('DELETE', path, EMPTY_SHA, {}), method='DELETE')
+        try:
+            with self.opener(req, timeout=60) as r:
+                r.read()
+        except Exception as e:
+            raise R2Error(f'R2 delete failed ({type(e).__name__})') from None
 
     def _path(self, key: str) -> str:
         if not key.startswith(self.prefix) or '..' in key:

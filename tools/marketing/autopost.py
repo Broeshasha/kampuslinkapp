@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Automatic posting of OUR OWN videos (with sound) to the founder's OWN accounts, through the official APIs.
-YouTube Shorts: ap_youtube.py. Facebook + Instagram Reels: ap_meta.py. TikTok: not here (its rules refuse this use, see
+YouTube Shorts: ap_youtube.py. Facebook + Instagram Reels: ap_meta.py (Instagram with its own login: ap_ig_login.py). TikTok: not here (its rules refuse this use, see
 docs/claude/AUTO_POST_DOCS_CHECK.md); those videos stay by hand. Guide for the founder: docs/claude/AUTO_POST_RUNBOOK.md.
 
 Once a day, each platform alone:
@@ -13,6 +13,7 @@ A platform that fails does not stop the others. The public log shows totals only
 
   python tools/marketing/autopost.py              # what the job runs
   python tools/marketing/autopost.py --dry-run    # shows (on Telegram) what would be posted; uploads and saves nothing
+  python tools/marketing/autopost.py --only instagram    # ONE post there now, also when the switches are off (still once a day)
 """
 from __future__ import annotations
 
@@ -175,9 +176,10 @@ def choose(manifest: dict, state: dict, cfg: dict, p: dict, not_posted=()) -> li
 
 class AutoPost:
     def __init__(self, cfg, env, bot, masters, store, platforms, dry=False, now=lambda: dt.datetime.now(P.ALGIERS), sound=S.make,
-                 sound_ok=S.self_check):
+                 sound_ok=S.self_check, force=False):
         self.cfg, self.env, self.bot, self.masters, self.store, self.platforms = cfg, env, bot, masters, store, platforms
         self.dry, self.now, self.sound, self.sound_ok = dry, now, sound, sound_ok
+        self.force = force  # he asked for one post now: switches and hours do not count, everything else does
         self.key = cfg['auto_post']['memory_key']
         self.log = {k: 0 for k in ('posted', 'private', 'refused', 'failed', 'unclear', 'waiting', 'off', 'empty', 'would post')}
         self.ready = {}  # the videos with their sound, made once for all platforms
@@ -211,7 +213,7 @@ class AutoPost:
     def run(self) -> dict:
         self.load()
         for pf in self.platforms:
-            if not self.dry and not (on(self.env, 'AUTO_POST_LIVE') and on(self.env, pf.switch)):
+            if not self.dry and not self.force and not (on(self.env, 'AUTO_POST_LIVE') and on(self.env, pf.switch)):
                 self.log['off'] += 1
                 continue
             try:
@@ -260,8 +262,10 @@ class AutoPost:
         c = self.cfg['auto_post']
         if not self.dry and used_today(p, day) >= min(c['per_day'].get(pf.name, 1), c['most_per_day']):
             self.log['waiting'] += 1
+            if self.force:
+                self.tell(f'{pf.label}: it already had its video today, so nothing was posted.')
             return
-        if not self.dry and not P.at(now, c['from']) <= now <= P.at(now, c['until']):
+        if not self.dry and not self.force and not P.at(now, c['from']) <= now <= P.at(now, c['until']):
             self.log['waiting'] += 1
             return
         ids = {x.strip().upper() for x in (self.env.get('AUTO_POST_NOT_POSTED') or '').split(',') if x.strip()}
@@ -334,18 +338,30 @@ def public_line(log: dict) -> str:
     return 'auto-post: ' + ', '.join(f'{k} {n}' for k, n in log.items())
 
 
-def platforms(env) -> list:
+def platforms(env, store=None) -> list:
+    import ap_ig_login
     import ap_meta
     import ap_youtube
-    return [ap_youtube.YouTube(env), ap_meta.Facebook(env), ap_meta.Instagram(env)]
+    alone = (env.get('IG_LOGIN_TOKEN') or '').strip()
+    return [ap_youtube.YouTube(env), ap_meta.Facebook(env), ap_ig_login.InstagramLogin(env, store) if alone else ap_meta.Instagram(env)]
+
+
+def keep_key(pf, bot, now) -> None:
+    """Everything is switched off: only the Instagram key is kept alive (it ends after 60 days without this)."""
+    ends = pf.warnings(now)
+    if ends and pf.key.once_a_day(now):
+        bot.call('sendMessage', {'chat_id': bot.chat, 'text': f'{pf.key_label}: {" ".join(ends)}', 'disable_web_page_preview': True})
 
 
 def main(argv=None, env=os.environ) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--only', choices=('youtube', 'facebook', 'instagram'))
     a = ap.parse_args(argv)
-    pfs = platforms(env)
-    if not a.dry_run and not (on(env, 'AUTO_POST_LIVE') and any(on(env, p.switch) for p in pfs)):
+    pfs = [p for p in platforms(env) if a.only in (None, p.name)]
+    off = not a.dry_run and not a.only and not (on(env, 'AUTO_POST_LIVE') and any(on(env, p.switch) for p in pfs))
+    own_key = [p for p in pfs if hasattr(p, 'key')]
+    if off and not own_key:
         print('auto-post: switched off')
         return 0
     import r2
@@ -357,8 +373,15 @@ def main(argv=None, env=os.environ) -> int:
     if not (bot.ready and masters.ready and store.ready):
         print('auto-post: the Telegram or storage secrets are missing, nothing done')
         return 1
+    pfs = [p for p in platforms(env, store) if a.only in (None, p.name)]
     try:
-        log = AutoPost(cfg, env, bot, masters, store, pfs, dry=a.dry_run).run()
+        if off:
+            for p in pfs:
+                if hasattr(p, 'key'):
+                    keep_key(p, bot, dt.datetime.now(P.ALGIERS))
+            print('auto-post: switched off, the Instagram key was looked after')
+            return 0
+        log = AutoPost(cfg, env, bot, masters, store, pfs, dry=a.dry_run, force=bool(a.only)).run()
     except Exception as e:
         print(f'auto-post failed: {P.safe_reason(e)}')
         return 1

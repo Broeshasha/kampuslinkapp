@@ -28,6 +28,7 @@ class Lost(Exception):
 class Meta:
     max_tags = 30
     key_name, key_label = 'meta', 'Facebook + Instagram'
+    again = 'Run connect_accounts.ps1 again and choose Facebook + Instagram'
 
     def __init__(self, env, graph=GRAPH, upload=UPLOAD, sleep=time.sleep):
         self.env, self.graph, self.rupload, self.sleep = env, graph, upload, sleep
@@ -36,10 +37,13 @@ class Meta:
         return (self.env.get(name) or '').strip()
 
     # ------------------------------------------------------------------------------------------------ talking to Meta
+    def auth(self, token: str = '') -> str:
+        return f'OAuth {token or self.get_env("FB_PAGE_TOKEN")}'
+
     def call(self, method: str, path: str, token: str = '', **fields) -> dict:
         """The answer, or A.No (Meta said no) or Lost (nobody knows)."""
         body = urllib.parse.urlencode(fields)
-        head = {'authorization': f'OAuth {token or self.get_env("FB_PAGE_TOKEN")}'}
+        head = {'authorization': self.auth(token)}
         url = f'{self.graph}/{path}'
         if method == 'GET':
             url, raw = url + (f'?{body}' if body else ''), None
@@ -57,11 +61,10 @@ class Meta:
             raise Lost()
         raise self.refused(err)
 
-    @staticmethod
-    def refused(err: dict) -> A.No:
+    def refused(self, err: dict) -> A.No:
         n = err.get('code') if isinstance(err.get('code'), int) else 0
         if n == 190:
-            return A.No('the connection to Meta has ended. Run connect_accounts.ps1 again and choose Facebook + Instagram', stop=True)
+            return A.No(f'the connection to Meta has ended. {self.again}', stop=True)
         if n in BUSY:
             return A.No('Meta says: too many requests today', stop=True)
         if n == 368:
@@ -211,7 +214,7 @@ class Instagram(Meta):
     def quota(self) -> str:
         """Meta counts the posts of the last 24 hours itself."""
         try:
-            d = (self.call('GET', f'{self.get_env("IG_USER_ID")}/content_publishing_limit', fields='quota_usage,config').get('data') or [{}])[0]
+            d = (self.call('GET', f'{self.user}/content_publishing_limit', fields='quota_usage,config').get('data') or [{}])[0]
             used, most = int(d['quota_usage']), int(d['config']['quota_total'])
         except (Lost, A.No, KeyError, IndexError, TypeError, ValueError):
             return ''  # only a number to show: never a reason to stop
@@ -222,18 +225,29 @@ class Instagram(Meta):
     def state(self, box: str) -> str:
         return str(self.call('GET', box, fields='status_code').get('status_code') or '')
 
-    def post(self, data: bytes, text: dict) -> dict:
-        user, note = self.get_env('IG_USER_ID'), self.quota()
-        j = self.step('start', 'POST', f'{user}/media', media_type='REELS', upload_type='resumable', caption=self.caption(text),
+    @property
+    def user(self) -> str:
+        return self.get_env('IG_USER_ID')
+
+    def container(self, data: bytes, text: dict) -> str:
+        """The video at Instagram, not public yet: its number."""
+        j = self.step('start', 'POST', f'{self.user}/media', media_type='REELS', upload_type='resumable', caption=self.caption(text),
                       share_to_feed='true', is_ai_generated=self.ai)
         box = str(j.get('id') or '')
         if not box.isdigit():
-            raise A.No('Instagram gave no number for the video')
+            return ''
 
         def received():
             v = self.call('GET', box, fields='video_status').get('video_status') or {}
             return int((v.get('uploading_phase') or {}).get('bytes_transferred') or 0)
         self.send_file(str(j.get('uri') or ''), data, received)
+        return box
+
+    def post(self, data: bytes, text: dict) -> dict:
+        user, note = self.user, self.quota()
+        box = self.container(data, text)
+        if not box.isdigit():
+            raise A.No('Instagram gave no number for the video')
         for _ in range(10):  # Meta asks for one question a minute
             self.sleep(60)
             try:
