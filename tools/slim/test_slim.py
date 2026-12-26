@@ -388,7 +388,10 @@ class Broken(Base):
 
     def test_kill_at_every_step(self):
         """Kill the job before AND after every single call to the database and the bucket. Then run again: one day is archived, nothing is lost."""
-        skill, point = SKILLS["slim_raw"], 0
+        # KILL_LAST=12 tries only the last 12 points (around the removal): for a slow computer
+        skill, last, point = SKILLS["slim_raw"], int(os.environ.get("KILL_LAST", "0")), 0
+        if last:
+            point = 10 ** 6
         while True:
             self.tearDown()
             self.setUp()
@@ -410,6 +413,9 @@ class Broken(Base):
             c.db.server.send = wrap(c.db.server.send)
             try:
                 core.night(c, [skill])
+                if point == 10 ** 6:                                                     # only counted: now the last ones
+                    point = count[0] - last
+                    continue
                 break                                                                    # no kill any more: every point was tried
             except Killed:
                 c.db.close()
