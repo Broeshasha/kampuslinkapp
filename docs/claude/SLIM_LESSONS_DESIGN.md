@@ -3,6 +3,9 @@
 **Conclusion.** Phones on build 22+ read lessons from Cloudflare only, never from the database. So the drawings and long texts can leave the
 database without any change in the app: no +23 is needed for it, the gate stays build 22. The archive copy (private, encrypted) is the way back.
 
+**State 26 Dec 2026:** `slim_lessons` (SQL 250/251) is ready. `slim_old_v1` (SQL 252/253) is NOT DONE: do not run 252. The live `get_module_bundle` is not the one
+in this repository, so 252 stops by itself. It must be rebuilt on the live text and tested again first. Keep the switch `slim_old_v1` off.
+
 ## Who reads lessons, and what they do when a module is slim
 | Reader | New lessons (V2) slim | Old lessons (V1) slim |
 |---|---|---|
