@@ -4,7 +4,6 @@ import json
 from collections import Counter
 
 import core
-import pg
 
 ESC = {"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
 
@@ -34,7 +33,12 @@ class Rows(core.Skill):
         self.name, self.title, self.order = name, title, order
 
     def plan(self, ctx):
-        return [core.Unit(x["unit"], x["rows"], x["bytes"]) for x in ctx.db.rows("slim_ready", self.name)]
+        r = ctx.db.call("slim_ready", self.name)
+        self.shut = [] if r["open"] else r["closed"]
+        return [core.Unit(x["unit"], x["rows"], x["bytes"]) for x in r["units"]]
+
+    def gates(self, ctx):
+        return [f"{', '.join(self.shut)} may not go yet: SQL 260 has not run"] if self.shut else []
 
     def stem(self, unit):
         t, d = unit.split("/")
@@ -50,9 +54,9 @@ class Rows(core.Skill):
         return next((p for p in (m or {}).get("parts", []) if p["t"] == f"public.{t}" and p["k"] == d), None)
 
     def lines(self, ctx, unit):
-        """In one snapshot: numbers where missing + sums, then the lines."""
-        both = ctx.db.tx(f"select to_jsonb({core.call_sql('slim_prepare', ctx.token, unit)})", f"select x from {core.call_sql('slim_lines', ctx.token, unit)} x")
-        return json.loads(both[0]), both[1:]
+        """Numbers where missing; then sums and lines of one moment."""
+        p = ctx.db.call("slim_prepare", ctx.token, unit)
+        return p, p.pop("lines")
 
     def pack(self, ctx, unit):
         p, lines = self.lines(ctx, unit.name)
@@ -95,10 +99,7 @@ class Rows(core.Skill):
         if p is None:
             raise core.Check("this day is not in that backup")
         raw = ctx.archive_read(p["key"], p["sha"])
-        rows = json.dumps(copy_rows(raw), ensure_ascii=False)
-        cols = "array[" + ", ".join(pg.lit(c) for c in p["cols"]) + "]"
-        args = ", ".join(pg.lit(x) for x in (ctx.token, self.name, step["unit"]))
-        r = json.loads(ctx.db.tx(f"select public.slim_rows_restore({args}, {cols}, {pg.lit(rows)}::jsonb)")[0])
+        r = ctx.db.call("slim_rows_restore", ctx.token, self.name, step["unit"], p["cols"], copy_rows(raw))
         return f"{step['unit']}: {r['put_back']} rows are back" + (f", {r['accounts_gone_rows']} rows of deleted accounts stay away" if r["accounts_gone_rows"] else "")
 
 

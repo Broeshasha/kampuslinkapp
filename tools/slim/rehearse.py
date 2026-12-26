@@ -7,6 +7,7 @@ It has no way to reach Supabase: it only gets the address of its own Postgres on
 temporary folder that is deleted at the end. Prints totals and table names only.
 """
 import argparse
+import json
 import os
 import shutil
 import sys
@@ -49,9 +50,55 @@ def reader(env):
     return {**env, "PGUSER": "kl_backup"}
 
 
+def server(env):
+    """Stands for Supabase's server interface: the same program code (core.Rest), but the request ends in this local Postgres, as service_role.
+    Like the real one: named arguments, one transaction, error = JSON with the code. The real address and key are not known here."""
+    def send(url, headers, body):
+        fn, args = url.rsplit("/", 1)[1], json.loads(body)
+
+        def value(name, v):
+            if v is None:
+                return "null"
+            if name == "p_cols":
+                return f"array(select jsonb_array_elements_text({pg.lit(json.dumps(v))}::jsonb))"
+            return pg.lit(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))
+        s = pg.Session(env)
+        try:
+            s.run("begin; set local role service_role;")
+            out = s.run(f"select to_jsonb(public.{fn}({', '.join(f'{k} => {value(k, v)}' for k, v in args.items())}));")
+            s.run("commit;")
+            return 200, out[0].encode("utf-8")
+        except pg.PgError as e:
+            code = str(e).rsplit(" ", 1)[-1]
+            return (404, b'{"code": "PGRST202"}') if code == "42883" else (400, json.dumps({"code": code}).encode())
+        finally:
+            s.close()
+    return core.Rest("http://127.0.0.1", "made-up-key", send)
+
+
 def switches(env, skills, on):
     keys = ", ".join(pg.lit(k) for k in ["slim_autopilot", *skills])
     run_sql(env, f"update public.app_config set value = '{'true' if on else 'false'}'::jsonb where key in ({keys});")
+
+
+def answers(env):
+    """What the live functions see of all answers: [numbers per question after a refresh, who answered what, who studied which subject]. Rolled back.
+    Before SQL 260 is there: None."""
+    if run_sql(env, "select to_regclass('public.kl_answer_memory') is null;") == ["t"]:
+        return None
+    s = pg.Session(env)
+    try:
+        s.run("begin;")
+        s.run("select public._refresh_question_stats();")
+        out = [s.run(q)[0] for q in (
+            "select md5(coalesce(string_agg(question_id || ':' || n || ':' || wrong, ',' order by question_id), '')) from public.kl_question_stats;",
+            "select md5(coalesce(string_agg(u || ':' || q, ',' order by u, q), '')) from (select user_id as u, question_id as q from public.learn_quiz_attempts union select user_id, abs(x) from public.kl_answer_memory, unnest(q) x) z;",
+            "select md5(coalesce(string_agg(u || ':' || m, ',' order by u, m), '')) from (select a.user_id as u, l.module_id as m from public.learn_quiz_attempts a join public.learn_lessons l on l.id = a.lesson_id "
+            "union select k.user_id, x from public.kl_answer_memory k, public._answer_left_modules(k.user_id) x) z;")]
+        s.run("rollback;")
+        return out
+    finally:
+        s.close()
 
 
 def next_night(env):
@@ -70,10 +117,10 @@ def rehearse(env, box, skills, folder, say=print):
     run_sql(env, "update public.kl_slim_skills set halted = false;")
     switches(env, names, True)
     before = fingerprint(env)                                 # with the switches on: they are rows too
-    alerts = []
+    alerts, seen = [], answers(env)
 
     def ctx(log):
-        return core.Ctx(reader(env), store, box, datetime.now(timezone.utc), say=log, alert=alerts.append)
+        return core.Ctx(reader(env), server(env), store, box, datetime.now(timezone.utc), say=log, alert=alerts.append)
     for n in range(NIGHTS):
         c = ctx(say if n == 0 else lambda *_: None)
         try:
@@ -87,6 +134,11 @@ def rehearse(env, box, skills, folder, say=print):
             break
         next_night(env)
     after = fingerprint(env)
+    seen_after = answers(env)
+    if seen:
+        same = [a == b for a, b in zip(seen, seen_after)]
+        used = _json(env, "select to_jsonb(count(*)) from (select 1 from public.kl_answer_memory limit 1) z")[0]
+        say(f"answers: numbers per question {'the same' if same[0] else 'DIFFERENT'}, answered questions {'the same' if same[1] else 'DIFFERENT'}, subjects {'the same' if same[2] else 'DIFFERENT'}; memory used: {'yes' if used else 'no'}")
     changed = sorted(t for t in before if after.get(t) != before[t])
     steps = [tuple(x) for x in _json(env, "select jsonb_build_array(skill, unit, rows_n) from public.kl_slim_steps where state = 'done' order by id desc")]
     say(f"worked: {n + 1} nights, {len(steps)} units, {sum(x[2] for x in steps)} rows; tables changed: {', '.join(changed) or 'none'}")
@@ -104,7 +156,7 @@ def rehearse(env, box, skills, folder, say=print):
     say(f"undone: {len(steps)} units; tables compared with the original: {len(before)}, different: {len(differ)} {' '.join(differ)}")
     if alerts:
         say(f"REHEARSAL: {len(alerts)} unexpected alerts")
-    ok = not differ and not alerts and set(before) == set(before_all)
+    ok = seen == seen_after and not differ and not alerts and set(before) == set(before_all)
     if not steps:
         say("note: no skill had work on this copy")
     say("REHEARSAL: " + ("PASSED, identical" if ok else "FAILED"))

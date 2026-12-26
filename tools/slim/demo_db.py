@@ -29,9 +29,11 @@ def table(name, t):
 BASE = """
 do $r$ declare r text; begin foreach r in array array['anon', 'authenticated', 'service_role'] loop
   if not exists (select 1 from pg_roles where rolname = r) then execute 'create role ' || r || ' nologin'; end if; end loop; end $r$;
-create schema auth; create table auth.users (id uuid primary key, email text);
-create table public.profiles (id uuid primary key references auth.users(id) on delete cascade, username text unique, coins int default 0);
-create table public.learn_lessons (id bigint primary key, module_id bigint, title text);
+create schema auth;   -- profiles -> auth.users has NO cascade in production: an account goes with delete_my_account, profile first
+create function auth.uid() returns uuid language sql stable as $u$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $u$;
+ create table auth.users (id uuid primary key, email text);
+create table public.profiles (id uuid primary key references auth.users(id), username text unique, coins int default 0);
+create table public.learn_lessons (id bigint primary key, module_id bigint, title text, status text default 'published');
 create table public.learn_questions (id bigint primary key, lesson_id bigint references public.learn_lessons(id) on delete cascade, answer int);
 create table public.ks_settings (key text primary key, value jsonb);
 create table public.brain_nightly_runs (id bigint generated always as identity primary key, ran_at timestamptz not null default now(), summary jsonb not null);
@@ -53,10 +55,10 @@ ROWS = """
 insert into public.study_daily (user_id, day, active_seconds) select id, current_date - d, 60 from public.profiles, generate_series(0, 200, 3) d;
 with old as (select (date_trunc('month', now() at time zone 'UTC') - interval '5 months')::date + n as d from generate_series(0, 2) n)
 insert into public.learn_quiz_attempts (user_id, lesson_id, question_id, chosen_index, is_correct, created_at)
-  select p.id, q.lesson_id, q.id, (q.id % 4)::int, q.id % 3 = 0, (old.d::timestamp at time zone 'UTC') + q.id * interval '35 minutes' + x * interval '1 second'
+  select p.id, q.lesson_id, q.id, (q.id % 4)::int, (q.id + extract(day from old.d)::int) % 3 = 0, (old.d::timestamp at time zone 'UTC') + q.id * interval '35 minutes' + x * interval '1 second'
     from public.profiles p, public.learn_questions q, old, generate_series(0, 1) x where q.id % 5 = 0;
 insert into public.learn_quiz_attempts (user_id, lesson_id, question_id, chosen_index, is_correct, created_at)
-  select p.id, 1, q.id, 1, true, now() - interval '3 days' from public.profiles p, public.learn_questions q where q.id < 5;
+  select p.id, q.lesson_id, q.id, 1, true, now() - interval '3 days' from public.profiles p, public.learn_questions q where q.id < 5 or q.id in (5, 10);   -- 5 and 10: again, months later: not a first answer
 insert into public.kl_push_log (user_id, day, step, sent_at) select p.id, d, 1, (d::timestamp + interval '10 hours') at time zone 'UTC'
   from public.profiles p, (values ((date_trunc('month', now() at time zone 'UTC') - interval '5 months')::date), (current_date)) v(d);
 insert into public.kl_channel_push_log (user_id, day, channel_id) select p.id, (date_trunc('month', now() at time zone 'UTC') - interval '5 months')::date, 'maths' from public.profiles p;
@@ -67,6 +69,20 @@ insert into public.kl_notif_sends (user_id, day, kind, form, status, created_at,
 insert into public.kl_notif_daily_stats (day, kind, form, status, n, opened) values ((date_trunc('month', now() at time zone 'UTC') - interval '5 months')::date, 'study', 'streak', 'sent', 7, 2);
 insert into public.kl_app_seen (user_id, day, build, flags) select p.id, d, 22, '{"reels": 1}' from public.profiles p, (values ((date_trunc('month', now() at time zone 'UTC') - interval '5 months')::date), (current_date - 1)) v(d);
 """
+
+
+# the tables that delete_my_account also touches, only so that the real function runs
+STORE = "".join(f"create table public.{t} ({c} uuid);\n" for t, c in (("study_resource_upvotes", "user_id"), ("study_bookmarks", "user_id"), ("study_stats", "user_id"), ("study_resources", "uploader_id"),
+                ("blocked_users", "blocker_id uuid, blocked_id"), ("reports", "reporter_id"), ("kampus_store_orders", "student_id uuid, called_by")))
+
+
+def function(name, fn):
+    """The function text of a SQL file, with the \\r\\n that production has."""
+    s = text(name)
+    i = re.search(rf"create or replace function public\.{fn}\(", s, re.I).start()
+    tag = re.search(r"\bas\s+(\$\w*\$)", s[i:], re.I)
+    end = s.index(tag[1], i + tag.end()) + len(tag[1])
+    return s[i:end].replace("\n", "\r\n") + ";\n"
 
 
 def psql(env, *args):
@@ -96,6 +112,9 @@ def build(local, slim=True, rows=True):
     tables = [table("02_V1_SCHEMA.sql", "study_daily"), table("02_V1_SCHEMA.sql", "learn_quiz_attempts"), table("64_PUSH.sql", "kl_push_log"), table("105_CHANNEL_PUSH.sql", "kl_channel_push_log"),
               table("129_NB_SERVER_REMINDER.sql", "kl_nb_push_log"), table("151_NOTIF_V2_SCHEMA_APP.sql", "kl_notif_sends"), table("153_NOTIF_V2_ENGINE.sql", "kl_notif_daily_stats")]
     script(env, local.dir, BASE + "\n".join(tables) + AFTER + (ROWS if rows else ""))
+    # the two live functions that SQL 260 changes, with production's line ends
+    script(env, local.dir, table("85_COMEBACK_PUSH.sql", "kl_question_stats") + "\n" + function("85_COMEBACK_PUSH.sql", "_refresh_question_stats") + function("129_NB_SERVER_REMINDER.sql", "_push_batch_at")
+           + "revoke all on function public._refresh_question_stats() from public;\n" + STORE + function("03_V1_FUNCTIONS.sql", "delete_my_account"))
     out = [run_file(env, n) for n in ("238_BACKUP_READER.sql", "240_DB_HEALTH.sql")]
     # the switch function of SQL 244 (the rest of 244 changes two big functions that are not here)
     script(env, local.dir, re.search(r"insert into public\.app_config.*?create or replace function public\._auto_delete_on\(\).*?\$f\$;", text("244_AUTO_DELETE_SWITCH.sql"), re.S)[0])
