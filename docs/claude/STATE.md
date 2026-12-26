@@ -12,6 +12,9 @@ Updated: 25 Dec 2026 evening. Branch: feat/phase2-design (local commits not push
 - PR 16 merged. +23 also has (feat/social-phase1 cf39ac6, 1738 tests): BrainCdn retry, fewer writes, version card closes for 7 days.
 - "New version" card for builds 13-22 = app_config latest_build = versionCode (number), ONLY when that build is live on Play for everybody. Never min_supported_build (blocking screen).
 - V2-only practice/exams: plan A (phone only, +23) waits for the founder; plan B (server) later. Advisor text: docs/claude/ADVISOR_UPDATE_26DEC.md.
+- 26 Dec 13:40 (advisor + founder): SQL 237-241 RAN, all passed. Sizes: 203.5 MB total, lessons 157, students 15.6 (267 studied in 7 days, 608 accounts) = 0.058 MB per active student.
+  Decisions: raw answers 90 days, 35 above 350 MB. Big V2 publish only when MOST ACTIVE students are on build 22+. Archive with a random number, link dies with the account. No new auto-delete without written OK: SQL 242-245 in work (infra agent).
+  Waiting: founder types the backup secrets (setup_secrets.py); then plan, backup, restore-test, BACKUP_LIVE=true. Phone test +22 = RELEASE_1.4.2_22.md part 3.
 - Database: C:\kampuslink-infra, branch feat/db-health. SQL 237 (size, read only) given to founder. SQL 238-241 (backup user, db_health) to advisor. Bucket kl-db-backup made (private). kl-push live e5dfd862-0c7a-49ef-954e-238eae5b59a0 (rollback only to 8d87db0a-f273-4db4-95cc-d0dc4b1fdc2a). Next: secrets (tools/backup/setup_secrets.py), workflow plan -> backup -> restore-test, then repo variable BACKUP_LIVE=true. Archive plan: docs/claude/DB_HOT_COLD_PLAN.md there.
 
 ## 26 Dec 01:15: 1.4.2+22 IS BUILT (not uploaded yet)
