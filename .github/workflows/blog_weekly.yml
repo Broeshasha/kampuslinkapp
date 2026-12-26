@@ -106,4 +106,5 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}
-        run: python tools/autopilot/alert.py --once-per-day "BLOG: this week's article was not published (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). The website is unchanged. The job tries again next week."
+        run: |
+          python tools/autopilot/alert.py --once-per-day "BLOG: this week's article was not published (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). The website is unchanged. The job tries again next week."
