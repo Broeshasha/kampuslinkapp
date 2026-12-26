@@ -1,0 +1,46 @@
+name: Marketing tests
+
+# The Python tests of tools/marketing (daily drafts, sound, automatic posting). Fake servers only: no secret, nothing is sent.
+on:
+  pull_request:
+    paths:
+      - 'tools/marketing/**'
+      - '.github/workflows/auto_post.yml'
+      - '.github/workflows/daily_posting.yml'
+      - '.github/workflows/marketing_tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketing-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/marketing
+            tools/autopilot
+            docs/marketing
+            .github/workflows
+      - name: Tests
+        run: |
+          pip install -q --target "$RUNNER_TEMP/snd" imageio-ffmpeg==0.8.2
+          cd tools/marketing
+          PYTHONPATH="$RUNNER_TEMP/snd" python3 -m unittest test_autopost test_ap_meta test_posting test_video_sound
+
+  connect-script:  # his window runs Windows PowerShell 5.1, so the check does too
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/marketing
+      - name: Connect script with made-up answers
+        shell: powershell
+        run: ./tools/marketing/test_connect.ps1

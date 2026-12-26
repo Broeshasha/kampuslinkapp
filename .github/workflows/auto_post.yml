@@ -1,0 +1,87 @@
+name: Automatic posting
+
+# Posts OUR OWN videos (with sound) to the founder's own YouTube channel, Facebook Page and Instagram account: one a day on each,
+# through the official APIs (tools/marketing/autopost.py). Guide: docs/claude/AUTO_POST_RUNBOOK.md. TikTok is NOT here.
+# OFF until the repo variables AUTO_POST_LIVE and AUTO_POST_YOUTUBE / _FACEBOOK / _INSTAGRAM are 'true'.
+# The first run of the day posts. The two later ones are spares: GitHub's clock is often late here, and a clear "no" is tried again.
+# The memory (private bucket) makes sure that nothing is posted twice.
+# PUBLIC REPO: the log shows totals only (no video name, no caption, no link); secrets are never printed.
+on:
+  schedule:
+    - cron: '13 15 * * *'  # 16:13 Algiers
+    - cron: '43 16 * * *'  # 17:43, spare
+    - cron: '27 19 * * *'  # 20:27, spare
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'What to do now'
+        type: choice
+        default: 'dry run (posts nothing, shows me on Telegram)'
+        options:
+          - 'dry run (posts nothing, shows me on Telegram)'
+          - 'post what is due today'
+
+concurrency:
+  group: fhemt-auto-post  # never two at the same time
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read  # alert.py --once-per-day reads this job's earlier runs
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/marketing
+            tools/autopilot
+            .github/workflows
+
+      - name: Tests (fake servers only)
+        run: cd tools/marketing && python3 -m unittest test_autopost test_ap_meta
+
+      - name: Run
+        env:
+          AUTO_POST_LIVE: ${{ vars.AUTO_POST_LIVE }}
+          AUTO_POST_YOUTUBE: ${{ vars.AUTO_POST_YOUTUBE }}
+          AUTO_POST_MADE_FOR_KIDS: ${{ vars.AUTO_POST_MADE_FOR_KIDS }}  # the founder's choices: no default, missing = no post
+          AUTO_POST_AI_YOUTUBE: ${{ vars.AUTO_POST_AI_YOUTUBE }}
+          AUTO_POST_FACEBOOK: ${{ vars.AUTO_POST_FACEBOOK }}
+          AUTO_POST_INSTAGRAM: ${{ vars.AUTO_POST_INSTAGRAM }}
+          AUTO_POST_AI_FACEBOOK: ${{ vars.AUTO_POST_AI_FACEBOOK }}
+          AUTO_POST_AI_INSTAGRAM: ${{ vars.AUTO_POST_AI_INSTAGRAM }}
+          AUTO_POST_CAPTIONS: ${{ vars.AUTO_POST_CAPTIONS }}
+          AUTO_POST_NOT_POSTED: ${{ vars.AUTO_POST_NOT_POSTED }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VIDEO_R2_KEY_ID: ${{ secrets.VIDEO_R2_KEY_ID }}  # read only
+          VIDEO_R2_SECRET: ${{ secrets.VIDEO_R2_SECRET }}
+          BRAIN_R2_ACCESS_KEY_ID: ${{ secrets.BRAIN_R2_ACCESS_KEY_ID }}  # memory: kl-brain-private, folder social_state/ only
+          BRAIN_R2_SECRET: ${{ secrets.BRAIN_R2_SECRET }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          FB_APP_ID: ${{ secrets.FB_APP_ID }}
+          FB_APP_SECRET: ${{ secrets.FB_APP_SECRET }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          flags=""
+          case "$ACTION" in 'dry run'*) flags="--dry-run" ;; esac
+          python3 tools/marketing/autopost.py $flags | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Tell the founder (one line a day at most)
+        if: failure() && !startsWith(inputs.action, 'dry run') && vars.AUTO_POST_LIVE == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/autopilot/alert.py --once-per-day "Automatic posting failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). It tries again by itself. See AUTO_POST_RUNBOOK.md, Messages."
