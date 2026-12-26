@@ -33,3 +33,14 @@ jobs:
           pip install -q --target "$RUNNER_TEMP/snd" imageio-ffmpeg==0.8.2
           cd tools/marketing
           PYTHONPATH="$RUNNER_TEMP/snd" python3 -m unittest test_autopost test_ap_meta test_posting test_video_sound
+
+  connect-script:  # his window runs Windows PowerShell 5.1, so the check does too
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/marketing
+      - name: Connect script with made-up answers
+        shell: powershell
+        run: ./tools/marketing/test_connect.ps1
