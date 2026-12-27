@@ -501,9 +501,12 @@ class RealWords(unittest.TestCase):
         order = self.D['order']
         self.assertEqual(len(order), len(set(order)))
         # founder, 27 Dec: mixed, one cartoon with its own sound effects, then two videos that only have our music
-        self.assertEqual([x.startswith('T-A') for x in order], [k % 3 == 0 for k in range(36)])
-        self.assertFalse(set(order) - set(self.D['fr']))
-        self.assertEqual(order[0], 'T-A1')
+        new = [x for x in order if x[:3] in ('SC-', 'SA-')]  # they have their own sound and bring their own French caption
+        old = [x for x in order if x not in new]
+        self.assertEqual([x.startswith('T-A') for x in old], [k % 3 == 0 for k in range(36)])
+        self.assertFalse(set(old) - set(self.D['fr']))
+        self.assertEqual(order[:4], ['SC-01', 'T-A1', 'SC-02', 'FH-A01'])  # a new one, an old one, ...
+        self.assertEqual(len(new), 61)
         li = [d['id'] for d in self.D['linkedin']]
         self.assertEqual(len(li), len(set(li)))
         for d in self.D['linkedin']:
