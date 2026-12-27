@@ -1,6 +1,16 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
 
-## 27 Dec 02:00 (newest)
+## 27 Dec 03:00 (newest)
+- 23 is in Production (founder 02:05); Play's public page shows 1.4.3. latest_build still 6: the founder confirms 100 % first (RELEASE_CHECKLIST.md).
+- social_notes = false since 02:13 (founder's order; done with the server key). social_buddy still true: its text is only in kampus-site PR 8 (not live).
+- kampus-site PR 8 joined with main (1b0f22c), mergeable, still draft. Needs: social_file_delete ON (advisor), advisor + native reading.
+- PR 29 (feat/night-27dec): tools/watch (keys + release steps, 08:20), queue of 10 (auto_post fill()), connect_accounts.ps1 -YouTube. Tests 48 + 15 + 7. Real run OK: 10 of 10 keys work, step = card.
+- kl-push LIVE c1d77179-f80d-46e0-a2df-73d3c32b6657 (a9cf7a0; undo ONLY to c361f8ee-a2f1-496c-9ca8-1a9f55ecd612): key warning every day of the last week.
+- SLIM_CODE_REF = 1ac1085 (watch.py: account keys of Cloudflare were called dead by mistake). Autopilot code unchanged.
+- Domain kampus-link.com ends 6 Feb 2027 (GoDaddy, RDAP). KEYS_RENEW.md.
+- Quran font: branch feat/quran-font, worktree C:/kampuslink-quran.
+
+## 27 Dec 02:00
 - Daily Instagram ON: PR 28 merged (0be7c7e4), AUTO_POST_INSTAGRAM + AUTO_POST_LIVE = true, captions fr+ar, AI label yes; dry run on main OK. First automatic post 28 Dec. Order mixed (T-A, FH, FH).
 - FOUND: app_config social_buddy, social_notes, review_prompt_on = true for ALL builds 22+. Privacy page does not cover note photos. Nothing changed; founder + advisor decide (LEAD_UPDATE_27DEC.md point 1).
 - v2_big_update still off.

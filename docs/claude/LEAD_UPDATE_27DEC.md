@@ -12,7 +12,7 @@ The live switches and lesson releases below were read from the database tonight.
 ```sql
 update public.app_config set value = 'false'::jsonb, updated_at = now() where key in ('social_notes','social_buddy');
 ```
-Nothing was changed by me. Question for you: do you agree?
+**Update 02:13:** Private notes are switched off (founder's order). Buddy is still on, and our public privacy page does not explain yet what a buddy sees. Question for you: Buddy off too, until that page is live?
 
 ## 2. LIVE AND WORKING
 
