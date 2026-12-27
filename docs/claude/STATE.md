@@ -10,7 +10,8 @@
 - Domain kampus-link.com ends 6 Feb 2027 (GoDaddy, RDAP). KEYS_RENEW.md.
 - Quran font DONE in branch feat/quran-font (f666166, from e1c015b, GitHub tests green, no PR): Scheherazade New 4.500, OFL, +324 KB, verse words only.
   Before 3028 opens: display() in _warsh.py must give the official signs back + rebuild content; only builds with the font; teacher; licence of the text. docs/claude/QURAN_FONT.md there.
-- 10 new social videos (C:/fhemt-video-factory/social/queue_add.json) checked, NOT uploaded: wait for the founder's yes + PR 29 (caption_fr). SS-SVT-C02: ribosome vanishes near the end, fix first.
+- PR 29 MERGED 3e5169a. Social videos: 61 new (44 SC, 17 SA) uploaded to fhemt-video-masters social/v4, manifest now 170 (old one: social/manifest_before_27dec.json). Order one new, one old: PR 30 (feat/new-videos).
+  The founder: run social videos without asking (27 Dec 04:10). 43 science videos (SS-*) stay out: animation jumps back under the last sentence in at least 8; then /science-ok by him after a teacher.
 
 ## 27 Dec 02:00
 - Daily Instagram ON: PR 28 merged (0be7c7e4), AUTO_POST_INSTAGRAM + AUTO_POST_LIVE = true, captions fr+ar, AI label yes; dry run on main OK. First automatic post 28 Dec. Order mixed (T-A, FH, FH).
