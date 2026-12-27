@@ -310,7 +310,7 @@ class AutoPost:
             raise
         try:
             r = pf.post(data, text)
-            x.update(state='done', id=r['id'], public=r['public'])
+            x.update(state='done', id=r['id'], public=r['public'], link=r['link'])
         except No as e:
             x['state'] = 'no'
             left = 0 if e.stop else self.cfg['auto_post']['tries'] - x['tries']

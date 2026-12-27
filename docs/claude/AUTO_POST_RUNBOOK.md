@@ -41,21 +41,22 @@ Use the **same Google account** as the one that owns the Fhemt channel.
 **Play Store link:** links in a Short's description cannot be clicked. Put the Play link on your channel page too:
 YouTube Studio > Customization > Links.
 
-## 2b. Connect Facebook + Instagram (about 30 minutes, once)
+## 2b. Connect Facebook + Instagram (one step)
 
-**Before you start:** a Facebook **Page** for Fhemt (not your profile), and an Instagram account set to **Professional** and linked to that Page
-(Instagram > Settings > Account type; Page > Settings > Linked accounts). Without Instagram, Facebook alone works.
-Menus at Meta change often: if a name is a little different, take the closest one.
+Made on 27 December 2026 in the Meta business portfolio: the Page Fhemt with the Instagram account linked to it, the app `Fhemt Poster`, and the **system user**
+`fhemt-poster` with full control of both. Its token has no end date.
 
-1. Open https://developers.facebook.com/apps , log in with the account that manages the Page, press **Create app**. Name: `Fhemt posting`.
-   If it asks what the app is for, tell the truth: it posts our own videos to our own Page and Instagram.
-2. Add the product **Facebook Login for Business**.
-3. App settings > Basic: copy the **App ID** and the **App secret**. Put your privacy page there: `https://site.kampus-link.com/privacy`.
-4. Open https://developers.facebook.com/tools/explorer , choose the app, then **Get User Access Token**. Tick these five:
-   `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`. Press Generate, choose the Fhemt Page
-   and the Instagram account, allow.
-5. **Within one hour**, run the window, type **2**, and paste the App ID, the App secret and the token (nothing is shown). Choose the Fhemt Page.
-6. The window says "Connected" and shows the end dates, if there are any. Telegram warns you 7 days before.
+```
+powershell -ExecutionPolicy Bypass -File C:\kampuslink-social-video\tools\marketing\connect_accounts.ps1 -SystemUser
+```
+1. Paste the token of the system user (nothing is shown). It finds the Page and the Instagram account itself.
+2. Answer the three questions (part 1). It says **CONNECTED**.
+
+**When the token does not work any more** (Telegram says it): Meta Business settings > Users > System users > `fhemt-poster` > Generate token > app `Fhemt Poster`,
+expiry **Never**, with `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`. Then the step above again.
+
+**One post now, as a test:** https://github.com/Broeshasha/kampuslinkapp/actions/workflows/auto_post.yml > Run workflow > `ONE post on Facebook and Instagram now`.
+These are real, public posts. It works while the switches are off, at most once a day.
 
 **One thing Meta does not say clearly.** An app starts in "Development" mode. Meta writes that posts made in that mode are seen only by people who have a
 role on the app: **you would see the video, students would not.** The way out is to switch the app to **Live**. One Meta page says an app used only by
@@ -92,9 +93,9 @@ its own team needs no review; another says to go Live only after a review. So:
 | YouTube: FH-A01 is online (link) | nothing. The first days, open the link and look |
 | ... was uploaded, but it is not public (link) | open the link: Visibility > Public |
 | not posting. Please choose first ... | part 1 |
-| not connected yet ... / the connection has ended ... | YouTube: part 2, steps 5 to 7. Facebook + Instagram: part 2b, steps 4 to 6 |
-| Facebook + Instagram: the key ends on ... / the access to your data ends on ... | before that day: part 2b, steps 4 to 6 |
-| Meta says a permission is missing | part 2b, step 4: tick all five |
+| not connected yet ... / the connection has ended ... | YouTube: part 2, steps 5 to 7. Facebook + Instagram: part 2b |
+| Facebook + Instagram: the key ends on ... / the access to your data ends on ... | before that day: part 2b |
+| Meta says a permission is missing | part 2b: make the token again with all five |
 | Meta has blocked this action for now | open your Page, read Meta's message. Switch both off until it is solved |
 | ... was not posted: ... Nothing is online. It tries again | nothing. 3 days in a row: read the reason, then part 2 |
 | ... I leave this video out from now on | nothing |
@@ -106,7 +107,7 @@ its own team needs no review; another says to go Live only after a review. So:
 
 **Keys:** the YouTube key has no end date. It dies if you do not post for 6 months or remove the access in your Google account.
 The limit is 100 uploads a day; this uses 1.
-The Facebook + Instagram key normally has no end date, but it stops if you change your Facebook password, remove the app or lose your role on the Page.
+The Facebook + Instagram key has no end date. It stops if the system user, the app or its rights on the Page are removed.
 
 ## 6. By hand (TikTok, or when something is broken)
 
