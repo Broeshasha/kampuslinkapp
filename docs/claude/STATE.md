@@ -11,7 +11,7 @@
 - Quran font DONE in branch feat/quran-font (f666166, from e1c015b, GitHub tests green, no PR): Scheherazade New 4.500, OFL, +324 KB, verse words only.
   Before 3028 opens: display() in _warsh.py must give the official signs back + rebuild content; only builds with the font; teacher; licence of the text. docs/claude/QURAN_FONT.md there.
 - PR 29 MERGED 3e5169a. Social videos: 61 new (44 SC, 17 SA) uploaded to fhemt-video-masters social/v4, manifest now 170 (old one: social/manifest_before_27dec.json). Order one new, one old: PR 30 (feat/new-videos).
-  The founder: run social videos without asking (27 Dec 04:10). 43 science videos (SS-*) stay out: animation jumps back under the last sentence in at least 8; then /science-ok by him after a teacher.
+  The founder: run social videos without asking (27 Dec 04:10). PR 30 MERGED ef68257a. 43 science videos (SS-*) fixed and uploaded, manifest 213, locked until /science-ok (SCIENCE_VIDEOS_FOR_TEACHER.md).
 
 ## 27 Dec 02:00
 - Daily Instagram ON: PR 28 merged (0be7c7e4), AUTO_POST_INSTAGRAM + AUTO_POST_LIVE = true, captions fr+ar, AI label yes; dry run on main OK. First automatic post 28 Dec. Order mixed (T-A, FH, FH).
