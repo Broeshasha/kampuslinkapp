@@ -1,15 +1,16 @@
 {
  "_note": "Words for the daily drafts (posting.py). French captions + LinkedIn drafts, written by Claude 24 Dec 2026 and compared with real frames of every video. order = the posting order. check = a note shown to the founder in the draft. A video that is not in order comes after the list, and science videos only after /science-ok. Arabic captions come from the private video list, never from here.",
  "order": [
-    "SC-01", "T-A1", "SC-02", "FH-A01", "SA-01", "FH-A05", "SC-03", "T-A5", "SC-04", "FH-A08", "SA-02", "FH-A12",
-    "SC-05", "T-A6", "SC-06", "FH-A14", "SA-03", "FH-A18", "SC-07", "T-A7", "SC-08", "FH-A20", "SA-04", "FH-A04",
-    "SC-09", "T-A8", "SC-10", "FH-A07", "SA-05", "FH-A10", "SC-11", "T-A9", "SC-12", "FH-A11", "SA-06", "FH-A13",
-    "SC-13", "T-A10", "SC-14", "FH-A15", "SA-07", "FH-A19", "SC-15", "T-A11", "SC-16", "FH-A02", "SA-08", "FH-A03",
-    "SC-17", "T-A12", "SC-18", "FH-A06", "SA-09", "FH-A09", "SC-19", "T-A3", "SC-20", "FH-A16", "SA-10", "FH-A17",
-    "SC-21", "T-A2", "SC-22", "FH-C02", "SA-11", "FH-C03", "SC-23", "T-A4", "SC-24", "FH-C04", "SA-12", "FH-C01",
-    "SC-25", "SC-26", "SA-13", "SC-27", "SC-28", "SA-14", "SC-29", "SC-30", "SA-15", "SC-31", "SC-32", "SA-16",
-    "SC-33", "SC-34", "SA-17", "SC-35", "SC-36", "SC-37", "SC-38", "SC-39", "SC-40", "SC-41", "SC-42", "SC-43",
-    "SC-44"
+    "SC-101", "T-A1", "SC-01", "FH-A01", "SA-01", "FH-A05", "SC-02", "T-A5", "SC-102", "FH-A08", "SC-03", "FH-A12",
+    "SA-02", "T-A6", "SC-04", "FH-A14", "SC-103", "FH-A18", "SC-05", "T-A7", "SA-03", "FH-A20", "SC-06", "FH-A04",
+    "SC-104", "T-A8", "SC-07", "FH-A07", "SA-04", "FH-A10", "SC-08", "T-A9", "SC-105", "FH-A11", "SC-09", "FH-A13",
+    "SA-05", "T-A10", "SC-10", "FH-A15", "SC-106", "FH-A19", "SC-11", "T-A11", "SA-06", "FH-A02", "SC-12", "FH-A03",
+    "SC-107", "T-A12", "SC-13", "FH-A06", "SA-07", "FH-A09", "SC-14", "T-A3", "SC-108", "FH-A16", "SC-15", "FH-A17",
+    "SA-08", "T-A2", "SC-16", "FH-C02", "SC-109", "FH-C03", "SC-17", "T-A4", "SA-09", "FH-C04", "SC-18", "FH-C01",
+    "SC-110", "SC-19", "SA-10", "SC-20", "SC-111", "SC-21", "SA-11", "SC-22", "SC-112", "SC-23", "SA-12", "SC-24",
+    "SC-113", "SC-25", "SA-13", "SC-26", "SC-114", "SC-27", "SA-14", "SC-28", "SC-115", "SC-29", "SA-15", "SC-30",
+    "SC-116", "SC-31", "SA-16", "SC-32", "SC-117", "SC-33", "SA-17", "SC-34", "SC-118", "SC-35", "SC-36", "SC-119",
+    "SC-37", "SC-38", "SC-120", "SC-39", "SC-40", "SC-121", "SC-41", "SC-42", "SC-43", "SC-44"
   ],
  "check": {
   "FH-A02": "The phone screen in this video has a small line that says \"about 25 weeks before the bac\". It is out of date, and it can look like a countdown. Post it only if you are fine with that, or press Skip.",
