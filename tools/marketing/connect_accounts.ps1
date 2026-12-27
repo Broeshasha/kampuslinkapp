@@ -2,7 +2,8 @@
 # Run it in your own PowerShell window:
 #   powershell -ExecutionPolicy Bypass -File C:\kampuslink-social-video\tools\marketing\connect_accounts.ps1
 # What you type is hidden, never shown, never saved in a file. It goes straight to GitHub's secret store (gh secret set).
-param([switch]$LoadOnly)
+#   ... connect_accounts.ps1 -SystemUser      one step: Facebook + Instagram with the lasting token of the Meta system user
+param([switch]$LoadOnly, [switch]$SystemUser)
 $ErrorActionPreference = 'Stop'
 $repo = 'Broeshasha/kampuslinkapp'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -121,6 +122,56 @@ function Connect-Meta {
   Write-Host 'Connected. Nothing is posted until you switch it on.'
 }
 
+function Connect-SystemUser {
+  Write-Host "`nFacebook + Instagram, with the token of the system user."
+  $token = Read-Hidden 'Paste the token (nothing is shown), then Enter'
+  $info = $null
+  try { $info = (Invoke-RestMethod -Uri 'https://graph.facebook.com/v27.0/debug_token' -Body @{ input_token = $token; access_token = $token }).data } catch { }
+  $facebook = $false  # without pages_manage_posts: Instagram alone
+  if ($info -and $info.scopes) {
+    foreach ($p in 'pages_show_list', 'pages_read_engagement', 'instagram_basic', 'instagram_content_publish') {
+      if ($info.scopes -notcontains $p) { throw "The token has no '$p'. Make it again with that right. Nothing changed." }
+    }
+    $facebook = $info.scopes -contains 'pages_manage_posts'
+  }
+  $pages = @((Get-Meta 'me/accounts' @{ access_token = $token; fields = 'id,name,tasks,access_token,instagram_business_account{id,username}' } `
+      'Meta refused the token. Copy it again, complete, with no space.').data)
+  $page = $null
+  if ($pages.Count -eq 1) { $page = $pages[0] }
+  else { $f = @($pages | Where-Object { $_.name -match 'fhemt' }); if ($f.Count -eq 1) { $page = $f[0] } }
+  if (-not $page) { throw "Meta shows $($pages.Count) Pages for this token and I cannot tell which one is Fhemt. Give the system user only the Fhemt Page. Nothing changed." }
+  if (-not $page.access_token -or ($facebook -and $page.tasks -and $page.tasks -notcontains 'CREATE_CONTENT')) { throw "The system user may not post on the Page '$($page.name)'. Give it full control. Nothing changed." }
+  $ig = $page.instagram_business_account
+  if (-not $ig.id) { throw "The Page '$($page.name)' has no Instagram account linked to it. Link it (Page > Settings > Linked accounts), then start again. Nothing changed." }
+  Write-Host "  Page: $($page.name)    Instagram: @$($ig.username)"
+  # the Page's own key is enough for Instagram; if Meta does not agree, the token itself
+  $key = $null
+  foreach ($k in $page.access_token, $token) {
+    try { $null = Invoke-RestMethod -Uri "https://graph.facebook.com/v27.0/$($ig.id)/content_publishing_limit" -Body @{ fields = 'quota_usage'; access_token = $k }; $key = $k; break } catch { }
+  }
+  if (-not $key) { throw 'Meta does not let this token post on Instagram. Give the system user full control of the Instagram account and make the token again. Nothing changed.' }
+  Set-Secret 'IG_USER_ID' "$($ig.id)"
+  if ($facebook) {
+    Set-Secret 'FB_PAGE_ID' "$($page.id)"
+    Write-Host "`nThree short questions. Without them nothing is posted. My advice: yes, yes, fr"
+    Set-YesNo 'AUTO_POST_AI_FACEBOOK' 'Facebook: were the videos created with AI?'
+  } else {
+    Write-Host '  Instagram only: this token has no right to post on the Facebook Page.'
+    Set-Choice 'AUTO_POST_FACEBOOK' 'false'
+    Write-Host "`nTwo short questions. Without them nothing is posted. My advice: yes, fr"
+  }
+  Set-YesNo 'AUTO_POST_AI_INSTAGRAM' 'Instagram: was AI used to make the videos?'
+  Set-Captions
+  Set-Secret 'FB_PAGE_TOKEN' $key  # last: when it is there, everything is there
+  if ($info -and $info.expires_at) { Write-Host ('  This token ends on {0:d MMMM yyyy}.' -f [DateTimeOffset]::FromUnixTimeSeconds($info.expires_at).LocalDateTime) -ForegroundColor Yellow }
+  Write-Host 'CONNECTED. The daily posting stays off until you switch it on.' -ForegroundColor Green
+}
+
+function Set-Captions {
+  do { $a = (Read-Host 'Captions: fr, or fr+ar (Enter = leave it)').Trim().ToLower() } until ($a -in 'fr', 'fr+ar', '')
+  if ($a) { Set-Choice 'AUTO_POST_CAPTIONS' $a }
+}
+
 function Set-YesNo([string]$name, [string]$question) {
   do { $a = (Read-Host "$question (yes / no / Enter = leave it)").Trim().ToLower() } until ($a -in 'yes', 'no', '')
   if ($a) { Set-Choice $name $a }
@@ -132,8 +183,7 @@ function Set-Choices {
   Set-YesNo 'AUTO_POST_AI_YOUTUBE' 'YouTube: do they show REALISTIC altered or AI content?'
   Set-YesNo 'AUTO_POST_AI_FACEBOOK' 'Facebook: were the videos created with AI?'
   Set-YesNo 'AUTO_POST_AI_INSTAGRAM' 'Instagram: was AI used to make the videos?'
-  do { $a = (Read-Host 'Captions: fr, or fr+ar (Enter = leave it)').Trim().ToLower() } until ($a -in 'fr', 'fr+ar', '')
-  if ($a) { Set-Choice 'AUTO_POST_CAPTIONS' $a }
+  Set-Captions
 }
 
 function Set-Switches {
@@ -146,6 +196,7 @@ function Set-Switches {
 
 if ($LoadOnly) { return }
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw 'The GitHub program (gh) is not on this PC.' }
+if ($SystemUser) { try { Connect-SystemUser } catch { Write-Host $_.Exception.Message -ForegroundColor Yellow }; return }
 while ($true) {
   Write-Host "`n1 = connect YouTube   2 = connect Facebook + Instagram   3 = my choices   4 = switches on / off   0 = finish"
   try {

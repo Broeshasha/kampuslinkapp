@@ -4,13 +4,16 @@ import sys
 import unittest
 import urllib.parse
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import ap_meta as M  # noqa: E402
 import autopost as A  # noqa: E402
+import r2  # noqa: E402
 from fake_api import Fake  # noqa: E402
 from test_autopost import VIDEO, Case  # noqa: E402
+from test_posting import Bot  # noqa: E402
 
 ENV = {'AUTO_POST_LIVE': 'true', 'AUTO_POST_FACEBOOK': 'true', 'AUTO_POST_INSTAGRAM': 'true', 'AUTO_POST_AI_FACEBOOK': 'yes',
        'AUTO_POST_AI_INSTAGRAM': 'yes', 'AUTO_POST_CAPTIONS': 'fr+ar', 'FB_APP_ID': '77', 'FB_APP_SECRET': 'SECRETAPP', 'FB_PAGE_ID': '100',
@@ -45,7 +48,7 @@ class FakeMeta:
         if step == 'publish':
             self.published['ig'] += 1
         return {
-            'token': {'data': self.token}, 'start': {'video_id': '555', 'upload_url': up + '/video-upload/555'}, 'finish': {'success': True},
+            'token': {'data': self.token}, 'me': {'id': '100'}, 'start': {'video_id': '555', 'upload_url': up + '/video-upload/555'}, 'finish': {'success': True},
             'status': {'status': {'video_status': 'ready', 'uploading_phase': {'bytes_transfered': len(self.got.get('upload', b''))},
                                   'publishing_phase': {'status': 'complete', 'publish_status': 'published' if self.published['fb'] else 'draft'}}},
             'fb_link': {'permalink_url': '/reel/555/'}, 'limit': {'data': [{'quota_usage': 0, 'config': {'quota_total': 100}}]},
@@ -60,7 +63,7 @@ class FakeMeta:
         form = dict(urllib.parse.parse_qsl(query if r['method'] == 'GET' else r['body'].decode('utf-8', 'replace') if 'upload' not in path else ''))
         want = 'OAuth 77|SECRETAPP' if path == '/debug_token' else 'OAuth SECRETPAGE'
         assert r['headers']['authorization'] == want
-        step = {'/debug_token': 'token', '/video-upload/555': 'upload', '/ig-api-upload/666': 'box_upload', '/200/media': 'box',
+        step = {'/debug_token': 'token', '/me': 'me', '/video-upload/555': 'upload', '/ig-api-upload/666': 'box_upload', '/200/media': 'box',
                 '/200/media_publish': 'publish', '/200/content_publishing_limit': 'limit', '/888': 'ig_link'}.get(path)
         if path == '/100/video_reels':
             step = form['upload_phase']
@@ -193,6 +196,40 @@ class MetaCase(Case):
         self.assertEqual((log['refused'], log['posted'], self.meta.published), (1, 1, {'fb': 0, 'ig': 1}))
         self.assertIn('AUTO_POST_AI_FACEBOOK', self.said[0])
         self.assertNotIn('MADE_FOR_KIDS', self.said[0])  # Meta has no such question
+
+    def test_key_of_the_system_user_no_app_secret(self):
+        self.start()
+        self.env.update(FB_APP_ID='', FB_APP_SECRET='')
+        self.assertEqual((self.run_at()['posted'], self.meta.published, len(self.said)), (2, {'fb': 1, 'ig': 1}, 2))
+        self.assertNotIn('token', self.meta.sent)
+        self.start(me=[err(190, 401)] * 2, start=[err(190, 401)], limit=[err(190, 401)], box=[err(190, 401)])
+        self.env.update(FB_APP_ID='', FB_APP_SECRET='')
+        self.assertEqual((self.run_at()['failed'], self.meta.published), (2, {'fb': 0, 'ig': 0}))
+        self.assertEqual(sum('Make a new token for the system user' in t for t in self.said), 1)
+
+    def test_one_post_now_ignores_switches_and_hours_but_not_the_day(self):
+        self.start()
+        self.env.update(AUTO_POST_LIVE='', AUTO_POST_FACEBOOK='', AUTO_POST_INSTAGRAM='')
+        self.assertEqual(self.run_at('2026-12-28T00:20')['off'], 2)
+        real = A.AutoPost
+        with mock.patch.object(A, 'AutoPost', lambda *a, **k: real(*a, **k, force=True)):
+            self.assertEqual(self.run_at('2026-12-28T00:20')['posted'], 2)
+            self.assertEqual(self.run_at('2026-12-28T00:40')['waiting'], 2)
+            self.assertIn('already had its video today', self.said[0])
+        self.assertEqual(self.meta.published, {'fb': 1, 'ig': 1})
+
+    def test_main_posts_only_where_he_asked(self):
+        seen = {}
+
+        class Run:
+            def __init__(self, *a, **k):
+                seen.update(pfs=[p.name for p in a[5]], **k)
+
+            def run(self):
+                return {'posted': 2}
+        with mock.patch.object(A, 'AutoPost', Run), mock.patch.object(A.D, 'Bot', lambda e: Bot()), mock.patch.object(r2.Bucket, 'ready', True):
+            self.assertEqual(A.main(['--only', 'facebook,instagram'], {}), 0)
+        self.assertEqual(seen, {'pfs': ['facebook', 'instagram'], 'dry': False, 'force': True})
 
     def test_dry_run_asks_meta_nothing(self):
         self.start()

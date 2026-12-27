@@ -1,6 +1,6 @@
 {
  "_note": "Words for the daily drafts (posting.py). French captions + LinkedIn drafts, written by Claude 24 Dec 2026 and compared with real frames of every video. order = the posting order. check = a note shown to the founder in the draft. A video that is not in order comes after the list, and science videos only after /science-ok. Arabic captions come from the private video list, never from here.",
- "order": ["FH-A01", "FH-A05", "FH-A08", "FH-A12", "FH-A14", "FH-A18", "FH-A20", "FH-A04", "FH-A07", "FH-A10", "FH-A11", "FH-A13", "FH-A15", "FH-A19", "FH-A02", "FH-A03", "FH-A06", "FH-A09", "FH-A16", "FH-A17", "T-A1", "T-A5", "T-A6", "T-A7", "T-A8", "T-A9", "T-A10", "T-A11", "T-A12", "T-A3", "FH-C02", "FH-C03", "FH-C04", "T-A2", "T-A4", "FH-C01"],
+ "order": ["T-A1", "FH-A01", "FH-A05", "T-A5", "FH-A08", "FH-A12", "T-A6", "FH-A14", "FH-A18", "T-A7", "FH-A20", "FH-A04", "T-A8", "FH-A07", "FH-A10", "T-A9", "FH-A11", "FH-A13", "T-A10", "FH-A15", "FH-A19", "T-A11", "FH-A02", "FH-A03", "T-A12", "FH-A06", "FH-A09", "T-A3", "FH-A16", "FH-A17", "T-A2", "FH-C02", "FH-C03", "T-A4", "FH-C04", "FH-C01"],
  "check": {
   "FH-A02": "The phone screen in this video has a small line that says \"about 25 weeks before the bac\". It is out of date, and it can look like a countdown. Post it only if you are fine with that, or press Skip.",
   "FH-A03": "The phone screen in this video has a small line that says \"about 25 weeks before the bac\". It is out of date, and it can look like a countdown. Post it only if you are fine with that, or press Skip.",

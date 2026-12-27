@@ -492,9 +492,10 @@ class RealWords(unittest.TestCase):
     def test_shape(self):
         order = self.D['order']
         self.assertEqual(len(order), len(set(order)))
-        self.assertEqual(set(order[:20]), {f'FH-A{n:02d}' for n in range(1, 21)})  # comedy first
+        # founder, 27 Dec: mixed, one cartoon with its own sound effects, then two videos that only have our music
+        self.assertEqual([x.startswith('T-A') for x in order], [k % 3 == 0 for k in range(36)])
         self.assertFalse(set(order) - set(self.D['fr']))
-        self.assertEqual(order[0], 'FH-A01')
+        self.assertEqual(order[0], 'T-A1')
         li = [d['id'] for d in self.D['linkedin']]
         self.assertEqual(len(li), len(set(li)))
         for d in self.D['linkedin']:

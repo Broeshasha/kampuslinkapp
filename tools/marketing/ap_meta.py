@@ -110,8 +110,19 @@ class Meta:
         raise A.No('the upload to Meta was cut again and again')
 
     # ------------------------------------------------------------------------------------------------ the key
+    def works(self) -> list[str]:
+        try:
+            self.call('GET', 'me', fields='id')
+        except A.No:
+            return ['the key does not work any more. Make a new token for the system user (guide, part 2b) and connect again.']
+        except Lost:
+            pass
+        return []
+
     def warnings(self, now) -> list[str]:
         """The real end dates, from Meta itself (debug_token)."""
+        if not (self.get_env('FB_APP_ID') and self.get_env('FB_APP_SECRET')):
+            return self.works()  # a key made by the system user has no end date
         app = f'{self.get_env("FB_APP_ID")}|{self.get_env("FB_APP_SECRET")}'
         try:
             d = self.call('GET', 'debug_token', token=app, input_token=self.get_env('FB_PAGE_TOKEN')).get('data')
@@ -146,7 +157,7 @@ class Meta:
 class Facebook(Meta):
     name, label, switch = 'facebook', 'Facebook', 'AUTO_POST_FACEBOOK'
     yes_no_settings = ('AUTO_POST_AI_FACEBOOK',)
-    secrets = ('FB_APP_ID', 'FB_APP_SECRET', 'FB_PAGE_ID', 'FB_PAGE_TOKEN')
+    secrets = ('FB_PAGE_ID', 'FB_PAGE_TOKEN')
     look = 'your Page > Reels'
 
     @staticmethod
@@ -201,7 +212,7 @@ class Facebook(Meta):
 class Instagram(Meta):
     name, label, switch = 'instagram', 'Instagram', 'AUTO_POST_INSTAGRAM'
     yes_no_settings = ('AUTO_POST_AI_INSTAGRAM',)
-    secrets = ('FB_APP_ID', 'FB_APP_SECRET', 'FB_PAGE_TOKEN', 'IG_USER_ID')
+    secrets = ('FB_PAGE_TOKEN', 'IG_USER_ID')
     look = 'your Instagram profile > Reels'
 
     @staticmethod
