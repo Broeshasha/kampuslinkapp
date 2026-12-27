@@ -216,7 +216,7 @@ def hashtags(v: dict, cfg: dict) -> str:
 
 
 def french(v: dict, cfg: dict) -> str:
-    fr = cfg['drafts']['fr'].get(v['id'])
+    fr = cfg['drafts']['fr'].get(v['id']) or str(v.get('caption_fr') or '').strip()  # new videos bring their own
     if not fr and v.get('lane') == 'quick_guess' and cfg['subject_fr'].get(v.get('subject')):
         fr = f'Question rapide ({cfg["subject_fr"][v["subject"]]}), dans le style du bac. Ta réponse en commentaire 👇'
     return fr or ''
