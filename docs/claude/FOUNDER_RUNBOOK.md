@@ -192,11 +192,11 @@ This list is updated at the end of the last day.
 | Database autopilot | its SQL ran on 26 December. It reports each night at 04:50 and changes nothing: 1 of 7 clean nights. When Telegram says `SAFE TO SWITCH ON ...: yes`, see section 5 |
 | Lighter new lessons (SQL 250, 251) | the advisor approves them after the read-only query. Not run yet. After it ran: 7 clean test nights, then the switch, then look at one light subject on your phone |
 | Lighter old lessons (SQL 252, 253) | not done. Do not run them: the live function `get_module_bundle` is different from our files |
-| Automatic update of 9 subjects | off. Its SQL ran on 26 December. Still to do: the job file (pull request 26), a check run, then the arm line |
+| Automatic update of 9 subjects | ready, the check said yes for all 9 on 27 December. It starts only after you run `select public.v2_update_arm();` and waits until 90 % of active students have build 22 or later |
 | First automatic night backup | not proven before the night of 27 December |
 | Private notes | off. The privacy page must say that notes can hold photos |
 | Blog | online: 9 articles, and one new article every Wednesday (35 are prepared, about 8 months). An Algerian reader has not checked the Arabic yet. The first real Wednesday run is not proven: look for the Telegram line on 30 December |
-| Automatic posting on YouTube, Facebook, Instagram | built, off, tested only with fake servers. You must connect the accounts |
+| Automatic posting | Instagram: connected, the first real test post worked on 27 December. The daily posting is off until you say yes (pull request 28 first). Facebook Page: off, Meta does not give the right now, post by hand. YouTube: not connected yet |
 | Automatic TikTok | not built: TikTok's rules refuse apps for private use. Post by hand or with Buffer (section 10) |
 | Bac 2027 date in the weekly plan article | no official date found. The sentence must change when the ONEC announces it |
 

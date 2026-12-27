@@ -1,6 +1,11 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
 
-## 26 Dec 21:55 (newest)
+## 27 Dec 01:50 (newest)
+- Instagram: system user token (Page key in FB_PAGE_TOKEN), test post FH-A04 public https://www.instagram.com/reel/Dhbp_-wuecC/ . PR 28 (feat/meta-system-user) must be merged before the daily job works with it; then AUTO_POST_INSTAGRAM + AUTO_POST_LIVE = true. AUTO_POST_FACEBOOK=false (no pages_manage_posts). PR 27 closed, not used.
+- V2 big update: PR 26 merged, files + 9 packages sent, check = yes (run 52021762519), V2_UPDATE_LIVE=true, switch still off: founder runs select public.v2_update_arm(). Active students 282, 7 on build 22+.
+- Waiting for the founder: READ_ONLY_FUNCTIONS_QUERY answer (then 250/251), SQL 276, phone test +23.
+
+## 26 Dec 21:55
 - +23 is uploaded to Internal testing (founder). Phone test next.
 - LP: six modules `live` (founder ran set_state), 6 of 6 on the CDN (cdn_rev = rev, 3028 no path). Daily 5 pools of 3009, 3025-3027, 3029-3031 online. PR 25 merged (3b1e2eb7), daily5.yml ran: 60 LP days + starter online. LP stays closed.
 - ADVISOR: approved to run now 248, 249, 260, 261, 280, 281, 276 (approved copies now in backend/sql of this branch; the 248/249 in C:\kampuslink-v2auto are OLD). 250/251 only after READ_ONLY_FUNCTIONS_QUERY.sql was read. NOT 252/253. NOT 272-275 yet.
