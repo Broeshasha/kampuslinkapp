@@ -28,7 +28,7 @@ Nothing was changed by me. Question for you: do you agree?
 | Blog | 9 articles online, a new one each Wednesday. First automatic one: 30 December |
 | Website | live, with search engine files and the privacy page |
 
-**Instagram details:** the captions are French + Arabic, with the AI label on (founder's choice). About 35 comedy videos are ready. The order is mixed: one cartoon with its own sound effects, then two videos with our own music. No Algerian reader has checked the Arabic captions yet. Pull request 28 is merged.
+**Instagram details:** the captions are French + Arabic, with the AI label on (founder's choice). About 26 comedy videos are left for Instagram, so about 26 days. The order is mixed: one cartoon with its own sound effects, then two videos with our own music. No Algerian reader has checked the Arabic captions yet. Pull request 28 is merged.
 
 ## 3. READY, BUT OFF
 
