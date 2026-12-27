@@ -13,6 +13,7 @@ A platform that fails does not stop the others. The public log shows totals only
 
   python tools/marketing/autopost.py              # what the job runs
   python tools/marketing/autopost.py --dry-run    # shows (on Telegram) what would be posted; uploads and saves nothing
+  python tools/marketing/autopost.py --only facebook,instagram   # ONE post on each now, also when the switches are off (still once a day)
 """
 from __future__ import annotations
 
@@ -175,9 +176,10 @@ def choose(manifest: dict, state: dict, cfg: dict, p: dict, not_posted=()) -> li
 
 class AutoPost:
     def __init__(self, cfg, env, bot, masters, store, platforms, dry=False, now=lambda: dt.datetime.now(P.ALGIERS), sound=S.make,
-                 sound_ok=S.self_check):
+                 sound_ok=S.self_check, force=False):
         self.cfg, self.env, self.bot, self.masters, self.store, self.platforms = cfg, env, bot, masters, store, platforms
         self.dry, self.now, self.sound, self.sound_ok = dry, now, sound, sound_ok
+        self.force = force  # he asked for one post now: switches and hours do not count, everything else does
         self.key = cfg['auto_post']['memory_key']
         self.log = {k: 0 for k in ('posted', 'private', 'refused', 'failed', 'unclear', 'waiting', 'off', 'empty', 'would post')}
         self.ready = {}  # the videos with their sound, made once for all platforms
@@ -211,7 +213,7 @@ class AutoPost:
     def run(self) -> dict:
         self.load()
         for pf in self.platforms:
-            if not self.dry and not (on(self.env, 'AUTO_POST_LIVE') and on(self.env, pf.switch)):
+            if not self.dry and not self.force and not (on(self.env, 'AUTO_POST_LIVE') and on(self.env, pf.switch)):
                 self.log['off'] += 1
                 continue
             try:
@@ -260,8 +262,10 @@ class AutoPost:
         c = self.cfg['auto_post']
         if not self.dry and used_today(p, day) >= min(c['per_day'].get(pf.name, 1), c['most_per_day']):
             self.log['waiting'] += 1
+            if self.force:
+                self.tell(f'{pf.label}: it already had its video today, so nothing was posted.')
             return
-        if not self.dry and not P.at(now, c['from']) <= now <= P.at(now, c['until']):
+        if not self.dry and not self.force and not P.at(now, c['from']) <= now <= P.at(now, c['until']):
             self.log['waiting'] += 1
             return
         ids = {x.strip().upper() for x in (self.env.get('AUTO_POST_NOT_POSTED') or '').split(',') if x.strip()}
@@ -343,9 +347,13 @@ def platforms(env) -> list:
 def main(argv=None, env=os.environ) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--only', default='', help='youtube, facebook, instagram (with commas)')
     a = ap.parse_args(argv)
-    pfs = platforms(env)
-    if not a.dry_run and not (on(env, 'AUTO_POST_LIVE') and any(on(env, p.switch) for p in pfs)):
+    only = [x for x in a.only.split(',') if x]
+    pfs = [p for p in platforms(env) if not only or p.name in only]
+    if len(only) > len(pfs):
+        ap.error('--only: unknown name')
+    if not a.dry_run and not only and not (on(env, 'AUTO_POST_LIVE') and any(on(env, p.switch) for p in pfs)):
         print('auto-post: switched off')
         return 0
     import r2
@@ -358,7 +366,7 @@ def main(argv=None, env=os.environ) -> int:
         print('auto-post: the Telegram or storage secrets are missing, nothing done')
         return 1
     try:
-        log = AutoPost(cfg, env, bot, masters, store, pfs, dry=a.dry_run).run()
+        log = AutoPost(cfg, env, bot, masters, store, pfs, dry=a.dry_run, force=bool(only)).run()
     except Exception as e:
         print(f'auto-post failed: {P.safe_reason(e)}')
         return 1
