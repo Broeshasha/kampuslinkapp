@@ -956,3 +956,6 @@ from the server". Phone test: TM account on +21, Study shows technology; after +
 - V2-only modules (3009, 3015-3020) show no practice / exams in the app (assessment running).
 - Database: C:\kampuslink-infra, branch feat/db-health. SQL 237 (size, read only) given to founder. SQL 238-241 (backup user, db_health) to advisor. Bucket kl-db-backup made (private). kl-push live e5dfd862-0c7a-49ef-954e-238eae5b59a0 (rollback only to 8d87db0a-f273-4db4-95cc-d0dc4b1fdc2a). Next: secrets (tools/backup/setup_secrets.py), workflow plan -> backup -> restore-test, then repo variable BACKUP_LIVE=true. Archive plan: docs/claude/DB_HOT_COLD_PLAN.md there.
 
+## 27 December 2026, night
+What changed: private notes off; keys and release job (tools/watch, 08:20); queue of 10 ready videos; YouTube step; 125 new social videos (82 can go out, 43 science locked); Quran font in branch feat/quran-font; kl-push key warning; runbooks KEYS_RENEW, RELEASE_CHECKLIST.
+How to test on the phone: Telegram at 08:20 shows the release step; Instagram gets one video after 16:00 on 28 December; in version 23, the private notes are not visible after the app is opened again.

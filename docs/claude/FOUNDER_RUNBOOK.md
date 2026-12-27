@@ -26,7 +26,7 @@ All the detailed guides are in this folder: `C:\kampuslink\docs\claude`.
 
 ## 1. Do these first (this week)
 
-1. **Read the end date of the GitHub key `GH_DISPATCH_TOKEN`** and renew it: `KEYS_RENEW.md`, part 2 (5 minutes). An old note says it may end between 31 December and 3 January. Nothing stops for students if it ends.
+1. **Read the end date of the GitHub key `GH_DISPATCH_TOKEN`** and renew it: `KEYS_RENEW.md`, part 2 (5 minutes). It worked on 27 December. The date is on the GitHub page; an old note says it may end between 31 December and 3 January. From 7 days before the end, Telegram tells you every morning. Nothing stops for students if it ends.
 2. **The domain kampus-link.com ends on 6 February 2027** (read on 27 December in the official register; seller: GoDaddy). Turn on automatic renewal with a card that works, or better, renew it now for 2 years: `KEYS_RENEW.md`, part 1. If the domain ends, the app loses its lessons.
 3. **Keep three things on paper or on a USB stick, in 2 places:** the backup passphrase (`BACKUP_PASSPHRASE`), the app signing key file with `key.properties`, and your account passwords. Without the passphrase every backup is lost. Without the signing key no app update is possible.
 4. Read the end dates of the three storage keys (R2) and write them in `KEY_DATES`: `KEYS_RENEW.md`, parts 5 and 10. Our jobs cannot read them.
@@ -202,7 +202,7 @@ This list is updated at the end of the last day.
 | First automatic night backup | not proven before the night of 27 December |
 | Private notes | OFF. They can hold photos, and the privacy page does not say it yet. First the new privacy page (kampus-site pull request 8), then the switch |
 | Blog | online: 9 articles, and one new article every Wednesday (35 are prepared, about 8 months). An Algerian reader has not checked the Arabic yet. The first real Wednesday run is not proven: look for the Telegram line on 30 December |
-| Automatic posting | Instagram: ON since 27 December, one video a day, French + Arabic captions, AI label on. Pause: variable `AUTO_POST_LIVE` = `false` (window `connect_accounts.ps1`, number 4). Facebook Page: off, Meta does not give the right now, post by hand. YouTube: ready to connect in one step (`AUTO_POST_RUNBOOK.md`, part 2) |
+| Automatic posting | Instagram: ON since 27 December, one video a day (118 videos ready to go out, 43 science videos locked: `SCIENCE_VIDEOS_FOR_TEACHER.md`), French + Arabic captions, AI label on. Pause: variable `AUTO_POST_LIVE` = `false` (window `connect_accounts.ps1`, number 4). Facebook Page: off, Meta does not give the right now, post by hand. YouTube: ready to connect in one step (`AUTO_POST_RUNBOOK.md`, part 2) |
 | Automatic TikTok | not built: TikTok's rules refuse apps for private use. Post by hand or with Buffer (section 10) |
 | Bac 2027 date in the weekly plan article | no official date found. The sentence must change when the ONEC announces it |
 

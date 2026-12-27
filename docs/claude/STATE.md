@@ -1,6 +1,11 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
 
-## 27 Dec 03:00 (newest)
+## 27 Dec 06:40 (newest)
+- Backup of the night: OK, started 04:15 by kl-push (GitHub's clock late). Database autopilot night: started by hand 06:34, clean, 1 of 7 nights; from now kl-push may start it at 06:15 (it needs one good "(night)" run first).
+- V2 big update, Brain nightly, Night watch: run on GitHub's late clock, no helper needed.
+- GH_DISPATCH_TOKEN: works (04:15). End date not read: wrangler tail gives nothing on this PC. The founder reads it on GitHub (KEYS_RENEW.md, part 2). kl-push warns on Telegram at 04:15 when 7 days or fewer are left.
+
+## 27 Dec 03:00
 - 23 is in Production (founder 02:05); Play's public page shows 1.4.3. latest_build still 6: the founder confirms 100 % first (RELEASE_CHECKLIST.md).
 - social_notes = false since 02:13 (founder's order; done with the server key). social_buddy still true: its text is only in kampus-site PR 8 (not live).
 - kampus-site PR 8 joined with main (1b0f22c), mergeable, still draft. Needs: social_file_delete ON (advisor), advisor + native reading.
