@@ -9,6 +9,7 @@ import 'code_tokens.dart';
 import 'bidi_math.dart';
 import 'latex_plain.dart';
 import 'math_view.dart';
+import 'quran_text.dart';
 import 'segments.dart';
 
 /// Inline formulas longer than this (source chars) scroll sideways.
@@ -33,6 +34,22 @@ List<InlineSpan> buildMathSpans(
   final iconSize = base.fontSize ?? 16;
   final spans = <InlineSpan>[];
   for (final s in segments) {
+    if (s.verse) {
+      final verse = quranStyle(base, compact: compact);
+      spans.add(
+        TextSpan(
+          text: quranGlyphText(s.text),
+          semanticsLabel: s.text,
+          style: switch (s.kind) {
+            SegmentKind.term => verse.copyWith(color: kc.accentText),
+            SegmentKind.value => verse.copyWith(color: kc.xp),
+            SegmentKind.warning => verse.copyWith(color: kc.warning),
+            _ => verse,
+          },
+        ),
+      );
+      continue;
+    }
     switch (s.kind) {
       case SegmentKind.plain:
         spans.addAll(plainTextSpans(fixBareCommands(s.text), rtl: rtl));
@@ -299,7 +316,7 @@ class MathText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = wrapBareMath(normalizeLatexEscapes(text));
-    if (!mayContainMath(t) && highlights.isEmpty) {
+    if (!mayContainMath(t) && highlights.isEmpty && !hasQuran(t)) {
       // RTL: the plain-text exceptions of bidi_math (e.g. a chemical
       // formula ending in a charge sign) apply here too.
       final rtlHere =

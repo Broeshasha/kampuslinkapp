@@ -6,24 +6,31 @@
 library;
 
 import 'latex_plain.dart';
+import 'quran_text.dart';
 
 enum SegmentKind { plain, term, value, formula, warning, math, code }
 
 class TextSegment {
-  const TextSegment(this.text, this.kind);
+  const TextSegment(this.text, this.kind, {this.verse = false});
 
   final String text;
   final SegmentKind kind;
 
+  /// Words of the Quran: drawn with the Quran font.
+  final bool verse;
+
   @override
   bool operator ==(Object other) =>
-      other is TextSegment && other.text == text && other.kind == kind;
+      other is TextSegment &&
+      other.text == text &&
+      other.kind == kind &&
+      other.verse == verse;
 
   @override
-  int get hashCode => Object.hash(text, kind);
+  int get hashCode => Object.hash(text, kind, verse);
 
   @override
-  String toString() => '${kind.name}($text)';
+  String toString() => '${verse ? 'verse ' : ''}${kind.name}($text)';
 }
 
 SegmentKind _kindOf(String? kind) => switch (kind) {
@@ -78,16 +85,33 @@ List<TextSegment> segmentText(String text, List<Object?> highlights) {
   }
   ranges.sort((a, b) => a.start.compareTo(b.start));
   final out = <TextSegment>[];
+  final verses = quranRanges(text);
+  // A piece of the source text, cut where verse words start and end.
+  void add(int from, int to, SegmentKind kind) {
+    var at = from;
+    for (final v in verses) {
+      if (v.end <= at || v.start >= to) continue;
+      if (v.start > at) {
+        out.add(TextSegment(text.substring(at, v.start), kind));
+        at = v.start;
+      }
+      final end = v.end < to ? v.end : to;
+      out.add(TextSegment(text.substring(at, end), kind, verse: true));
+      at = end;
+    }
+    if (at < to) out.add(TextSegment(text.substring(at, to), kind));
+  }
+
   var pos = 0;
   for (final r in ranges) {
-    if (r.start > pos) {
-      out.add(TextSegment(text.substring(pos, r.start), SegmentKind.plain));
+    if (r.start > pos) add(pos, r.start, SegmentKind.plain);
+    if (r.kind == SegmentKind.math || r.kind == SegmentKind.code) {
+      out.add(TextSegment(r.text, r.kind));
+    } else {
+      add(r.start, r.end, r.kind);
     }
-    out.add(TextSegment(r.text, r.kind));
     pos = r.end;
   }
-  if (pos < text.length) {
-    out.add(TextSegment(text.substring(pos), SegmentKind.plain));
-  }
+  if (pos < text.length) add(pos, text.length, SegmentKind.plain);
   return out;
 }

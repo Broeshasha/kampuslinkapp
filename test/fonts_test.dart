@@ -22,8 +22,10 @@ void main() {
       'NotoSans-Bold.ttf',
       'NotoSansMath-Regular.ttf',
       'NotoSansSymbols-Regular.ttf',
+      'ScheherazadeNew-Regular.ttf',
       'OFL-Cairo.txt',
       'OFL-Noto.txt',
+      'OFL-ScheherazadeNew.txt',
     ];
     for (final name in files) {
       expect(File('assets/fonts/$name').existsSync(), isTrue, reason: name);

@@ -69,6 +69,7 @@ flutter:
     - .env
     - assets/fonts/OFL-Cairo.txt
     - assets/fonts/OFL-Noto.txt
+    - assets/fonts/OFL-ScheherazadeNew.txt
     - assets/sounds/
     # Exact reminders: the quiet rule's school calendar + Maghrib times (same files as tools/autopilot)
     - tools/autopilot/data/calendar_2026_27.json
@@ -92,6 +93,10 @@ flutter:
     - family: NotoSansSymbols
       fonts:
         - asset: assets/fonts/NotoSansSymbols-Regular.ttf
+    # Quran quotations only (lib/render/quran_text.dart, docs/claude/QURAN_FONT.md)
+    - family: ScheherazadeNew
+      fonts:
+        - asset: assets/fonts/ScheherazadeNew-Regular.ttf
 
 # Fhemt brand (Dec 2026): the launcher icon (vector adaptive + monochrome), notification icons and the
 # animated Android 12 splash are made by `python tools/brand/build_brand.py`. The flutter_launcher_icons /

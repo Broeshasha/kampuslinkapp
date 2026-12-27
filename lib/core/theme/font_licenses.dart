@@ -13,5 +13,9 @@ void registerFontLicenses() {
       'NotoSansMath',
       'NotoSansSymbols',
     ], noto);
+    final quran = await rootBundle.loadString(
+      'assets/fonts/OFL-ScheherazadeNew.txt',
+    );
+    yield LicenseEntryWithLineBreaks(['ScheherazadeNew'], quran);
   });
 }
