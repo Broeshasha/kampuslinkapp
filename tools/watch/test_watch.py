@@ -135,6 +135,11 @@ class Keys(Base):
             self.assertIn(f'The key {n} does not work any more', self.out[0])
             self.assertNotIn(n, line)
 
+    def test_cloudflare_key_of_the_account(self):
+        self.net.over = {'user/tokens': (401, {}, '')}
+        self.assertEqual(W.cloudflare_key('x', self.net, 'acc'), (W.OK, dt.date(2027, 6, 1)))
+        self.assertEqual(W.cloudflare_key('x', self.net), (W.DEAD, None))
+
     def test_no_internet_is_not_a_dead_key(self):
         self.net.over = {'': (0, {}, '')}
         Bucket.why = 'R2 read failed (URLError)'

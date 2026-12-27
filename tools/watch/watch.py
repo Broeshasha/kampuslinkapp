@@ -81,8 +81,11 @@ def github_key(token, get=http):
     return (OK if code in (200, 403, 404) else UNKNOWN), day_of(h.get('github-authentication-token-expiration'))
 
 
-def cloudflare_key(token, get=http):
-    code, _, text = get('https://api.cloudflare.com/client/v4/user/tokens/verify', {'authorization': f'Bearer {token}'})
+def cloudflare_key(token, get=http, account=''):
+    head = {'authorization': f'Bearer {token}'}
+    code, _, text = get('https://api.cloudflare.com/client/v4/user/tokens/verify', head)
+    if code in (400, 401, 403) and account:  # a key that belongs to the account, not to the person, is checked at another address
+        code, _, text = get(f'https://api.cloudflare.com/client/v4/accounts/{account}/tokens/verify', head)
     r = (js(text) or {}).get('result') or {}
     if code in (400, 401, 403) or r.get('status') in ('disabled', 'expired'):
         return DEAD, None
@@ -170,7 +173,7 @@ def keys(env, get=http, make=r2.Bucket) -> dict:
     if has('KAMPUS_SITE_TOKEN'):
         jobs['KAMPUS_SITE_TOKEN'] = lambda: github_key(env['KAMPUS_SITE_TOKEN'].strip(), get)
     if has('CLOUDFLARE_API_TOKEN'):
-        jobs['CLOUDFLARE_API_TOKEN'] = lambda: cloudflare_key(env['CLOUDFLARE_API_TOKEN'].strip(), get)
+        jobs['CLOUDFLARE_API_TOKEN'] = lambda: cloudflare_key(env['CLOUDFLARE_API_TOKEN'].strip(), get, (env.get('CLOUDFLARE_ACCOUNT_ID') or '').strip())
     for n, a, b, bucket in (('BACKUP_R2', 'BACKUP_R2_ACCESS_KEY_ID', 'BACKUP_R2_SECRET', 'kl-db-backup'),
                             ('BRAIN_R2', 'BRAIN_R2_ACCESS_KEY_ID', 'BRAIN_R2_SECRET', 'kl-brain-private'),
                             ('VIDEO_R2', 'VIDEO_R2_KEY_ID', 'VIDEO_R2_SECRET', 'fhemt-video-masters')):
@@ -317,6 +320,7 @@ def run(env, store, say, today, get=http, make=r2.Bucket, everything=False) -> s
         if everything or release_due(mem, step, today):
             if say(text):
                 mem['release'] = {'step': step, 'told': day}
+    mem['last'] = {n: [x['state'], str(x['end'] or '')] for n, x in found.items()}  # private bucket
     store.put(MEMORY, json.dumps(mem).encode())
     n = lambda s: sum(x['state'] == s for x in found.values())  # noqa: E731
     return f'watch: {len(found)} keys, {n(OK)} work, {n(DEAD)} do not, {n(UNKNOWN)} not checked, {len(lines)} messages; release step: {step}'
