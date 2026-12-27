@@ -1,6 +1,11 @@
 # STATE (read this + CLAUDE.md to continue; keep it short, update after every finished item)
 
-## 27 Dec 01:50 (newest)
+## 27 Dec 02:00 (newest)
+- Daily Instagram ON: PR 28 merged (0be7c7e4), AUTO_POST_INSTAGRAM + AUTO_POST_LIVE = true, captions fr+ar, AI label yes; dry run on main OK. First automatic post 28 Dec. Order mixed (T-A, FH, FH).
+- FOUND: app_config social_buddy, social_notes, review_prompt_on = true for ALL builds 22+. Privacy page does not cover note photos. Nothing changed; founder + advisor decide (LEAD_UPDATE_27DEC.md point 1).
+- v2_big_update still off.
+
+## 27 Dec 01:50
 - Instagram: system user token (Page key in FB_PAGE_TOKEN), test post FH-A04 public https://www.instagram.com/reel/Dhbp_-wuecC/ . PR 28 (feat/meta-system-user) must be merged before the daily job works with it; then AUTO_POST_INSTAGRAM + AUTO_POST_LIVE = true. AUTO_POST_FACEBOOK=false (no pages_manage_posts). PR 27 closed, not used.
 - V2 big update: PR 26 merged, files + 9 packages sent, check = yes (run 52021762519), V2_UPDATE_LIVE=true, switch still off: founder runs select public.v2_update_arm(). Active students 282, 7 on build 22+.
 - Waiting for the founder: READ_ONLY_FUNCTIONS_QUERY answer (then 250/251), SQL 276, phone test +23.

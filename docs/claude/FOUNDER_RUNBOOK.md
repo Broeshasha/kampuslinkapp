@@ -62,9 +62,9 @@ GitHub is sometimes hours late. That is normal.
 | Feature | Now | When to switch on | Line for ON |
 |---|---|---|---|
 | Lesson clips | **ON** | already on. Switch off if lessons become slow | `insert into public.app_config (key, value) values ('lesson_clips', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
-| Rating window (Google stars) | off | 2 or 3 days after the version is at 100 % on Play with no crash problem | `insert into public.app_config (key, value) values ('review_prompt_on', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
-| Buddy | off | when build 22 or later is on Play for everybody and you tested it with 2 phones | `insert into public.app_config (key, value) values ('social_buddy', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
-| Private notes | off | **not before the privacy page is changed.** It says today that we do not collect photos, and private notes can hold photos | `insert into public.app_config (key, value) values ('social_notes', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
+| Rating window (Google stars) | **ON** (seen 27 Dec), version 22 and later | 2 or 3 days after the version is at 100 % on Play with no crash problem | `insert into public.app_config (key, value) values ('review_prompt_on', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
+| Buddy | **ON** (seen 27 Dec), version 22 and later. The plan was off | when build 22 or later is on Play for everybody and you tested it with 2 phones | `insert into public.app_config (key, value) values ('social_buddy', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
+| Private notes | **ON** (seen 27 Dec), version 22 and later. The plan was off: ask the advisor | **not before the privacy page is changed.** It says today that we do not collect photos, and private notes can hold photos | `insert into public.app_config (key, value) values ('social_notes', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
 | Practice and exams of the new subjects | **ON** in build 23 | already on | key `v2_practice_exams` |
 | "New version" card | off | only when the new version is at 100 % on Play | in `RELEASE_FOR_FOUNDER.md`, part 5 |
 | Old logs delete | **ON** since 26 December | already on | key `auto_delete_logs` |
@@ -194,9 +194,9 @@ This list is updated at the end of the last day.
 | Lighter old lessons (SQL 252, 253) | not done. Do not run them: the live function `get_module_bundle` is different from our files |
 | Automatic update of 9 subjects | ready, the check said yes for all 9 on 27 December. It starts only after you run `select public.v2_update_arm();` and waits until 90 % of active students have build 22 or later |
 | First automatic night backup | not proven before the night of 27 December |
-| Private notes | off. The privacy page must say that notes can hold photos |
+| Private notes | the switch is ON (27 December), but the privacy page does not say yet that notes can hold photos. Switch off, or change the page first |
 | Blog | online: 9 articles, and one new article every Wednesday (35 are prepared, about 8 months). An Algerian reader has not checked the Arabic yet. The first real Wednesday run is not proven: look for the Telegram line on 30 December |
-| Automatic posting | Instagram: connected, the first real test post worked on 27 December. The daily posting is off until you say yes (pull request 28 first). Facebook Page: off, Meta does not give the right now, post by hand. YouTube: not connected yet |
+| Automatic posting | Instagram: ON since 27 December, one video a day, French + Arabic captions, AI label on. Pause: variable `AUTO_POST_LIVE` = `false` (window `connect_accounts.ps1`, number 4). Facebook Page: off, Meta does not give the right now, post by hand. YouTube: not connected yet |
 | Automatic TikTok | not built: TikTok's rules refuse apps for private use. Post by hand or with Buffer (section 10) |
 | Bac 2027 date in the weekly plan article | no official date found. The sentence must change when the ONEC announces it |
 
