@@ -505,8 +505,8 @@ class RealWords(unittest.TestCase):
         old = [x for x in order if x not in new]
         self.assertEqual([x.startswith('T-A') for x in old], [k % 3 == 0 for k in range(36)])
         self.assertFalse(set(old) - set(self.D['fr']))
-        self.assertEqual(order[:4], ['SC-01', 'T-A1', 'SC-02', 'FH-A01'])  # a new one, an old one, ...
-        self.assertEqual(len(new), 61)
+        self.assertEqual(order[:4], ['SC-101', 'T-A1', 'SC-01', 'FH-A01'])  # a new one, an old one, ...
+        self.assertEqual(len(new), 82)
         li = [d['id'] for d in self.D['linkedin']]
         self.assertEqual(len(li), len(set(li)))
         for d in self.D['linkedin']:
