@@ -3,7 +3,8 @@
 #   powershell -ExecutionPolicy Bypass -File C:\kampuslink-social-video\tools\marketing\connect_accounts.ps1
 # What you type is hidden, never shown, never saved in a file. It goes straight to GitHub's secret store (gh secret set).
 #   ... connect_accounts.ps1 -SystemUser      one step: Facebook + Instagram with the lasting token of the Meta system user
-param([switch]$LoadOnly, [switch]$SystemUser)
+#   ... connect_accounts.ps1 -YouTube         one step: YouTube, your answers, and the switch
+param([switch]$LoadOnly, [switch]$SystemUser, [switch]$YouTube)
 $ErrorActionPreference = 'Stop'
 $repo = 'Broeshasha/kampuslinkapp'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -86,6 +87,17 @@ function Connect-YouTube {
     Write-Host ("  WARNING: this key ends on {0:d MMMM yyyy}. See the guide, part 2, `"7 days`"." -f (Get-Date).AddSeconds($r.refresh_token_expires_in))
   }
   Write-Host 'YouTube is connected. Nothing is posted until you switch it on.'
+}
+
+function Connect-YouTubeAll {
+  Connect-YouTube
+  Write-Host "`nTwo questions. My advice: no, no (Enter = leave the answer you gave before)"
+  Set-YesNo 'AUTO_POST_MADE_FOR_KIDS' 'Are the videos made for kids (aimed at children)?'
+  Set-YesNo 'AUTO_POST_AI_YOUTUBE' 'Do they show REALISTIC altered or AI content (cartoons do not count)?'
+  Write-Host 'CONNECTED.' -ForegroundColor Green
+  do { $a = (Read-Host "`nPost one Short a day by itself from now on? (yes / no)").Trim().ToLower() } until ($a -in 'yes', 'no')
+  Set-Choice 'AUTO_POST_YOUTUBE' $(if ($a -eq 'yes') { 'true' } else { 'false' })
+  if ($a -eq 'yes') { Write-Host 'ON. The next video goes out between 16:00 and 22:30. The first day, look that it is public and has sound.' -ForegroundColor Green }
 }
 
 function Get-Meta([string]$path, [hashtable]$q, [string]$what) {
@@ -196,6 +208,7 @@ function Set-Switches {
 
 if ($LoadOnly) { return }
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw 'The GitHub program (gh) is not on this PC.' }
+if ($YouTube) { try { Connect-YouTubeAll } catch { Write-Host $_.Exception.Message -ForegroundColor Yellow }; return }
 if ($SystemUser) { try { Connect-SystemUser } catch { Write-Host $_.Exception.Message -ForegroundColor Yellow }; return }
 while ($true) {
   Write-Host "`n1 = connect YouTube   2 = connect Facebook + Instagram   3 = my choices   4 = switches on / off   0 = finish"

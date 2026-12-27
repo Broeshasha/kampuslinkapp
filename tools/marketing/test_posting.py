@@ -477,6 +477,14 @@ class LinkedInAndReport(unittest.TestCase):
         self.assertEqual(bot2.sent(), [])
 
 
+class FrenchCaption(unittest.TestCase):
+    def test_from_the_video_list(self):
+        self.assertEqual(P.french({'id': 'N-01', 'caption_fr': ' Un test '}, CFG), 'Un test')
+        self.assertEqual(P.french({'id': 'N-01'}, CFG), '')
+        i, words = next(iter(CFG['drafts']['fr'].items()))
+        self.assertEqual(P.french({'id': i, 'caption_fr': 'autre'}, CFG), words)  # drafts.json wins
+
+
 class RealWords(unittest.TestCase):
     """drafts.json: the words the founder really gets."""
     D = REAL['drafts']

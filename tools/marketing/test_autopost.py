@@ -16,6 +16,7 @@ from test_posting import CFG, Bot, Store, vid  # noqa: E402
 
 CFG = {**CFG, 'drafts': {**CFG['drafts'], 'fr': {'T-B1': 'TEST FR B', **{f'FH-A0{n}': f'TEST FR {n} <x>' for n in range(1, 10) if n != 5}}},
        'auto_post': {**CFG['auto_post'], 'never': ['FH-A02']}}
+CFG['auto_post'] = {**CFG['auto_post'], 'ready': 0}  # the queue has its own tests (class Queue)
 YT_ON = {'AUTO_POST_LIVE': 'true', 'AUTO_POST_YOUTUBE': 'true', 'AUTO_POST_MADE_FOR_KIDS': 'no', 'AUTO_POST_AI_YOUTUBE': 'no',
          'AUTO_POST_CAPTIONS': 'fr', 'YT_CLIENT_ID': 'cid', 'YT_CLIENT_SECRET': 'SECRETCLIENT', 'YT_REFRESH_TOKEN': 'SECRETREFRESH'}
 SECRETS = ('SECRETCLIENT', 'SECRETREFRESH', 'SECRETACCESS', 'SECRETPAGE', 'SECRETAPP')
@@ -87,6 +88,91 @@ class FakeYouTube:
         self.have += r['body']
         assert self.have == VIDEO, 'the file must arrive whole and in order'
         return self.video()
+
+
+class Queue(Case):
+    """The next 10 videos are always ready, and fewer than 10 is said."""
+    N = 14
+
+    def setUp(self):
+        super().setUp()
+        old, drafts = CFG['auto_post'], CFG['drafts']
+        CFG['auto_post'] = {**old, 'ready': 10, 'never': []}
+        CFG['drafts'] = {**drafts, 'fr': {f'FH-A{n:02d}': f'FR {n}' for n in range(1, 15)}}
+        self.addCleanup(lambda: CFG.update(auto_post=old, drafts=drafts))
+        test = self
+
+        class Shop:
+            name, label, switch, look, max_tags = 'instagram', 'Instagram', 'AUTO_POST_INSTAGRAM', 'x', 30
+            yes_no_settings, secrets, key_name, key_label = ('AUTO_POST_AI_INSTAGRAM',), (), 'meta', 'Instagram'
+            got = []
+
+            def warnings(self, now):
+                return []
+
+            def preview(self, text, env):
+                return text['text']
+
+            def post(self, data, text):
+                test.assertTrue(data.endswith(b'+music'))
+                self.got.append(text['text'])
+                return {'id': '1', 'public': True, 'link': 'https://insta.test/1'}
+        self.shop, self.made = Shop(), []
+        self.shop.got = []
+        self.platforms = lambda: [self.shop]
+        self.env = {'AUTO_POST_LIVE': 'true', 'AUTO_POST_INSTAGRAM': 'true', 'AUTO_POST_AI_INSTAGRAM': 'yes', 'AUTO_POST_CAPTIONS': 'fr+ar'}
+
+    def day(self, d, n=None, sound=None, **k):
+        ids = [f'FH-A{k:02d}' for k in range(1, (n or self.N) + 1)]
+        man = {'videos': [{**vid(i, 'comedy'), 'size_bytes': 5} for i in ids]}
+
+        def mix(data, i):
+            self.made.append(i)
+            return data + b'+music'
+        return self.run_at(f'2026-12-{d}T17:00', man=man, sound=sound or mix, **k)
+
+    def files(self):
+        return sorted(k for k in self.store.files if k.startswith('social_state/ready/'))
+
+    def test_ten_ready_every_day_and_each_is_made_once(self):
+        log = self.day(28)
+        self.assertEqual((log['posted'], log['ready'], len(self.files())), (1, 10, 10))
+        self.assertEqual(len(self.said), 1)
+        self.assertEqual(len(self.made), 11)
+        log = self.day(29)
+        self.assertEqual((log['posted'], log['ready'], len(self.made)), (1, 10, 12))  # one new file only
+
+    def test_the_kept_file_goes_out_when_the_sound_tool_is_gone(self):
+        self.day(28)
+
+        def broken(data, i):
+            raise A.S.NoTool('x')
+        log = self.day(29, sound=broken)
+        self.assertEqual(log['posted'], 1)
+        self.assertEqual(len(self.shop.got), 2)
+        self.assertIn('could not be made ready', self.said[-1])
+
+    def test_a_damaged_kept_file_is_made_again(self):
+        self.day(28)
+        for k in self.files():
+            self.store.files[k] = b'cut'
+        self.assertEqual(self.day(29)['posted'], 1)
+        self.assertEqual(len(self.shop.got), 2)
+
+    def test_fewer_than_ten(self):
+        log = self.day(28, n=9)
+        self.assertEqual(log['ready'], 8)
+        self.assertIn('only 8 videos left, the rule is 10', self.said[1])
+        self.day(29, n=9)
+        self.assertEqual(len(self.said), 1)               # every 3 days ...
+        self.day(31, n=9)
+        self.assertIn('only 6 videos left', self.said[1])
+        self.day(30, n=4)
+
+    def test_dry_run_shows_the_queue_and_saves_nothing(self):
+        self.day(28, dry=True)
+        self.assertIn('the next 10 videos are ready (sound checked, captions fr+ar, AI label on)', self.said[-1])
+        self.assertEqual(self.store.puts, [])
 
 
 class WithYouTube(Case):
