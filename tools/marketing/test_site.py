@@ -165,3 +165,16 @@ class IndexSitemapRobots(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class IndexEmptyMessage(unittest.TestCase):
+    """Advisor 22 Dec: the "first articles coming soon" message shows ONLY when there is no article."""
+
+    def test_no_empty_message_when_articles_exist(self):
+        cfg = json.loads((Path(__file__).resolve().parent / 'config.json').read_text(encoding='utf-8'))
+        one = [{'slug': 'a-b', 'lang': 'ar', 'title': 'T', 'description': 'D', 'date': '2026-12-21'}]
+        page = S.render_index(one, cfg)
+        for lang in ('ar', 'fr', 'en'):
+            self.assertNotIn(S.UI[lang]['empty'], page)
+        self.assertNotIn('class="empty"', page)
+        self.assertIn('class="empty"', S.render_index([], cfg))

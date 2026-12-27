@@ -16,6 +16,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import mathcheck
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 NATIVE_MARK = 'NEEDS NATIVE CHECK'
@@ -160,6 +162,27 @@ COUNTDOWN = [re.compile(r'\b\d+\s*(?:days?|weeks?|jours?|semaines?)\s*(?:left|to
              re.compile(r'العد التنازلي')]
 
 
+# an exercise named after a real session: "session 2017", "bac 2017", "sujet 2019", "دورة 2017", "باك 2017".
+# Plain year ranges from the facts ("used in the bac between 2008 and 2026") stay allowed.
+SESSION_CLAIM = [re.compile(r'\b(?:session|sujet|epreuve|épreuve|exam|paper)\s+(?:du\s+bac\s+)?(?:de\s+)?(?:19|20)\d\d\b'),
+                 re.compile(r'\bbac(?:calaureat|calauréat)?\s+(?:19|20)\d\d\b'),
+                 re.compile(r'(?:دوره|دورة|باك|بكالوريا|البكالوريا|موضوع)\s+(?:جوان\s+)?(?:19|20)\d\d')]
+
+
+def check_mistakes(item: dict, ctx: RuleContext) -> list[dict]:
+    """In a "common mistakes" section, every bullet must give the correction too (not only the mistake)."""
+    m = ctx.words.get('mistakes', {})
+    out = []
+    for sec in item.get('sections') or []:
+        if not isinstance(sec, dict) or not any(_phrase_hit(norm(str(sec.get('heading', ''))), h) for h in m.get('heading', [])):
+            continue
+        for b in (sec.get('bullets') or []):
+            bn = norm(str(b))
+            if not any((w in bn) if not w.isalpha() else _phrase_hit(bn, w) for w in m.get('fix', [])):
+                out.append({'code': 'mistake_without_fix', 'detail': f'a mistake without its correction: "{str(b)[:60]}"'})
+    return out
+
+
 def check_item(item: dict, kind: str, ctx: RuleContext) -> list[dict]:
     if not isinstance(item, dict):
         return [{'code': 'bad_field', 'detail': 'item is not an object'}]
@@ -197,6 +220,17 @@ def check_item(item: dict, kind: str, ctx: RuleContext) -> list[dict]:
     for w in bac.get('real_claim', []):
         if _phrase_hit(text_n, w):
             probs.append({'code': 'real_bac_claim', 'detail': f'never claim a real bac paper: "{w}"'})
+    for rx in SESSION_CLAIM:  # "bac 2017", "session 2019", "دورة 2017": an exercise never names a real session
+        m = rx.search(text_n)
+        if m:
+            probs.append({'code': 'real_bac_claim', 'detail': f'never suggest a real bac paper or session: "{m.group(0)}"'})
+    if item.get('lang') == 'fr':
+        for w in ctx.words.get('french_vous', {}).get('fr', []):
+            if _phrase_hit(text_n, w):
+                probs.append({'code': 'french_vous', 'detail': f'French uses "tu", never "vous": "{w}"'})
+    if kind == 'article':
+        probs += check_mistakes(item, ctx)
+    probs += mathcheck.check(texts)
     if kind == 'article' and item.get('kind') == 'bac_style' and bac.get('marker') and \
             not any(_phrase_hit(text_n, w) for w in bac['marker']):
         probs.append({'code': 'bac_style_missing', 'detail': 'a bac article must say "in the style of the bac" '
