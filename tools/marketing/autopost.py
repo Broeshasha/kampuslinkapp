@@ -10,6 +10,8 @@ Once a day, each platform alone:
      happened: it never sends that video again and tells the founder.
   4. a clear "no" = nothing was published: tried again later, at most 3 times. An unclear answer = never tried again.
 A platform that fails does not stop the others. The public log shows totals only.
+After posting, the NEXT 10 videos of each platform that is on are made ready (founder, 27 Dec 2026): sound added and checked, caption in every
+chosen language, the finished file kept in the private bucket. So a day without the sound tool still has its video. Fewer than 10 = Telegram.
 
   python tools/marketing/autopost.py              # what the job runs
   python tools/marketing/autopost.py --dry-run    # shows (on Telegram) what would be posted; uploads and saves nothing
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -129,7 +132,7 @@ def post_text(v: dict, cfg: dict, langs: list[str], max_tags: int = 30) -> dict 
 # ---------------------------------------------------------------------------------------------------------------- memory + choice
 
 def new_memory() -> dict:
-    return {'version': 1, 'platforms': {}, 'alerts': {}}
+    return {'version': 1, 'platforms': {}, 'alerts': {}, 'ready': {}}
 
 
 def part(mem: dict, name: str) -> dict:
@@ -224,6 +227,12 @@ class AutoPost:
             except Exception as e:  # this platform only; the others go on
                 self.log['failed'] += 1
                 self.tell(f'{pf.label}: nothing more was done today ({P.safe_reason(e)}). The other platforms go on.', f'{pf.name}:error')
+            try:
+                self.fill(pf)
+            except Exception as e:  # never in the way of a post
+                self.log['queue error'] = self.log.get('queue error', 0) + 1
+                self.tell(f'{pf.label}: the next videos could not be made ready ({P.safe_reason(e) if not isinstance(e, S.NoTool) else "the sound tool is missing"}). '
+                          'It tries again tomorrow.', f'{pf.name}:queue error')
         self.save()
         return self.log
 
@@ -289,6 +298,10 @@ class AutoPost:
     def video(self, v: dict) -> bytes | None:
         """The video with its sound; None = it did not pass (the daily drafts tell him about it)."""
         if v['id'] not in self.ready:
+            kept = self.kept(v)
+            if kept is not None:
+                self.ready[v['id']] = kept
+                return kept
             data = self.masters.get(v['key'])
             try:
                 self.ready[v['id']] = None if data is None else self.sound(data, v['id'])
@@ -296,6 +309,54 @@ class AutoPost:
                 self.sound_ok()  # raises NoTool if the tool is wrong, not the video
                 self.ready[v['id']] = None
         return self.ready[v['id']]
+
+    # the queue: finished files in the private bucket
+    def recipe(self, v: dict) -> str:
+        """Changes when the video or our music changes: then the kept file is made again."""
+        tune = S.music_for(v['id'])
+        return f'{v["key"]}:{v.get("size_bytes")}:{tune.name}:{tune.stat().st_size}'
+
+    def kept(self, v: dict) -> bytes | None:
+        x = self.mem['ready'].get(v['id'])
+        if not x or x.get('recipe') != self.recipe(v):
+            return None
+        data = self.store.get(self.cfg['auto_post']['ready_folder'] + v['id'] + '.mp4')
+        return data if data and hashlib.sha256(data).hexdigest() == x.get('sha') else None
+
+    def fill(self, pf):
+        """Makes the next videos of this platform ready, and says when there are too few."""
+        c, p = self.cfg['auto_post'], part(self.mem, pf.name)
+        want, langs = c['ready'], languages(self.env)
+        if not want or missing_settings(pf, self.env):
+            return  # one() already told him
+        ids = {x.strip().upper() for x in (self.env.get('AUTO_POST_NOT_POSTED') or '').split(',') if x.strip()}
+        good, left = [], 0
+        for v in choose(self.manifest, self.state, self.cfg, p, ids):
+            if not post_text(v, self.cfg, langs, pf.max_tags):
+                continue
+            if len(good) < want:
+                x = self.mem['ready'].get(v['id']) or {}
+                if x.get('recipe') != self.recipe(v) or (x.get('day') or '') < (self.now().date() - dt.timedelta(days=14)).isoformat():
+                    data = self.video(v)
+                    if data is None:
+                        continue
+                    if not self.dry:
+                        self.store.put(c['ready_folder'] + v['id'] + '.mp4', data)
+                        self.mem['ready'][v['id']] = {'recipe': self.recipe(v), 'sha': hashlib.sha256(data).hexdigest(), 'day': self.now().date().isoformat()}
+                        self.save()
+                    self.ready.pop(v['id'], None)  # keep the memory of the machine small
+                good.append(v['id'])
+            left += 1
+        self.log['ready'] = self.log.get('ready', 0) + len(good)
+        label = {True: 'on', False: 'OFF', None: 'not needed'}[next((yes_no(self.env, n) for n in pf.yes_no_settings if '_AI_' in n), None)]
+        if self.dry:
+            self.tell(f'{pf.label}: the next {len(good)} videos are ready (sound checked, captions {"+".join(langs)}, AI label {label}): '
+                      f'{", ".join(good) or "none"}. {left} left in all.')
+        elif len(good) < want:
+            last = self.mem['alerts'].get(f'{pf.name}:queue') or ''
+            if len(good) <= 3 or last <= (self.now().date() - dt.timedelta(days=3)).isoformat():
+                self.tell(f'{pf.label}: only {len(good)} videos left, the rule is {want}. After {len(good)} days nothing goes out there. '
+                          + P.teacher_line(self.manifest, self.state), f'{pf.name}:queue')
 
     def send(self, pf, p, v, data, text, day):
         vid = v['id']

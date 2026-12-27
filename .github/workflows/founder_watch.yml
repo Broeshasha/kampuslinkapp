@@ -1,0 +1,75 @@
+name: Keys and release steps
+
+# Founder, 27 Dec 2026: a Telegram line 7 days before a key ends (every day of the last week), and one line for each step of a release.
+# tools/watch/watch.py only reads. It never switches anything on. Guide: docs/claude/KEYS_RENEW.md and docs/claude/RELEASE_CHECKLIST.md
+# PUBLIC REPO: the log shows totals only.
+on:
+  schedule:
+    - cron: '20 7 * * *'  # 08:20 Algiers
+    - cron: '50 10 * * *'  # 11:50, spare (the memory stops a second message)
+  push:
+    branches: [feat/night-27dec]  # only for the first test, removed before the pull request
+  workflow_dispatch:
+    inputs:
+      all:
+        description: 'Send me the whole key list and the present release step again'
+        type: boolean
+        default: true
+
+concurrency:
+  group: fhemt-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/watch
+            tools/marketing
+            tools/autopilot
+
+      - name: Tests (fake answers only)
+        run: cd tools/watch && python3 -m unittest test_watch
+
+      - name: Check
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          KEY_DATES: ${{ vars.KEY_DATES }}  # dates that only the founder can read, e.g. VIDEO_R2=2027-12-24
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BRAIN_R2_ACCESS_KEY_ID: ${{ secrets.BRAIN_R2_ACCESS_KEY_ID }}
+          BRAIN_R2_SECRET: ${{ secrets.BRAIN_R2_SECRET }}
+          VIDEO_R2_KEY_ID: ${{ secrets.VIDEO_R2_KEY_ID }}
+          VIDEO_R2_SECRET: ${{ secrets.VIDEO_R2_SECRET }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET: ${{ secrets.BACKUP_R2_SECRET }}
+          KAMPUS_SITE_TOKEN: ${{ secrets.KAMPUS_SITE_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          ALL: ${{ inputs.all }}
+        run: |
+          set -euo pipefail
+          python3 tools/watch/watch.py $([ "$ALL" = "true" ] && echo --all) | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Tell the founder (one line a day at most)
+        if: failure() && github.event_name == 'schedule'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FOUNDER_CHAT_ID: ${{ secrets.FOUNDER_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/autopilot/alert.py --once-per-day "The job 'Keys and release steps' failed (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Nothing stops for students. It tries again by itself."

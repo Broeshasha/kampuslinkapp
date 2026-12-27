@@ -122,7 +122,7 @@
     ],
     "repeat": {"slot": "1830", "posted_after_days": 10, "warn_at": 9},
     "auto_post": {"_note": "autopost.py. never = the 9 videos that show an old countdown line.", "memory_key": "social_state/auto_post.json",
-      "per_day": {"youtube": 1, "facebook": 1, "instagram": 1}, "most_per_day": 3, "tries": 3, "from": "09:00", "until": "22:30",
+      "per_day": {"youtube": 1, "facebook": 1, "instagram": 1}, "most_per_day": 3, "ready": 10, "ready_folder": "social_state/ready/", "tries": 3, "from": "09:00", "until": "22:30",
       "never": ["FH-A02", "FH-A03", "FH-A06", "FH-A09", "FH-A16", "FH-A17", "T-A2", "T-A4", "FH-C01"]},
     "slots": [
       {
