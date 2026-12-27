@@ -39,6 +39,7 @@ function Read-Host([string]$ask) { if ($ask -like 'Captions*') { 'fr' } else { '
 function Set-Secret([string]$name, [string]$value) { $script:saved[$name] = $value; $script:order += $name }
 function Set-Choice([string]$name, [string]$value) { $script:saved[$name] = $value; $script:order += $name }
 function Invoke-RestMethod($Uri, $Body) {
+  if ($Uri -like '*/200/content_publishing_limit') { if ($script:igkeys -contains $Body.access_token) { return [pscustomobject]@{ data = @() } }; throw "no $($Body.access_token)" }
   if ($Body.access_token -ne 'SYSTOKEN') { throw "token $($Body.access_token)" }
   switch -Wildcard ($Uri) {
     '*/debug_token' { if (-not $script:debug) { throw 'x SYSTOKEN' }; return [pscustomobject]@{ data = [pscustomobject]@{ scopes = $script:scopes; expires_at = 0 } } }
@@ -46,6 +47,7 @@ function Invoke-RestMethod($Uri, $Body) {
     default { throw "unexpected $Uri" }
   }
 }
+$script:igkeys = 'PAGEKEY100', 'SYSTOKEN'
 function New-Page($id, $name, $ig, $tasks = @('CREATE_CONTENT', 'MANAGE')) {
   [pscustomobject]@{ id = $id; name = $name; tasks = $tasks; access_token = "PAGEKEY$id"; instagram_business_account = $(if ($ig) { [pscustomobject]@{ id = $ig; username = 'test.account' } }) }
 }
@@ -55,7 +57,7 @@ function Test-Sys($me, $scopes = $all, $debug = $true, $token = 'SYSTOKEN') {
   try { $script:out = (Connect-SystemUser 6>&1 | Out-String) } catch { $script:out = $_.Exception.Message }
   foreach ($s in 'SYSTOKEN', 'PAGEKEY', 'BADONE') { if ($script:out -clike "*$s*") { throw "a secret was shown: $s" } }
 }
-foreach ($d in $true, $false) {
+foreach ($d in @($true)) {
   Test-Sys @(New-Page '100' 'Fhemt' '200') $all $d
   Confirm-That ($saved.Count -eq 6 -and $saved.FB_PAGE_ID -eq '100' -and $saved.IG_USER_ID -eq '200' -and $saved.FB_PAGE_TOKEN -eq 'PAGEKEY100' -and $order[-1] -eq 'FB_PAGE_TOKEN' -and
     $saved.AUTO_POST_CAPTIONS -eq 'fr' -and $out -match 'CONNECTED' -and $out -match '@test.account') "system user: Page and Instagram found, the key last (Meta checks the token: $d)"
@@ -67,3 +69,11 @@ Test-Sys @(New-Page '100' 'Fhemt' $null); Confirm-That ($saved.Count -eq 0 -and 
 Test-Sys @(New-Page '100' 'Fhemt' '200' @('ANALYZE')); Confirm-That ($saved.Count -eq 0 -and $out -match 'may not post') 'no right on the Page: nothing saved'
 Test-Sys @(New-Page '100' 'Fhemt' '200') @('pages_show_list'); Confirm-That ($saved.Count -eq 0 -and $out -match 'pages_read_engagement') 'a missing right: nothing saved'
 Test-Sys @(New-Page '100' 'Fhemt' '200') $all $true 'BADONE'; Confirm-That ($saved.Count -eq 0 -and $out -match 'refused the token') 'a wrong token: nothing saved, nothing shown'
+$igOnly = @($all | Where-Object { $_ -ne 'pages_manage_posts' })
+foreach ($c in @(@($igOnly, $true), @($all, $false))) {
+  Test-Sys @(New-Page '100' 'Fhemt' '200' @('ANALYZE')) $c[0] $c[1]
+  Confirm-That ($saved.Count -eq 5 -and $saved.IG_USER_ID -eq '200' -and $saved.FB_PAGE_TOKEN -eq 'PAGEKEY100' -and $saved.AUTO_POST_FACEBOOK -eq 'false' -and -not $saved.FB_PAGE_ID -and
+    -not $saved.AUTO_POST_AI_FACEBOOK -and $order[-1] -eq 'FB_PAGE_TOKEN' -and $out -match 'Instagram only') "Instagram alone, Facebook off (Meta checks the token: $($c[1]))"
+}
+$script:igkeys = @('SYSTOKEN'); Test-Sys @(New-Page '100' 'Fhemt' '200') $igOnly; Confirm-That ($saved.FB_PAGE_TOKEN -eq 'SYSTOKEN') 'the key of the Page is not enough: the token itself is stored'
+$script:igkeys = @(); Test-Sys @(New-Page '100' 'Fhemt' '200') $igOnly; Confirm-That ($saved.Count -eq 0 -and $out -match 'does not let this token post') 'no right on Instagram: nothing saved'

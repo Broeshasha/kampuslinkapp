@@ -50,13 +50,17 @@ Made on 27 December 2026 in the Meta business portfolio: the Page Fhemt with the
 powershell -ExecutionPolicy Bypass -File C:\kampuslink-social-video\tools\marketing\connect_accounts.ps1 -SystemUser
 ```
 1. Paste the token of the system user (nothing is shown). It finds the Page and the Instagram account itself.
-2. Answer the three questions (part 1). It says **CONNECTED**.
+2. Answer the questions (part 1). It says **CONNECTED**.
+
+**Instagram only (since 27 December):** Meta does not give the app `pages_manage_posts` now. Then the window connects Instagram alone and switches Facebook off
+(`AUTO_POST_FACEBOOK` = `false`). Post on the Facebook Page by hand (part 6), unless Instagram's own "share to Facebook" does it. When Meta gives the right one day: make a
+new token and do the step again.
 
 **When the token does not work any more** (Telegram says it): Meta Business settings > Users > System users > `fhemt-poster` > Generate token > app `Fhemt Poster`,
 expiry **Never**, with `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`. Then the step above again.
 
-**One post now, as a test:** https://github.com/Broeshasha/kampuslinkapp/actions/workflows/auto_post.yml > Run workflow > `ONE post on Facebook and Instagram now`.
-These are real, public posts. It works while the switches are off, at most once a day.
+**One post now, as a test:** https://github.com/Broeshasha/kampuslinkapp/actions/workflows/auto_post.yml > Run workflow > `ONE post on Instagram now`.
+It is a real, public post. It works while the switches are off, at most once a day.
 
 **One thing Meta does not say clearly.** An app starts in "Development" mode. Meta writes that posts made in that mode are seen only by people who have a
 role on the app: **you would see the video, students would not.** The way out is to switch the app to **Live**. One Meta page says an app used only by

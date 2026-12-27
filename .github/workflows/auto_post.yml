@@ -20,6 +20,7 @@ on:
         options:
           - 'dry run (posts nothing, shows me on Telegram)'
           - 'post what is due today'
+          - 'ONE post on Instagram now (also when the switches are off)'
           - 'ONE post on Facebook and Instagram now (also when the switches are off)'
 
 concurrency:
@@ -76,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           flags=""
-          case "$ACTION" in 'dry run'*) flags="--dry-run" ;; 'ONE post on Facebook and Instagram'*) flags="--only facebook,instagram" ;; esac
+          case "$ACTION" in 'dry run'*) flags="--dry-run" ;; 'ONE post on Instagram'*) flags="--only instagram" ;; 'ONE post on Facebook and Instagram'*) flags="--only facebook,instagram" ;; esac
           python3 tools/marketing/autopost.py $flags | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Tell the founder (one line a day at most)

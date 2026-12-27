@@ -127,10 +127,12 @@ function Connect-SystemUser {
   $token = Read-Hidden 'Paste the token (nothing is shown), then Enter'
   $info = $null
   try { $info = (Invoke-RestMethod -Uri 'https://graph.facebook.com/v27.0/debug_token' -Body @{ input_token = $token; access_token = $token }).data } catch { }
+  $facebook = $false  # without pages_manage_posts: Instagram alone
   if ($info -and $info.scopes) {
-    foreach ($p in 'pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'instagram_basic', 'instagram_content_publish') {
+    foreach ($p in 'pages_show_list', 'pages_read_engagement', 'instagram_basic', 'instagram_content_publish') {
       if ($info.scopes -notcontains $p) { throw "The token has no '$p'. Make it again with that right. Nothing changed." }
     }
+    $facebook = $info.scopes -contains 'pages_manage_posts'
   }
   $pages = @((Get-Meta 'me/accounts' @{ access_token = $token; fields = 'id,name,tasks,access_token,instagram_business_account{id,username}' } `
       'Meta refused the token. Copy it again, complete, with no space.').data)
@@ -138,16 +140,29 @@ function Connect-SystemUser {
   if ($pages.Count -eq 1) { $page = $pages[0] }
   else { $f = @($pages | Where-Object { $_.name -match 'fhemt' }); if ($f.Count -eq 1) { $page = $f[0] } }
   if (-not $page) { throw "Meta shows $($pages.Count) Pages for this token and I cannot tell which one is Fhemt. Give the system user only the Fhemt Page. Nothing changed." }
-  if (-not $page.access_token -or ($page.tasks -and $page.tasks -notcontains 'CREATE_CONTENT')) { throw "The system user may not post on the Page '$($page.name)'. Give it full control. Nothing changed." }
+  if (-not $page.access_token -or ($facebook -and $page.tasks -and $page.tasks -notcontains 'CREATE_CONTENT')) { throw "The system user may not post on the Page '$($page.name)'. Give it full control. Nothing changed." }
   $ig = $page.instagram_business_account
   if (-not $ig.id) { throw "The Page '$($page.name)' has no Instagram account linked to it. Link it (Page > Settings > Linked accounts), then start again. Nothing changed." }
   Write-Host "  Page: $($page.name)    Instagram: @$($ig.username)"
-  Set-Secret 'FB_PAGE_ID' "$($page.id)"; Set-Secret 'IG_USER_ID' "$($ig.id)"
-  Write-Host "`nThree short questions. Without them nothing is posted. My advice: yes, yes, fr"
-  Set-YesNo 'AUTO_POST_AI_FACEBOOK' 'Facebook: were the videos created with AI?'
+  # the Page's own key is enough for Instagram; if Meta does not agree, the token itself
+  $key = $null
+  foreach ($k in $page.access_token, $token) {
+    try { $null = Invoke-RestMethod -Uri "https://graph.facebook.com/v27.0/$($ig.id)/content_publishing_limit" -Body @{ fields = 'quota_usage'; access_token = $k }; $key = $k; break } catch { }
+  }
+  if (-not $key) { throw 'Meta does not let this token post on Instagram. Give the system user full control of the Instagram account and make the token again. Nothing changed.' }
+  Set-Secret 'IG_USER_ID' "$($ig.id)"
+  if ($facebook) {
+    Set-Secret 'FB_PAGE_ID' "$($page.id)"
+    Write-Host "`nThree short questions. Without them nothing is posted. My advice: yes, yes, fr"
+    Set-YesNo 'AUTO_POST_AI_FACEBOOK' 'Facebook: were the videos created with AI?'
+  } else {
+    Write-Host '  Instagram only: this token has no right to post on the Facebook Page.'
+    Set-Choice 'AUTO_POST_FACEBOOK' 'false'
+    Write-Host "`nTwo short questions. Without them nothing is posted. My advice: yes, fr"
+  }
   Set-YesNo 'AUTO_POST_AI_INSTAGRAM' 'Instagram: was AI used to make the videos?'
   Set-Captions
-  Set-Secret 'FB_PAGE_TOKEN' $page.access_token  # last: when it is there, everything is there
+  Set-Secret 'FB_PAGE_TOKEN' $key  # last: when it is there, everything is there
   if ($info -and $info.expires_at) { Write-Host ('  This token ends on {0:d MMMM yyyy}.' -f [DateTimeOffset]::FromUnixTimeSeconds($info.expires_at).LocalDateTime) -ForegroundColor Yellow }
   Write-Host 'CONNECTED. The daily posting stays off until you switch it on.' -ForegroundColor Green
 }
