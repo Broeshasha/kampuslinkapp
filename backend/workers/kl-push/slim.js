@@ -99,9 +99,11 @@ export async function keepalive(env, rpc, now, fetchImpl = (...a) => fetch(...a)
   const log = { enabled: [], started: [], failed: [] };
   const res = await gh(env, 'workflows?per_page=100', fetchImpl);
   if (!res.ok) return { why: `github ${res.status}` }; // a dead key: dispatchProblem (autopilot.js) already tells the founder
-  const days = keyDays(res.headers.get('github-authentication-token-expiration'), now.getTime());
-  if (jobs[0].workflow === 'db_backup.yml' && WARN_DAYS.includes(days)) {
-    await alertOnce(env, rpc, 'key_github_ends', `The GitHub key GH_DISPATCH_TOKEN ends in ${days} days. After that kl-push cannot start the GitHub jobs any more. Renew it now: runbook, "Keys".`);
+  const ends = res.headers.get('github-authentication-token-expiration');
+  const days = keyDays(ends, now.getTime());
+  log.key_ends = ends ? String(ends).slice(0, 10) : 'no date from GitHub'; // only a date, for the log
+  if (jobs[0].workflow === 'db_backup.yml' && days !== null && (days <= 7 || WARN_DAYS.includes(days))) {
+    await alertOnce(env, rpc, 'key_github_ends', `The GitHub key GH_DISPATCH_TOKEN ends in ${days} days (${log.key_ends}). After that kl-push cannot start the GitHub jobs any more. Renew it now: runbook, "Keys".`);
   }
   const all = (await res.json()).workflows || [];
   for (const w of all.filter((x) => x.state === 'disabled_inactivity').slice(0, 15)) {

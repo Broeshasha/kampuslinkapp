@@ -104,6 +104,10 @@ test('keepalive: once a night per job; switched off by GitHub = on again, by a p
 test('keepalive: key warning, no key, dead key', async () => {
   assert.deepEqual((await tick({ header: '2027-03-15 04:30:00 UTC' })).sent, ['key_github_ends']);
   assert.deepEqual((await tick({ header: '2027-03-20 04:30:00 UTC' })).sent, []);
+  for (const d of ['02', '05', '06', '08']) assert.deepEqual((await tick({ header: `2027-03-${d} 04:30:00 UTC` })).sent, ['key_github_ends']); // every day of the last week
+  assert.deepEqual((await tick({ header: '2027-03-10 04:30:00 UTC' })).sent, []);
+  assert.equal((await tick({ header: '2027-03-20 04:30:00 UTC' })).log.key_ends, '2027-03-20');
+  assert.equal((await tick({})).log.key_ends, 'no date from GitHub');
   assert.deepEqual(await keepalive({}, null, new Date('2027-03-01T03:20:00Z')), { why: 'no token' });
   assert.deepEqual(await keepalive({ GH_DISPATCH_TOKEN: 'x' }, null, new Date('2027-03-01T03:20:00Z'), async () => new Response('', { status: 401 })), { why: 'github 401' });
 });
