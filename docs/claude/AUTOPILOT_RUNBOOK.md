@@ -129,6 +129,8 @@ select skill, unit, state, rows_n, changed_at from public.kl_slim_steps order by
 
 ## 8. Keys (what can end)
 
+**Renewing step by step: `KEYS_RENEW.md`.** Since 27 December the job "Keys and release steps" checks every key each morning. The table below says what each key is for.
+
 "READ IT" = Claude cannot see this date. Open the page, read the date, write it here and in your calendar one week before. If the page offers "no end date" for a new key: take it. "Set on" = the day the secret was saved in GitHub (read from GitHub on 26 Dec 2026).
 
 | Key | Where it is used | Set on | Ends | Where YOU read the date | If it ends | Warning before? |

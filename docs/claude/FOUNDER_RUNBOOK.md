@@ -1,6 +1,6 @@
 # Fhemt: founder runbook
 
-Written 26 December 2026. For you, alone, without Claude and without coding.
+Written 26 December 2026, last change 27 December 2026. For you, alone, without Claude and without coding.
 
 **The main rule: when in doubt, do nothing.** Students keep learning even when a job stops. Lessons are on Cloudflare, and every night job can miss days without harm.
 
@@ -9,6 +9,8 @@ All the detailed guides are in this folder: `C:\kampuslink\docs\claude`.
 | You want to | Read |
 |---|---|
 | know what runs, what is on, what is off | this file |
+| **do the steps after version 23 is at 100 %** | `RELEASE_CHECKLIST.md` |
+| **renew a key or the domain** | `KEYS_RENEW.md` |
 | build and publish a new app version | `RELEASE_FOR_FOUNDER.md` |
 | understand a database message, use a backup, renew a key | `AUTOPILOT_RUNBOOK.md` |
 | handle the social videos | `SOCIAL_VIDEOS_RUNBOOK.md` |
@@ -24,10 +26,10 @@ All the detailed guides are in this folder: `C:\kampuslink\docs\claude`.
 
 ## 1. Do these first (this week)
 
-1. **Read the end date of the GitHub key `GH_DISPATCH_TOKEN`.** An old note says it may end between 31 December and 3 January. GitHub > your photo > Settings > Developer settings > Fine-grained tokens. How to renew it: `AUTOPILOT_RUNBOOK.md`, section 8. If it ends, jobs start late, but nothing breaks at once.
-2. **Turn on automatic renewal of the domain kampus-link.com**, with a card that works. If the domain ends, the app loses its lessons.
+1. **Read the end date of the GitHub key `GH_DISPATCH_TOKEN`** and renew it: `KEYS_RENEW.md`, part 2 (5 minutes). An old note says it may end between 31 December and 3 January. Nothing stops for students if it ends.
+2. **The domain kampus-link.com ends on 6 February 2027** (read on 27 December in the official register; seller: GoDaddy). Turn on automatic renewal with a card that works, or better, renew it now for 2 years: `KEYS_RENEW.md`, part 1. If the domain ends, the app loses its lessons.
 3. **Keep three things on paper or on a USB stick, in 2 places:** the backup passphrase (`BACKUP_PASSPHRASE`), the app signing key file with `key.properties`, and your account passwords. Without the passphrase every backup is lost. Without the signing key no app update is possible.
-4. Read the other key dates in `AUTOPILOT_RUNBOOK.md`, section 8, and put them in your phone calendar one week early.
+4. Read the end dates of the three storage keys (R2) and write them in `KEY_DATES`: `KEYS_RENEW.md`, parts 5 and 10. Our jobs cannot read them.
 
 ---
 
@@ -42,10 +44,11 @@ All the detailed guides are in this folder: `C:\kampuslink\docs\claude`.
 | 04:00 Sunday | Daily 5 and channels, prepared about 60 days ahead | weeks of content are already ready |
 | 05:40 and 14:00 | Night Battle questions | it tries again at 14:00 |
 | 08:00 | your morning report on Telegram | 2 days of silence = something is wrong |
+| 08:20 | keys that end soon, and the next step of the release | nothing: it tries again at 11:50 |
 | 09:00 and 15:00 | check that tomorrow's content is complete | it uses backup content and tells you |
 | 07:00 Monday | marketing pack: a pull request "Weekly pack" in kampus-site. **Copy the texts you like, but do not merge it**: it would overwrite the page that points to the new blog | no pack that week |
 | Wednesday about 10:23 | one new blog article (`BLOG_LIVE` = `true` since 26 December) | nothing is published, one Telegram line |
-| 16:13 | automatic posting, when `AUTO_POST_LIVE` = `true` and an account is connected | that platform is skipped, one Telegram line |
+| 16:13 | Instagram: one video, then the next 10 are made ready (YouTube too, when it is connected) | it tries again at 17:43 and 20:27, one Telegram line |
 | 12:30, 18:00, 20:30 | a social video with captions on Telegram | it tries again every 15 minutes |
 | Sunday | test that the backup can be restored | a message |
 
@@ -63,8 +66,8 @@ GitHub is sometimes hours late. That is normal.
 |---|---|---|---|
 | Lesson clips | **ON** | already on. Switch off if lessons become slow | `insert into public.app_config (key, value) values ('lesson_clips', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
 | Rating window (Google stars) | **ON** (seen 27 Dec), version 22 and later | 2 or 3 days after the version is at 100 % on Play with no crash problem | `insert into public.app_config (key, value) values ('review_prompt_on', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
-| Buddy | **ON** (seen 27 Dec), version 22 and later. The plan was off | when build 22 or later is on Play for everybody and you tested it with 2 phones | `insert into public.app_config (key, value) values ('social_buddy', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
-| Private notes | **ON** (seen 27 Dec), version 22 and later. The plan was off: ask the advisor | **not before the privacy page is changed.** It says today that we do not collect photos, and private notes can hold photos | `insert into public.app_config (key, value) values ('social_notes', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
+| Buddy | **ON** (seen 27 Dec), version 22 and later | when build 22 or later is on Play for everybody and you tested it with 2 phones | `insert into public.app_config (key, value) values ('social_buddy', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
+| Private notes | **OFF** since 27 December, 02:13 | **not before the privacy page is changed.** It says today that we do not collect photos, and private notes can hold photos | `insert into public.app_config (key, value) values ('social_notes', 'true'::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now();` |
 | Practice and exams of the new subjects | **ON** in build 23 | already on | key `v2_practice_exams` |
 | "New version" card | off | only when the new version is at 100 % on Play | in `RELEASE_FOR_FOUNDER.md`, part 5 |
 | Old logs delete | **ON** since 26 December | already on | key `auto_delete_logs` |
@@ -126,9 +129,12 @@ Do not stop the backup.
 | `SAFE TO SWITCH ON ...: yes ... SQL: ...` | you may run that line, one skill at a time, one week apart. You may also leave it off |
 | `... STOPPED itself` | nothing is urgent. Leaving it off is safe |
 | `No good database backup for ... hours` | GitHub > Actions > "Database backup (private)" > Run workflow > `backup`. Red again: section 6 |
-| `The GitHub key ... ends in ... days` | renew it: `AUTOPILOT_RUNBOOK.md`, section 8 |
+| `The GitHub key ... ends in ... days`, `The key ... ends in ... days`, `The key ... does not work any more`, `The domain ends in ...` | renew it: `KEYS_RENEW.md` |
 | `GitHub switched jobs off ...` | GitHub > Actions > open the named job > Enable workflow |
-| `kl-push has been silent ...` | Cloudflare > Workers > kl-push. Look for an unpaid bill. Go back only to version `e5dfd862-0c7a-49ef-954e-238eae5b59a0`, never "previous version" |
+| `Release 1.4.3, STEP ...` | do that step: `RELEASE_CHECKLIST.md` |
+| `Instagram: only ... videos left, the rule is 10` | send `/science-ok` with the ids of videos that a teacher checked, or make new videos |
+| `Your keys today: ...` | once a month. Look for "does not work" |
+| `kl-push has been silent ...` | Cloudflare > Workers > kl-push. Look for an unpaid bill. Go back only to version `c361f8ee-a2f1-496c-9ca8-1a9f55ecd612`, never "previous version" |
 | `Cloudflare is near a free limit` | watch it 2 or 3 days. If it stays, look at the Workers Paid plan |
 | `Notifications ...` | find the block in `NOTIF_RUNBOOK.md` |
 | `The brain nightly job failed`, `Eagle Eye: ... failed`, `The Night Battle job failed`, `The weekly preparation job ... failed` | nothing the first time. 3 days in a row: open the link, Run workflow again. Still red: a developer must look |
@@ -183,9 +189,9 @@ Nightly backups are kept for 14 days. To put a whole backup back you need a deve
 
 This list is updated at the end of the last day.
 
-| Part | State on 26 December, evening |
+| Part | State on 27 December, night |
 |---|---|
-| App version 23 (1.4.3) | built and checked, uploaded to Internal testing by the founder on 26 December. Next: the phone test, then Production 100 % |
+| App version 23 (1.4.3) | in Production since the night of 27 December. The Play page shows 1.4.3. Next: `RELEASE_CHECKLIST.md` |
 | Release script | works: it made version 23 from start to end |
 | LP | its 6 subjects are on Cloudflare and Daily 5 is ready for 60 days (26 December). Closed for students. Do not run 272 and 273 before the advisor approves them |
 | Islamic sciences | hidden draft. Text = official Warsh of the King Fahd Quran Complex (212 quotations, 0 different letters). The advisor accepts it with the source named. **Not done: the Quran font in the app.** Today some small signs are missing, and the advisor does not accept that |
@@ -194,9 +200,9 @@ This list is updated at the end of the last day.
 | Lighter old lessons (SQL 252, 253) | not done. Do not run them: the live function `get_module_bundle` is different from our files |
 | Automatic update of 9 subjects | ready, the check said yes for all 9 on 27 December. It starts only after you run `select public.v2_update_arm();` and waits until 90 % of active students have build 22 or later |
 | First automatic night backup | not proven before the night of 27 December |
-| Private notes | the switch is ON (27 December), but the privacy page does not say yet that notes can hold photos. Switch off, or change the page first |
+| Private notes | OFF. They can hold photos, and the privacy page does not say it yet. First the new privacy page (kampus-site pull request 8), then the switch |
 | Blog | online: 9 articles, and one new article every Wednesday (35 are prepared, about 8 months). An Algerian reader has not checked the Arabic yet. The first real Wednesday run is not proven: look for the Telegram line on 30 December |
-| Automatic posting | Instagram: ON since 27 December, one video a day, French + Arabic captions, AI label on. Pause: variable `AUTO_POST_LIVE` = `false` (window `connect_accounts.ps1`, number 4). Facebook Page: off, Meta does not give the right now, post by hand. YouTube: not connected yet |
+| Automatic posting | Instagram: ON since 27 December, one video a day, French + Arabic captions, AI label on. Pause: variable `AUTO_POST_LIVE` = `false` (window `connect_accounts.ps1`, number 4). Facebook Page: off, Meta does not give the right now, post by hand. YouTube: ready to connect in one step (`AUTO_POST_RUNBOOK.md`, part 2) |
 | Automatic TikTok | not built: TikTok's rules refuse apps for private use. Post by hand or with Buffer (section 10) |
 | Bac 2027 date in the weekly plan article | no official date found. The sentence must change when the ONEC announces it |
 
