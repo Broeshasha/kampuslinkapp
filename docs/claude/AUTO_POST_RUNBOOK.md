@@ -33,9 +33,14 @@ Use the **same Google account** as the one that owns the Fhemt channel.
 2. Create a project, name it `Fhemt posting`. If it asks for the type of app, choose **Desktop app**.
 3. Google shows a **Client ID** and a **Client secret**. Leave the page open.
 4. Open https://console.cloud.google.com/apis/library/youtube.googleapis.com , check that `Fhemt posting` is chosen at the top, press **Enable**.
-5. Run the window, type **1**, and paste the Client ID, then the Client secret (nothing is shown while you paste).
+5. Run this one step, and paste the Client ID, then the Client secret (nothing is shown while you paste):
+```
+powershell -ExecutionPolicy Bypass -File C:\kampuslink-social-video\tools\marketing\connect_accounts.ps1 -YouTube
+```
 6. Your browser opens. Choose the account and the **Fhemt channel**, then allow. The only right it asks for is to upload videos.
-7. The window says "YouTube is connected".
+7. Go back to the window. Two questions (your old answers were **no** and **no**; Enter keeps them). It says **CONNECTED**.
+8. "Post one Short a day by itself?" Type **yes**. Finished: the first Short goes out the same day or the next, between 16:00 and 22:30.
+   Look at it once: it must be **public** and have sound.
 
 **"7 days":** if the window warns that the key ends soon, the project was not made in Personal mode. Make a new project with step 1.
 **Play Store link:** links in a Short's description cannot be clicked. Put the Play link on your channel page too:
@@ -90,6 +95,9 @@ its own team needs no review; another says to go Live only after a review. So:
   online already. The same after a pause of more than 3 days. You never posted some of them? On the GitHub page above (Variables), create `AUTO_POST_NOT_POSTED` with their ids: `FH-A05,FH-A08`.
 - After the switch, the Telegram drafts say which platforms are left for you by hand.
 
+**Always 10 ready (since 27 December):** after each daily post, the next 10 videos of the platform are finished and kept: sound added and checked, caption in your
+languages, AI answer set. Fewer than 10 left: Telegram says it (every 3 days, and every day when 3 or fewer are left). More videos = `/science-ok` or new ones from the factory.
+
 ## 5. Messages
 
 | Message | What to do |
@@ -105,6 +113,8 @@ its own team needs no review; another says to go Live only after a review. So:
 | ... I leave this video out from now on | nothing |
 | no clear answer for FH-A01 ... / the last run was cut ... | look on the platform (YouTube Studio > Content, your Page > Reels, your Instagram profile). It is not there? Post it by hand. The job never sends it there again |
 | no video left that it never had | ask a teacher for the science videos: `/status`, then `/science-ok` |
+| Instagram: only ... videos left, the rule is 10 | send `/science-ok` with checked videos, or make new ones |
+| ... the next videos could not be made ready ... | nothing. 3 days in a row: a developer |
 | the sound check cannot run ... | nothing. It tries again |
 | Automatic posting failed (link) | nothing. 3 days in a row: switch it off and post by hand (part 6) |
 | No message for 2 days | open the GitHub page of part 3 and press **Enable workflow** if you see it, then run the dry run |

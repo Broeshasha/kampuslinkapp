@@ -7,8 +7,6 @@ on:
   schedule:
     - cron: '20 7 * * *'  # 08:20 Algiers
     - cron: '50 10 * * *'  # 11:50, spare (the memory stops a second message)
-  push:
-    branches: [feat/night-27dec]  # only for the first test, removed before the pull request
   workflow_dispatch:
     inputs:
       all:
