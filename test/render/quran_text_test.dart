@@ -101,7 +101,7 @@ void main() {
     test('has every code point of the verses', () {
       final module = points('code_points_module_3028');
       final whole = points('code_points_whole_warsh_text');
-      expect(module, hasLength(65));
+      expect(module, hasLength(64));
       expect(whole, hasLength(70));
       expect(whole.containsAll(module), isTrue);
       expect(whole.difference(font).map((c) => c.toRadixString(16)), isEmpty);

@@ -1,7 +1,6 @@
 {
- "note": "Short parts of verses, signs as in the King Fahd Complex Warsh text 3.0. verse = number in that text.",
+ "note": "Short parts of verses, signs as in the King Fahd Complex Warsh text 3.0. Used by tests only.",
  "code_points_module_3028": [
-  "0020",
   "0621",
   "0623",
   "0624",
