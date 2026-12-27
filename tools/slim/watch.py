@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "autopilot"))
 from alert import send  # noqa: E402
 
+ACCOUNT = "https://api.cloudflare.com/client/v4/accounts/{}/tokens/verify"  # a key of the account, not of the person
 BEAT = "https://files.kampus-link.com/v1/autopilot/heartbeat.json"
 VERIFY = "https://api.cloudflare.com/client/v4/user/tokens/verify"
 WARN_DAYS = (21, 14, 7, 3, 2, 1, 0)
@@ -56,10 +57,20 @@ def cloudflare(code, body, now):
     return (text if days in WARN_DAYS else None), f"Cloudflare key: {days} days left"
 
 
+def verify(token, account, get=fetch):
+    """Cloudflare checks the two kinds of keys at two addresses. The wrong one says "refused" for a good key."""
+    code, body = get(VERIFY, token)
+    if code in (400, 401, 403):
+        if not account:
+            return 0, None  # cannot tell: say nothing
+        code, body = get(ACCOUNT.format(account), token)
+    return code, body
+
+
 def main():
     now = datetime.now(timezone.utc)
-    token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
-    found = [heartbeat(*fetch(BEAT), now)] + ([cloudflare(*fetch(VERIFY, token), now)] if token else [])
+    token, account = (os.environ.get(n, "").strip() for n in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"))
+    found = [heartbeat(*fetch(BEAT), now)] + ([cloudflare(*verify(token, account), now)] if token else [])
     for text, note in found:
         print(note)
         if text:

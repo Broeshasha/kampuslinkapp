@@ -477,6 +477,11 @@ class Small(unittest.TestCase):
         for x in ((404, None), (0, None), (200, {}), (200, {"at": "x"})):
             self.assertIsNone(watch.heartbeat(*x, now)[0])
         self.assertIsNone(watch.cloudflare(200, {"result": {"status": "active"}}, now)[0])
+        good = {"result": {"status": "active"}}
+        two = lambda url, token: (200, good) if "/accounts/acc/" in url else (401, None)  # noqa: E731
+        self.assertEqual(watch.cloudflare(*watch.verify("t", "acc", two), now), (None, "Cloudflare key: no end date"))
+        self.assertIsNone(watch.cloudflare(*watch.verify("t", "", two), now)[0])
+        self.assertIn("does not work", watch.cloudflare(*watch.verify("t", "acc", lambda u, t: (401, None)), now)[0])
         self.assertIsNone(watch.cloudflare(500, None, now)[0])
         self.assertIn("ends in 14 days", watch.cloudflare(200, {"result": {"status": "active", "expires_on": "2027-03-15T06:00:00Z"}}, now)[0])
         self.assertIn("does not work", watch.cloudflare(401, None, now)[0])
