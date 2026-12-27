@@ -44,3 +44,8 @@ jobs:
       - name: Connect script with made-up answers
         shell: powershell
         run: ./tools/marketing/test_connect.ps1
+      - name: YouTube step with a made-up Google
+        if: always()
+        shell: powershell
+        timeout-minutes: 3
+        run: ./tools/marketing/test_connect_youtube.ps1
