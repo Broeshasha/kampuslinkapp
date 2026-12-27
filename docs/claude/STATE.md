@@ -8,7 +8,9 @@
 - kl-push LIVE c1d77179-f80d-46e0-a2df-73d3c32b6657 (a9cf7a0; undo ONLY to c361f8ee-a2f1-496c-9ca8-1a9f55ecd612): key warning every day of the last week.
 - SLIM_CODE_REF = 1ac1085 (watch.py: account keys of Cloudflare were called dead by mistake). Autopilot code unchanged.
 - Domain kampus-link.com ends 6 Feb 2027 (GoDaddy, RDAP). KEYS_RENEW.md.
-- Quran font: branch feat/quran-font, worktree C:/kampuslink-quran.
+- Quran font DONE in branch feat/quran-font (f666166, from e1c015b, GitHub tests green, no PR): Scheherazade New 4.500, OFL, +324 KB, verse words only.
+  Before 3028 opens: display() in _warsh.py must give the official signs back + rebuild content; only builds with the font; teacher; licence of the text. docs/claude/QURAN_FONT.md there.
+- 10 new social videos (C:/fhemt-video-factory/social/queue_add.json) checked, NOT uploaded: wait for the founder's yes + PR 29 (caption_fr). SS-SVT-C02: ribosome vanishes near the end, fix first.
 
 ## 27 Dec 02:00
 - Daily Instagram ON: PR 28 merged (0be7c7e4), AUTO_POST_INSTAGRAM + AUTO_POST_LIVE = true, captions fr+ar, AI label yes; dry run on main OK. First automatic post 28 Dec. Order mixed (T-A, FH, FH).

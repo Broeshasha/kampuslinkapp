@@ -87,7 +87,7 @@ A key that is not in the list was never set: the feature is off (practice and ex
 |---|---|---|
 | **GE** | when build 22 or later is on Play at 100 % | run `229_GE_OPEN.sql`, then `230_TEST_GE_OPEN.sql` |
 | **LP** | the same, and after its 6 subjects are on Cloudflare | run `272_LP_OPEN.sql`, then `273_TEST_LP_OPEN.sql` |
-| **Islamic sciences** | **stays hidden.** Three conditions, all needed: 1) an app version with a proper Quran font for the verses is on Play at 100 %, 2) a teacher read the 45 points, 3) your written word | not possible alone: a developer must build the font and publish the files (`LP_IMPORT_STEPS.md`, part 6) |
+| **Islamic sciences** | **stays hidden.** Three conditions, all needed: 1) an app version with a proper Quran font for the verses is on Play at 100 %, 2) a teacher read the 45 points, 3) your written word | not possible alone: a developer must build an app with the font, put the official signs back in the lesson files and publish them (`LP_IMPORT_STEPS.md`, part 6) |
 
 The files are in `C:\kampuslink\backend\sql`. Copy a file like this in PowerShell, then paste it in the SQL Editor:
 ```powershell
@@ -194,7 +194,7 @@ This list is updated at the end of the last day.
 | App version 23 (1.4.3) | in Production since the night of 27 December. The Play page shows 1.4.3. Next: `RELEASE_CHECKLIST.md` |
 | Release script | works: it made version 23 from start to end |
 | LP | its 6 subjects are on Cloudflare and Daily 5 is ready for 60 days (26 December). Closed for students. Do not run 272 and 273 before the advisor approves them |
-| Islamic sciences | hidden draft. Text = official Warsh of the King Fahd Quran Complex (212 quotations, 0 different letters). The advisor accepts it with the source named. **Not done: the Quran font in the app.** Today some small signs are missing, and the advisor does not accept that |
+| Islamic sciences | hidden draft. Text = official Warsh of the King Fahd Quran Complex (212 quotations, 0 different letters). The advisor accepts it with the source named. **The Quran font is ready in the branch `feat/quran-font`, in no app version yet** (tests green, not seen on a phone). Still to do by a developer: put the official signs back in the lesson files, then build. A teacher must look at the pictures (`QURAN_FONT.md` in that branch). We found no licence for the text itself: your decision |
 | Database autopilot | its SQL ran on 26 December. It reports each night at 04:50 and changes nothing: 1 of 7 clean nights. When Telegram says `SAFE TO SWITCH ON ...: yes`, see section 5 |
 | Lighter new lessons (SQL 250, 251) | the advisor approves them after the read-only query. Not run yet. After it ran: 7 clean test nights, then the switch, then look at one light subject on your phone |
 | Lighter old lessons (SQL 252, 253) | not done. Do not run them: the live function `get_module_bundle` is different from our files |
