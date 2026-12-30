@@ -454,6 +454,11 @@
     "at": "13:00",
     "item": "q:6476",
     "explanation": "h(−x) = h(x)."
+   },
+   "card": {
+    "message_id": 93,
+    "at": "20:00",
+    "item": "c:5628"
    }
   }
  }
