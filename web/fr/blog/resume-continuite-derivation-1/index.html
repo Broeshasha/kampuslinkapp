@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Continuité, dérivation (partie 1) : résumé et erreurs fréquentes | Fhemt</title>
+<meta name="description" content="Résumé du chapitre « Continuité, dérivation » en mathématiques pour le bac : idées clés, exemple corrigé, erreurs fréquentes et trois exercices avec solution.">
+<link rel="canonical" href="https://kampus-link.com/fr/blog/resume-continuite-derivation-1/">
+<link rel="alternate" hreflang="ar" href="https://kampus-link.com/blog/resume-continuite-derivation-1/">
+<link rel="alternate" hreflang="fr" href="https://kampus-link.com/fr/blog/resume-continuite-derivation-1/">
+<link rel="alternate" hreflang="x-default" href="https://kampus-link.com/blog/resume-continuite-derivation-1/">
+<!-- Made by tools/site/build.py: do not edit by hand. -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Fhemt">
+<meta property="og:title" content="Continuité, dérivation (partie 1) : résumé et erreurs fréquentes | Fhemt">
+<meta property="og:description" content="Résumé du chapitre « Continuité, dérivation » en mathématiques pour le bac : idées clés, exemple corrigé, erreurs fréquentes et trois exercices avec solution.">
+<meta property="og:url" content="https://kampus-link.com/fr/blog/resume-continuite-derivation-1/">
+<meta property="og:locale" content="fr_DZ">
+<meta property="og:image" content="https://kampus-link.com/site/og-fr.png">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#14213D">
+<link rel="icon" href="/site/logo.svg" type="image/svg+xml">
+<style>:root{--navy:#14213D;--spark:#FFB703;--brand:#3A5CC8;--link:#3556C0;--bg:#F5F6F9;--card:#fff;--text:#1A1C21;--soft:#525764;--line:#DFE2E8}
+@media (prefers-color-scheme:dark){:root{--link:#A2B6F2;--bg:#131417;--card:#1A1B1F;--text:#E3E5EA;--soft:#A6AAB3;--line:#2E3036}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 system-ui,-apple-system,"Segoe UI",Tahoma,Roboto,sans-serif}
+.w{max-width:1000px;margin:0 auto;padding:0 18px}a{color:var(--link)}
+.top,.hero{background:var(--navy);color:#fff}.top .w{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding-top:10px;padding-bottom:10px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:1.15rem;margin-inline-end:auto}
+.brand b{color:var(--spark)}.top nav{display:flex;flex-wrap:wrap;gap:0 14px}.top nav a{color:#fff;text-decoration:none;font-size:.95rem;padding:10px 2px}
+.top a[aria-current]{border-bottom:2px solid var(--spark)}
+.hero .w{display:grid;grid-template-columns:1.4fr 1fr;gap:32px;align-items:center;padding-top:36px;padding-bottom:44px}
+h1{font-size:clamp(1.8rem,5vw,2.7rem);line-height:1.3;margin:0 0 14px}.lede{font-size:1.1rem;color:#DDE3F0;margin:0 0 18px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 22px;padding:0}.tags li{border:1px solid var(--spark);color:var(--spark);border-radius:99px;padding:2px 14px;font-size:.92rem}
+.btns{display:flex;flex-wrap:wrap;gap:12px}.btn{display:inline-block;border-radius:14px;padding:12px 22px;font-weight:700;text-decoration:none}
+.btn.a{background:var(--spark);color:#1B1300}.btn.b{border:1px solid #6B7A9C;color:#fff}
+.shot{justify-self:center;width:250px;height:auto;border-radius:20px}
+h2{font-size:1.45rem;line-height:1.4;margin:44px 0 14px}h3{font-size:1.08rem;margin:0 0 4px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}.card p,.card ul{margin:0}.card ul,.plain{padding-inline-start:1.2em}
+.soft{color:var(--soft)}details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 18px;margin:10px 0}summary{cursor:pointer;font-weight:700;padding:10px 0}details p{margin:0 0 14px}
+.qa{border-bottom:1px solid var(--line);padding:18px 0}.qa h2{font-size:1.15rem;margin:0 0 4px}.qa p{margin:0}
+footer{border-top:1px solid var(--line);margin-top:48px;color:var(--soft);font-size:.92rem}footer .w{padding-top:20px;padding-bottom:36px}footer nav{display:flex;flex-wrap:wrap;gap:4px 18px}footer a{color:var(--soft);padding:6px 0}
+@media (max-width:760px){.hero .w,.grid{grid-template-columns:1fr}.hero .w{padding-top:26px}.shot{width:210px}}
+.art{max-width:760px;overflow-wrap:break-word}.art h1{margin-top:32px}.art li{margin:4px 0}.art .date{margin:0 0 18px}.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);margin:12px 0}th,td{border:1px solid var(--line);padding:8px 12px;text-align:start}
+.warn{border-inline-start:4px solid var(--spark);padding:4px 14px;background:var(--card)}.art details>:last-child{margin-bottom:14px}
+.cta{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:36px}.cta p{margin:0 0 12px}
+.list{list-style:none;padding:0;display:grid;gap:12px;margin:24px 0}.list h2{font-size:1.15rem;margin:0}.list p{margin:4px 0 0}sup,sub{line-height:0}</style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "BlogPosting",
+ "headline": "Continuité, dérivation (partie 1) : résumé et erreurs fréquentes",
+ "description": "Résumé du chapitre « Continuité, dérivation » en mathématiques pour le bac : idées clés, exemple corrigé, erreurs fréquentes et trois exercices avec solution.",
+ "datePublished": "2026-12-30",
+ "dateModified": "2026-12-30",
+ "inLanguage": "fr",
+ "mainEntityOfPage": "https://kampus-link.com/fr/blog/resume-continuite-derivation-1/",
+ "url": "https://kampus-link.com/fr/blog/resume-continuite-derivation-1/",
+ "image": "https://kampus-link.com/site/og-fr.png",
+ "author": {
+  "@type": "Organization",
+  "@id": "https://kampus-link.com/#org",
+  "name": "Fhemt",
+  "url": "https://kampus-link.com/",
+  "logo": {
+   "@type": "ImageObject",
+   "url": "https://kampus-link.com/icons/Icon-512.png"
+  }
+ },
+ "publisher": {
+  "@type": "Organization",
+  "@id": "https://kampus-link.com/#org",
+  "name": "Fhemt",
+  "url": "https://kampus-link.com/",
+  "logo": {
+   "@type": "ImageObject",
+   "url": "https://kampus-link.com/icons/Icon-512.png"
+  }
+ },
+ "isAccessibleForFree": true
+}
+</script>
+</head>
+<body>
+<header class="top"><div class="w"><a class="brand" href="/fr/"><img src="/site/logo.svg" width="38" height="38" alt=""><span>Fhemt <b lang="ar">فهمت</b></span></a>
+<nav><a href="/fr/faq/">Questions fréquentes</a><a href="/fr/blog/">Blog</a></nav><nav aria-label="Langues"><a href="/blog/resume-continuite-derivation-1/" lang="ar" hreflang="ar">العربية</a><a href="/fr/blog/resume-continuite-derivation-1/" lang="fr" hreflang="fr" aria-current=page>Français</a></nav></div></header>
+<main class="w art"><article>
+<h1>Continuité, dérivation (partie 1) : résumé et erreurs fréquentes</h1>
+<p class="soft date"><time datetime="2026-12-30">30 décembre 2026</time> · Fhemt</p>
+<p>Voici la partie 1 du chapitre « Continuité, dérivation » en mathématiques. Elle concerne ces filières : Sciences expérimentales, Mathématiques, Techniques mathématiques. Lis d'abord les idées clés, puis essaie les trois exercices avant d'ouvrir la solution.</p>
+<h2>Les idées clés</h2>
+<h3>Continuité</h3>
+<p>f est continue en a si lim<sub>x→a</sub> f(x) = f(a). À droite : x &gt; a ; à gauche : x &lt; a. Les fonctions usuelles sont continues sur leur domaine. Si la limite ℓ existe et f n'est pas définie en a, on prolonge avec f(a) = ℓ.</p>
+<h3>Valeurs intermédiaires</h3>
+<p>f continue sur [a;b] et k entre f(a) et f(b) ⇒ il existe au moins un c tel que f(c) = k. Si f est aussi strictement monotone, c est unique. Pour encadrer α on cherche un changement de signe de f.</p>
+<h3>Nombre dérivé</h3>
+<p>f est dérivable en a si (f(a + h) − f(a))/h a une limite réelle f′(a). Deux limites différentes à droite et à gauche : point anguleux. Limite infinie : demi-tangente verticale. Dérivable ⇒ continue, pas l'inverse.</p>
+<h3>Tangente</h3>
+<p>Tangente à la courbe de f au point d'abscisse a : y = f′(a)(x − a) + f(a). Tangente parallèle à une droite de pente m : on résout f′(x) = m. Approximation affine : f(a + h) ≈ f(a) + h f′(a) pour h petit.</p>
+<h3>Règles de dérivation</h3>
+<p>(xⁿ)′ = nxⁿ⁻¹, (u + v)′ = u′ + v′, (uv)′ = u′v + uv′, (u/v)′ = (u′v − uv′)/v². Pour (ax + b)/(cx + d) : dérivée (ad − bc)/(cx + d)².</p>
+<h2>Un exemple corrigé pas à pas</h2>
+<p>f(x) = 1 + 2 ln x / x. Écrire la tangente au point d'abscisse 1.</p>
+<ol><li>f(1) = 1 + 0 = 1.</li><li>f′(x) = 2(1 − ln x)/x² donc f′(1) = 2.</li><li>y = 2(x − 1) + 1.</li></ol>
+<p>Résultat : y = 2x − 1</p>
+<h2>Erreurs fréquentes</h2>
+<ul><li>Erreur : confond continuité en a avec f(a) = 0 ou une autre limite, ou dit « on ne peut pas savoir » au lieu de comparer la limite à f(a)</li><li>Correction : f est continue en a si lim<sub>x→a</sub> f(x) = f(a).</li></ul>
+<ul><li>Erreur : oublie que la stricte monotonie est nécessaire pour l'unicité, ou croit qu'elle suffit seule</li><li>Correction : Solution unique : continue + strictement monotone + f(a) et f(b) de signes contraires.</li></ul>
+<ul><li>Erreur : fait la moyenne des taux à droite et à gauche, ou croit que continuité implique dérivabilité</li><li>Correction : Limites du taux différentes ⇒ non dérivable (point anguleux) ; la continuité seule ne suffit pas.</li></ul>
+<ul><li>Erreur : confond la pente f′(a) avec l'ordonnée f(a) ou l'abscisse a</li><li>Correction : Pente = f′(a) ; f(a) est l'ordonnée du point.</li></ul>
+<ul><li>Erreur : dérive un quotient en u′/v′ ou inverse u′v − uv′</li><li>Correction : (u/v)′ = (u′v − uv′)/v².</li></ul>
+<h2>Entraîne-toi : trois exercices</h2>
+<h3>Exercice 1 : Continuité</h3>
+<p>f(0) = 1 et f(x) = 1 − x² ln x pour x &gt; 0. f est-elle continue en 0 à droite ?</p>
+<p>Aide : Calcule la limite en a (du côté demandé) et compare-la à f(a).</p>
+<details><summary>Solution</summary><ol><li>lim<sub>x→0⁺</sub> x² ln x = 0 (limite de référence).</li><li>Donc lim<sub>x→0⁺</sub> f(x) = 1 − 0 = 1 = f(0).</li></ol>
+<p>Résultat : Oui, f est continue en 0 à droite.</p></details>
+<h3>Exercice 2 : Valeurs intermédiaires</h3>
+<p>Montrer que m(x) = x³ + x − 1 = 0 a une solution unique α avec 0,6 &lt; α &lt; 0,7.</p>
+<p>Aide : Écris les trois conditions : continue, strictement monotone, f(a) × f(b) &lt; 0.</p>
+<details><summary>Solution</summary><ol><li>m continue sur ℝ (polynôme) et m′(x) = 3x² + 1 &gt; 0 : m strictement croissante.</li><li>m(0,6) = −0,184 &lt; 0 et m(0,7) = 0,043 &gt; 0.</li></ol>
+<p>Résultat : D'après le TVI : une solution unique α et 0,6 &lt; α &lt; 0,7.</p></details>
+<h3>Exercice 3 : Nombre dérivé</h3>
+<p>f(x) = |x| + 4/(x + 1). f est-elle dérivable en 0 ?</p>
+<p>Aide : Calcule la limite du taux de chaque côté puis interprète graphiquement.</p>
+<details><summary>Solution</summary><ol><li>(f(h) − f(0))/h = |h|/h − 4/(h + 1).</li><li>Quand h → 0⁺ : 1 − 4 = −3 ; quand h → 0⁻ : −1 − 4 = −5.</li></ol>
+<p>Résultat : Non : −3 ≠ −5, le point (0;4) est anguleux (f est continue en 0).</p></details>
+<h2>Sources</h2>
+<p class="soft">Le contenu scolaire vient des leçons de Fhemt, relues avant leur publication.</p>
+
+<div class="cta"><p>Entraîne-toi sur ces leçons gratuitement dans l&#x27;application Fhemt, sans publicité.</p><a class="btn a" href="https://play.google.com/store/apps/details?id=com.kampuslink.kampuslink&amp;hl=fr">Télécharger sur Google Play</a></div>
+</article><p><a href="/fr/blog/">Tous les articles</a></p></main>
+<footer><div class="w"><nav><a href="/fr/">Accueil</a><a href="/fr/faq/">Questions fréquentes</a><a href="/fr/blog/">Blog</a><a href="https://site.kampus-link.com/privacy">Confidentialité</a><a href="https://site.kampus-link.com/terms">Conditions</a><a href="https://site.kampus-link.com/community-guidelines">Règles de la communauté</a><a href="https://site.kampus-link.com/delete-account">Supprimer le compte</a></nav>
+<p>© 2026 Fhemt. S&#x27;appelait KampusLink avant. <a href="mailto:kampuslink.team@kampus-link.com" dir="ltr">kampuslink.team@kampus-link.com</a></p></div></footer>
+</body>
+</html>

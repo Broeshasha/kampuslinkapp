@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الاستمرارية والاشتقاق (الجزء 1): ملخص وأخطاء شائعة | Fhemt</title>
+<meta name="description" content="ملخص فصل «الاستمرارية والاشتقاق» في الرياضيات للبكالوريا: الأفكار الأساسية، مثال محلول، أخطاء شائعة وثلاثة تمارين مع الحل.">
+<link rel="canonical" href="https://kampus-link.com/blog/resume-continuite-derivation-1/">
+<link rel="alternate" hreflang="ar" href="https://kampus-link.com/blog/resume-continuite-derivation-1/">
+<link rel="alternate" hreflang="fr" href="https://kampus-link.com/fr/blog/resume-continuite-derivation-1/">
+<link rel="alternate" hreflang="x-default" href="https://kampus-link.com/blog/resume-continuite-derivation-1/">
+<!-- Made by tools/site/build.py: do not edit by hand. -->
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Fhemt">
+<meta property="og:title" content="الاستمرارية والاشتقاق (الجزء 1): ملخص وأخطاء شائعة | Fhemt">
+<meta property="og:description" content="ملخص فصل «الاستمرارية والاشتقاق» في الرياضيات للبكالوريا: الأفكار الأساسية، مثال محلول، أخطاء شائعة وثلاثة تمارين مع الحل.">
+<meta property="og:url" content="https://kampus-link.com/blog/resume-continuite-derivation-1/">
+<meta property="og:locale" content="ar_DZ">
+<meta property="og:image" content="https://kampus-link.com/site/og-ar.png">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#14213D">
+<link rel="icon" href="/site/logo.svg" type="image/svg+xml">
+<style>:root{--navy:#14213D;--spark:#FFB703;--brand:#3A5CC8;--link:#3556C0;--bg:#F5F6F9;--card:#fff;--text:#1A1C21;--soft:#525764;--line:#DFE2E8}
+@media (prefers-color-scheme:dark){:root{--link:#A2B6F2;--bg:#131417;--card:#1A1B1F;--text:#E3E5EA;--soft:#A6AAB3;--line:#2E3036}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 system-ui,-apple-system,"Segoe UI",Tahoma,Roboto,sans-serif}
+.w{max-width:1000px;margin:0 auto;padding:0 18px}a{color:var(--link)}
+.top,.hero{background:var(--navy);color:#fff}.top .w{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding-top:10px;padding-bottom:10px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:1.15rem;margin-inline-end:auto}
+.brand b{color:var(--spark)}.top nav{display:flex;flex-wrap:wrap;gap:0 14px}.top nav a{color:#fff;text-decoration:none;font-size:.95rem;padding:10px 2px}
+.top a[aria-current]{border-bottom:2px solid var(--spark)}
+.hero .w{display:grid;grid-template-columns:1.4fr 1fr;gap:32px;align-items:center;padding-top:36px;padding-bottom:44px}
+h1{font-size:clamp(1.8rem,5vw,2.7rem);line-height:1.3;margin:0 0 14px}.lede{font-size:1.1rem;color:#DDE3F0;margin:0 0 18px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 22px;padding:0}.tags li{border:1px solid var(--spark);color:var(--spark);border-radius:99px;padding:2px 14px;font-size:.92rem}
+.btns{display:flex;flex-wrap:wrap;gap:12px}.btn{display:inline-block;border-radius:14px;padding:12px 22px;font-weight:700;text-decoration:none}
+.btn.a{background:var(--spark);color:#1B1300}.btn.b{border:1px solid #6B7A9C;color:#fff}
+.shot{justify-self:center;width:250px;height:auto;border-radius:20px}
+h2{font-size:1.45rem;line-height:1.4;margin:44px 0 14px}h3{font-size:1.08rem;margin:0 0 4px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}.card p,.card ul{margin:0}.card ul,.plain{padding-inline-start:1.2em}
+.soft{color:var(--soft)}details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 18px;margin:10px 0}summary{cursor:pointer;font-weight:700;padding:10px 0}details p{margin:0 0 14px}
+.qa{border-bottom:1px solid var(--line);padding:18px 0}.qa h2{font-size:1.15rem;margin:0 0 4px}.qa p{margin:0}
+footer{border-top:1px solid var(--line);margin-top:48px;color:var(--soft);font-size:.92rem}footer .w{padding-top:20px;padding-bottom:36px}footer nav{display:flex;flex-wrap:wrap;gap:4px 18px}footer a{color:var(--soft);padding:6px 0}
+@media (max-width:760px){.hero .w,.grid{grid-template-columns:1fr}.hero .w{padding-top:26px}.shot{width:210px}}
+.art{max-width:760px;overflow-wrap:break-word}.art h1{margin-top:32px}.art li{margin:4px 0}.art .date{margin:0 0 18px}.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);margin:12px 0}th,td{border:1px solid var(--line);padding:8px 12px;text-align:start}
+.warn{border-inline-start:4px solid var(--spark);padding:4px 14px;background:var(--card)}.art details>:last-child{margin-bottom:14px}
+.cta{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:36px}.cta p{margin:0 0 12px}
+.list{list-style:none;padding:0;display:grid;gap:12px;margin:24px 0}.list h2{font-size:1.15rem;margin:0}.list p{margin:4px 0 0}sup,sub{line-height:0}</style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "BlogPosting",
+ "headline": "الاستمرارية والاشتقاق (الجزء 1): ملخص وأخطاء شائعة",
+ "description": "ملخص فصل «الاستمرارية والاشتقاق» في الرياضيات للبكالوريا: الأفكار الأساسية، مثال محلول، أخطاء شائعة وثلاثة تمارين مع الحل.",
+ "datePublished": "2026-12-30",
+ "dateModified": "2026-12-30",
+ "inLanguage": "ar",
+ "mainEntityOfPage": "https://kampus-link.com/blog/resume-continuite-derivation-1/",
+ "url": "https://kampus-link.com/blog/resume-continuite-derivation-1/",
+ "image": "https://kampus-link.com/site/og-ar.png",
+ "author": {
+  "@type": "Organization",
+  "@id": "https://kampus-link.com/#org",
+  "name": "Fhemt",
+  "url": "https://kampus-link.com/",
+  "logo": {
+   "@type": "ImageObject",
+   "url": "https://kampus-link.com/icons/Icon-512.png"
+  }
+ },
+ "publisher": {
+  "@type": "Organization",
+  "@id": "https://kampus-link.com/#org",
+  "name": "Fhemt",
+  "url": "https://kampus-link.com/",
+  "logo": {
+   "@type": "ImageObject",
+   "url": "https://kampus-link.com/icons/Icon-512.png"
+  }
+ },
+ "isAccessibleForFree": true
+}
+</script>
+</head>
+<body>
+<header class="top"><div class="w"><a class="brand" href="/"><img src="/site/logo.svg" width="38" height="38" alt=""><span>Fhemt <b lang="ar">فهمت</b></span></a>
+<nav><a href="/faq/">أسئلة شائعة</a><a href="/blog/">المدونة</a></nav><nav aria-label="اللغات"><a href="/blog/resume-continuite-derivation-1/" lang="ar" hreflang="ar" aria-current=page>العربية</a><a href="/fr/blog/resume-continuite-derivation-1/" lang="fr" hreflang="fr">Français</a></nav></div></header>
+<main class="w art"><article>
+<h1>الاستمرارية والاشتقاق (الجزء 1): ملخص وأخطاء شائعة</h1>
+<p class="soft date"><time datetime="2026-12-30">30 ديسمبر 2026</time> · Fhemt</p>
+<p>هذا هو الجزء 1 من فصل «الاستمرارية والاشتقاق» في مادة الرياضيات. وهو موجّه إلى الشعب التالية: علوم تجريبية، رياضيات، تقني رياضي. اقرأ الأفكار الأساسية أولًا، ثم حاول حلّ التمارين الثلاثة قبل فتح الحل.</p>
+<h2>الأفكار الأساسية</h2>
+<h3>الاستمرارية</h3>
+<p>f مستمرة عند a إذا كان <bdi dir="ltr">lim<sub>x→a</sub> f(x) = f(a)</bdi>. من اليمين: <bdi dir="ltr">x &gt; a</bdi>، من اليسار: <bdi dir="ltr">x &lt; a</bdi>. الدوال المألوفة مستمرة على مجالات تعريفها. إذا كانت النهاية ℓ موجودة و f غير معرفة عند a، نمدّد f بوضع <bdi dir="ltr">f(a) = ℓ</bdi>.</p>
+<h3>مبرهنة القيم المتوسطة</h3>
+<p>f مستمرة على <bdi dir="ltr">[a;b]</bdi> و k بين <bdi dir="ltr">f(a)</bdi> و <bdi dir="ltr">f(b) ⇒</bdi> يوجد c على الأقل حيث <bdi dir="ltr">f(c) = k</bdi>. إذا كانت f أيضا رتيبة تماما فالحل c وحيد. لحصر α نبحث عن تغيّر إشارة f بين قيمتين متقاربتين.</p>
+<h3>العدد المشتق</h3>
+<p>f تقبل الاشتقاق عند a إذا كانت نهاية <bdi dir="ltr">(f(a + h) − f(a))/h</bdi> عددا حقيقيا <bdi dir="ltr">f′(a)</bdi>. نهايتان مختلفتان يمينا ويسارا: نقطة زاوية. نهاية لانهائية: نصف مماس عمودي. الاشتقاق ⇒ الاستمرار، والعكس خطأ.</p>
+<h3>المماس</h3>
+<p>المماس لمنحنى f في النقطة ذات الفاصلة a: <bdi dir="ltr">y = f′(a)(x − a) + f(a)</bdi>. مماس يوازي مستقيما ميله m: نحل <bdi dir="ltr">f′(x) = m</bdi>. التقريب التآلفي: <bdi dir="ltr">f(a + h) ≈ f(a) + h f′(a)</bdi> لما h صغير.</p>
+<h3>قواعد الاشتقاق</h3>
+<p><bdi dir="ltr">(xⁿ)′ = nxⁿ⁻¹</bdi>، <bdi dir="ltr">(u + v)′ = u′ + v′</bdi>، <bdi dir="ltr">(uv)′ = u′v + uv′</bdi>، <bdi dir="ltr">(u/v)′ = (u′v − uv′)/v²</bdi>. للدالة <bdi dir="ltr">(ax + b)/(cx + d)</bdi>: المشتق <bdi dir="ltr">(ad − bc)/(cx + d)²</bdi>.</p>
+<h2>مثال محلول خطوة بخطوة</h2>
+<p><bdi dir="ltr">f(x) = 1 + 2 ln x / x</bdi>. اكتب معادلة المماس في النقطة ذات الفاصلة 1.</p>
+<ol><li><bdi dir="ltr">f(1) = 1 + 0 = 1</bdi>.</li><li><bdi dir="ltr">f′(x) = 2(1 − ln x)/x²</bdi> إذن <bdi dir="ltr">f′(1) = 2</bdi>.</li><li><bdi dir="ltr">y = 2(x − 1) + 1</bdi>.</li></ol>
+<p>النتيجة: <bdi dir="ltr">y = 2x − 1</bdi></p>
+<h2>أخطاء شائعة</h2>
+<ul><li>الخطأ: يخلط الاستمرار عند a مع <bdi dir="ltr">f(a) = 0</bdi> أو مع نهاية أخرى، أو يقول «لا يمكن الحكم» بدل مقارنة النهاية بـ <bdi dir="ltr">f(a)</bdi></li><li>التصحيح: f مستمرة عند a إذا كان <bdi dir="ltr">lim<sub>x→a</sub> f(x) = f(a)</bdi>.</li></ul>
+<ul><li>الخطأ: ينسى أن الرتابة التامة ضرورية للوحدانية، أو يظن أن الرتابة وحدها تكفي</li><li>التصحيح: حل وحيد: مستمرة + رتيبة تماما <bdi dir="ltr">+ f(a)</bdi> و <bdi dir="ltr">f(b)</bdi> من إشارتين مختلفتين.</li></ul>
+<ul><li>الخطأ: يأخذ متوسط المعدلين يمينا ويسارا، أو يظن أن الاستمرار يستلزم قابلية الاشتقاق</li><li>التصحيح: نهايتان مختلفتان للمعدل ⇒ غير قابلة للاشتقاق (نقطة زاوية)؛ الاستمرار وحده لا يكفي.</li></ul>
+<ul><li>الخطأ: يخلط ميل المماس <bdi dir="ltr">f′(a)</bdi> مع الترتيبة <bdi dir="ltr">f(a)</bdi> أو الفاصلة a</li><li>التصحيح: الميل = <bdi dir="ltr">f′(a)</bdi>؛ و <bdi dir="ltr">f(a)</bdi> هي ترتيبة النقطة.</li></ul>
+<ul><li>الخطأ: يشتق حاصل القسمة كـ <bdi dir="ltr">u′/v′</bdi> أو يعكس الترتيب <bdi dir="ltr">u′v − uv′</bdi></li><li>التصحيح: <bdi dir="ltr">(u/v)′ = (u′v − uv′)/v²</bdi>.</li></ul>
+<h2>تدرّب: ثلاثة تمارين</h2>
+<h3>التمرين 1: الاستمرارية</h3>
+<p><bdi dir="ltr">f(0) = 1</bdi> و <bdi dir="ltr">f(x) = 1 − x² ln x</bdi> من أجل <bdi dir="ltr">x &gt; 0</bdi>. هل f مستمرة عند 0 من اليمين؟</p>
+<p>مساعدة: احسب النهاية عند a (من الجهة المطلوبة) وقارنها بـ <bdi dir="ltr">f(a)</bdi>.</p>
+<details><summary>الحل</summary><ol><li><bdi dir="ltr">lim<sub>x→0⁺</sub> x² ln x = 0</bdi> (نهاية مرجعية).</li><li>إذن <bdi dir="ltr">lim<sub>x→0⁺</sub> f(x) = 1 − 0 = 1 = f(0)</bdi>.</li></ol>
+<p>النتيجة: نعم، f مستمرة عند 0 من اليمين.</p></details>
+<h3>التمرين 2: مبرهنة القيم المتوسطة</h3>
+<p>بيّن أن <bdi dir="ltr">m(x) = x³ + x − 1 = 0</bdi> تقبل حلا وحيدا α حيث <bdi dir="ltr">0,6 &lt; α &lt; 0,7</bdi>.</p>
+<p>مساعدة: اكتب الشروط الثلاثة: مستمرة، رتيبة تماما، <bdi dir="ltr">f(a) × f(b) &lt; 0</bdi>.</p>
+<details><summary>الحل</summary><ol><li>m مستمرة على ℝ (كثير حدود) و <bdi dir="ltr">m′(x) = 3x² + 1 &gt; 0</bdi>: m متزايدة تماما.</li><li><bdi dir="ltr">m(0,6) = −0,184 &lt; 0</bdi> و <bdi dir="ltr">m(0,7) = 0,043 &gt; 0</bdi>.</li></ol>
+<p>النتيجة: حسب مبرهنة القيم المتوسطة: حل وحيد α و <bdi dir="ltr">0,6 &lt; α &lt; 0,7</bdi>.</p></details>
+<h3>التمرين 3: العدد المشتق</h3>
+<p><bdi dir="ltr">f(x) = |x| + 4/(x + 1)</bdi>. هل f تقبل الاشتقاق عند 0؟</p>
+<p>مساعدة: احسب نهاية المعدل من كل جهة ثم فسّر النتيجة بيانيا.</p>
+<details><summary>الحل</summary><ol><li><bdi dir="ltr">(f(h) − f(0))/h = |h|/h − 4/(h + 1)</bdi>.</li><li>لما <bdi dir="ltr">h → 0⁺</bdi>: <bdi dir="ltr">1 − 4 = −3</bdi>؛ لما <bdi dir="ltr">h → 0⁻</bdi>: <bdi dir="ltr">−1 − 4 = −5</bdi>.</li></ol>
+<p>النتيجة: لا: <bdi dir="ltr">−3 ≠ −5</bdi>، النقطة <bdi dir="ltr">(0;4)</bdi> نقطة زاوية (و f مستمرة عند 0).</p></details>
+<h2>المصادر</h2>
+<p class="soft">المحتوى الدراسي من دروس فهمت، التي روجعت قبل نشرها.</p>
+
+<div class="cta"><p>تدرّب على هذه الدروس مجانًا في تطبيق فهمت، دون إشهار.</p><a class="btn a" href="https://play.google.com/store/apps/details?id=com.kampuslink.kampuslink&amp;hl=ar">حمّل التطبيق من Google Play</a></div>
+</article><p><a href="/blog/">كل المقالات</a></p></main>
+<footer><div class="w"><nav><a href="/">الرئيسية</a><a href="/faq/">أسئلة شائعة</a><a href="/blog/">المدونة</a><a href="https://site.kampus-link.com/privacy">سياسة الخصوصية</a><a href="https://site.kampus-link.com/terms">الشروط</a><a href="https://site.kampus-link.com/community-guidelines">قواعد الاستخدام</a><a href="https://site.kampus-link.com/delete-account">حذف الحساب</a></nav>
+<p>© 2026 Fhemt. كان اسمه KampusLink من قبل. <a href="mailto:kampuslink.team@kampus-link.com" dir="ltr">kampuslink.team@kampus-link.com</a></p></div></footer>
+</body>
+</html>
