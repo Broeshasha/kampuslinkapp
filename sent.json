@@ -493,6 +493,10 @@
     "message_id": 99,
     "at": "20:00",
     "item": "c:6134"
+   },
+   "solution": {
+    "message_id": 100,
+    "at": "21:30"
    }
   }
  }
